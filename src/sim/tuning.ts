@@ -905,3 +905,14 @@ export const PACE_LEAST = 0.4;
 export const NAV_LEAD_CURVE = 0.65;
 export const NAV_LINE_CURVE = 1.3;
 export const NAV_PACE_CURVE = 0.7;
+
+// ---------------------------------------------------------------------------
+// Track content: what the authored roads pay and what they cost. Measured with
+// `npx tsx scripts/routes.ts`; the tables are in BACKLOG.md (2026-12-12).
+// ---------------------------------------------------------------------------
+
+/** Salvage per `POCKET_PER` units on a wide line authored to pay for its length. */
+export const WIDE_LINE_POCKET = 2;
+
+/** How hard a black hole authored into a race track bites a ship that cannot read it. */
+export const TRACK_HOLE_POWER = 6;

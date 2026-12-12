@@ -9,7 +9,7 @@
 // they have to be true of.
 
 import { describe, expect, it } from 'vitest';
-import { startRace, stepRace, type RaceConfig } from '../../src/sim/race';
+import { startField, stepField, type Entrant } from '../../src/sim/field';
 import { seedFrom } from '../../src/sim/rng';
 import { pacingPay } from '../../src/sim/season';
 import { resolveBuild, type Fitted } from '../../src/sim/ship';
@@ -35,12 +35,26 @@ const FULL_BONUS = Math.round(PACING_CAP / PACING_PER_TICK);
 /** Four seeds. A navigation system that is not maxed draws its own lap. */
 const SEEDS = ['par0', 'par1', 'par2', 'par3'];
 
+/**
+ * One lap from a standing start, flown through the field rather than the bare
+ * race. The pacing lap in the game is flown on a track with its own holes and
+ * mines on it, and a bare `stepRace` has no world to put them in — so a par
+ * measured that way is a par for a road the player never gets.
+ */
 function lap(track: Track, build: Fitted[], seed: string): number {
-  const stats = resolveBuild(build);
-  const config: RaceConfig = { track, stats, build, seed: seedFrom(seed) };
-  let state = startRace(stats, build);
-  while (state.lap < 1 && state.tick < 40_000) state = stepRace(state, config);
-  return state.tick;
+  const entrant: Entrant = {
+    id: 'par',
+    name: 'par',
+    stats: resolveBuild(build),
+    build,
+    isPlayer: false,
+  };
+  const config = { track, laps: 1, seed: seedFrom(seed) };
+  let field = startField([entrant], [{ routes: track.sectors.map(() => 0) }], track);
+  for (let i = 0; i < 40_000 && field.phase === 'racing'; i += 1) {
+    field = stepField(field, config);
+  }
+  return field.ships[0]?.totalTicks ?? 40_000;
 }
 
 const laps = (track: Track, build: Fitted[]): number[] =>
