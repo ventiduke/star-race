@@ -32,8 +32,10 @@ import {
   type FixtureView,
   type ShipView,
 } from './render/draw';
+import { drawMap } from './render/map';
 import { grantsOf } from './sim/ability';
 import { botOrders } from './sim/bot';
+import { debriefOf } from './sim/debrief';
 import type { Garage } from './sim/garage';
 import {
   leavePit,
@@ -68,16 +70,108 @@ import {
   type Finish,
   type Season,
 } from './sim/season';
-import { carryCondition, resolveBuild, type Fitted } from './sim/ship';
+import { carryCondition, componentById, resolveBuild, slotsOf, type Fitted } from './sim/ship';
 import { TICK_HZ } from './sim/tuning';
-import { mountBoard } from './ui/board';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/600.css';
+import * as THREE from 'three';
+import { differenceOf, mountBoard } from './ui/board';
 import { mountControls } from './ui/controls';
+import { mountDebrief, type DebriefView } from './ui/debrief';
+import { mountHud, type HudFrame, type HudLabel, type HudTag } from './ui/hud';
 import { msPerTick, REAL_MS_PER_TICK } from './ui/playback';
+import { labelFor, raceReadout } from './ui/readout';
 import { mountSeason } from './ui/season';
+import { calloutsOf, type Callout } from './ui/story';
+import { cssOf, lookOf } from './render3d/livery';
+import {
+  Stage,
+  type CameraMode,
+  type FixtureNow,
+  type Quality,
+  type ShipNow,
+  type ShipSpec,
+} from './render3d/stage';
 
+const app = document.getElementById('app') as HTMLElement;
+const viewBox = document.getElementById('view') as HTMLElement;
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const panel = document.getElementById('panel') as HTMLElement;
+
+/**
+ * The 3D view, where the device can draw one. `?view=2d` asks for the flat
+ * canvas instead, and `?q=high|low` pins how much the 3D view draws — both for
+ * a script that wants the same picture twice, and for a player whose device
+ * guessed wrong.
+ */
+const query = new URLSearchParams(window.location.search);
+const stage = openStage();
+app.classList.add(stage === undefined ? 'flat' : 'three');
+
+function openStage(): Stage | undefined {
+  if (query.get('view') === '2d' || !Stage.supported()) return undefined;
+  const asked = query.get('q');
+  const quality: Quality | undefined = asked === 'high' || asked === 'low' ? asked : undefined;
+  try {
+    return new Stage(document.getElementById('stage') as HTMLCanvasElement, quality);
+  } catch {
+    // A context that will not open is a device for the flat view, not an error.
+    return undefined;
+  }
+}
+
+/** Which camera the 3D view is on. The player's call; the director's by default. */
+let cameraMode: CameraMode = 'auto';
+/** The film stopped where it is, by the player. */
+let paused = false;
+/** How many times faster than the broadcast pace the film is running. */
+let rate = 1;
+/** What happened in the segment on screen, worked out once when it was recorded. */
+let callouts: readonly Callout[] = [];
+
+/** Every lap of the heat being watched, and the orders the player flew each on. */
+let heatFilm: Segment[] = [];
+let flown: Command[] = [];
+/** The debrief of the heat just finished, kept so a replay can come back to it. */
+let lastDebrief: DebriefView | undefined;
+/** The player asked to watch the last lap again; the debrief returns when it ends. */
+let replaying = false;
+
+const debriefPanel = mountDebrief(viewBox, {
+  onNext: () => {
+    debriefPanel.hide();
+    step();
+  },
+  onReplay: () => {
+    debriefPanel.hide();
+    replaying = true;
+    paused = false;
+    cursor = 0;
+    blend = 0;
+  },
+});
+
+const hud = mountHud(document.getElementById('hud') as HTMLElement, {
+  onCamera: (mode) => {
+    cameraMode = mode;
+  },
+  onSeek: (share) => {
+    if (segment !== undefined) {
+      cursor = Math.max(0, Math.min(segment.ticks - 1, Math.round((segment.ticks - 1) * share)));
+      blend = 0;
+    }
+  },
+  onPause: () => {
+    paused = !paused;
+  },
+  onSpeed: () => {
+    rate = rate === 1 ? 2 : rate === 2 ? 4 : 1;
+  },
+});
 
 /** How many frames of film the wake is drawn from. */
 const WAKE = 60;
@@ -215,6 +309,11 @@ function startNext(): void {
   blend = 0;
   paid = false;
   note = undefined;
+  heatFilm = [];
+  flown = [];
+  lastDebrief = undefined;
+  replaying = false;
+  debriefPanel.hide();
 
   if (up.kind === 'cut') {
     season = applyCut(season);
@@ -263,6 +362,9 @@ function entrantOfId(id: string): Entrant {
 function settleWatched(): void {
   const film = segment;
   if (film === undefined) return;
+  const title = pacing
+    ? `Pacing lap · ${config.track.name}`
+    : `Phase ${season.phase + 1} · Heat ${season.heat + 1} · ${config.track.name}`;
   if (pacing) {
     const ticks = film.end.ships[0]?.totalTicks ?? config.track.par;
     const par = config.track.par;
@@ -284,6 +386,36 @@ function settleWatched(): void {
   }
   board.render(garageOf());
   seasonPanel.render(season);
+
+  // The debrief flies the heat again once per fitted part, which is real work:
+  // it waits a frame, so the finish is on screen before the page stops to think.
+  const laps = heatFilm;
+  const field = entrants;
+  const orders = flown;
+  const flownConfig = config;
+  const said = note;
+  window.setTimeout(() => {
+    if (segment !== film) return;
+    const debrief = debriefOf(
+      laps,
+      flownConfig.track,
+      field,
+      flownConfig,
+      (entrant, lap) =>
+        entrant.isPlayer
+          ? (orders[Math.min(lap, orders.length - 1)] as Command)
+          : botOrders(entrant, flownConfig.track, flownConfig.seed, lap),
+      'player',
+    );
+    lastDebrief = {
+      title,
+      note: said,
+      debrief,
+      build: field.find((entrant) => entrant.isPlayer)?.build ?? [],
+      next: nextUp(season).kind === 'over' ? 'New season' : 'To the garage',
+    };
+    debriefPanel.show(lastDebrief);
+  }, 60);
 }
 
 /**
@@ -298,6 +430,11 @@ function nextSegment(): void {
   const player = playerEntrant();
   entrants = entrants.map((entrant) => (entrant.isPlayer ? player : entrant));
 
+  // Kept as flown, so the debrief can fly this heat again exactly as it was run.
+  flown.push({
+    routes: [...controls.settings.routes],
+    place: controls.settings.place,
+  });
   if (previous === undefined) {
     segment = recordSegment(startField(entrants, ordersFor(0), config.track), config);
   } else {
@@ -318,8 +455,13 @@ function nextSegment(): void {
     );
     segment = recordSegment({ ...carried, ships }, config);
   }
+  heatFilm.push(segment);
   cursor = 0;
   blend = 0;
+  paused = false;
+  replaying = false;
+  debriefPanel.hide();
+  callouts = calloutsOf(segment, config.track, entrants);
   controls.seal();
   controls.toRace();
 }
@@ -332,6 +474,11 @@ const scene = newScene();
 // Tapping the small view swaps it with the big one. The chase camera answers a
 // different question from the map, and which one you want changes lap by lap.
 canvas.addEventListener('click', (event) => {
+  // With the 3D view up the flat canvas is the map, and a tap makes it big.
+  if (stage !== undefined) {
+    canvas.classList.toggle('big');
+    return;
+  }
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left;
   const y = event.clientY - rect.top;
@@ -363,6 +510,9 @@ function resize(width: number, height: number): void {
  */
 const MOST_MS_PER_FRAME = 8 * REAL_MS_PER_TICK;
 
+/** A script can stop the film where it is, to look at one instant of it. */
+let held = false;
+
 let previousTime = performance.now();
 let accumulator = 0;
 
@@ -391,6 +541,7 @@ function views(): readonly ShipView[] {
       yaw: now?.yaw ?? 0,
       wide: now?.wide ?? false,
       isPlayer: entrants[ship]?.isPlayer ?? false,
+      colour: cssOf(lookOf(entrants[ship]?.id ?? '').primary),
       wake,
       swings: swingsBy(segment as Segment, ship, cursor),
       shotAt,
@@ -416,6 +567,192 @@ function fixtureViews(): readonly FixtureView[] {
   }));
 }
 
+/** Who is on the grid, as the 3D view needs them: an identity and a build. */
+function specs(): readonly ShipSpec[] {
+  return entrants.map((entrant) => ({
+    id: entrant.id,
+    isPlayer: entrant.isPlayer,
+    build: entrant.build ?? [],
+    shieldMax: entrant.stats.shields,
+  }));
+}
+
+/** The ship on the garage's turntable: the build as the garage holds it now. */
+function studioSpec(): ShipSpec {
+  const fitted = garageOf().fitted;
+  return {
+    id: 'player',
+    isPlayer: true,
+    build: fitted,
+    shieldMax: resolveBuild(fitted).shields,
+  };
+}
+
+/** Every ship at the instant on screen, with what the 3D view draws off it. */
+function shipsNow(): readonly ShipNow[] {
+  const film = segment;
+  if (film === undefined) return [];
+  return film.frames.map((_, ship) => {
+    const now = frameBetween(film, ship, cursor, blend);
+    let shot: ShipNow['shot'];
+    let struck = 0;
+    for (let back = 0; back <= HIT_HOLD; back += 1) {
+      const was = frameAt(film, ship, cursor - back);
+      if (shot === undefined && back <= SHOT_HOLD && was?.firedAt !== undefined) {
+        const target = entrants.findIndex((e) => e.id === was.firedAt);
+        if (target >= 0) {
+          shot = { target, age: back / SHOT_HOLD, kind: was.fired ?? 'missile' };
+        }
+      }
+      if (struck === 0 && was?.hit !== undefined) struck = 1 - back / HIT_HOLD;
+    }
+    return {
+      distance: now?.distance ?? 0,
+      route: now?.route ?? 0,
+      offset: now?.offset ?? 0,
+      yaw: now?.yaw ?? 0,
+      speed: now?.speed ?? 0,
+      wide: now?.wide ?? false,
+      throttle: now?.throttle ?? 0,
+      steer: now?.steer ?? 0,
+      boosting: now?.boosting ?? false,
+      towing: now?.towing ?? false,
+      shields: now?.shields ?? 0,
+      parts: now?.parts ?? [],
+      struck,
+      wake: wakeAt(film, ship, cursor, WAKE),
+      shot,
+    };
+  });
+}
+
+/** How long, in wall-clock milliseconds, a line stays on the radio. */
+const RADIO_MS = 2600;
+/** How long the ship's parts are all named as a segment opens. */
+const INTRO_MS = 4200;
+/** Further than this a rival's name is not worth putting on screen. */
+const TAG_REACH = 420;
+
+const ORIGIN = new THREE.Vector3();
+const ABOVE = new THREE.Vector3(0, 3.4, 0);
+
+/**
+ * What the broadcast layer draws this frame. In the garage it is the ship on
+ * its stand with every part named; in a race it is the timing, the player's
+ * own numbers, and a label on whichever part is doing something.
+ */
+function hudFrame(
+  studio: boolean,
+  width: number,
+  height: number,
+  perTick: number,
+  atRest: boolean,
+): HudFrame {
+  if (stage === undefined) return { mode: 'off', width, height, labels: [], focus: { x: 0, y: 0 } };
+
+  if (studio) {
+    const garage = garageOf();
+    const centre = stage.screenOf(0, ORIGIN, true);
+    const labels: HudLabel[] = [];
+    for (const mounted of stage.mountedOn(0, true)) {
+      const item = garage.fitted[mounted.index];
+      if (item === undefined) continue;
+      const at = stage.screenOf(0, mounted.anchor, true);
+      const worth = differenceOf(
+        garage.fitted.filter((_, i) => i !== mounted.index),
+        [item],
+      );
+      labels.push({
+        x: at.x,
+        y: at.y,
+        title: componentById(item.componentId)?.name ?? item.componentId,
+        stars: item.level,
+        note: worth.nothing ? 'Adding nothing here' : worth.text,
+        tone: worth.nothing ? 'idle' : '',
+      });
+    }
+    const look = lookOf('player');
+    const used = garage.fitted.reduce((sum, item) => sum + slotsOf(item), 0);
+    return {
+      mode: 'studio',
+      width,
+      height,
+      labels,
+      focus: { x: centre.x, y: centre.y },
+      studio: {
+        title: `${look.team} · #${look.number}`,
+        sub:
+          garage.fitted.length === 0
+            ? 'Bare chassis — nothing fitted'
+            : `${used}/${garage.slots} slots fitted`,
+      },
+    };
+  }
+
+  const film = segment;
+  if (film === undefined) return { mode: 'off', width, height, labels: [], focus: { x: 0, y: 0 } };
+
+  const me = Math.max(
+    0,
+    entrants.findIndex((entrant) => entrant.isPlayer),
+  );
+  const { race, parts, gaps, places } = raceReadout({
+    segment: film,
+    cursor,
+    blend,
+    entrants,
+    track: config.track,
+    laps: config.laps,
+    pacing,
+    venue: stage.venueCaption,
+    callouts,
+    radioHold: RADIO_MS / perTick,
+    camera: cameraMode,
+    paused,
+    rate,
+  });
+
+  // A label on any part that is firing or has just been hit — and on all of
+  // them as the lap opens, so the first thing a race says is what you brought.
+  const centre = stage.screenOf(me, ORIGIN);
+  // Counted in film, not on the clock: a slow device or a pause must not eat it.
+  const intro = !atRest && cursor * perTick < INTRO_MS;
+  const labels: HudLabel[] = [];
+  if (centre.visible && centre.depth < 90) {
+    for (const mounted of stage.mountedOn(me)) {
+      const part = parts[mounted.index];
+      if (part === undefined) continue;
+      if (!intro && part.state === '') continue;
+      const at = stage.screenOf(me, mounted.anchor);
+      labels.push(labelFor(part, at));
+    }
+  }
+
+  const tags: HudTag[] = [];
+  entrants.forEach((entrant, i) => {
+    if (i === me) return;
+    const at = stage.screenOf(i, ABOVE);
+    if (!at.visible || at.depth > TAG_REACH) return;
+    const look = lookOf(entrant.id);
+    tags.push({
+      x: at.x,
+      y: at.y,
+      text: `P${places[i] ?? ''} ${look.tag}`,
+      gap: (gaps[i] ?? '') === 'Leader' ? '' : (gaps[i] ?? ''),
+      colour: cssOf(look.primary),
+    });
+  });
+
+  return {
+    mode: 'race',
+    width,
+    height,
+    labels,
+    focus: { x: centre.x, y: centre.y },
+    race: { ...race, tags },
+  };
+}
+
 function frame(now: number): void {
   const elapsed = now - previousTime;
   accumulator += elapsed;
@@ -427,10 +764,11 @@ function frame(now: number): void {
   // race into one viewing length, and the length of this one is known because
   // it was flown before it was shown.
   const perTick =
-    film === undefined ? REAL_MS_PER_TICK : msPerTick(film.ticks, config.laps);
+    (film === undefined ? REAL_MS_PER_TICK : msPerTick(film.ticks, config.laps)) / rate;
   const most = Math.max(1, Math.floor(MOST_MS_PER_FRAME / perTick));
 
-  const playing = film !== undefined && cursor < film.ticks - 1;
+  const playing = film !== undefined && cursor < film.ticks - 1 && !held && !paused;
+  if (held || paused) accumulator = 0;
   if (playing) {
     let ticks = 0;
     while (accumulator >= perTick && ticks < most) {
@@ -448,24 +786,55 @@ function frame(now: number): void {
     paid = true;
     settleWatched();
   }
+  // A replay ends where the heat did: back at what it said.
+  if (atRest && replaying && lastDebrief !== undefined) {
+    replaying = false;
+    debriefPanel.show(lastDebrief);
+  }
 
+  const sight = {
+    planned: controls.settings.routes,
+    nav: resolveBuild(garageOf().fitted).nav,
+  };
+  // In film seconds, not wall-clock ones: the camera lags the ship by a
+  // time, so at double speed it has to catch up twice as fast to hold the
+  // same shot. Clamped either way, because a backgrounded tab comes back
+  // with a huge gap and the camera must ease in rather than teleport.
+  const filmSeconds = Math.min(0.1, ((elapsed / 1000) * REAL_MS_PER_TICK) / perTick);
   const rect = canvas.getBoundingClientRect();
   resize(rect.width, rect.height);
-  drawField(
-    ctx,
-    config.track,
-    views(),
-    { planned: controls.settings.routes, nav: resolveBuild(garageOf().fitted).nav },
-    fixtureViews(),
-    scene,
-    // In film seconds, not wall-clock ones: the camera lags the ship by a
-    // time, so at double speed it has to catch up twice as fast to hold the
-    // same shot. Clamped either way, because a backgrounded tab comes back
-    // with a huge gap and the camera must ease in rather than teleport.
-    Math.min(0.1, ((elapsed / 1000) * REAL_MS_PER_TICK) / perTick),
-    rect.width,
-    rect.height,
-  );
+
+  if (stage === undefined) {
+    drawField(ctx, config.track, views(), sight, fixtureViews(), scene, filmSeconds, rect.width, rect.height);
+  } else {
+    const studio = controls.screen === 'garage';
+    const box = viewBox.getBoundingClientRect();
+    stage.setTrack(config.track);
+    if (film !== undefined) stage.setField(specs());
+    if (studio) stage.setStudio(studioSpec());
+    stage.frame({
+      ships: shipsNow(),
+      fixtures: fixtureViews() as readonly FixtureNow[],
+      sight,
+      filmSeconds,
+      seconds: Math.min(0.1, elapsed / 1000),
+      width: box.width,
+      height: box.height,
+      camera: cameraMode,
+      studio,
+    });
+    // The flat canvas is the circuit map now: the whole loop, in the corner.
+    if (!studio && rect.width > 0) {
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      drawMap(ctx, config.track, views(), sight, fixtureViews(), {
+        x: 0,
+        y: 0,
+        width: rect.width,
+        height: rect.height,
+      }, null);
+    }
+    hud.update(hudFrame(studio, box.width, box.height, perTick, atRest));
+  }
   controls.update({
     field: segment?.end,
     live: segment === undefined ? undefined : { segment, cursor },
@@ -477,3 +846,31 @@ function frame(now: number): void {
 }
 
 requestAnimationFrame(frame);
+
+// For a script: what is on screen, and a way to put a particular thing there.
+declare global {
+  interface Window {
+    __race?: unknown;
+  }
+}
+window.__race = {
+  stage,
+  state: () => ({
+    screen: controls.screen,
+    track: config.track.name,
+    cursor,
+    ticks: segment?.ticks,
+    phase: segment?.end.phase,
+    camera: cameraMode,
+    stats: stage?.stats(),
+  }),
+  setCamera: (mode: CameraMode) => {
+    cameraMode = mode;
+  },
+  seek: (share: number) => {
+    if (segment !== undefined) cursor = Math.floor((segment.ticks - 1) * share);
+  },
+  hold: (on: boolean) => {
+    held = on;
+  },
+};

@@ -12,7 +12,7 @@ import { standings, type FieldState } from '../sim/field';
 import { frameAt, orderAt, type Segment } from '../sim/segment';
 import { describeRoute, navFor, TRACKS, type Sector, type Track } from '../sim/track';
 import { NAV_FOR_REPLAN, TICK_HZ } from '../sim/tuning';
-import { SHIP_COLOURS } from '../render/draw';
+import { cssOf, lookOf } from '../render3d/livery';
 
 export interface Settings {
   track: Track;
@@ -46,6 +46,8 @@ export interface Update {
 export interface Controls {
   readonly element: HTMLElement;
   readonly settings: Settings;
+  /** Which screen is up. */
+  readonly screen: 'race' | 'garage';
   readonly boardSlot: HTMLElement;
   /** Where the season's standings go, above the shop. */
   readonly seasonSlot: HTMLElement;
@@ -106,9 +108,12 @@ export function mountControls(parent: HTMLElement, hooks: Hooks): Controls {
   const element = document.createElement('div');
   element.className = 'panel';
   element.innerHTML = `
-    <div class="screens" role="tablist">
-      <button type="button" data-screen="race" class="screen">Race</button>
-      <button type="button" data-screen="garage" class="screen">Garage</button>
+    <div class="masthead">
+      <div class="brand"><b>Star</b> Race</div>
+      <div class="screens" role="tablist">
+        <button type="button" data-screen="race" class="screen">Race</button>
+        <button type="button" data-screen="garage" class="screen">Garage</button>
+      </div>
     </div>
     <div id="bar" class="bar"></div>
     <div id="charge" class="charge" hidden>
@@ -130,11 +135,13 @@ export function mountControls(parent: HTMLElement, hooks: Hooks): Controls {
       <p id="staged" class="staged" hidden></p>
       <div id="board-slot"></div>
     </div>
-    <div class="seedrow">
+    <div class="seasonrow">
       <label>Seed <input id="s-seed" type="text" value="kestrel" spellcheck="false" /></label>
+      <button type="button" id="b-restart">New season</button>
+    </div>
+    <div class="seedrow">
       <button type="button" id="b-skip" hidden>Skip</button>
       <button type="button" id="b-go" class="go">Go</button>
-      <button type="button" id="b-restart">New season</button>
     </div>`;
   parent.appendChild(element);
 
@@ -276,6 +283,9 @@ export function mountControls(parent: HTMLElement, hooks: Hooks): Controls {
   return {
     element,
     settings,
+    get screen() {
+      return screen;
+    },
     boardSlot: byId<HTMLElement>('board-slot'),
     seasonSlot: byId<HTMLElement>('season-slot'),
     setTrack(next) {
@@ -376,7 +386,7 @@ export function mountControls(parent: HTMLElement, hooks: Hooks): Controls {
       bar.innerHTML = rows
         .map(({ lane, place, progress, time }) => {
           const entrant = field.ships[lane]?.entrant;
-          const colour = SHIP_COLOURS[lane % SHIP_COLOURS.length] as string;
+          const colour = cssOf(lookOf(entrant?.id ?? '').primary);
           const who = entrant?.isPlayer === true ? 'You' : (entrant?.name ?? '');
           return `<div class="lane${entrant?.isPlayer === true ? ' me' : ''}">
             <span class="pip" style="background:${colour}"></span>

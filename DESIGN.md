@@ -1191,6 +1191,108 @@ third and leave the heat richer than the ship that beat it — which is the firs
 income in the game that does not come from beating somebody, and the first reason
 to spend late-season credits on something that is not a stat.
 
+## The debrief: what a part was worth
+
+**The player does not drive, so the race has to say what the build did.** They
+fit a ship and watch it fly; if nothing tells them which bend it was too fast for
+or which part was along for the ride, the only thing they can learn from a heat
+is its result. `src/sim/debrief.ts` reads a finished film and says it. It is not
+simulation: it changes no outcome, and no lap time depends on it.
+
+It reads a race three ways.
+
+**Moments** are timed things that happened to a ship, for a radio or a ticker:
+ran wide, back on the path, hit the wall, crew spent, shields down and back, a
+part hit, an ability fired, a weapon landed, a pass on the road, a sector time,
+salvage kept, charge full with nowhere to spend it. **A moment at tick T is
+worked out from frames at or before T and nothing else.** The film is computed
+before it is watched, so a callout that read ahead would be announcing the lap.
+Cut the film short at any tick and the moments up to there are the same moments.
+And nothing is said twice: an excursion is one moment when it starts and one when
+it ends, not one per tick.
+
+**A report** is one ship's heat in numbers: its laps and sectors, the ticks it
+spent on straights and in bends, how often it left the path and for how long, what
+its shields soaked and what got through, what it fired, what it collected.
+Everything in it is counted off the film except one figure, which is marked as an
+estimate.
+
+**Worth** is what each fitted part was worth, **found by flying the heat again
+without it.** The sim is deterministic, so this is exact rather than estimated: a
+part's worth is the ticks the ship would have lost without it, the finishing
+places, and the credits it would not have collected. A part is **idle** when
+taking it off changes nobody's time and nobody's takings. The heat is flown one
+more time as it was, and if that does not reproduce the film — a build changed at
+the pit stop is the one way it cannot — the debrief says so rather than passing
+one race's worth off as another's.
+
+### Why a ship went wide
+
+An excursion has one of five causes, and they want different parts, so they are
+told apart rather than added up.
+
+- **Pushed**: a weapon or a fixture landed on it within `DEBRIEF_PUSH_WINDOW`.
+- **Too fast**: over the bend's holding speed by more than `DEBRIEF_HOT_EXCESS`,
+  and it would have been with a fresh crew too. This one is the build.
+- **The crew**: over the holding speed only because the crew was worn. A fresh
+  one would have held it.
+- **The line**: inside the holding speed and off the path anyway. The ship had
+  the grip and misread the bend.
+- **A straight**: nowhere near a bend.
+
+The holding speed is worked out the way the race works it out — the handling left
+after damage and after the crew, and the grip of the road underfoot — and
+followed through the bend, because a long one wears the crew as it goes. A bend
+goes on being the cause for `DEBRIEF_BEND_WINDOW` after the ship has left it:
+most excursions cross the edge on the way out.
+
+### Held back
+
+**A ship can be slow without ever doing anything wrong.** A navigation system
+that misjudges its own pace believes the road slower than it is and flies to the
+belief: on the path, crew fresh, nothing hit, and losing time on every stretch.
+On the clock that is indistinguishable from too little engine, and it wants a
+different part.
+
+So the debrief works out the speed the road allowed on every tick — top speed,
+the bend underfoot, and what could still be braked for the next bend in sight —
+exactly as the race does for the pilot. A ship is **held back** on a tick where
+it is on the path and its pilot asked for less throttle than that allowed. What
+it gave away is the share of that speed it was not carrying, summed. This is the
+report's one estimate. A ship with the best navigation is never held back while
+the system is whole; one that is hit is, and is told to keep it whole rather than
+to buy what it already has.
+
+### Findings
+
+The findings are the handful of sentences a player can act on: what is
+**working**, what is **costing**, what is **idle**, and the odd **tip**. There are
+at most `DEBRIEF_MOST_FINDINGS`, most important first, and each that points
+anywhere says what to reach for in the shop. Every one is made of numbers
+measured off the heat it came from.
+
+- **Ran wide** is said once `DEBRIEF_WIDE_BENDS` excursions began at a bend, for
+  the commonest cause of them: too fast reaches for handling, a worn crew for a
+  crew, a misread line for navigation.
+- **Where the time went** is said against the ship that won. Time on the straights
+  and time in the bends add up to the whole gap; each is put down to being held
+  back when that explains `DEBRIEF_HELD_SHARE` of it, otherwise to the stat the
+  ship was short of, otherwise to the navigation the winner had and it did not.
+  **A loss is never put down to an engine the ship already has.**
+- **Outflown, not outbuilt** is being held back while matching the winner for
+  thrust and handling, with no more than `DEBRIEF_CLEAN_EXCURSIONS` off the path
+  and a crew that was not spent.
+- **Shields** are praised for what they soaked and blamed for what got through;
+  a ship with none is told what went straight into its parts.
+- **Charge** that sat full is a tip, with what the ability was waiting for — and,
+  for a boost, the longest straight on the line flown when that is too short.
+- **A part's worth** is said for the few that mattered most. **The place wins
+  over the clock**: a weapon that cost its owner time and a rival more was worth a
+  place, and is called that, because the season pays by place.
+
+Every threshold is in `tuning.ts` under `DEBRIEF_`. None of them reaches the
+race: moving one changes what the player is told and never a lap time.
+
 ## The shop, and what a level is worth
 
 **Levels must be worth more than copies.** This is the rule the whole shop rests

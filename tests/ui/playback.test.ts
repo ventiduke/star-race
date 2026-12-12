@@ -14,7 +14,10 @@ const watching = (ticks: number, laps: number): number =>
 
 describe('a race is played at the rate that fits it into the viewing length', () => {
   it('takes the viewing length however long the lap was', () => {
-    for (const ticks of [2400, 3600, 4800, 9000]) {
+    // Every one of these is longer than the viewing length when flown, which is
+    // the case the rule is about: a shorter lap is played at its own speed.
+    const flown = VIEW_SECONDS * TICK_HZ;
+    for (const ticks of [flown + 300, flown * 1.5, flown * 2, flown * 4]) {
       expect(watching(ticks, 1)).toBeCloseTo(VIEW_SECONDS, 6);
     }
   });

@@ -22,6 +22,7 @@ import {
   type Garage,
 } from '../sim/garage';
 import { PROGRESS_PRICE } from '../sim/tuning';
+import { stars } from './hud';
 import { resolveBuild } from '../sim/ship';
 import {
   NOT_STOCKED,
@@ -38,10 +39,14 @@ export interface Board {
   render(garage: Garage): void;
 }
 
+
 const label = (item: Fitted): string => {
   const component = componentById(item.componentId);
-  return `<span>${component?.name ?? item.componentId} <b>L${item.level}</b></span>`;
+  return `<span>${component?.name ?? item.componentId}<i class="stars">${stars(item.level)}</i></span>`;
 };
+
+/** The family a part belongs to, which is what colours its row. */
+const catOf = (id: string): string => componentById(id)?.category ?? 'utility';
 
 const slotWord = (n: number): string => `${n} slot${n === 1 ? '' : 's'}`;
 
@@ -70,7 +75,7 @@ const READOUT: readonly {
  * that is bettered by one already fitted adds nothing, a second engine adds less
  * than the first because copies fall off, and an ability is not a stat at all.
  */
-function differenceOf(
+export function differenceOf(
   base: readonly Fitted[],
   extra: readonly Fitted[],
 ): { readonly text: string; readonly nothing: boolean } {
@@ -182,7 +187,7 @@ export function mountBoard(
                 // the whole point.
                 const without = garage.fitted.filter((_, at) => at !== i);
                 const worth = differenceOf(without, [item]);
-                return `<div class="part${worth.nothing ? ' idle' : ''}">
+                return `<div class="part${worth.nothing ? ' idle' : ''}" data-cat="${catOf(item.componentId)}">
                   <span class="t">${label(item)}<em>${slotWord(slotsOf(item))} · ${
                     worth.nothing ? 'adding nothing to this build' : worth.text
                   }</em></span>
@@ -203,7 +208,7 @@ export function mountBoard(
           ? ''
           : `<h3>On the shelf</h3>${garage.shelf
               .map(
-                (item, i) => `<div class="part">
+                (item, i) => `<div class="part" data-cat="${catOf(item.componentId)}">
                   <span class="t">${label(item)}<em>${slotWord(slotsOf(item))} · ${
                     differenceOf(garage.fitted, [item]).text || 'would add nothing'
                   }</em></span>
@@ -239,7 +244,7 @@ export function mountBoard(
                 ]);
                 const owned = garage.fitted.some((f) => f.componentId === id);
                 const noRoom = roomFor(garage, id) <= 0;
-                return `<div class="part${would.nothing ? ' idle' : ''}">
+                return `<div class="part${would.nothing ? ' idle' : ''}" data-cat="${component.category}">
               <span class="t"><span>${component.name}</span><em>${
                 would.nothing
                   ? owned
@@ -275,15 +280,15 @@ export function mountBoard(
 
       element.innerHTML = `
         <div class="totals">
-          <span><b>${garage.credits}</b>c</span>
-          <span><b>${slotsUsed(garage)}/${garage.slots}</b> slots</span>
-          <span><b>${garage.progress}/${slotCost(garage.slots)}</b> to next</span>
-          <span>Thrust <b>${stats.thrust.toFixed(2)}</b></span>
-          <span>Handling <b>${stats.handling.toFixed(2)}</b></span>
-          <span>Shields <b>${stats.shields}</b></span>
-          <span>Crew <b>${stats.endurance.toFixed(2)}</b></span>
-          <span>Repair <b>${stats.repair.toFixed(1)}</b></span>
-          <span>Nav <b>${stats.nav}</b></span>
+          <span class="money"><b>${garage.credits}c</b>Credits</span>
+          <span><b>${slotsUsed(garage)}/${garage.slots}</b>Slots</span>
+          <span><b>${garage.progress}/${slotCost(garage.slots)}</b>To next slot</span>
+          <span><b>${stats.thrust.toFixed(2)}</b>Thrust</span>
+          <span><b>${stats.handling.toFixed(2)}</b>Handling</span>
+          <span><b>${stats.shields}</b>Shields</span>
+          <span><b>${stats.endurance.toFixed(2)}</b>Crew</span>
+          <span><b>${stats.repair.toFixed(1)}</b>Repair</span>
+          <span><b>${stats.nav}</b>Nav</span>
         </div>
         <h3>Fitted</h3>
         ${fittedRows}
