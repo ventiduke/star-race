@@ -104,29 +104,93 @@ svg {
   grid-template-rows: minmax(0, 1fr);
 }
 
-#classic {
-  position: fixed;
-  right: 6px;
-  bottom: calc(2px + env(safe-area-inset-bottom));
+.classic {
   font: 500 9px var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dim);
   text-decoration: none;
-  opacity: 0.7;
 }
-#app.race #classic {
-  display: none;
-}
+
 
 /* ---------------------------------------------------------------------------
-   The garage: top
+   The garage: one pane. The ship in the middle; what it adds up to on the
+   left; the field on the right; the bench and the two buttons along the
+   bottom. Nothing scrolls, and nothing is in a second column of its own.
    ------------------------------------------------------------------------ */
 
+#app.garage {
+  grid-template-columns: clamp(96px, 17vw, 196px) minmax(0, 1fr) clamp(76px, 11vw, 128px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top top'
+    'side view rail'
+    'deck deck deck';
+}
+#app.race {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#app.race #top,
+#app.race #side,
+#app.race #rail,
+#app.race #deck,
+#app.race #shop,
+#app.race #over,
+#app.garage #hud {
+  display: none;
+}
 #top {
-  padding: 6px 8px 0;
-  background: linear-gradient(var(--carbon), rgba(12, 16, 22, 0));
-  z-index: 2;
+  grid-area: top;
+}
+#side {
+  grid-area: side;
+}
+#view {
+  grid-area: view;
+}
+#rail {
+  grid-area: rail;
+}
+#deck {
+  grid-area: deck;
+}
+#app.race #view {
+  grid-area: auto;
+}
+/* The garage's ship is a drawing, not the model: the stage rests. */
+#app.garage #stage {
+  display: none;
+}
+#app.garage #view {
+  /* A drawing board: a faint grid, and a little light behind the ship. */
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(56, 217, 255, 0.07), transparent 62%),
+    linear-gradient(rgba(138, 149, 163, 0.05) 1px, transparent 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, rgba(138, 149, 163, 0.05) 1px, transparent 1px) 0 0 / 22px 100%,
+    var(--space);
+}
+
+.picked {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.up {
+  color: var(--green);
+}
+.down {
+  color: var(--red);
+}
+.dim {
+  color: var(--soft);
+}
+
+/* --- The bar ------------------------------------------------------------- */
+
+#top {
+  padding: clamp(4px, 1.4vh, 10px) 10px;
+  background: var(--carbon);
+  border-bottom: 1px solid var(--rule);
 }
 .bar {
   display: flex;
@@ -134,79 +198,271 @@ svg {
   gap: 10px;
 }
 .brand {
-  font: 700 17px var(--display);
+  font: 700 clamp(14px, 4.2vh, 18px) var(--display);
   letter-spacing: 0.2em;
   color: var(--cyan);
+  white-space: nowrap;
 }
 .brand b {
   color: var(--ink);
 }
 .round {
-  flex: 1;
-  font: 600 13px var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--soft);
   display: flex;
   gap: 5px;
   align-items: baseline;
+  font: 600 clamp(11px, 3.4vh, 14px) var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+  white-space: nowrap;
 }
 .round b {
   color: var(--ink);
-  font-size: 15px;
+  font-size: 1.15em;
+}
+.note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.note.warn {
+  color: var(--red);
 }
 .bank {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  padding: 3px 9px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 10px;
   border: 1px solid var(--rule);
   background: var(--plate);
-  line-height: 1.05;
+  white-space: nowrap;
 }
 .bank b {
-  font: 700 18px var(--display);
+  font: 700 clamp(15px, 4.8vh, 20px) var(--display);
   color: var(--amber);
   letter-spacing: 0.04em;
 }
 .bank span {
-  font: 500 9px var(--display);
+  font: 500 clamp(9px, 2.8vh, 11px) var(--display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--soft);
 }
 
-.table {
+/* --- Left: the numbers, or the sets --------------------------------------- */
+
+#side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 6px 6px 8px;
+  background: var(--carbon);
+  border-right: 1px solid var(--rule);
+}
+.tabs {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 3px;
-  margin-top: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-bottom: 5px;
+}
+.tabs button {
+  height: clamp(22px, 6.6vh, 30px);
+  font: 600 clamp(10px, 3.2vh, 13px) var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+  background: var(--plate);
+  border-bottom: 2px solid transparent;
+}
+.tabs button.on {
+  color: var(--ink);
+  border-bottom-color: var(--cyan);
+  background: var(--plate-2);
+}
+.stats,
+.setlist {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 0 8px 4px;
+  background: var(--plate);
+  text-align: left;
+}
+.stat .ico {
+  color: var(--soft);
+  font-size: clamp(12px, 3.8vh, 16px);
+}
+.stat .lb {
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat b {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 700 clamp(14px, 4.6vh, 20px) var(--display);
+}
+.stat em {
+  font: 700 0.7em var(--display);
+  font-style: normal;
+}
+.track {
+  grid-column: 1 / 4;
+  position: relative;
+  height: 3px;
+  background: var(--rule);
+}
+.track i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--cyan);
+}
+.track i.gain {
+  background: var(--green);
+}
+.track i.loss {
+  background: var(--red);
+}
+.set {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font: 600 clamp(10px, 3.2vh, 13px) var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--soft);
+  background: var(--plate);
+  border-left: 3px solid var(--rule);
+  text-align: left;
+}
+.set .ico {
+  flex: none;
+  color: var(--k);
+  font-size: clamp(12px, 3.8vh, 16px);
+}
+.set .sn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.set b {
+  color: var(--ink);
+}
+.set.on {
+  color: var(--ink);
+  border-left-color: var(--k);
+  background: color-mix(in srgb, var(--k) 16%, var(--plate));
+}
+/* A faction is a shape, not a colour: the colour on a part is its class. */
+.set.league .ico {
+  color: var(--ink);
+  font-size: clamp(9px, 2.8vh, 12px);
+}
+.set.league.on {
+  border-left-color: var(--ink);
+  background: rgba(230, 233, 237, 0.14);
+}
+.set.none {
+  color: var(--dim);
+}
+.set.none .ico,
+.set.none b {
+  opacity: 0.45;
+}
+.set.moved {
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+}
+.set b.up {
+  color: var(--green);
+}
+.set b.down {
+  color: var(--red);
+}
+.setlist .gap {
+  flex: none;
+  height: 4px;
+}
+
+/* --- Right: the field ------------------------------------------------------ */
+
+#rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 8px 6px 6px;
+  background: var(--carbon);
+  border-left: 1px solid var(--rule);
+}
+.railhead {
+  flex: none;
+  height: clamp(14px, 4.4vh, 20px);
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .racer {
+  flex: 1 1 0;
+  min-height: 0;
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 4px;
+  grid-template-columns: 18px 1fr auto;
   align-items: center;
-  padding: 3px 5px;
+  column-gap: 4px;
+  padding: 0 6px 0 3px;
   background: var(--plate);
   border-left: 3px solid var(--c);
   text-align: left;
-  line-height: 1.05;
 }
 .racer i {
-  grid-row: 1 / 3;
-  font: 700 16px var(--display);
+  font: 700 clamp(11px, 3.6vh, 15px) var(--display);
   font-style: normal;
+  text-align: center;
   color: var(--soft);
 }
 .racer span {
-  font: 600 10px var(--display);
-  letter-spacing: 0.12em;
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.1em;
   color: var(--soft);
 }
 .racer b {
-  font: 700 13px var(--display);
+  font: 700 clamp(11px, 3.4vh, 14px) var(--display);
 }
 .racer.me {
   background: #14283a;
@@ -223,166 +479,291 @@ svg {
 .racer.danger i {
   color: var(--red);
 }
-.note {
-  height: 15px;
-  font: 600 10px var(--display);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--soft);
-  text-align: center;
-  padding-top: 2px;
-}
-.note.warn {
-  color: var(--red);
-}
 
-.picked {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-}
-
-/* ---------------------------------------------------------------------------
-   The garage: the ship's numbers, over the stage
-   ------------------------------------------------------------------------ */
+/* --- The middle: the ship --------------------------------------------------- */
 
 #over {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 0 8px 4px;
-}
-#over > * {
+  padding: 0 8px clamp(4px, 1.4vh, 8px);
   pointer-events: auto;
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
+/* Written over the corner of the drawing rather than above it: the ship needs the height. */
+.shiphead {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: clamp(3px, 1.2vh, 8px);
+  display: flex;
+  /* The top right is the one corner no ship reaches: the wings sweep back from the nose. */
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  pointer-events: none;
+  z-index: 1;
 }
-.stat {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  grid-template-rows: auto auto;
-  align-items: center;
-  column-gap: 5px;
-  padding: 4px 7px 5px;
-  background: rgba(18, 24, 33, 0.86);
-  text-align: left;
+.shiphead .aug {
+  pointer-events: auto;
 }
-.stat .ico {
-  color: var(--soft);
-  font-size: 14px;
-}
-.stat .lb {
-  font: 600 10px var(--display);
+.shiphead b {
+  font: 700 clamp(12px, 4vh, 17px) var(--display);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--soft);
-}
-.stat b {
-  font: 700 17px var(--display);
-  letter-spacing: 0.02em;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-.stat em {
-  font: 700 12px var(--display);
-  font-style: normal;
-}
-.up {
-  color: var(--green);
-}
-.down {
-  color: var(--red);
-}
-.track {
-  grid-column: 1 / 4;
-  position: relative;
-  height: 3px;
-  margin-top: 3px;
-  background: var(--rule);
-}
-.track i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--cyan);
-}
-.track i.gain {
-  background: var(--green);
-}
-.track i.loss {
-  background: var(--red);
-}
-.sets {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
-  min-height: 24px;
-  align-items: center;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-.set {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
-  font: 600 11px var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--soft);
-  background: rgba(18, 24, 33, 0.86);
-  border-bottom: 2px solid var(--rule);
+  color: var(--c);
   white-space: nowrap;
 }
-.set .ico {
+.shiphead > span {
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.augs {
+  flex: 0 1 auto;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.aug {
+  padding: 1px 6px;
+  font: 600 clamp(9px, 2.8vh, 11px) var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--amber);
+  border: 1px solid rgba(245, 166, 35, 0.45);
+}
+.shipbox {
+  flex: 1;
+  min-height: 0;
+  padding: clamp(2px, 1vh, 8px) 0;
+}
+/* The ship fills the space it is given, in both directions: it is a diagram,
+   and a diagram that is the wrong shape for its page is drawn to fit. */
+.ship {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* Only the hull's own drawing: every icon inside a module is an svg too. */
+.ship > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hull {
+  fill: color-mix(in srgb, var(--c) 9%, rgba(18, 24, 33, 0.9));
+  stroke: var(--c);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.spine {
+  stroke: rgba(230, 233, 237, 0.16);
+  stroke-width: 1px;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+.flame {
+  fill: var(--cyan);
+  opacity: 0.75;
+}
+/* A module: one slot, on the hull where that slot is. Everything inside it is
+   sized off the module's own box, so three slots and seven are drawn alike. */
+.mod {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
+  container-type: size;
+  background: var(--plate-2);
+  border-top: 3px solid var(--k, var(--rule));
+  box-shadow: 0 0 0 1px rgba(6, 9, 15, 0.9);
+  text-align: left;
+  overflow: hidden;
+}
+.mod .ico {
+  flex: none;
   color: var(--k);
-  font-size: 13px;
+  font-size: 50cqh;
 }
-.set b {
-  color: var(--ink);
+.mod .nm {
+  font: 600 clamp(9px, 25cqh, 17px) / 1.04 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  min-width: 0;
+  /* One long word still has to fit: break it rather than cut it off. */
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
-.set.on {
-  color: var(--ink);
-  border-bottom-color: var(--k);
-  background: color-mix(in srgb, var(--k) 16%, var(--plate));
+.mod .stars {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  font-size: clamp(7px, 17cqh, 11px);
 }
-.hint {
-  font: 500 11px var(--body);
+.mod .fac {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  font-size: clamp(6px, 14cqh, 9px);
+  color: var(--soft);
+}
+.mod.empty {
+  background: rgba(18, 24, 33, 0.55);
+  border: 1px dashed var(--rule);
+}
+.mod.empty span {
+  font: 500 clamp(8px, 20cqh, 12px) var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--dim);
 }
-/* A faction is a shape, not a colour: the colour on a part is its class. */
-.set.league .ico {
-  color: var(--ink);
-  font-size: 10px;
+.mod.add {
+  background: rgba(18, 24, 33, 0.35);
+  border: 1px dashed var(--amber);
+  color: var(--amber);
+  gap: 4px;
 }
-.set.league.on {
-  border-bottom-color: var(--ink);
-  background: rgba(230, 233, 237, 0.14);
+.mod.add .plus {
+  font: 700 clamp(12px, 40cqh, 22px) / 0.8 var(--display);
 }
-.sets:empty {
-  display: none;
+.mod.add .nm {
+  -webkit-line-clamp: 1;
 }
-.sets + .sets {
-  margin-top: 3px;
-  min-height: 0;
+.mod.add b {
+  font: 700 clamp(10px, 26cqh, 15px) var(--display);
 }
-.fac {
+/* Stood on its tail, a module is taller than it is wide: stack what is in it. */
+.ship.tall .mod {
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 2px;
+  text-align: center;
+}
+.ship.tall .mod .ico {
+  font-size: 30cqh;
+}
+.ship.tall .mod .nm {
+  font-size: clamp(8px, 13cqh, 12px);
+}
+.ship.tall .mod .stars {
+  position: static;
+  font-size: clamp(7px, 11cqh, 10px);
+}
+/* Something is in hand: these are the places it could go. */
+.mod.drop {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.cell.drop {
+  border: 1px dashed var(--green);
+}
+.stars {
+  line-height: 1;
+  color: var(--amber);
+  letter-spacing: 1px;
+}
+.stars s {
+  text-decoration: none;
+  color: var(--rule);
+}
+.pips {
   position: absolute;
-  left: 3px;
-  top: 4px;
-  font-size: 8px;
+  left: 4%;
+  right: 4%;
+  bottom: 3%;
+  display: flex;
+  gap: 1px;
+  height: 2px;
+}
+.pips i {
+  flex: 1;
+  background: var(--rule);
+}
+.pips i.on {
+  background: var(--k);
+}
+
+/* --- The strip that explains ------------------------------------------------ */
+
+.inspect {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  height: clamp(54px, 16.5vh, 100px);
+  padding: clamp(3px, 1.1vh, 9px) 10px;
+  background: rgba(18, 24, 33, 0.94);
+  border-left: 3px solid var(--rule);
+  overflow: hidden;
+}
+.info {
+  flex: 1;
+  min-width: 0;
+}
+.info b {
+  font: 700 clamp(13px, 4.2vh, 18px) var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--k, var(--ink));
+  margin-right: 8px;
+}
+.info .cls {
+  font: 600 clamp(10px, 2.9vh, 12px) var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--soft);
+}
+.info p {
+  margin: clamp(1px, 0.6vh, 4px) 0 0;
+  font-size: clamp(11px, 3.5vh, 15px);
+  line-height: 1.25;
+}
+.info p.facts {
+  font-weight: 600;
+}
+.info .off {
+  font-style: normal;
+  color: var(--amber);
+}
+.bonus span {
+  display: block;
+  color: var(--soft);
+}
+.bonus span.got {
+  color: var(--ink);
+}
+.bonus span.got::before {
+  content: '✓ ';
+  color: var(--k, var(--green));
+}
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font: 600 clamp(9px, 2.8vh, 11px) var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k, var(--ink));
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
 }
 .fi {
   display: inline-block;
   width: 0.7em;
   height: 0.7em;
   margin-right: 3px;
-  vertical-align: baseline;
   font-style: normal;
 }
 .fi svg {
@@ -397,244 +778,42 @@ svg {
   text-transform: none !important;
   letter-spacing: 0 !important;
 }
-.augs {
-  flex: 1;
-  display: flex;
-  gap: 4px;
-  padding: 0 8px;
-  overflow: hidden;
-}
-.aug {
-  padding: 1px 6px;
-  font: 600 10px var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--amber);
-  border: 1px solid rgba(245, 166, 35, 0.45);
-}
-
-/* ---------------------------------------------------------------------------
-   The garage: slots, shop, the strip that explains, and Go
-   ------------------------------------------------------------------------ */
-
-#deck {
-  padding: 2px 8px 8px;
-  background: var(--carbon);
-  z-index: 2;
-}
-.rowhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 22px;
-  font: 600 11px var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--cyan);
-}
-.rowhead em {
-  font-style: normal;
-  color: var(--soft);
-}
-.reroll {
-  padding: 2px 9px;
-  border: 1px solid var(--rule);
-  font: 600 11px var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink);
-  background: var(--plate);
-}
-.reroll:disabled {
-  opacity: 0.4;
-}
-
-.slots {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 3px;
-}
-.shop {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-}
-.tile,
-.card {
-  position: relative;
+.act {
+  flex: none;
+  width: clamp(72px, 10vw, 112px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-width: 0;
-  background: var(--plate);
-  border-top: 2px solid var(--k, var(--rule));
-  text-align: center;
-}
-.tile {
-  height: 58px;
-  padding: 3px 1px;
-}
-.card {
-  height: 70px;
-  padding: 4px 2px;
-  background: var(--plate-2);
-}
-.tile .ico,
-.card .ico {
-  color: var(--k);
-  font-size: 19px;
-}
-.card .ico {
-  font-size: 22px;
-}
-.nm {
-  font: 600 10px/1.05 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  max-width: 100%;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.card b,
-.tile.add b {
-  font: 700 12px var(--display);
-  color: var(--amber);
-}
-.stars {
-  font-size: 9px;
-  line-height: 1;
-  color: var(--amber);
-  letter-spacing: 1px;
-}
-.stars s {
-  text-decoration: none;
-  color: var(--rule);
-}
-.pips {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 2px;
-  display: flex;
-  gap: 1px;
-  height: 2px;
-}
-.pips i {
-  flex: 1;
-  background: var(--rule);
-}
-.pips i.on {
-  background: var(--k);
-}
-.tile.empty,
-.tile.locked,
-.card.sold {
-  border-top-color: var(--rule);
-  background: rgba(18, 24, 33, 0.5);
-  font: 500 9px var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.tile.empty {
-  border: 1px dashed var(--rule);
-}
-.tile.locked {
-  opacity: 0.35;
-}
-.tile.add {
-  border: 1px dashed var(--amber);
-  color: var(--amber);
-}
-.tile.add .plus {
-  font: 700 18px/0.8 var(--display);
-}
-.tile.add.poor {
-  border-color: var(--rule);
-  color: var(--soft);
-}
-.tile.add.poor b {
-  color: var(--soft);
-}
-.card.no {
-  opacity: 0.5;
-}
-.card.held {
-  box-shadow: inset 0 0 0 1px var(--k);
-}
-.card .tag {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  font: 700 8px var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--k);
-}
-
-.inspect {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-  height: 84px;
-  margin-top: 5px;
-  padding: 6px 8px;
-  background: var(--plate);
-  border-left: 3px solid var(--rule);
-  overflow: hidden;
-}
-.info {
-  flex: 1;
-  min-width: 0;
-  border-left: 0;
-}
-.info b {
-  font: 700 15px var(--display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--k, var(--ink));
-  margin-right: 7px;
-}
-.info .cls {
-  font: 600 10px var(--display);
+  background: var(--cyan);
+  color: #04202a;
+  font: 700 clamp(12px, 3.9vh, 16px) var(--display);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--soft);
 }
-.info p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 1.25;
+.act b {
+  font-size: 1em;
+  letter-spacing: 0.04em;
+}
+.act small {
+  font: 600 10px/1.1 var(--display);
+  letter-spacing: 0.06em;
+  padding: 0 4px;
+}
+.act.sell,
+.act.quiet {
+  background: var(--plate-2);
   color: var(--ink);
+  border: 1px solid var(--rule);
 }
-.info p.dim,
-.dim {
-  color: var(--soft);
+.act.sell b {
+  color: var(--amber);
 }
-.info p.facts {
-  font-weight: 600;
-  color: var(--ink);
-}
-.bonus span {
-  display: block;
-  color: var(--soft);
-}
-.bonus span.got {
-  color: var(--ink);
-}
-.bonus span.got::before {
-  content: '✓ ';
-  color: var(--k);
-}
-.minis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 8px;
+.act:disabled {
+  background: var(--plate-2);
+  color: var(--dim);
+  border: 1px solid var(--rule);
 }
 .mini {
   display: inline-flex;
@@ -653,55 +832,194 @@ svg {
   font-style: normal;
   color: var(--ink);
 }
-.act {
+
+/* --- Along the bottom: the bench, Shop and Race ------------------------------ */
+
+#deck {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: clamp(4px, 1.4vh, 10px) 10px;
+  background: var(--carbon);
+  border-top: 1px solid var(--rule);
+}
+.benchbox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.benchhead {
   flex: none;
-  width: 86px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: clamp(52px, 8vw, 84px);
+  font: 600 clamp(11px, 3.4vh, 14px) var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.benchhead em {
+  font: 500 clamp(8px, 2.5vh, 10px) / 1.15 var(--display);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+.bench {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  background: var(--cyan);
-  color: #04202a;
-  font: 700 15px var(--display);
-  letter-spacing: 0.14em;
+  min-width: 0;
+  height: clamp(44px, 13.5vh, 78px);
+  container-type: size;
+  background: var(--plate);
+  border-top: 2px solid var(--k, var(--rule));
+  text-align: center;
+  overflow: hidden;
+}
+.cell .ico {
+  color: var(--k);
+  font-size: 32cqh;
+}
+.cell .nm {
+  font: 600 clamp(8px, 17cqh, 12px) / 1.02 var(--display);
+  letter-spacing: 0.03em;
   text-transform: uppercase;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
-.act b {
-  font-size: 15px;
-  letter-spacing: 0.04em;
+.cell .stars {
+  font-size: 13cqh;
 }
-.act small {
-  font: 600 10px/1.1 var(--display);
-  letter-spacing: 0.06em;
-  padding: 0 4px;
-}
-.act.sell {
-  background: var(--plate-2);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-}
-.act.sell b {
-  color: var(--amber);
-}
-.act:disabled {
-  background: var(--plate-2);
+.cell .fac {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  font-size: clamp(6px, 12cqh, 9px);
   color: var(--soft);
 }
+.cell.empty {
+  background: rgba(18, 24, 33, 0.45);
+  border: 1px dashed var(--rule);
+}
+.acts {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  width: clamp(220px, 34vw, 420px);
+}
+.shopbtn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--plate-2);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font: 700 clamp(14px, 4.6vh, 19px) / 1 var(--display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.shopbtn em {
+  font: 600 clamp(9px, 2.6vh, 11px) / 1.3 var(--display);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  color: var(--soft);
+}
+.shopbtn.fresh {
+  background: var(--amber);
+  color: #241600;
+}
+.shopbtn.fresh em {
+  color: #4a2e00;
+}
 .go {
-  display: block;
-  width: 100%;
-  height: 46px;
-  margin-top: 6px;
+  flex: 1.5;
   background: var(--cyan);
   color: #04202a;
-  font: 700 19px var(--display);
+  font: 700 clamp(15px, 5vh, 21px) var(--display);
   letter-spacing: 0.28em;
   text-transform: uppercase;
 }
 .go:active,
-.act:active {
+.act:active,
+.shopbtn:active {
   filter: brightness(1.15);
+}
+
+/* Upright: the same pane, narrower, with the bench above the buttons. */
+@media (max-aspect-ratio: 1/1) {
+  #app.garage {
+    grid-template-columns: 96px minmax(0, 1fr) 76px;
+  }
+  #deck {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .acts {
+    width: auto;
+    height: 46px;
+  }
+  .cell {
+    height: 56px;
+  }
+  .benchhead {
+    width: 46px;
+    font-size: 11px;
+  }
+  .note {
+    display: none;
+  }
+  .round {
+    flex: 1;
+  }
+  /* The strip is narrow here: what it says on top, what it can do underneath. */
+  .inspect {
+    height: 132px;
+    flex-wrap: wrap;
+    align-content: space-between;
+    gap: 4px;
+  }
+  .info {
+    flex: 1 1 100%;
+    overflow: hidden;
+    max-height: 88px;
+  }
+  .act {
+    flex: 1;
+    width: auto;
+    height: 30px;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .stat {
+    padding: 0 6px 3px;
+  }
+  /* No room for a picture and a word: keep the word. */
+  .stat .ico {
+    display: none;
+  }
+  .set {
+    padding: 0 5px;
+    gap: 4px;
+    letter-spacing: 0.04em;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1383,315 +1701,6 @@ svg {
 }
 
 /* ---------------------------------------------------------------------------
-   Sets: every class and every faction, always there
-   ------------------------------------------------------------------------ */
-
-.setsbox {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-top: 4px;
-}
-.setsbox .sets {
-  display: grid;
-  gap: 3px;
-  margin: 0;
-  min-height: 0;
-  overflow: visible;
-}
-.sets.classes {
-  grid-template-columns: repeat(5, 1fr);
-}
-.sets.factions {
-  grid-template-columns: repeat(4, 1fr);
-}
-.setsbox .set {
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  height: 22px;
-  padding: 0 3px;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  background: var(--plate);
-}
-.set .sn {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.set.none {
-  color: var(--dim);
-}
-.set.none .ico,
-.set.none b {
-  opacity: 0.45;
-}
-.set.moved {
-  box-shadow: inset 0 0 0 1px var(--ink);
-  color: var(--ink);
-}
-.set b.up {
-  color: var(--green);
-}
-.set b.down {
-  color: var(--red);
-}
-/* A class or a faction named in the strip is a way to its page. */
-.lnk {
-  display: inline-flex;
-  align-items: center;
-  margin-right: 6px;
-  padding: 1px 6px;
-  font: 600 10px var(--display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--k, var(--ink));
-  border: 1px solid var(--rule);
-  background: var(--plate-2);
-}
-
-/* Ten in the standings: two rows of five. */
-.table {
-  grid-template-columns: repeat(5, 1fr);
-}
-
-/* ---------------------------------------------------------------------------
-   The page, with a rail for the field and the shop taken out of it
-   ------------------------------------------------------------------------ */
-
-#app {
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-}
-#app.race {
-  grid-template-rows: minmax(0, 1fr);
-}
-#app.race #rail,
-#app.race #shop {
-  display: none;
-}
-#rail {
-  padding: 4px 8px 0;
-  background: var(--carbon);
-  z-index: 2;
-}
-#top {
-  background: var(--carbon);
-}
-
-/* Shop and Race, side by side: the two things there are to do. */
-.acts {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-.acts .go {
-  flex: 1.5;
-  margin-top: 0;
-}
-.shopbtn {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 46px;
-  background: var(--plate-2);
-  border: 1px solid var(--amber);
-  color: var(--amber);
-  font: 700 17px/1 var(--display);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-.shopbtn em {
-  font: 600 10px/1.3 var(--display);
-  font-style: normal;
-  letter-spacing: 0.16em;
-  color: var(--soft);
-}
-.shopbtn.fresh {
-  background: var(--amber);
-  color: #241600;
-}
-.shopbtn.fresh em {
-  color: #4a2e00;
-}
-
-/* ---------------------------------------------------------------------------
-   Landscape: the field down the left edge, the ship in the middle, and the
-   panel to decide with on the right — the widest, because it is the point.
-   Sized off the height of the screen, which is what a phone on its side has
-   least of.
-   ------------------------------------------------------------------------ */
-
-@media (min-aspect-ratio: 1/1) {
-  #app.garage {
-    grid-template-columns: clamp(78px, 10.5vw, 112px) minmax(0, 0.72fr) minmax(0, 1.28fr);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  #app.garage #rail {
-    grid-column: 1;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding: clamp(4px, 1.4vh, 10px) 0 clamp(4px, 1.4vh, 10px) 6px;
-    border-right: 1px solid var(--rule);
-  }
-  #app.garage #view {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  #app.garage #top {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: start;
-    padding: clamp(5px, 1.6vh, 12px) 12px 0;
-    border-left: 1px solid var(--rule);
-    z-index: 3;
-    background: none;
-  }
-  #app.garage #deck {
-    grid-column: 3;
-    grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    gap: clamp(3px, 1.2vh, 10px);
-    /* The bar sits over the top of it, so leave it the room. */
-    padding: clamp(44px, 12.5vh, 62px) 12px clamp(6px, 1.8vh, 14px);
-    border-left: 1px solid var(--rule);
-  }
-
-  /* The field: ten lines, sharing the height there is. */
-  #rail .table {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0;
-    min-height: 0;
-  }
-  #rail .racer {
-    flex: 1 1 0;
-    min-height: 0;
-    grid-template-columns: 18px 1fr auto;
-    grid-template-rows: 1fr;
-    padding: 0 6px 0 3px;
-  }
-  #rail .racer i {
-    grid-row: 1;
-    font-size: clamp(12px, 3.6vh, 16px);
-    text-align: center;
-  }
-  #rail .racer span {
-    font-size: clamp(10px, 3vh, 12px);
-  }
-  #rail .racer b {
-    font-size: clamp(11px, 3.4vh, 14px);
-  }
-  #rail .note {
-    height: auto;
-    padding: 3px 0 0;
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    white-space: nowrap;
-  }
-
-  /* The ship: smaller, with its six numbers under it in two columns. */
-  #over {
-    padding: 0 8px clamp(5px, 1.6vh, 12px);
-  }
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .stat {
-    padding: clamp(2px, 0.9vh, 6px) 8px clamp(3px, 1.1vh, 7px);
-  }
-
-  /* The panel. Everything in it is bigger than it was when the shop was here too. */
-  .bar {
-    gap: 8px;
-  }
-  .brand {
-    font-size: 15px;
-  }
-  .setsbox {
-    padding-top: 0;
-    gap: 4px;
-  }
-  .setsbox .sets {
-    gap: 4px;
-  }
-  .setsbox .set {
-    height: clamp(24px, 7.2vh, 34px);
-    font-size: clamp(10px, 3.1vh, 13px);
-    gap: 5px;
-  }
-  .setsbox .set .ico {
-    font-size: clamp(12px, 3.6vh, 15px);
-  }
-  .setsbox .set.league .ico {
-    font-size: clamp(9px, 2.6vh, 11px);
-  }
-  .rowhead {
-    height: clamp(16px, 4.8vh, 24px);
-    flex: none;
-    font-size: clamp(10px, 3vh, 12px);
-  }
-  .tile {
-    height: clamp(52px, 17vh, 92px);
-  }
-  .tile .ico {
-    font-size: clamp(17px, 5.6vh, 26px);
-  }
-  .tile .nm {
-    font-size: clamp(9px, 2.9vh, 12px);
-  }
-  .inspect {
-    flex: 1 1 0;
-    height: auto;
-    min-height: clamp(70px, 20vh, 120px);
-    margin-top: 0;
-    padding: clamp(6px, 1.8vh, 12px) 12px;
-  }
-  .info b {
-    font-size: clamp(14px, 4.4vh, 18px);
-  }
-  .info .cls {
-    font-size: clamp(10px, 3vh, 12px);
-  }
-  .info p {
-    font-size: clamp(12px, 3.7vh, 15px);
-    line-height: 1.3;
-    margin-top: clamp(2px, 0.8vh, 5px);
-  }
-  .act {
-    width: clamp(84px, 11vw, 120px);
-    font-size: clamp(14px, 4.2vh, 17px);
-  }
-  .acts {
-    flex: none;
-    margin-top: 0;
-  }
-  .acts .go,
-  .shopbtn {
-    height: clamp(40px, 12vh, 56px);
-  }
-}
-
-/* A wide desk rather than a phone: let the ship have more of it. */
-@media (min-aspect-ratio: 1/1) and (min-width: 1150px) {
-  #app.garage {
-    grid-template-columns: 120px minmax(0, 1fr) minmax(520px, 0.9fr);
-  }
-  .stats {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  #over {
-    max-width: 620px;
-  }
-}
-
-/* ---------------------------------------------------------------------------
    The shop: over everything, five cards with nothing left out
    ------------------------------------------------------------------------ */
 
@@ -1921,19 +1930,6 @@ svg {
   text-align: right;
   font-size: clamp(10px, 3vh, 12px);
   color: var(--dim);
-}
-
-/* A chip says its name in full where there is room, and in short where there is not. */
-.sn .sh {
-  display: none;
-}
-@media (max-width: 760px) {
-  .sn .lg {
-    display: none;
-  }
-  .sn .sh {
-    display: inline;
-  }
 }
 
 /* On a tall screen a card need not be as tall as the screen. */

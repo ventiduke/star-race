@@ -1,24 +1,27 @@
-// The garage: everything between two races, on one screen.
+// The garage: everything between two races, in one pane.
 //
-// Nothing scrolls. Held on its side there are three columns: the field down
-// the left edge, the ship in the middle, and on the right — the widest, because
-// it is where the deciding is done — the money, the sets, the ship's slots and
-// a strip that explains whatever was last tapped.
+// In the middle is the ship, drawn as a diagram: a hull seen from above with a
+// module for every slot, each module showing the part that is in it. The hull
+// is built out of its slots, so buying a slot makes the ship visibly bigger —
+// a nose, an engine bay, a second pair of wings.
 //
-// The shop is not in any of them. It is one button, and it opens over the
-// whole screen: five cards big enough to carry everything about a part — what
-// it does, what it costs, which sets it counts toward and whether it would
-// complete one — each with its own Buy. Squeezing that into a row beside
-// everything else was what made the screen unreadable.
+// Round it: down the left, what the ship adds up to — its six numbers, or at a
+// tap its sets; down the right, the field; along the bottom, the bench, where
+// parts that are owned and not fitted wait, with the two things there are to
+// do. The shop is one of those two, and opens over everything.
+//
+// Tap a thing to see what it is. Tap a part and then somewhere it could go,
+// and it goes there.
 
 import { cssOf, lookOf } from '../../render3d/livery';
+import { augmentById, perksOf } from '../sim/augments';
 import { STYLES } from '../sim/bots';
-import { augmentById } from '../sim/augments';
 import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
 import { ARENA } from '../sim/circuit';
 import {
   costOf,
   garageStats,
+  landsOn,
   rerollPrice,
   sellValue,
   slotPrice,
@@ -40,17 +43,17 @@ import {
   type StatKey,
 } from '../sim/parts';
 import { cutAfter, isFinal, playerOf, standings, type Racer, type Season } from '../sim/season';
-import { perksOf } from '../sim/augments';
 import {
   BASE_INCOME,
+  BENCH_SIZE,
   COPIES_FOR,
+  CUT_AFTER,
+  CUT_COUNT,
   FACTION_SETS,
   INTEREST_MOST,
   INTEREST_PER,
   MOST_SLOTS,
   PLACE_INCOME,
-  CUT_AFTER,
-  CUT_COUNT,
   ROUNDS,
   SET_SIZES,
   SETS,
@@ -59,7 +62,11 @@ import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
-  readonly onSell: (slot: number) => void;
+  readonly onSell: (where: 'ship' | 'bench', index: number) => void;
+  /** Take a fitted part off the ship. */
+  readonly onStow: (slot: number) => void;
+  /** Fit a part from the bench: into a named slot, swapping, or the next free one. */
+  readonly onFit: (bench: number, slot?: number) => void;
   readonly onSlot: () => void;
   readonly onReroll: () => void;
   readonly onRace: () => void;
@@ -67,8 +74,23 @@ export interface GarageHooks {
   readonly onFull: () => void;
 }
 
+/** The six places the garage draws into. */
+export interface GarageRoots {
+  readonly top: HTMLElement;
+  /** Left: the numbers, or the sets. */
+  readonly side: HTMLElement;
+  /** Middle: the ship, and the strip that explains. */
+  readonly over: HTMLElement;
+  /** Right: the field. */
+  readonly rail: HTMLElement;
+  /** Bottom: the bench, Shop and Race. */
+  readonly deck: HTMLElement;
+  readonly shop: HTMLElement;
+}
+
 type Pick =
   | { readonly kind: 'slot'; readonly index: number }
+  | { readonly kind: 'bench'; readonly index: number }
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'set'; readonly cls: PartClass }
   | { readonly kind: 'league'; readonly faction: Faction }
@@ -128,60 +150,160 @@ export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
 
 const classStyle = (cls: PartClass): string => `style="--k: var(--${cls})"`;
 
-/** For a chip too narrow for the word: five across on a small phone. */
-const CLASS_SHORT: Record<PartClass, string> = {
-  drive: 'Drv',
-  aero: 'Aero',
-  bulwark: 'Bulw',
-  arms: 'Arms',
-  tech: 'Tech',
-};
-
 /** A part's class and faction, each a button that opens what that set pays. */
 const tiesOf = (part: PartDef): string =>
   `<button class="lnk" data-do="set" data-k="${part.cls}" ${classStyle(part.cls)}>${CLASS_NAME[part.cls]}</button>` +
   `<button class="lnk" data-do="league" data-k="${part.faction}"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</button>`;
 
-function partTile(owned: Owned, attrs: string, extra = ''): string {
+/** What goes inside a module or a bench cell: the part, its stars, its faction. */
+function partFace(owned: Owned): string {
   const part = partById(owned.id);
   const star = starsOf(owned.copies);
-  const need = copiesToNext(owned.copies);
   const have = star === 3 ? 0 : owned.copies - (COPIES_FOR[star - 1] as number);
   const span = star === 3 ? 0 : (COPIES_FOR[star] as number) - (COPIES_FOR[star - 1] as number);
   const pips =
-    need === 0
+    star === 3
       ? ''
       : `<span class="pips">${Array.from({ length: span }, (_, i) => `<i class="${i <= have ? 'on' : ''}"></i>`).join('')}</span>`;
-  return `<button class="tile part ${extra}" ${attrs} ${classStyle(part.cls)}>
-    <span class="fac">${FACTION_ICON[part.faction]}</span>
+  return `<span class="fac">${FACTION_ICON[part.faction]}</span>
     <span class="ico">${CLASS_ICON[part.cls]}</span>
     <span class="nm">${part.name}</span>
-    ${stars(star)}${pips}
-  </button>`;
+    ${stars(star)}${pips}`;
 }
 
+// ---------------------------------------------------------------------------
+// The ship, as a diagram
+// ---------------------------------------------------------------------------
+
+/**
+ * Where each slot's module sits on the hull, in cells, nose to the right: the
+ * column along the ship and the row across it. The order is the order slots
+ * are bought in, so the ship grows the same way every time — a core and two
+ * wings; then a nose; then an engine bay; then a second pair of wings.
+ */
+const CELLS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-1, -1],
+  [-1, 1],
+  [1, 0],
+  [-1, 0],
+  [-2, -1],
+  [-2, 1],
+];
+/** A module, in cells: a little smaller than the cell it stands in. */
+const MOD = { w: 0.92, h: 0.86 } as const;
+/** The whole drawing, in cells: every slot there could ever be, and room for a nose and a flame. */
+const BOX = { x0: -2.78, x1: 2.42, y0: -1.58, y1: 1.58 } as const;
+
+/** The hull's outline for a ship of `slots` slots, as points in cells. Nose right. */
+function hullOf(slots: number): [number, number][] {
+  const front = slots >= 4 ? 1 : 0;
+  const tail = slots >= 5 ? -1.56 : -0.56;
+  const wing = slots >= 6 ? -2.56 : -1.56;
+  const top: [number, number][] = [
+    [front + 1.32, 0],
+    [front + 0.5, -0.5],
+    [0.56, -0.5],
+    [-0.4, -1.5],
+    [wing, -1.5],
+    [wing - 0.16, -0.56],
+    [tail, -0.5],
+  ];
+  // The same again, mirrored, coming back up the other side.
+  return [...top, ...top.slice(1).reverse().map(([x, y]): [number, number] => [x, -y])];
+}
+
+/**
+ * The ship as a diagram. `tall` stands it on its tail, nose up, for a space
+ * that is taller than it is wide. Modules are buttons when `mine`.
+ */
+function shipHtml(
+  parts: readonly Owned[],
+  slots: number,
+  nextPrice: number | undefined,
+  tall: boolean,
+  picked: (slot: number) => string,
+  mine: boolean,
+  colour: string,
+): string {
+  // One place turns a point in cells into a point on the page, either way up.
+  const W = tall ? BOX.y1 - BOX.y0 : BOX.x1 - BOX.x0;
+  const H = tall ? BOX.x1 - BOX.x0 : BOX.y1 - BOX.y0;
+  const at = (x: number, y: number): [number, number] =>
+    tall ? [y - BOX.y0, BOX.x1 - x] : [x - BOX.x0, y - BOX.y0];
+  const pct = (v: number, of: number): string => `${((v / of) * 100).toFixed(2)}%`;
+
+  const hull = hullOf(slots)
+    .map(([x, y]) => at(x, y).map((v) => v.toFixed(3)).join(','))
+    .join(' ');
+  const tailX = slots >= 5 ? -1.56 : -0.56;
+  const flames = [-0.22, 0.22]
+    .map((y) => {
+      const a = at(tailX, y - 0.1);
+      const b = at(tailX, y + 0.1);
+      const c = at(tailX - 0.42, y);
+      return `<polygon class="flame" points="${a.join(',')} ${b.join(',')} ${c.join(',')}"/>`;
+    })
+    .join('');
+  const spine = [at(tailX, 0), at((slots >= 4 ? 1 : 0) + 1.32, 0)];
+
+  const modules: string[] = [];
+  for (let i = 0; i < MOST_SLOTS; i += 1) {
+    const cell = CELLS[i];
+    if (cell === undefined) continue;
+    const [cx, cy] = at(cell[0], cell[1]);
+    const w = tall ? MOD.h : MOD.w;
+    const h = tall ? MOD.w : MOD.h;
+    const box = `style="left:${pct(cx - w / 2, W)};top:${pct(cy - h / 2, H)};width:${pct(w, W)};height:${pct(h, H)}`;
+    const owned = parts[i];
+    if (owned !== undefined) {
+      const part = partById(owned.id);
+      const tag = mine ? 'button' : 'div';
+      modules.push(
+        `<${tag} class="mod part ${picked(i)}" ${mine ? `data-do="slot" data-i="${i}"` : ''} ${box};--k:var(--${part.cls})">${partFace(owned)}</${tag}>`,
+      );
+    } else if (i < slots) {
+      modules.push(
+        mine
+          ? `<button class="mod empty ${picked(i)}" data-do="slot" data-i="${i}" ${box}"><span>empty</span></button>`
+          : `<div class="mod empty" ${box}"><span>empty</span></div>`,
+      );
+    } else if (i === slots && mine && nextPrice !== undefined) {
+      modules.push(
+        `<button class="mod add ${picked(-1)}" data-do="addslot" ${box}"><span class="plus">+</span><span class="nm">slot</span><b>${CREDIT} ${nextPrice}</b></button>`,
+      );
+    }
+  }
+
+  return `<div class="ship ${tall ? 'tall' : ''}" style="--c:${colour}">
+    <svg viewBox="0 0 ${W.toFixed(3)} ${H.toFixed(3)}" preserveAspectRatio="none" aria-hidden="true">
+      ${flames}
+      <polygon class="hull" points="${hull}"/>
+      <line class="spine" x1="${spine[0]?.[0]}" y1="${spine[0]?.[1]}" x2="${spine[1]?.[0]}" y2="${spine[1]?.[1]}"/>
+    </svg>
+    ${modules.join('')}
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
+
 export function mountGarage(
-  top: HTMLElement,
-  rail: HTMLElement,
-  over: HTMLElement,
-  deck: HTMLElement,
-  shop: HTMLElement,
+  roots: GarageRoots,
   hooks: GarageHooks,
 ): { render: (season: Season) => void; clear: () => void } {
+  const { top, side, over, rail, deck, shop } = roots;
+  const all = [top, side, over, rail, deck, shop];
   let season: Season | undefined;
   let pick: Pick | undefined;
+  let tab: 'stats' | 'sets' = 'stats';
   let shopOpen = false;
   /** The shop the player last looked at, by its deal number: a newer one is news. */
   let seenShop = -1;
 
   const same = (a: Pick | undefined, b: Pick): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-  /** Tap once to look, tap the same thing again to do it. */
-  const tap = (next: Pick, act?: () => void): void => {
-    if (same(pick, next) && act !== undefined) {
-      act();
-      return;
-    }
+  /** Tap to look; tap the same thing again to stop looking. */
+  const look = (next: Pick): void => {
     pick = same(pick, next) ? undefined : next;
     draw();
   };
@@ -193,6 +315,42 @@ export function mountGarage(
     const garage = playerOf(season).garage;
     const index = Number(target.dataset['i']);
     switch (target.dataset['do']) {
+      // --- The ship and the bench: tap a part, then tap where it should go ---
+      case 'slot':
+        if (pick?.kind === 'bench') {
+          // Something off the bench is in hand: it goes here, and whatever was here comes off.
+          const from = pick.index;
+          pick = undefined;
+          hooks.onFit(from, garage.parts[index] === undefined ? undefined : index);
+        } else if (garage.parts[index] !== undefined) look({ kind: 'slot', index });
+        break;
+      case 'bench':
+        if (pick?.kind === 'slot') {
+          const from = pick.index;
+          pick = undefined;
+          if (garage.bench[index] === undefined) hooks.onStow(from);
+          else hooks.onFit(index, from);
+        } else if (garage.bench[index] !== undefined) look({ kind: 'bench', index });
+        break;
+      case 'stow':
+        pick = undefined;
+        hooks.onStow(index);
+        break;
+      case 'fit':
+        pick = undefined;
+        hooks.onFit(index);
+        break;
+      case 'sell':
+        pick = undefined;
+        hooks.onSell(target.dataset['k'] === 'bench' ? 'bench' : 'ship', index);
+        break;
+      case 'addslot':
+        look({ kind: 'addslot' });
+        break;
+      case 'buyslot':
+        hooks.onSlot();
+        break;
+      // --- The shop ---------------------------------------------------------
       case 'openshop':
         shopOpen = true;
         seenShop = garage.rolls;
@@ -206,41 +364,41 @@ export function mountGarage(
       case 'buy':
         if (whyNot(garage, index) === undefined) hooks.onBuy(index);
         break;
-      case 'slot':
-        tap({ kind: 'slot', index });
-        break;
-      case 'sell':
-        pick = undefined;
-        hooks.onSell(index);
-        break;
-      case 'addslot':
-        tap({ kind: 'addslot' }, hooks.onSlot);
-        break;
-      case 'buyslot':
-        hooks.onSlot();
-        break;
       case 'reroll':
         hooks.onReroll();
         // A reroll is a shop the player asked for and is looking at.
         seenShop = garage.rolls + 1;
         break;
+      // --- Looking at things -------------------------------------------------
+      case 'tab':
+        tab = target.dataset['k'] === 'sets' ? 'sets' : 'stats';
+        draw();
+        break;
       case 'stat':
-        tap({ kind: 'stat', key: target.dataset['k'] as StatKey });
+        look({ kind: 'stat', key: target.dataset['k'] as StatKey });
         break;
       case 'set':
-        tap({ kind: 'set', cls: target.dataset['k'] as PartClass });
+        look({ kind: 'set', cls: target.dataset['k'] as PartClass });
         break;
       case 'league':
-        tap({ kind: 'league', faction: target.dataset['k'] as Faction });
+        look({ kind: 'league', faction: target.dataset['k'] as Faction });
         break;
       case 'augment':
-        tap({ kind: 'augment', id: target.dataset['k'] as string });
+        look({ kind: 'augment', id: target.dataset['k'] as string });
         break;
       case 'racer':
-        tap({ kind: 'racer', id: target.dataset['k'] as string });
+        // The player's own line is the way back from looking at somebody else.
+        if (target.dataset['k'] === 'player') {
+          pick = undefined;
+          draw();
+        } else look({ kind: 'racer', id: target.dataset['k'] as string });
+        break;
+      case 'back':
+        pick = undefined;
+        draw();
         break;
       case 'bank':
-        tap({ kind: 'bank' });
+        look({ kind: 'bank' });
         break;
       case 'race':
         pick = undefined;
@@ -254,149 +412,144 @@ export function mountGarage(
         break;
     }
   };
-  for (const root of [top, rail, over, deck, shop]) root.addEventListener('click', onClick);
+  for (const root of all) root.addEventListener('click', onClick);
 
   // -------------------------------------------------------------------------
 
   function topHtml(now: Season, me: Racer): string {
+    const cutDue = cutAfter(now.round);
+    const nextCut = CUT_AFTER.find((round) => round > now.round);
+    const note = isFinal(now.round)
+      ? 'Final — double points'
+      : cutDue
+        ? `The bottom ${CUT_COUNT} are cut after this race`
+        : nextCut === undefined
+          ? ''
+          : `Next cut after race ${nextCut}`;
     return `
       <div class="bar">
         <button class="full" data-do="full" title="Full screen, on its side">⛶</button>
         <div class="brand">STAR <b>RACE</b></div>
         <div class="round"><b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span></div>
+        <div class="note ${cutDue ? 'warn' : ''}">${note}</div>
+        <a class="classic" href="classic.html">classic</a>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank">
           <b>${CREDIT} ${me.garage.credits}</b><span>+${sureIncome(me.garage)} next race</span>
         </button>
       </div>`;
   }
 
-  /** The field: one line each, in championship order, with the cut drawn where it falls. */
+  /** The field: one line each, in championship order, with the cut marked where it falls. */
   function railHtml(now: Season): string {
     const table = standings(now);
     const alive = table.filter((racer) => !racer.out);
     const cutDue = cutAfter(now.round);
-    const nextCut = CUT_AFTER.find((round) => round > now.round);
-    const note = isFinal(now.round)
-      ? 'Final ×2'
-      : cutDue
-        ? `Cut: last ${CUT_COUNT}`
-        : nextCut === undefined
-          ? ''
-          : `Cut after R${nextCut}`;
     const doomed = new Set(alive.slice(-CUT_COUNT).map((racer) => racer.id));
     const rows = table
       .map((racer, i) => {
-        const look = lookOf(racer.id);
+        const livery = lookOf(racer.id);
         const danger = cutDue && !racer.out && doomed.has(racer.id);
         const picked = pick?.kind === 'racer' && pick.id === racer.id;
         return `<button class="racer ${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''} ${danger ? 'danger' : ''} ${picked ? 'picked' : ''}"
-          data-do="racer" data-k="${racer.id}" style="--c:${cssOf(look.primary)}">
-          <i>${racer.out ? '✕' : i + 1}</i><span>${racer.isPlayer ? 'YOU' : look.tag}</span><b>${racer.points}</b>
+          data-do="racer" data-k="${racer.id}" style="--c:${cssOf(livery.primary)}">
+          <i>${racer.out ? '✕' : i + 1}</i><span>${racer.isPlayer ? 'YOU' : livery.tag}</span><b>${racer.points}</b>
         </button>`;
       })
       .join('');
-    return `<div class="table">${rows}</div><div class="note ${cutDue ? 'warn' : ''}">${note}</div>`;
+    return `<div class="railhead">Field</div><div class="table">${rows}</div>`;
   }
 
-  function statsHtml(stats: ShipStats, preview: ShipStats | undefined): string {
-    const cells = STATS.map((key) => {
-      const value = stats[key];
-      const delta = preview === undefined ? 0 : preview[key] - value;
-      const share = Math.min(1, value / FULL[key]);
-      const after = preview === undefined ? share : Math.min(1, preview[key] / FULL[key]);
-      return `<button class="stat ${pick?.kind === 'stat' && pick.key === key ? 'picked' : ''}" data-do="stat" data-k="${key}">
-        <span class="ico">${STAT_ICON[key]}</span>
-        <span class="lb">${STAT_NAME[key]}</span>
-        <b>${Math.round(value)}${delta === 0 ? '' : `<em class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(Math.round(delta))}</em>`}</b>
-        <span class="track"><i style="width:${(Math.max(share, after) * 100).toFixed(1)}%" class="${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}"></i><i style="width:${(Math.min(share, after) * 100).toFixed(1)}%"></i></span>
-      </button>`;
-    }).join('');
-    return `<div class="stats">${cells}</div>`;
-  }
-
-  /**
-   * Every class and every faction, always there, whether or not the ship has
-   * any of it: a set a player has never seen is a set they cannot plan for.
-   * Tap one for what it pays. With a card picked, the two it would count
-   * toward show the count they would reach.
-   */
-  function setsHtml(stats: ShipStats, preview: ShipStats | undefined): string {
-    const target = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
+  /** The left: the ship's six numbers, or its sets. One at a time, and a switch. */
+  function sideHtml(stats: ShipStats, preview: ShipStats | undefined): string {
+    const tabs = `<div class="tabs">
+      <button class="${tab === 'stats' ? 'on' : ''}" data-do="tab" data-k="stats">Stats</button>
+      <button class="${tab === 'sets' ? 'on' : ''}" data-do="tab" data-k="sets">Sets</button>
+    </div>`;
+    if (tab === 'stats') {
+      const cells = STATS.map((key) => {
+        const value = stats[key];
+        const delta = preview === undefined ? 0 : preview[key] - value;
+        const share = Math.min(1, value / FULL[key]);
+        const after = preview === undefined ? share : Math.min(1, preview[key] / FULL[key]);
+        return `<button class="stat ${pick?.kind === 'stat' && pick.key === key ? 'picked' : ''}" data-do="stat" data-k="${key}">
+          <span class="ico">${STAT_ICON[key]}</span>
+          <span class="lb">${STAT_NAME[key]}</span>
+          <b>${Math.round(value)}${delta === 0 ? '' : `<em class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(Math.round(delta))}</em>`}</b>
+          <span class="track"><i style="width:${(Math.max(share, after) * 100).toFixed(1)}%" class="${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}"></i><i style="width:${(Math.min(share, after) * 100).toFixed(1)}%"></i></span>
+        </button>`;
+      }).join('');
+      return `${tabs}<div class="stats">${cells}</div>`;
+    }
+    const goal = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
     const classes = stats.sets
       .map((set, i) => {
         const after = preview?.sets[i]?.count ?? set.count;
-        const moved = after !== set.count;
-        return `<button class="set ${set.level > 0 ? 'on' : ''} ${set.count === 0 ? 'none' : ''} ${moved ? 'moved' : ''} ${pick?.kind === 'set' && pick.cls === set.key ? 'picked' : ''}"
+        return `<button class="set ${set.level > 0 ? 'on' : ''} ${set.count === 0 ? 'none' : ''} ${after !== set.count ? 'moved' : ''} ${pick?.kind === 'set' && pick.cls === set.key ? 'picked' : ''}"
           data-do="set" data-k="${set.key}" ${classStyle(set.key)}>
-          <span class="ico">${CLASS_ICON[set.key]}</span><span class="sn"><span class="lg">${CLASS_NAME[set.key]}</span><span class="sh">${CLASS_SHORT[set.key]}</span></span>
-          <b class="${after > set.count ? 'up' : after < set.count ? 'down' : ''}">${after}/${target(set.level)}</b>
+          <span class="ico">${CLASS_ICON[set.key]}</span><span class="sn">${CLASS_NAME[set.key]}</span>
+          <b class="${after > set.count ? 'up' : after < set.count ? 'down' : ''}">${after}/${goal(set.level)}</b>
         </button>`;
       })
       .join('');
     const factions = stats.leagues
       .map((league, i) => {
         const after = preview?.leagues[i]?.count ?? league.count;
-        const moved = after !== league.count;
-        return `<button class="set league ${league.level > 0 ? 'on' : ''} ${league.count === 0 ? 'none' : ''} ${moved ? 'moved' : ''} ${pick?.kind === 'league' && pick.faction === league.key ? 'picked' : ''}"
+        return `<button class="set league ${league.level > 0 ? 'on' : ''} ${league.count === 0 ? 'none' : ''} ${after !== league.count ? 'moved' : ''} ${pick?.kind === 'league' && pick.faction === league.key ? 'picked' : ''}"
           data-do="league" data-k="${league.key}">
           <span class="ico">${FACTION_ICON[league.key]}</span><span class="sn">${FACTION_NAME[league.key]}</span>
-          <b class="${after > league.count ? 'up' : after < league.count ? 'down' : ''}">${after}/${target(league.level)}</b>
+          <b class="${after > league.count ? 'up' : after < league.count ? 'down' : ''}">${after}/${goal(league.level)}</b>
         </button>`;
       })
       .join('');
-    return `<div class="setsbox"><div class="sets classes">${classes}</div><div class="sets factions">${factions}</div></div>`;
+    return `${tabs}<div class="setlist">${classes}<span class="gap"></span>${factions}</div>`;
   }
 
-  function slotsHtml(garage: Garage): string {
-    const tiles: string[] = [];
-    for (let i = 0; i < MOST_SLOTS; i += 1) {
-      const owned = garage.parts[i];
-      if (owned !== undefined) {
-        tiles.push(
-          partTile(
-            owned,
-            `data-do="slot" data-i="${i}"`,
-            pick?.kind === 'slot' && pick.index === i ? 'picked' : '',
-          ),
-        );
-      } else if (i < garage.slots) {
-        tiles.push('<div class="tile empty"><span>empty</span></div>');
-      } else if (i === garage.slots) {
-        const price = slotPrice(garage) ?? 0;
-        tiles.push(
-          `<button class="tile add ${pick?.kind === 'addslot' ? 'picked' : ''} ${price > garage.credits ? 'poor' : ''}" data-do="addslot">
-            <span class="plus">+</span><span class="nm">slot</span><b>${CREDIT} ${price}</b>
-          </button>`,
-        );
-      } else {
-        tiles.push('<div class="tile locked"></div>');
-      }
+  /** The bottom: the bench, and the two things there are to do. */
+  function deckHtml(now: Season, garage: Garage): string {
+    const cells: string[] = [];
+    for (let i = 0; i < BENCH_SIZE; i += 1) {
+      const owned = garage.bench[i];
+      const picked = pick?.kind === 'bench' && pick.index === i ? 'picked' : '';
+      cells.push(
+        owned === undefined
+          ? `<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}"></button>`
+          : `<button class="cell part ${picked}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned)}</button>`,
+      );
     }
-    const augments = garage.augments
-      .map(
-        (id) => `<button class="aug ${pick?.kind === 'augment' && pick.id === id ? 'picked' : ''}" data-do="augment" data-k="${id}">✦ ${augmentById(id).name}</button>`,
-      )
-      .join('');
-    return `<div class="rowhead"><span>Ship</span><span class="augs">${augments}</span><em>${garage.parts.length}/${garage.slots} slots</em></div><div class="slots">${tiles.join('')}</div>`;
+    const offers = garage.shop.filter((id) => id !== null).length;
+    const fresh = garage.rolls !== seenShop && offers > 0;
+    return `
+      <div class="benchbox">
+        <div class="benchhead">Bench<em>owned, not fitted</em></div>
+        <div class="bench">${cells.join('')}</div>
+      </div>
+      <div class="acts">
+        <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
+        <button class="go" data-do="race">${isFinal(now.round) ? 'Race the final' : 'Race'}</button>
+      </div>`;
   }
+
+  // --- The shop -------------------------------------------------------------
 
   /**
    * One offer, with everything about it on the card: nothing here needs a
    * second tap to find out. What the part does, what sets it counts toward
-   * and where that would leave them, and the button.
+   * and where that would leave them, where it would go, and the button.
    */
   function offerHtml(garage: Garage, stats: ShipStats, id: string | null, i: number): string {
     if (id === null) return '<div class="offer sold"><span>Sold</span></div>';
     const part = partById(id);
     const no = whyNot(garage, i);
-    const held = garage.parts.find((owned) => owned.id === id);
+    const lands = landsOn(garage, id);
+    const held = [...garage.parts, ...garage.bench].find((owned) => owned.id === id);
     const copies = (held?.copies ?? 0) + 1;
     const star = starsOf(copies);
-    // The ship with this bought, whether or not it can be: the card says what it would do.
+    // The ship with this fitted, whether or not it would be: the card says what it is worth.
+    const onShip = garage.parts.some((owned) => owned.id === id);
     const after = statsOf(
-      held === undefined
-        ? [...garage.parts, { id, copies: 1 }]
-        : garage.parts.map((owned) => (owned.id === id ? { ...owned, copies } : owned)),
+      onShip
+        ? garage.parts.map((owned) => (owned.id === id ? { ...owned, copies } : owned))
+        : [...garage.parts, { id, copies }],
       garage.augments,
     );
     const tie = (
@@ -419,6 +572,7 @@ export function mountGarage(
         : star > starsOf(held.copies)
           ? `<p class="copy up">This copy makes it ${'★'.repeat(star)}</p>`
           : `<p class="copy">Copy ${copies} — ${copiesToNext(copies)} more for ${'★'.repeat(star + 1)}</p>`;
+    const where = lands === 'bench' ? ' → bench' : '';
     return `<div class="offer ${no === undefined ? '' : 'no'}" ${classStyle(part.cls)}>
       <div class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></div>
       <p class="blurb">${part.blurb}</p>
@@ -428,32 +582,55 @@ export function mountGarage(
         ${tie(CLASS_NAME[part.cls], CLASS_ICON[part.cls], stats.sets[ci], after.sets[ci], classStyle(part.cls))}
         ${tie(FACTION_NAME[part.faction], FACTION_ICON[part.faction], stats.leagues[fi], after.leagues[fi], '')}
       </div>
-      <button class="buy" data-do="buy" data-i="${i}" ${no === undefined ? '' : 'disabled'}>${no === undefined ? `Buy ${CREDIT} ${costOf(id)}` : no}</button>
+      <button class="buy" data-do="buy" data-i="${i}" ${no === undefined ? '' : 'disabled'}>${no === undefined ? `Buy ${CREDIT} ${costOf(id)}${where}` : no}</button>
     </div>`;
   }
 
   function shopHtml(garage: Garage, stats: ShipStats): string {
     const price = slotPrice(garage);
-    const mine = garage.parts
-      .map((owned) => {
-        const part = partById(owned.id);
-        return `<span class="mini" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
-      })
-      .join('');
+    const mini = (owned: Owned): string => {
+      const part = partById(owned.id);
+      return `<span class="mini" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
+    };
+    const fitted = garage.parts.map(mini).join('');
+    const benched = garage.bench.map(mini).join('');
     return `<div class="shopsheet">
       <header>
         <b>Shop</b>
         <span class="cr">${CREDIT} ${garage.credits}</span>
-        <span class="have">${mine || '<span class="dim">Nothing fitted yet</span>'}<em>${garage.parts.length}/${garage.slots} slots</em></span>
+        <span class="have">${fitted || '<span class="dim">Nothing fitted yet</span>'}<em>${garage.parts.length}/${garage.slots} slots</em>${benched === '' ? '' : `<em>· bench</em>${benched}`}</span>
         <button class="x" data-do="closeshop">Done</button>
       </header>
       <div class="offers">${garage.shop.map((id, i) => offerHtml(garage, stats, id, i)).join('')}</div>
       <footer>
         <button data-do="reroll" ${garage.credits < rerollPrice(garage) ? 'disabled' : ''}>Reroll · ${rerollPrice(garage) === 0 ? 'free' : `${CREDIT} ${rerollPrice(garage)}`}</button>
         ${price === undefined ? '' : `<button data-do="buyslot" ${price > garage.credits ? 'disabled' : ''}>Add a slot · ${CREDIT} ${price}</button>`}
-        <span class="tip">A second copy goes onto the part you have. Three make ★★.</span>
+        <span class="tip">A full ship sends a new part to the bench. A second copy goes onto the one you have.</span>
       </footer>
     </div>`;
+  }
+
+  // --- The strip that explains ------------------------------------------------
+
+  function partInfo(owned: Owned, where: 'ship' | 'bench', index: number, garage: Garage): string {
+    const part = partById(owned.id);
+    const star = starsOf(owned.copies);
+    const need = copiesToNext(owned.copies);
+    const next =
+      star === 3
+        ? 'As good as it gets.'
+        : `${need} more ${need === 1 ? 'copy' : 'copies'} for ${'★'.repeat(star + 1)}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
+    const room = garage.parts.length < garage.slots;
+    const move =
+      where === 'ship'
+        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${garage.bench.length >= BENCH_SIZE ? 'disabled' : ''}>To bench</button>`
+        : `<button class="act" data-do="fit" data-i="${index}" ${room ? '' : 'disabled'}>${room ? 'Fit' : '<small>Tap a slot to swap</small>'}</button>`;
+    return `<div class="info" ${classStyle(part.cls)}>
+        <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}${where === 'bench' ? '<i class="off">on the bench — not racing</i>' : ''}</span>
+        <p class="facts">${factsOf(part, star).join(' · ')}</p><p class="dim">${next}</p>
+      </div>
+      ${move}
+      <button class="act sell" data-do="sell" data-k="${where}" data-i="${index}">Sell<b>+${CREDIT} ${sellValue(owned)}</b></button>`;
   }
 
   function inspectHtml(now: Season, me: Racer): string {
@@ -461,25 +638,17 @@ export function mountGarage(
     if (pick === undefined) {
       const m = ARENA.makeup;
       return `<div class="info"><b>${ARENA.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. Three laps, everyone at once.</p>
-        <p class="dim">Tap anything — a part, a set, a stat, a rival — to see what it is.</p></div>`;
+        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. Three laps, all ten at once.</p>
+        <p class="dim">Tap anything to see what it is. Tap a part, then where it should go.</p></div>`;
     }
     switch (pick.kind) {
       case 'slot': {
         const owned = garage.parts[pick.index];
-        if (owned === undefined) return '';
-        const part = partById(owned.id);
-        const star = starsOf(owned.copies);
-        const need = copiesToNext(owned.copies);
-        const next =
-          star === 3
-            ? 'As good as it gets.'
-            : `${need} more ${need === 1 ? 'copy' : 'copies'} for ${'★'.repeat(star + 1)}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
-        return `<div class="info" ${classStyle(part.cls)}>
-            <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}</span>
-            <p class="facts">${factsOf(part, star).join(' · ')}</p><p class="dim">${next}</p>
-          </div>
-          <button class="act sell" data-do="sell" data-i="${pick.index}">Sell<b>+${CREDIT} ${sellValue(owned)}</b></button>`;
+        return owned === undefined ? '' : partInfo(owned, 'ship', pick.index, garage);
+      }
+      case 'bench': {
+        const owned = garage.bench[pick.index];
+        return owned === undefined ? '' : partInfo(owned, 'bench', pick.index, garage);
       }
       case 'addslot': {
         const price = slotPrice(garage);
@@ -526,26 +695,22 @@ export function mountGarage(
         const interest = Math.min(cap, Math.floor(garage.credits / INTEREST_PER));
         return `<div class="info"><b>Credits</b>
           <p>Every race pays ${CREDIT} ${BASE_INCOME}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}. Winning is worth points, not much money.</p>
-          <p>Interest: +1 for every ${INTEREST_PER} you are holding when the race starts, up to +${cap}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p></div>`;
+          <p>Interest: +1 for every ${INTEREST_PER} held when the race starts, up to +${cap}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p></div>`;
       }
       case 'racer': {
         const id = pick.id;
         const racer = now.racers.find((r) => r.id === id);
         if (racer === undefined) return '';
-        const look = lookOf(racer.id);
+        const livery = lookOf(racer.id);
         const stats = garageStats(racer.garage);
-        const tiles = racer.garage.parts
-          .map((owned) => {
-            const part = partById(owned.id);
-            return `<span class="mini" ${classStyle(part.cls)} title="${part.name}">${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
-          })
-          .join('');
-        const style = racer.style === undefined ? 'You' : STYLES[racer.style].label;
-        return `<div class="info scout" style="--k:${cssOf(look.primary)}">
-          <b>${racer.name}</b><span class="cls">${look.team} · ${style}${racer.out ? ' · out' : ''}${racer.garage.augments.map((id) => ` · ✦ ${augmentById(id).name}`).join('')}</span>
-          <p class="minis">${tiles || '<span class="dim">Nothing fitted yet.</span>'}</p>
-          <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)}</p>
-        </div>`;
+        const style = racer.style === undefined ? '' : STYLES[racer.style].label;
+        const augments = racer.garage.augments.map((a) => `✦ ${augmentById(a).name}`).join(' · ');
+        return `<div class="info scout" style="--k:${cssOf(livery.primary)}">
+          <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${racer.out ? ' · out' : ''}</span>
+          <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>
+          ${augments === '' ? '' : `<p class="dim">${augments}</p>`}
+        </div>
+        <button class="act quiet" data-do="back">My ship</button>`;
       }
     }
   }
@@ -556,26 +721,60 @@ export function mountGarage(
     const garage = me.garage;
     const stats = garageStats(garage);
 
-    // What the ship would be with the picked part sold.
+    // What the ship would be with the part in hand moved: off, if it is on; on, if there is room.
     let preview: ShipStats | undefined;
     if (pick?.kind === 'slot') {
       const index = pick.index;
       preview = statsOf(garage.parts.filter((_, i) => i !== index), garage.augments);
+    } else if (pick?.kind === 'bench') {
+      const owned = garage.bench[pick.index];
+      if (owned !== undefined && garage.parts.length < garage.slots) {
+        preview = statsOf([...garage.parts, owned], garage.augments);
+      }
     }
 
-    const offers = garage.shop.filter((id) => id !== null).length;
-    const fresh = garage.rolls !== seenShop && offers > 0;
+    // Somebody else's ship, while they are being looked at; the player's own otherwise.
+    const scouted =
+      pick?.kind === 'racer' ? season.racers.find((r) => r.id === (pick as { id: string }).id) : undefined;
+    const shown = scouted ?? me;
+    const mine = scouted === undefined;
+    const box = over.getBoundingClientRect();
+    const tall = box.height > box.width * 1.15;
+    const livery = lookOf(shown.id);
+    const augments = shown.garage.augments
+      .map((id) =>
+        mine
+          ? `<button class="aug ${pick?.kind === 'augment' && pick.id === id ? 'picked' : ''}" data-do="augment" data-k="${id}">✦ ${augmentById(id).name}</button>`
+          : `<span class="aug">✦ ${augmentById(id).name}</span>`,
+      )
+      .join('');
+    const diagram = shipHtml(
+      shown.garage.parts,
+      shown.garage.slots,
+      mine ? slotPrice(garage) : undefined,
+      tall,
+      (slot) =>
+        mine && ((slot >= 0 && pick?.kind === 'slot' && pick.index === slot) || (slot < 0 && pick?.kind === 'addslot'))
+          ? 'picked'
+          : mine && pick?.kind === 'bench' && slot >= 0
+            ? 'drop'
+            : '',
+      mine,
+      cssOf(livery.primary),
+    );
+
     top.innerHTML = topHtml(season, me);
+    side.innerHTML = sideHtml(mine ? stats : garageStats(shown.garage), mine ? preview : undefined);
     rail.innerHTML = railHtml(season);
-    over.innerHTML = statsHtml(stats, preview);
-    deck.innerHTML = `
-      ${setsHtml(stats, preview)}
-      ${slotsHtml(garage)}
-      <div class="inspect">${inspectHtml(season, me)}</div>
-      <div class="acts">
-        <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
-        <button class="go" data-do="race">${isFinal(season.round) ? 'Race the final' : 'Race'}</button>
-      </div>`;
+    over.innerHTML = `
+      <div class="shiphead" style="--c:${cssOf(livery.primary)}">
+        <b>${mine ? 'Your ship' : shown.name}</b>
+        <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
+        <span class="augs">${augments}</span>
+      </div>
+      <div class="shipbox">${diagram}</div>
+      <div class="inspect">${inspectHtml(season, me)}</div>`;
+    deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats) : '';
   }
@@ -586,13 +785,14 @@ export function mountGarage(
       // A pick that no longer points at anything is dropped rather than left dangling.
       const garage = playerOf(next).garage;
       if (pick?.kind === 'slot' && garage.parts[pick.index] === undefined) pick = undefined;
+      if (pick?.kind === 'bench' && garage.bench[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'addslot' && slotPrice(garage) === undefined) pick = undefined;
       draw();
     },
     clear() {
       pick = undefined;
       shopOpen = false;
-      for (const root of [top, rail, over, deck, shop]) root.innerHTML = '';
+      for (const root of all) root.innerHTML = '';
       shop.classList.remove('on');
     },
   };
