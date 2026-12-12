@@ -1924,7 +1924,8 @@ a time.
 
 ### Left over in the renderer
 
-- The pure halves of the HUD (`placeLabels`, `raceReadout`) have no tests.
+- `placeLabels` is tested (`tests/ui/hud.test.ts`); `raceReadout`, the other pure
+  half of the HUD, is not.
 - The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
   could be split so the garage paints before the stage loads.
 
