@@ -507,7 +507,7 @@ export class Stage {
     }
 
     if (studio) {
-      this.frameStudio(seconds);
+      this.frameStudio(seconds, input.inset?.bottom ?? 0);
     } else if (course !== undefined) {
       course.setSight(input.sight);
       course.update(this.time, this.camera.position);
@@ -548,11 +548,12 @@ export class Stage {
     return this.quality;
   }
 
-  private frameStudio(seconds: number): void {
+  private frameStudio(seconds: number, lift = 0): void {
     const actor = this.studioActor as Actor;
     this.studioSpin += seconds * 0.22;
     const centre = this.studio.position;
-    const radius = this.camera.aspect < 1 ? 16.5 : 12.5;
+    // A narrow view stands further back; so does one whose lower part is covered.
+    const radius = (this.camera.aspect < 1 ? 16.5 : 12.5) * (1 + lift * 0.55);
     this.camera.fov = 34;
     this.camera.position.set(
       centre.x + Math.cos(this.studioSpin) * radius,
@@ -560,7 +561,10 @@ export class Stage {
       centre.z + Math.sin(this.studioSpin) * radius,
     );
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(centre.x, centre.y + 1.7, centre.z);
+    // Looking lower puts the ship higher: clear of whatever is drawn over the
+    // bottom of the view.
+    const drop = 2 * radius * Math.tan((34 * Math.PI) / 360) * lift * 0.5;
+    this.camera.lookAt(centre.x, centre.y + 1.7 - drop, centre.z);
     this.camera.updateProjectionMatrix();
     this.placeRim();
     // Idle on the stand: engines ticking over, shields up.
