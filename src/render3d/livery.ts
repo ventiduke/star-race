@@ -101,6 +101,23 @@ const LOOKS: Record<string, ShipLook> = {
     team: 'Tarrow Voidworks',
     tag: 'TAR',
   },
+  // The two ships a pacing lap is run against: plain, and the same as each other.
+  'pace-1': {
+    chassis: 'twin',
+    primary: 0x8a95a3,
+    accent: 0x3a414a,
+    number: 'P1',
+    team: 'Pace ship',
+    tag: 'PCA',
+  },
+  'pace-2': {
+    chassis: 'twin',
+    primary: 0x6b7480,
+    accent: 0x3a414a,
+    number: 'P2',
+    team: 'Pace ship',
+    tag: 'PCB',
+  },
 };
 
 const FALLBACK: readonly ShipLook[] = Object.values(LOOKS);

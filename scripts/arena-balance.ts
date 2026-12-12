@@ -45,6 +45,8 @@ let raceTime = 0;
 let raceCount = 0;
 let spread = 0;
 // Snowballing: does an early lead decide the season, and how much richer is the front?
+let pacingWins = 0;
+let pacingLaps = 0;
 let firstWinnerTitles = 0;
 let leaderAtThreeTitles = 0;
 const earnedByRank: number[] = [];
@@ -57,6 +59,13 @@ for (let s = 0; s < seasons; s += 1) {
   const earned = new Map<string, number>();
   while (!season.over) {
     const result = playRound(season, ARENA);
+    // A pacing lap is not a race: it moves the season on and is not counted.
+    if (result.pacing !== undefined) {
+      pacingWins += result.race.reports[0]?.place === 1 ? 1 : 0;
+      pacingLaps += 1;
+      season = result.season;
+      continue;
+    }
     result.entrants.forEach((entrant, ship) => {
       earned.set(entrant.id, (earned.get(entrant.id) ?? 0) + (result.payouts[ship]?.total ?? 0));
       if (result.round === 0 && result.race.reports[ship]?.place === 1) firstWinner = entrant.id;
@@ -119,6 +128,7 @@ for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
 }
 
 console.log(`\nraces: ${raceCount}, winner's time ${(raceTime / raceCount).toFixed(1)}s on average, first to last ${(spread / raceCount).toFixed(1)}s\n`);
+console.log(`pacing laps won by the seat: ${pacingWins} of ${pacingLaps}`);
 console.log(
   `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader at the first cut ${pct(leaderAtThreeTitles, seasons)} (${(100 / FIELD).toFixed(0)}% would be no memory at all)`,
 );

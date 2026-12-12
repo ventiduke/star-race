@@ -228,6 +228,19 @@ export const INTEREST_MOST = 3;
 // THE SEASON
 // ---------------------------------------------------------------------------
 
+/**
+ * Pacing laps: before the first race, this many short runs against two pace
+ * ships that are slower than a bare hull. Nothing is scored. They are there so
+ * that a season does not open on a race between ten ships with two parts each
+ * — everybody, rivals included, has been paid and has shopped this many times
+ * before anything counts.
+ */
+export const PACING_LAPS = 3;
+/** How many laps of the circuit a pacing lap is. One: it is a warm-up. */
+export const PACING_LENGTH = 1;
+/** A pace ship's speed, acceleration and grip, as a share of a bare hull's. */
+export const PACE_HANDICAP = 0.8;
+
 export const FIELD = 10;
 export const ROUNDS = 10;
 export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;

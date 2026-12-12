@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
 import { ARENA } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
-import { newGarage } from '../../src/arena/sim/garage';
+import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
 import { partById } from '../../src/arena/sim/parts';
 import {
   activeRacers,
@@ -14,18 +14,33 @@ import {
   standings,
   type Season,
 } from '../../src/arena/sim/season';
+import { runRace } from '../../src/arena/sim/race';
 import {
+  BASE_INCOME,
   CUT_AFTER,
   CUT_COUNT,
   FIELD,
   FINAL_WEIGHT,
+  INTEREST_MOST,
+  PACE_HANDICAP,
+  PACING_LAPS,
+  PACING_LENGTH,
+  PLACE_INCOME,
   POINTS,
   ROUNDS,
+  SLOT_COST,
+  START_SLOTS,
 } from '../../src/arena/sim/tuning';
+
+/**
+ * A season with its pacing laps already behind it. Most of what is pinned in
+ * this file is about races; the pacing laps have a section of their own.
+ */
+const raceSeason = (seed: number, style?: Style): Season => newSeason(seed, style, 0);
 
 /** A whole season with a bot in the player's seat, round by round. */
 function play(seed: number, style: Style = 'allrounder'): { seasons: Season[]; results: ReturnType<typeof playRound>[] } {
-  const seasons: Season[] = [newSeason(seed, style)];
+  const seasons: Season[] = [raceSeason(seed, style)];
   const results: ReturnType<typeof playRound>[] = [];
   while (!(seasons[seasons.length - 1] as Season).over) {
     const result = playRound(seasons[seasons.length - 1] as Season, ARENA);
@@ -37,7 +52,7 @@ function play(seed: number, style: Style = 'allrounder'): { seasons: Season[]; r
 
 describe('a season', () => {
   it('opens with ten racers, the rivals already shopped and the player not', () => {
-    const season = newSeason(11);
+    const season = raceSeason(11);
     expect(season.racers).toHaveLength(FIELD);
     expect(playerOf(season).garage.parts).toHaveLength(0);
     expect(season.racers.filter((r) => !r.isPlayer).some((r) => r.garage.parts.length > 0)).toBe(true);
@@ -51,7 +66,7 @@ describe('a season', () => {
   });
 
   it('pays everyone who raced, and scores by place', () => {
-    const season = newSeason(5, 'allrounder');
+    const season = raceSeason(5, 'allrounder');
     const result = playRound(season, ARENA);
     result.entrants.forEach((entrant, ship) => {
       const before = season.racers.find((r) => r.id === entrant.id);
@@ -148,11 +163,114 @@ describe('a season', () => {
   });
 
   it('deals everyone still in a new shop after a race', () => {
-    const season = newSeason(21, 'allrounder');
+    const season = raceSeason(21, 'allrounder');
     const result = playRound(season, ARENA);
     for (const racer of result.season.racers) {
       const was = season.racers.find((r) => r.id === racer.id);
       expect(racer.garage.rolls).toBeGreaterThan(was?.garage.rolls ?? 0);
+    }
+  });
+});
+
+describe('the pacing laps', () => {
+  it('opens every season with three of them, and no race until they are run', () => {
+    let season = newSeason(7);
+    expect(season.pacing).toBe(PACING_LAPS);
+    for (let lap = 1; lap <= PACING_LAPS; lap += 1) {
+      const result = playRound(season, ARENA);
+      expect(result.pacing).toBe(lap);
+      expect(result.season.pacing).toBe(PACING_LAPS - lap);
+      // Nothing about the championship has moved.
+      expect(result.season.round).toBe(0);
+      expect(result.cuts).toHaveLength(0);
+      expect(result.season.racers.every((r) => r.points === 0 && r.places.length === 0)).toBe(true);
+      season = result.season;
+    }
+    const first = playRound(season, ARENA);
+    expect(first.pacing).toBeUndefined();
+    expect(first.entrants).toHaveLength(FIELD);
+  });
+
+  it('is the player against two pace ships, for one lap', () => {
+    const result = playRound(newSeason(3), ARENA);
+    expect(result.entrants.map((e) => e.id)).toEqual(['player', 'pace-1', 'pace-2']);
+    expect(result.race.laps).toBe(PACING_LENGTH);
+    expect(result.entrants[1]?.handicap).toBe(PACE_HANDICAP);
+    expect(result.scored).toEqual([0, 0, 0]);
+  });
+
+  it('is won by the player every time, with nothing fitted at all', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      let season = newSeason(seed);
+      while (season.pacing > 0) {
+        const result = playRound(season, ARENA);
+        expect(result.race.reports[0]?.place).toBe(1);
+        // And not by a whisker: a guarantee that is half a length is not one.
+        const next = Math.min(result.race.reports[1]?.time ?? 0, result.race.reports[2]?.time ?? 0);
+        expect(next - (result.race.reports[0]?.time ?? 0)).toBeGreaterThan(0.4);
+        season = result.season;
+      }
+      expect(playerOf(season).garage.parts).toHaveLength(0);
+    }
+  });
+
+  it('pays the player a winner, and every rival the same', () => {
+    const season = newSeason(11);
+    const result = playRound(season, ARENA);
+    const win = BASE_INCOME + (PLACE_INCOME[0] ?? 0);
+    expect(result.payouts[0]?.base).toBe(BASE_INCOME);
+    expect(result.payouts[0]?.place).toBe(PLACE_INCOME[0]);
+    expect(playerOf(result.season).garage.credits).toBe(
+      playerOf(season).garage.credits + (result.payouts[0]?.total ?? 0),
+    );
+    // A rival's credits are spent again at once — on parts, and on slots — so
+    // look at everything it has paid for instead.
+    const holding = (garage: Garage): number =>
+      worthOf(garage) +
+      SLOT_COST.slice(0, garage.slots - START_SLOTS).reduce((sum, cost) => sum + cost, 0);
+    for (const racer of result.season.racers) {
+      if (racer.isPlayer) continue;
+      const was = season.racers.find((r) => r.id === racer.id);
+      const gained = holding(racer.garage) - holding(was?.garage ?? racer.garage);
+      // Rerolls cost and selling loses, so a little less than the pay is fine; more is not.
+      expect(gained).toBeLessThanOrEqual(win + INTEREST_MOST);
+      expect(gained).toBeGreaterThanOrEqual(win - 4);
+    }
+  });
+
+  it('deals everyone a new shop after each, and sends the rivals to theirs', () => {
+    const season = newSeason(21);
+    const result = playRound(season, ARENA);
+    for (const racer of result.season.racers) {
+      const was = season.racers.find((r) => r.id === racer.id);
+      expect(racer.garage.rolls).toBeGreaterThan(was?.garage.rolls ?? 0);
+    }
+  });
+
+  it('puts ten real ships on the grid for race one', () => {
+    for (const seed of [1, 2, 3]) {
+      let season = newSeason(seed, 'allrounder');
+      while (season.pacing > 0) season = playRound(season, ARENA).season;
+      for (const racer of season.racers) {
+        // Four visits to the shop: nobody is on a bare hull any more.
+        if (!racer.isPlayer) expect(racer.garage.parts.length).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('can be left out, for a season that starts at race one', () => {
+    const season = newSeason(5, 'allrounder', 0);
+    expect(season.pacing).toBe(0);
+    expect(playRound(season, ARENA).pacing).toBeUndefined();
+  });
+
+  it('holds a pace ship to less than a bare hull can do', () => {
+    const bare = { id: 'a', name: 'a', parts: [] };
+    const held = { id: 'b', name: 'b', parts: [], handicap: PACE_HANDICAP };
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const race = runRace(ARENA, [bare, held], seed, [1, 0], 1);
+      // Even starting behind it.
+      expect(race.reports[0]?.place).toBe(1);
     }
   });
 });
@@ -206,14 +324,14 @@ describe('the rivals who build a faction', () => {
   });
 
   it('puts one of each kind of rival on the grid: five classes, four factions', () => {
-    const styles = newSeason(1).racers.map((r) => r.style).filter((style) => style !== undefined);
+    const styles = raceSeason(1).racers.map((r) => r.style).filter((style) => style !== undefined);
     expect(new Set(styles).size).toBe(FIELD - 1);
     for (const house of ['helix', 'forge', 'aegis', 'drift']) expect(styles).toContain(house);
   });
 
   it('has every rival buy something before the first race', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      for (const racer of newSeason(seed).racers) {
+      for (const racer of raceSeason(seed).racers) {
         if (!racer.isPlayer) expect(racer.garage.parts.length).toBeGreaterThan(0);
       }
     }
@@ -222,7 +340,7 @@ describe('the rivals who build a faction', () => {
 
 describe('the debrief', () => {
   it('says where the player finished and how far back', () => {
-    const result = playRound(newSeason(3, 'allrounder'), ARENA);
+    const result = playRound(raceSeason(3, 'allrounder'), ARENA);
     const me = result.entrants.findIndex((e) => e.id === 'player');
     const names = result.entrants.map((e) => e.name);
     const debrief = debriefOf(result.race, me, names);
@@ -235,7 +353,7 @@ describe('the debrief', () => {
   it('tells a wrecked ship it was wrecked, and what did it, first', () => {
     // Find a race in which somebody was wrecked: they are common.
     for (let seed = 1; seed < 30; seed += 1) {
-      const result = playRound(newSeason(seed, 'racer'), ARENA);
+      const result = playRound(raceSeason(seed, 'racer'), ARENA);
       const wrecked = result.race.reports.find((r) => r.wrecks > 0);
       if (wrecked === undefined) continue;
       const debrief = debriefOf(result.race, wrecked.ship, result.entrants.map((e) => e.name));
@@ -247,7 +365,7 @@ describe('the debrief', () => {
   });
 
   it('gives every ability a line, and says so when one never fired', () => {
-    const season = newSeason(3, 'allrounder');
+    const season = raceSeason(3, 'allrounder');
     const result = playRound(season, ARENA);
     result.entrants.forEach((entrant, ship) => {
       const lines = debriefOf(result.race, ship, result.entrants.map((e) => e.name)).parts;

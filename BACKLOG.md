@@ -2315,3 +2315,29 @@ headings of `DESIGN.md` before committing a change to it.
 - **Upright, the left column is narrow** and the stat names lose their icons
   to fit. Landscape is the layout that was designed.
 
+## A6 — cards that are their own Buy button, and three pacing laps to start warm
+
+_Landed 2026-12-12, on the owner's sixth read:_ looking good; sometimes the
+buy button does not show because the item text is too long, so no buy button —
+tap to select, tap again to purchase; and a pacing lap three times before the
+real races, against two slow bots, guaranteed wins, to help a cold start.
+
+- **The shop's cards are buttons** (`offerPick` in `ui/garage.ts`). A band
+  pinned to the foot of each says what the next tap does. It cannot be pushed
+  off: it is positioned, not laid out after the text.
+- **Pacing laps are a rule** (`pacing` on `Season`, `playPacing`, `PACE_SHIPS`
+  in `sim/season.ts`; `handicap` on a race `Entrant`; `PACING_LAPS`,
+  `PACING_LENGTH`, `PACE_HANDICAP`). Measured: a bare hull wins 1,200 of
+  1,200, smallest margin 0.77s, about 15s a lap.
+- **The rivals pace too**, off the track: the same winner's pay and a visit to
+  the shop each time. Without that the player would start race one three
+  shops ahead of everybody.
+
+### What it did to the balance
+
+With three more shop visits before anything counts, the two rivals who spend
+everything on pace went from 14% and 21% of titles to 27% and 20%, and the
+faction-builders fell to 3–8%. `DESIGN.md` open call 4. The first things to
+try, in order: faction bonuses up; the pace rivals banking through the pacing
+laps instead of spending; Speed and Grip a little less per point.
+

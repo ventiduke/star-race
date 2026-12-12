@@ -53,6 +53,7 @@ import {
   INTEREST_MOST,
   INTEREST_PER,
   MOST_SLOTS,
+  PACING_LAPS,
   PLACE_INCOME,
   ROUNDS,
   SET_SIZES,
@@ -299,6 +300,8 @@ export function mountGarage(
   let shopOpen = false;
   /** The shop the player last looked at, by its deal number: a newer one is news. */
   let seenShop = -1;
+  /** The card in the shop that has been tapped once. Tapped again, it is bought. */
+  let offerPick: number | undefined;
 
   const same = (a: Pick | undefined, b: Pick): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -355,16 +358,27 @@ export function mountGarage(
         shopOpen = true;
         seenShop = garage.rolls;
         pick = undefined;
+        offerPick = undefined;
         draw();
         break;
       case 'closeshop':
         shopOpen = false;
+        offerPick = undefined;
         draw();
         break;
-      case 'buy':
-        if (whyNot(garage, index) === undefined) hooks.onBuy(index);
+      case 'offer':
+        // Once to choose it, and once more to buy it. A card that cannot be
+        // bought can still be chosen: that is how it says why not.
+        if (offerPick === index && whyNot(garage, index) === undefined) {
+          offerPick = undefined;
+          hooks.onBuy(index);
+        } else {
+          offerPick = offerPick === index ? undefined : index;
+          draw();
+        }
         break;
       case 'reroll':
+        offerPick = undefined;
         hooks.onReroll();
         // A reroll is a shop the player asked for and is looking at.
         seenShop = garage.rolls + 1;
@@ -419,7 +433,10 @@ export function mountGarage(
   function topHtml(now: Season, me: Racer): string {
     const cutDue = cutAfter(now.round);
     const nextCut = CUT_AFTER.find((round) => round > now.round);
-    const note = isFinal(now.round)
+    const pacing = now.pacing > 0;
+    const note = pacing
+      ? 'A warm-up against two pace ships — nothing is scored'
+      : isFinal(now.round)
       ? 'Final — double points'
       : cutDue
         ? `The bottom ${CUT_COUNT} are cut after this race`
@@ -430,11 +447,15 @@ export function mountGarage(
       <div class="bar">
         <button class="full" data-do="full" title="Full screen, on its side">⛶</button>
         <div class="brand">STAR <b>RACE</b></div>
-        <div class="round"><b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span></div>
-        <div class="note ${cutDue ? 'warn' : ''}">${note}</div>
+        <div class="round">${
+          pacing
+            ? `<b>Pacing lap ${PACING_LAPS - now.pacing + 1}</b><span>of ${PACING_LAPS}</span>`
+            : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
+        }</div>
+        <div class="note ${cutDue && !pacing ? 'warn' : ''}">${note}</div>
         <a class="classic" href="classic.html">classic</a>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank">
-          <b>${CREDIT} ${me.garage.credits}</b><span>+${sureIncome(me.garage)} next race</span>
+          <b>${CREDIT} ${me.garage.credits}</b><span>+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}</span>
         </button>
       </div>`;
   }
@@ -443,7 +464,7 @@ export function mountGarage(
   function railHtml(now: Season): string {
     const table = standings(now);
     const alive = table.filter((racer) => !racer.out);
-    const cutDue = cutAfter(now.round);
+    const cutDue = now.pacing === 0 && cutAfter(now.round);
     const doomed = new Set(alive.slice(-CUT_COUNT).map((racer) => racer.id));
     const rows = table
       .map((racer, i) => {
@@ -525,7 +546,7 @@ export function mountGarage(
       </div>
       <div class="acts">
         <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
-        <button class="go" data-do="race">${isFinal(now.round) ? 'Race the final' : 'Race'}</button>
+        <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
 
@@ -570,20 +591,27 @@ export function mountGarage(
       held === undefined
         ? ''
         : star > starsOf(held.copies)
-          ? `<p class="copy up">This copy makes it ${'★'.repeat(star)}</p>`
-          : `<p class="copy">Copy ${copies} — ${copiesToNext(copies)} more for ${'★'.repeat(star + 1)}</p>`;
-    const where = lands === 'bench' ? ' → bench' : '';
-    return `<div class="offer ${no === undefined ? '' : 'no'}" ${classStyle(part.cls)}>
-      <div class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></div>
-      <p class="blurb">${part.blurb}</p>
-      <p class="facts">${factsOf(part, star).join(' · ')}</p>
+          ? `<span class="copy up">This copy makes it ${'★'.repeat(star)}</span>`
+          : `<span class="copy">Copy ${copies} — ${copiesToNext(copies)} more for ${'★'.repeat(star + 1)}</span>`;
+    const chosen = offerPick === i;
+    // The band along the foot of the card: what the next tap does, or why it does nothing.
+    const foot =
+      no !== undefined
+        ? `<span class="foot cant">${no}</span>`
+        : chosen
+          ? `<span class="foot">${lands === 'bench' ? 'Tap again · to the bench' : 'Tap again to buy'}</span>`
+          : '<span class="foot">Tap to choose</span>';
+    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+      <span class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></span>
+      <span class="blurb">${part.blurb}</span>
+      <span class="facts">${factsOf(part, star).join(' · ')}</span>
       ${progress}
-      <div class="ties">
+      <span class="ties">
         ${tie(CLASS_NAME[part.cls], CLASS_ICON[part.cls], stats.sets[ci], after.sets[ci], classStyle(part.cls))}
         ${tie(FACTION_NAME[part.faction], FACTION_ICON[part.faction], stats.leagues[fi], after.leagues[fi], '')}
-      </div>
-      <button class="buy" data-do="buy" data-i="${i}" ${no === undefined ? '' : 'disabled'}>${no === undefined ? `Buy ${CREDIT} ${costOf(id)}${where}` : no}</button>
-    </div>`;
+      </span>
+      ${foot}
+    </button>`;
   }
 
   function shopHtml(garage: Garage, stats: ShipStats): string {
@@ -605,7 +633,7 @@ export function mountGarage(
       <footer>
         <button data-do="reroll" ${garage.credits < rerollPrice(garage) ? 'disabled' : ''}>Reroll · ${rerollPrice(garage) === 0 ? 'free' : `${CREDIT} ${rerollPrice(garage)}`}</button>
         ${price === undefined ? '' : `<button data-do="buyslot" ${price > garage.credits ? 'disabled' : ''}>Add a slot · ${CREDIT} ${price}</button>`}
-        <span class="tip">A full ship sends a new part to the bench. A second copy goes onto the one you have.</span>
+        <span class="tip">Tap a card to choose it, and again to buy it. A full ship sends a new part to the bench.</span>
       </footer>
     </div>`;
   }
@@ -638,7 +666,11 @@ export function mountGarage(
     if (pick === undefined) {
       const m = ARENA.makeup;
       return `<div class="info"><b>${ARENA.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. Three laps, all ten at once.</p>
+        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. ${
+          now.pacing > 0
+            ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
+            : 'Three laps, all ten at once.'
+        }</p>
         <p class="dim">Tap anything to see what it is. Tap a part, then where it should go.</p></div>`;
     }
     switch (pick.kind) {
