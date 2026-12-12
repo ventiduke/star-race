@@ -20,6 +20,8 @@ export interface ShipView {
   readonly yaw: number;
   readonly wide: boolean;
   readonly isPlayer: boolean;
+  /** Its livery, where the view has one. Without it the lane picks a colour. */
+  readonly colour?: string | undefined;
   /** Where it has just been, oldest first. */
   readonly wake: readonly { distance: number; offset: number; route: number }[];
   /** The bends that threw it, for the marks left behind. */

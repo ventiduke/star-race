@@ -5,3 +5,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .vite/
+
+# Scratch checkouts made by agent sessions
+.claude/worktrees/
