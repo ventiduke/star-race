@@ -125,6 +125,8 @@ export function drawMap(
   routes: RouteView,
   fixtures: readonly FixtureView[],
   rect: Rect,
+  /** What is painted behind the loop. `null` leaves whatever is already there. */
+  backdrop: string | null = DEEP,
 ): void {
   const { width, height } = rect;
   ctx.save();
@@ -134,8 +136,10 @@ export function drawMap(
   ctx.translate(rect.x, rect.y);
 
   const view = fitView(track, width, height);
-  ctx.fillStyle = DEEP;
-  ctx.fillRect(0, 0, width, height);
+  if (backdrop !== null) {
+    ctx.fillStyle = backdrop;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   const ribbon = (lineWidth: number, style: string): void => {
     ctx.beginPath();
@@ -212,7 +216,7 @@ export function drawMap(
   const order = ships
     .map((ship, i) => ({
       ship,
-      colour: SHIP_COLOURS[i % SHIP_COLOURS.length] as string,
+      colour: ship.colour ?? (SHIP_COLOURS[i % SHIP_COLOURS.length] as string),
       lane: (i - (ships.length - 1) / 2) * LANE_STEP,
     }))
     .sort((a, b) => Number(a.ship.isPlayer) - Number(b.ship.isPlayer));

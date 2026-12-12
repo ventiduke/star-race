@@ -1872,3 +1872,58 @@ never compared positions anyway. Loosening it would open up a whole family of
 track shapes — figure-eights, crossovers — that cannot be authored today. Left
 alone for now because the four tracks that ship are all plain loops and nothing
 is waiting on it; the change is to the _invariant_, not to any code.
+
+## B1 — the race is a broadcast, and a heat says what the build did
+
+_Landed 2026-12-12._ The owner's brief: the race has to be entertaining to
+watch, and the player has to be able to pick up what is working, what is not,
+and what needs adjusting in their build. Three things answer it.
+
+- **The stage** (`src/render3d`, three.js). Built ships whose fitted parts are
+  pieces of the model, a holo-ribbon road, sector gates, a landmark behind each
+  circuit, four cameras. The flat canvas is the corner map and the fallback.
+- **The broadcast layer** (`src/ui/hud.ts`, `readout.ts`, `story.ts`). Timing
+  tower, telemetry, labels tethered to the parts that are doing something,
+  race radio, a film strip with pause, scrub and ×2/×4.
+- **The debrief** (`src/sim/debrief.ts`, `src/ui/debrief.ts`). The heat flown
+  again without each part, so "what was it worth" is a measurement; findings
+  in words; sector times against the quickest rival. DESIGN.md has the rules.
+
+`VIEW_SECONDS` went from 30 to 45 with this: thirty was the length of a
+readout, and it was too short once there was something to look at. The section
+above headed "A race takes 30 seconds to watch" is the history, not the number.
+
+### Not checked, and it needs a person
+
+Everything above was verified in headless Chromium on software GL, which draws
+correctly at a few frames a second. So: **frame rate on a real GPU, and on a
+phone, has never been seen.** `?q=low` is the lever if a phone struggles; the
+automatic choice is by device pixel ratio and core count and is a guess. The
+director camera's cuts have been seen as stills and never in motion.
+
+### What writing the debrief found in the sim
+
+The debrief reads the film closely enough to notice things the film gets
+wrong. None of these is fixed; each is a rule question or a bug to take one at
+a time.
+
+- **Wall scrub is never charged for sliding into the wall.** DESIGN.md says it
+  is.
+- **Collection resets at the pit stop**, so salvage and dark matter are paid
+  for the last lap only. DESIGN.md says "paid at the end of the heat".
+- **A swing mark carries the wrong sector** when its bend ends on a checkpoint.
+- **Crew is never spent with shop parts fitted and never recovers.** DESIGN.md's
+  "Coasting sheds it" describes something that does not happen.
+- **The 'crew' and 'line' causes of an excursion never occur** in a season.
+- **A missile's shove over the edge does hazard damage**, against "Weapons
+  displace, they do not damage".
+- **`Frame.firedAt` is not tick-guarded**, and the comment on throttle says 0–1
+  where the value runs −1..1.
+
+### Left over in the renderer
+
+- `course.ts` fills a `spinners` array nothing reads.
+- The pure halves of the HUD (`placeLabels`, `raceReadout`) have no tests.
+- The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
+  could be split so the garage paints before the stage loads.
+

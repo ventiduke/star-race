@@ -30,8 +30,11 @@ is `design/catalogue/framework.md`.
 
 ```
 src/sim/       PURE. No DOM, no Date, no Math.random, no imports from render/ or ui/.
-src/render/    Canvas drawing. Reads sim state, never writes it.
-src/ui/        Controls and readouts.
+src/render/    2D canvas drawing: the corner map, and the flat fallback view (?view=2d).
+src/render3d/  The race in three dimensions (three.js): ships, circuit, sky, cameras.
+               Reads the film, never writes it. `Stage` in stage.ts is the whole API.
+src/ui/        Controls and readouts: the garage panel, the broadcast HUD (hud.ts,
+               readout.ts, story.ts), the end-of-heat debrief (debrief.ts), style.css.
 src/main.ts    Fixed timestep: input → sim → render.
 tests/sim/     Determinism and the properties everything later stands on.
 legacy/        The finished 2026 slice. Nothing imports it; delete when ready.
@@ -93,6 +96,12 @@ The **track builder** is a second page of the same site: `/star-race/builder.htm
 or `builder.html` under `npm run dev`. Pieces from a catalogue into sectors, the
 loop closed for you when it is open, and TypeScript out at the bottom to paste
 into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
+
+**Looking at it without a GPU.** The stage draws under headless Chromium with
+software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
+correctly. `window.__race` is there for a script: `state()`, `setCamera(mode)`,
+`seek(share)` and `hold(bool)` put a particular moment on screen so a
+screenshot is of something. Frame rate cannot be judged this way; say so.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.
 Before opening a PR, also `npm run build`, or use the `deploy-checker`
