@@ -70,6 +70,19 @@ export type Emission =
       readonly target: string;
       readonly scrub: number;
     }
+  | {
+      /**
+       * A hit a deflector turned away, sent on to the nearest rival. A shove
+       * like a missile's, but it says what it was — so the ship it lands on is
+       * told "a deflected mine" and whose shield sent it.
+       */
+      readonly kind: 'deflect';
+      readonly from: string;
+      readonly target: string;
+      readonly side: number;
+      readonly power: number;
+      readonly what: string;
+    }
   | { readonly kind: 'drop'; readonly fixture: Fixture };
 
 /** What arrives at a ship on the tick after it was fired. */
@@ -81,6 +94,8 @@ export interface Impulse {
   readonly power: number;
   /** A share of speed taken straight off, which shields do not answer. */
   readonly scrub: number;
+  /** What it is, when it is not simply a missile: "a deflected mine". */
+  readonly what?: string;
 }
 
 /**
@@ -109,6 +124,15 @@ export function resolveEmissions(emissions: readonly Emission[]): {
         side: emission.side,
         power: emission.power,
         scrub: 0,
+      });
+    else if (emission.kind === 'deflect')
+      add(emission.target, {
+        from: emission.from,
+        side: emission.side,
+        power: emission.power,
+        scrub: 0,
+        // Said once, however many shields it has been round.
+        what: `a deflected ${emission.what.replace(/^(a|an) /, '').replace(/^deflected /, '')}`,
       });
     else
       add(emission.target, {
@@ -152,6 +176,42 @@ export function nearestAhead(
     if (gap <= 0 || gap > range || gap >= bestGap) continue;
     best = other;
     bestGap = gap;
+  }
+  return best;
+}
+
+/**
+ * The nearest rival to `me` either way along the road, within `range`. What a
+ * deflector aims at: it has no say in where the thing it turned away was
+ * going, only in who is closest when it leaves. Never `me`.
+ *
+ * Ties go to the ship up the road and then to the earlier name, so the answer
+ * cannot depend on the order the field happens to be held in.
+ */
+export function nearestRival(
+  world: World,
+  me: Presence,
+  range: number,
+  loop: number,
+): Presence | undefined {
+  let best: Presence | undefined;
+  let bestGap = Infinity;
+  let bestAhead = false;
+  for (const other of world.ships) {
+    if (other.id === me.id) continue;
+    const signed = wrapGap(other.distance - me.distance, loop);
+    const gap = Math.abs(signed);
+    if (gap > range) continue;
+    const ahead = signed >= 0;
+    const nearer =
+      gap < bestGap ||
+      (gap === bestGap &&
+        best !== undefined &&
+        (ahead !== bestAhead ? ahead : other.id < best.id));
+    if (!nearer) continue;
+    best = other;
+    bestGap = gap;
+    bestAhead = ahead;
   }
   return best;
 }

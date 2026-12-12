@@ -7,7 +7,14 @@
 // Pure: every operation returns a new garage, or the old one when the move is
 // not allowed. Nothing here knows about the screen.
 
-import { COMPONENTS, componentById, slotsOf, upgradeCost, type Fitted } from './ship';
+import {
+  COMPONENTS,
+  componentById,
+  discount,
+  slotsOf,
+  upgradeCost,
+  type Fitted,
+} from './ship';
 import { makeRng } from './rng';
 import {
   PROGRESS_PRICE,
@@ -230,12 +237,26 @@ export function finishRace(garage: Garage): Garage {
   return claim({ ...garage, progress: garage.progress + SLOT_PROGRESS_PER_FINISH });
 }
 
+/**
+ * What a unit of progress toward the next slot costs this garage.
+ *
+ * Nanites take a share off it, which is the part's own sentence — "component
+ * expansion costs less" — and was a number on the part that nothing read: a
+ * slot was bought in finishes and then in flat credits, and the discount was
+ * shown in the shop and applied nowhere. It is the crew fitted that counts,
+ * so the discount has to be aboard when the room is bought.
+ */
+export function progressPrice(garage: Garage): number {
+  return Math.round(PROGRESS_PRICE * (1 - discount(garage.fitted, 'slotDiscount')));
+}
+
 /** Buy a unit of progress toward the next slot. Credits are the other budget. */
 export function buyProgress(garage: Garage): Garage {
-  if (PROGRESS_PRICE > garage.credits) return garage;
+  const price = progressPrice(garage);
+  if (price > garage.credits) return garage;
   return claim({
     ...garage,
-    credits: garage.credits - PROGRESS_PRICE,
+    credits: garage.credits - price,
     progress: garage.progress + 1,
   });
 }
@@ -302,9 +323,24 @@ export function breakDown(garage: Garage, shelfIndex: number): Garage {
   const had = garage.research[item.componentId] ?? 0;
   return {
     ...garage,
+    credits: garage.credits + researchRefund(garage, item),
     shelf: garage.shelf.filter((_, i) => i !== shelfIndex),
     research: { ...garage.research, [item.componentId]: had + RESEARCH_PER_COPY },
   };
+}
+
+/**
+ * What breaking this copy down hands back, in credits.
+ *
+ * Scientists make upgrades cost less. An upgrade is paid for in copies now,
+ * not at a counter, so the only place "less" can land is here: a crew of
+ * scientists recovers a share of what the copy cost when it is taken apart.
+ * Nothing without them aboard — and it is a share of the copy's level-one
+ * price, since that is what a copy is bought at.
+ */
+export function researchRefund(garage: Garage, item: Fitted): number {
+  const cost = componentById(item.componentId)?.levels[0]?.cost ?? 0;
+  return Math.round(cost * discount(garage.fitted, 'upgradeDiscount'));
 }
 
 /**

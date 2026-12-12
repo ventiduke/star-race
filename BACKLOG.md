@@ -1789,6 +1789,195 @@ at about 20 credits a heat, which is the gap between second and third.
   against 113 on the Kestrel. All three are 2300 to 2600 units. If that is too
   long to watch, scale the rings before anything is tuned against them.
 
+## The crew flies the ship, and five parts to build round that (2026-12-12)
+
+**Done**, with one target missed and said so below. `DESIGN.md` › "Who is
+flying", "Gravity and the crew" and "The parts that widened the catalogue" are
+the rules; this is the measurement.
+
+What changed: the crew is the pilot and the navigation system the autopilot
+under it; gravity is priced so a crew actually wears; wear is charged to the
+flying and no longer to the handling; the engines were rebalanced; and the
+catalogue gained vector thrusters, inertia dampeners, deflector shields, an
+afterburner and a standard engine. Nanites' and scientists' shop discounts,
+which were shown and never applied, are applied.
+
+### The instrument was measuring the seat
+
+`npm run balance` put one policy in the player's seat against eight bots. The
+player flies the pacing lap and is paid for it and the rivals are not, so once
+every policy could buy a pilot, **ten different policies each won more than
+half their seasons** from that seat. That is this file's own confound — "the
+pacing lap funds whoever flies it best" — and it had been hidden only because
+one policy used to win everything.
+
+By default the harness now seats nine policies against each other: same empty
+garage, all nine paid the pacing lap, all nine shop before every heat, policies
+dealt round the seats so each races exactly `--seasons` seasons. A win is a
+share and a fair one is 11%. `--vs bots` is the game as it ships; `--vs seat`
+is the old table. It also prints heats won by track and what was aboard the
+winning builds.
+
+### Before, three ways
+
+Seasons won in 72, on the four tracks there were, before any rule changed.
+
+| policy | old harness (seat) | every seat a policy |
+| --- | --- | --- |
+| nav | 69 | 71 (99%) |
+| collector | 2 | 7 |
+| shields | 3 | 4 |
+| engines | 3 | 2 |
+| mines | 3 | 2 |
+| tractor | 4 | 1 |
+| bot | 2 | 1 |
+| armed | 1 | 0 |
+| dark · handling · speed · engine-spam | 0 | 0 |
+
+The navigation build won 93 to 100% of its *heats* on every track, and the
+balanced engine was aboard all 88 winning builds.
+
+### After, on the four tracks it was tuned on
+
+Same harness, same 72 seasons a policy, eighteen policies (seven of them new,
+for the new builds). `GRAVITY_PER_CORNER` 11, autopilot 0.34 / 0.5 / 0.66.
+
+| policy | won | | policy | won |
+| --- | --- | --- | --- | --- |
+| nav | 20 · 28% | | thrusters | 7 · 10% |
+| dampened | 19 · 26% | | handling | 6 · 8% |
+| engines | 14 · 19% | | tractor | 5 · 7% |
+| speed | 13 · 18% | | autopilot | 4 · 6% |
+| collector | 12 · 17% | | deflector | 4 · 6% |
+| shields | 9 · 13% | | mines | 4 · 6% |
+| wide | 8 · 11% | | overdrive | 2 · 3% |
+| armed | 8 · 11% | | dark | 1 · 1% |
+| pilot | 8 · 11% | | bot | 0 |
+
+**All three targets met**: nobody over 35%, eleven policies at 8% or more,
+every stocked part aboard a winning build. Speed won 72% of its heats on the
+Meridian and handling 61% on the Coil, where neither had won a season.
+
+### After, on seven tracks — which is what ships
+
+The merge brought three long open tracks and splits re-authored to be worth
+taking. On the numbers above that was **nav 44 seasons in 72 (61%) and
+autopilot 21 (29%)**, and it took an experiment to say why: with the autopilot
+given no skill at all, nav fell to a third and `autopilot` to nothing. So about
+half of it was the floor and not the routes. Wear is charged by the tick, the
+new tracks are 2300 to 2600 units against 1400 to 2100, and at 11 no crew short
+of level three androids finished one still flying — the autopilot flew every
+lap that mattered, on four tracks in seven.
+
+Two numbers moved: `GRAVITY_PER_CORNER` 11 → 8, and the autopilot's top three
+grades 0.34 / 0.5 / 0.66 → 0.28 / 0.42 / 0.56. Pars re-derived for all seven.
+The final table, `npm run balance -- --seasons 72`:
+
+| policy | won | survived both cuts | mean place |
+| --- | --- | --- | --- |
+| speed | 29 · 40% | 52 | 2.51 |
+| nav | 27 · 38% | 49 | 2.88 |
+| dark | 17 · 24% | 39 | 3.50 |
+| dampened | 14 · 19% | 32 | 4.22 |
+| pilot | 11 · 15% | 17 | 5.60 |
+| engines | 8 · 11% | 28 | 4.71 |
+| collector | 7 · 10% | 33 | 4.72 |
+| mines | 7 · 10% | 18 | 5.69 |
+| shields | 5 · 7% | 29 | 4.17 |
+| deflector | 5 · 7% | 22 | 5.33 |
+| armed | 4 · 6% | 19 | 5.49 |
+| thrusters | 3 · 4% | 29 | 4.40 |
+| overdrive | 3 · 4% | 13 | 5.79 |
+| autopilot | 2 · 3% | 22 | 5.15 |
+| tractor | 2 · 3% | 17 | 5.90 |
+| wide | 0 | 12 | 4.86 |
+| handling | 0 | 0 | 7.32 |
+| bot | 0 | 1 | 7.75 |
+
+Heats won by track, the policies that are a track's answer:
+
+| policy | Proving | Coil | Meridian | Kestrel | Umbra | Event Horizon | Halo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| speed | 49% | 25% | 66% | 25% | 60% | 61% | 76% |
+| nav | 38% | 83% | 30% | 30% | 75% | 59% | 72% |
+| dark | 43% | 8% | 61% | 13% | 39% | 63% | 68% |
+| dampened | 35% | 32% | 44% | 58% | 44% | 34% | 37% |
+| handling | 4% | 69% | 0% | 24% | 3% | 3% | 0% |
+| thrusters | 33% | 51% | 34% | 47% | 26% | 14% | 22% |
+| autopilot | 9% | 53% | 17% | 16% | 44% | 34% | 39% |
+
+Aboard the 144 winning builds: general shields 109, balanced engine 92, vector
+thrusters 82, mercenaries 56, engineers 40, androids 38, speed engine 32,
+navigation system 29, collector shield 24, inertia dampeners 22, dark matter
+engine 17, nanites 8, gravity mines 7, deflector shields 5, missile rack 4,
+standard engine 3, afterburner 3, scientists 2, tractor beam 2, **handling
+engine 0**.
+
+**Against the targets:** eight policies at 8% or more (wanted five). **The cap
+is missed: speed 40% and nav 38% against 35%.** One stocked part is in no
+winning build, the handling engine, and the reason is the track mix: it wins
+69% of its heats on the Coil and nothing anywhere else, and the Coil is one
+track in seven. One more nudge was tried and reverted — speed engine thrust
+0.78 → 0.75 gave speed 31 seasons, not fewer — because the number is not the
+cause.
+
+### What is still open
+
+1. **Four tracks in seven are open ones, and thrust wins them.** Speed and
+   dark matter between them take 60 to 76% of the heats on the Meridian, Halo
+   and Event Horizon. That is level data, not an engine number. Either the
+   mix wants another tight track, or the long tracks want more in them that
+   grip answers.
+2. **Navigation is the routes now, and the routes are big.** With the
+   autopilot worth nothing nav still won a third of its seasons, on splits
+   alone: "every dark split is now the best road". That is the content
+   section's own conclusion meeting this one's. A level one system costs 26
+   credits and reads a third of them.
+3. **The rivals are no opposition.** `--vs bots`, 72 seasons on four tracks:
+   sixteen of eighteen policies won 93 to 100% of their seasons (handling
+   90%), and the `bot` control won 36% from the player's seat, where 11% is
+   fair. Not re-run on seven tracks. Two things:
+   the seat is paid the pacing lap and the rivals are not, and `botShop` buys
+   five level-one parts before it deepens any, so a rival finishes a season
+   flown by a level-one crew. Before today most policies *lost* to the bots,
+   because a bot might draw a navigation system and they had no pilot. Having
+   rivals deepen crew and engine first was tried (three in four deepening
+   trips) and reverted: it moved nothing measurable. It needs a proper pass —
+   a bot that shops toward a build — and probably pacing pay for everyone.
+4. **An afterburner without a rebuilder is a trap, and bots draw one at
+   random.** A level three burner behind level-one androids costs a level
+   three speed engine ten seconds a heat on the Meridian and leaves the engine
+   at half. With nanites and dampeners it is the quickest ship measured on a
+   solo lap, and `overdrive` still wins only 4% of its seasons: by the time
+   both are bought the season is over. Cheaper wear, or a first level that
+   does not need answering, would make it a build rather than a finishing move.
+5. **Weapons, the deflector and `wide` are weak.** armed 6%, mines 10%,
+   tractor 3%, deflector 7%, wide 0. A deflector is worth what is fired at
+   it, and in a field of nine policies three carry weapons.
+6. **A level-one crew is spent on every long track** (wear table in
+   `DESIGN.md`). On Halo and Umbra a level one navigation system alone laps
+   quicker than an engine and level-one engineers, which is the reference
+   build a par is made from. Wear by the tick means a track's length is a
+   difficulty setting nobody chose.
+7. **A hole read as a corner is worth nothing on the clock.** Between 6 ticks
+   quicker and 6 slower in 4000 over 24 seeds, whoever is flying.
+   `content.test.ts` asserted "quicker" and passed or failed by two ticks
+   with each tuning pass; it now pins what is true — the reader loses
+   nothing, the ship that cannot read loses seconds. If a hole is meant to be
+   a gain, `BLACK_HOLE_CARRY` is the number.
+8. **What a shadow costs on the clock is a tenth of a percent, either way.**
+   The same finding as the content section's, reached from the other side:
+   `properties.test.ts`'s two sight tests passed by 1.2 units in 2000 and only
+   because wear used to come off the handling. They are now flown on the ship
+   with least grip, where the claim holds.
+9. **`scripts/routes.ts` still flies ships with no crew.** Its four builds
+   are an engine and a navigation system, which was a pilot when it was
+   written. Its tables in the section above want re-running with a crew
+   aboard before anything is tuned against them.
+10. **Tests that name a heat are brittle.** Six debrief and content tests
+    broke twice in one day on fixtures chosen for what a film showed. Four now
+    look for the phenomenon among a few heats rather than naming one.
+
 ## Not scheduled
 
 **Real players.** The destination, and the reason for the third rule in
@@ -1924,7 +2113,8 @@ a time.
 
 ### Left over in the renderer
 
-- The pure halves of the HUD (`placeLabels`, `raceReadout`) have no tests.
+- `placeLabels` is tested (`tests/ui/hud.test.ts`); `raceReadout`, the other pure
+  half of the HUD, is not.
 - The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
   could be split so the garage paints before the stage loads.
 

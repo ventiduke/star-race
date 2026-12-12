@@ -135,6 +135,11 @@ subagent.
 branches".** It is one checkbox and it closes this whole section. Everything
 below is why, and what to do until then.
 
+_Observed 2026-12-12: it looks to be on. After #76 and #77 were squash-merged,
+`git ls-remote --heads origin` showed only `main` both times, and the next push
+of the same branch name went up as a new branch with no force. Check with
+`ls-remote` before believing either this note or the section below._
+
 A session is handed a branch **name**, and the same name comes back session
 after session. PRs here are squash-merged, so the merge puts a *different*
 commit on `main` carrying the same tree — the branch's own commit is never an

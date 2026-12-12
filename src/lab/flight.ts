@@ -143,12 +143,12 @@ export type Pilot = (state: Flight) => Input;
  * At 100 this is `ghostInput` exactly, with no randomness at all — the wanders
  * are multiplied by zero, so the reference line stays the reference line.
  *
- * The rating is quoted out of 100 here and out of `NAV_BEST` in the game; both
- * go through the same `skillOf`, so a lab slider at 100 and a maxed navigation
- * system in a race are the same pilot.
+ * The rating is quoted out of 100 here and out of 1 in the game; both go
+ * through the same `skillOf`, so a lab slider at 100 and a perfect pilot in a
+ * race are the same pilot.
  */
 export function makePilot(ship: Ship, shape: Shape, nav: number, seed: number): Pilot {
-  const skill = skillOf((clamp(nav, 0, 100) / 100) * 3);
+  const skill = skillOf(clamp(nav, 0, 100) / 100);
   const line: Rng = makeRng(seed).fork(1);
   const pace: Rng = makeRng(seed).fork(2);
   let lineWander = 0;

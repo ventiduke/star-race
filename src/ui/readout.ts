@@ -98,23 +98,41 @@ export function partsNow(
     const condition = now.parts[index] ?? 1;
     const was = before?.parts[index] ?? condition;
     const grant = grantOf(item);
-    const struck = condition < was - 0.02;
+    const level = levelOf(item);
+    // An afterburner cooks itself a little every tick it burns, which is not
+    // a hit and must not be drawn as one.
+    const afterburner = level?.afterburn !== undefined;
+    const struck = !afterburner && condition < was - 0.02;
+    // A deflector that has just sent something on to somebody else.
+    const turned = level?.deflect !== undefined && now.deflectedAt !== undefined;
     const burning =
-      grant !== undefined &&
-      (firedLately === grant ||
-        ((grant === 'boost' || grant === 'dark-boost') && now.boosting) ||
-        (grant === 'tractor' && now.towing) ||
-        (grant === 'three-bends' && now.perfect > 0));
+      turned ||
+      (afterburner && now.burning > 0.5) ||
+      (grant !== undefined &&
+        (firedLately === grant ||
+          ((grant === 'boost' || grant === 'dark-boost') && now.boosting) ||
+          (grant === 'tractor' && now.towing) ||
+          (grant === 'three-bends' && now.perfect > 0)));
 
     let note: string;
     if (struck) note = `Hit — down to ${Math.round(condition * 100)}%`;
+    else if (turned) note = 'Turned a hit away';
+    else if (afterburner && condition >= 0.35)
+      note = now.burning > 0.05 ? `Burning ${Math.round(now.burning * 100)}%` : 'Cold';
     else if (burning) note = `${ABILITY_NAME[grant as AbilityId]} firing`;
     else if (condition < 0.35) note = `Broken · ${Math.round(condition * 100)}%`;
     else if (category === 'engine') note = `Throttle ${Math.round(now.throttle * 100)}%`;
     else if (category === 'shields')
       note = shieldMax > 0 ? `Holding ${Math.round(now.shields)}/${Math.round(shieldMax)}` : 'Offline';
-    else if (category === 'crew') note = `Stamina ${Math.round((1 - now.worn) * 100)}%`;
+    // The crew flies the ship until it is spent, and then the autopilot does.
+    else if (category === 'crew')
+      note =
+        now.worn >= 0.995
+          ? 'Spent · autopilot flying'
+          : `Flying · stamina ${Math.round((1 - now.worn) * 100)}%`;
     else if (category === 'navigation') note = now.outside ? 'Off the line' : 'On the line';
+    else if (level?.dampening !== undefined)
+      note = `Damping ${Math.round(level.dampening * 100)}% of the gravity`;
     else if (category === 'weapons')
       note = now.charge >= 0.995 ? 'Charged' : `Charging ${Math.round(now.charge * 100)}%`;
     else if (category === 'collection')
