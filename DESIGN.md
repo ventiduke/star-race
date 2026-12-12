@@ -122,7 +122,7 @@ refitting it does not launder the damage off it.
 **S1 — the swing**, **S2 — the heat**, **S3 — the ship and the shop**,
 **S4 — the route**, **S5 — the season**, **S6 — interaction**, and the
 measurement half of **S7 — the shop**.
-Three ships fly one of three authored loops for two laps, with a pit stop
+Three ships fly one of seven authored loops for two laps, with a pit stop
 between them. The player fits components into slots in the garage between laps,
 sets the route, and races; the rivals are bots that read the
 track and choose for themselves. The stats are no longer sliders — they are what
@@ -452,6 +452,77 @@ one long one. Lift does not notice, because both halves share a holding speed;
 Charge found 41 ticks. It is written that way because the builder's shelf has no
 family wider than a hairpin's 180°, and a track that ships has to be one the
 builder can describe.
+
+### Seven tracks, and what each one asks (2026-12-12)
+
+The three above were shapes and nothing else. They have something to say about
+themselves now, and there are three more. `TRACKS` is all seven; the table is
+what `npx tsx scripts/routes.ts` prints, and the measured trades behind the last
+column are in `BACKLOG.md` under the same date.
+
+| Track              | Length | Sectors | Tightest | Par  | What it asks                                             |
+| ------------------ | ------ | ------- | -------- | ---- | -------------------------------------------------------- |
+| **Kestrel Loop**   | 1408   | 4       | r42      | 3724 | a bit of everything; two lines that pay and one to find  |
+| **Meridian Run**   | 2370   | 4       | r62      | 5370 | top speed, and shields if you want the short way         |
+| **Cinder Coil**    | 688    | 3       | r26      | 2529 | grip; the dark line is worth a tenth of the heat         |
+| **Proving Ground** | 1252   | 4       | r50      | 3633 | nothing — it shows what a road can be made of            |
+| **Halo Ringway**   | 2579   | 6       | r90      | 5618 | thrust or greed: the ring scrapes, the outside pays      |
+| **Event Horizon**  | 2560   | 6       | r32      | 6094 | can you read a black hole, soak one, or find the way round |
+| **Umbra Crossing** | 2326   | 6       | r46      | 5600 | can you see what is coming                               |
+
+**Every split has a reason other than its length.** There are five, and each
+fork on a race track is one of them (`tests/sim/content.test.ts` checks it):
+
+- **A line that pays.** Longer or slower, with a pocket on it
+  (`WIDE_LINE_POCKET`, salvage per 100 units). The Kestrel's long way round and
+  its cut, the Meridian's outer arc, the Halo's outer ring. Each is worth about
+  20 credits a heat for 150 to 300 ticks, which is roughly what those ticks are
+  worth in purse and points early in a season and more than they are worth
+  late — so greed pays a ship that is not fighting for a place.
+- **A short line that scrapes.** Through debris: the Meridian's inside line and
+  the Halo's debris lane. A shielded ship takes it for nothing and an
+  unshielded one pays in parts that stay broken for the rest of the heat.
+- **Hull for credits.** The Cinder's slingshot is no quicker than the road it
+  leaves; it runs through scrap that both bites and can be gathered.
+- **The way round something.** The golden path has a cloud on it (the
+  Meridian's first sweep), a shadow (its second, the Cinder's coil), or a black
+  hole (Event Horizon, twice), and the split does not.
+- **A dark road that is the better road.** The Kestrel's needle, the Cinder's
+  tight line, the Halo's thread, Event Horizon's skirt, Umbra's sunward cut —
+  quicker for every ship measured, and visible only to `NAV_FOR_DARK`. The
+  Meridian's dark road is the exception that keeps the rule: nothing through
+  that sector beats the golden path, so its far side is the richest pocket in
+  the game instead.
+
+**Halo Ringway** is long sweepers round a ringed planet, none tighter than 90.
+Its third sector forks three ways from one checkpoint — the golden path, the
+chord through the ring, and the long way outside it — which is the track's
+question asked in one place.
+
+**Event Horizon** winds in toward a black hole — 200, 150, 110, 95, 60, 64, 32 —
+passes under its own way out, and is flung back round the outside. The two
+tightest corners each have a **track-authored black hole** at the exit
+(`TRACK_HOLE_POWER`). A ship that `readsHoles` leaves each one faster than it
+arrived; every other ship is bitten, and the two splits are the ways round. **It
+sweeps two whole turns, not one.** A lap that crosses itself once turns through
+nothing or through two circles, never one, so the rule above — every track
+sweeps a full turn negative — is, for this track, two of them. Still clockwise,
+still every bend a right-hander on the way in.
+
+**Umbra Crossing** is two lobes and a tongue: round the sunlit limb, north in
+the dark under the long straight, a hairpin, back under it, and out through
+cloud to the bridge. **It is not a figure of eight and cannot be**, for the same
+reason — one crossing cannot keep one turn — so it crosses twice, and the bridge
+is a single viaduct with the road under it two times. Every bend near the
+crossing is in shadow. Honest note: measured, shadow costs a ship with any
+navigation system almost nothing (see `BACKLOG.md`), so today the track asks
+its question more quietly than its name does.
+
+On both crossed tracks the sectors at the bridge have no split. A fork there
+would cross the same road again a few units along and the two humps would add.
+
+Three tracks now have a hill on the golden path — the Proving Ground, Event
+Horizon and Umbra Crossing — not one.
 
 A loop is authored as a **half** that turns through 180°, walked twice: the
 second copy is the first rotated half a turn, so the circuit closes exactly and
@@ -868,6 +939,8 @@ build or that it adds nothing here. Buying a part puts it on the model.
 or a player who adds `?view=2d` — gets the chase camera and map drawn on a 2D
 canvas as before, with the panel below carrying the race. `?q=low` and
 `?q=high` pick the stage's detail by hand; otherwise it follows the device.
+`?track=` and part of a circuit's name flies the pacing lap there instead: a
+way to look at a circuit, not a way to play a season.
 
 Everything here is drawing. The same film, the same ticks, the same nine lap
 times; the stage and the layer over it read the film and write nothing.
@@ -1078,8 +1151,16 @@ track and prints what each par should be, and `tests/sim/par.test.ts` says what
 a par has to be true of. Run the first after anything that changes how a ship
 flies.
 
+**The rest of the season is dealt, not drawn** (2026-12-12). The six tracks that
+are not the Proving Ground are shuffled on the season's seed and raced in that
+order as heats two to seven, so a season sees every track once before it sees
+any of them twice; after that all seven are shuffled again. **No track is raced
+twice running** — where one deck ends on the track the next begins with, the top
+two cards of the new deck change places. A draw per heat repeated a track back
+to back in most seasons once there were seven, and could leave one out entirely.
+
 **The first track is always The Proving Ground**, whatever the seed. Every other
-heat is drawn, but the opening one is spent on the track that says what a road
+heat is dealt, but the opening one is spent on the track that says what a road
 can be made of — every property, one per sector, one of each kind of fixture,
 and the only hill a player meets on the line they fly. Drawn at random it turned
 up on a plain loop three times in four. It costs the variety one heat of nine.

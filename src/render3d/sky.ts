@@ -29,6 +29,12 @@ interface BodySpec {
   readonly rings?: boolean;
   readonly tilt?: number;
   readonly seed?: number;
+  /**
+   * How much of its light a body keeps, 1 if not said. A giant that fills the
+   * frame behind a road made of light has to be turned down, or a long lens
+   * pointed at it shows the planet and nothing racing across it.
+   */
+  readonly shade?: number;
 }
 
 export interface Venue {
@@ -91,7 +97,16 @@ const VENUES: Record<string, Venue> = {
     caption: 'Inside the Halo rings',
     sun: { azimuth: 1.8, elevation: 0.36, colour: 0xffecc8, size: 0.9 },
     bodies: [
-      { kind: 'gas', azimuth: -0.3, elevation: -0.16, size: 0.82, rings: true, tilt: 0.1, seed: 11 },
+      {
+        kind: 'gas',
+        azimuth: -0.3,
+        elevation: -0.16,
+        size: 0.82,
+        rings: true,
+        tilt: 0.1,
+        seed: 11,
+        shade: 0.2,
+      },
       { kind: 'moon', azimuth: 2.6, elevation: 0.3, size: 0.03, seed: 12 },
     ],
     rocks: 320,
@@ -203,6 +218,7 @@ const BODY_FRAGMENT = /* glsl */ `
   uniform float uSeed;
   uniform float uTime;
   uniform float uDetail;
+  uniform float uShade;
   varying vec3 vObject;
   varying vec3 vNormalW;
   varying vec3 vViewW;
@@ -265,7 +281,7 @@ const BODY_FRAGMENT = /* glsl */ `
     }
 
     // Kept under the bloom threshold: a planet that glows is a lamp, not a planet.
-    vec3 shade = colour * (lit * 0.52 + 0.008);
+    vec3 shade = colour * (lit * 0.52 + 0.008) * uShade;
     gl_FragColor = vec4(shade + glow, 1.0);
   }
 `;
@@ -293,7 +309,9 @@ const RING_FRAGMENT = /* glsl */ `
     float miss = length(vObject - sunLocal * along);
     float shadow = (along < 0.0 && miss < uPlanet) ? 0.08 : 1.0;
     vec3 colour = mix(vec3(0.62, 0.52, 0.40), vec3(0.88, 0.80, 0.66), bands);
-    gl_FragColor = vec4(colour * shadow, density * 0.9);
+    // Dimmer than the planet they circle. A circuit can sit right over a ring,
+    // and lit ice at full brightness is then the whole picture and the road is gone.
+    gl_FragColor = vec4(colour * shadow * 0.4, density * 0.8);
   }
 `;
 
@@ -305,9 +323,10 @@ const HOLE_FRAGMENT = /* glsl */ `
     vec2 uv = (vUv - 0.5) * 9.0;
     float r = length(uv);
     // The disc, seen nearly edge-on: an ellipse, brighter on the side coming at us.
-    vec2 flat = vec2(uv.x, uv.y / 0.17);
-    float rd = length(flat);
-    float angle = atan(flat.y, flat.x);
+    // Not called "flat": that is a keyword in GLSL ES 3, and the shader will not compile.
+    vec2 squash = vec2(uv.x, uv.y / 0.17);
+    float rd = length(squash);
+    float angle = atan(squash.y, squash.x);
     float swirl = fbm(vec3(angle * 2.0 + log(rd) * 3.0 - uTime * 0.25, rd * 1.6, 0.0));
     float disc = smoothstep(1.35, 1.75, rd) * (1.0 - smoothstep(2.6, 4.4, rd));
     disc *= 0.45 + 0.9 * swirl;
@@ -463,6 +482,7 @@ export class Sky {
         uSeed: { value: (spec.seed ?? 1) * 1.37 },
         uTime: clock,
         uDetail: { value: spec.size > 0.5 ? 2.2 : 1 },
+        uShade: { value: spec.shade ?? 1 },
       },
     });
     const geometry = new THREE.SphereGeometry(radius, 64, 40);

@@ -19,7 +19,9 @@ import { closingSection } from '../../src/sim/section';
 import {
   B,
   S,
+  EVENT_HORIZON,
   PROVING_GROUND,
+  UMBRA_CROSSING,
   TRACKS,
   assemblePlan,
   sector,
@@ -90,19 +92,33 @@ describe('the tracks that ship', () => {
     }
   });
 
-  it('cross the golden path over itself on exactly one of them', () => {
-    // The three race tracks are plain loops: a crossing on the main line would
-    // mean the lap runs back through itself, which none of them do. The Proving
-    // Ground does, on purpose — it is the track a season opens on and the only
-    // one where the line a player flies goes over a hill.
+  it('cross the golden path over itself only where a track was built to', () => {
+    // Four of the seven are plain loops: a crossing on the main line would mean
+    // the lap runs back through itself, which none of them do. Three do, on
+    // purpose. The Proving Ground is where a season opens; Event Horizon winds
+    // in under its own way out; Umbra Crossing is named for the bridge.
+    const crossed = [PROVING_GROUND, EVENT_HORIZON, UMBRA_CROSSING];
     for (const track of TRACKS) {
       const main = crossingsOf(track).filter(
         (c) => c.over.route === 0 && c.under.route === 0,
       );
-      if (track === PROVING_GROUND) {
-        expect(main.length, 'the Proving Ground stopped crossing itself').toBeGreaterThan(0);
+      if (crossed.includes(track)) {
+        expect(main.length, `${track.name} stopped crossing itself`).toBeGreaterThan(0);
       } else {
         expect(main, `${track.name} crosses its own golden path`).toHaveLength(0);
+      }
+    }
+  });
+
+  it('put the bridge on a road with no fork, on the tracks that cross twice or wind', () => {
+    // A split through a sector that goes over or under a bridge would cross
+    // the same road again a few units along, and the two humps would add. So
+    // on the new crossed tracks the sectors at the bridge have one way through.
+    for (const track of [EVENT_HORIZON, UMBRA_CROSSING]) {
+      for (const crossing of crossingsOf(track)) {
+        for (const road of [crossing.over, crossing.under]) {
+          expect(track.sectors[road.sector]?.routes, `${track.name}`).toHaveLength(1);
+        }
       }
     }
   });

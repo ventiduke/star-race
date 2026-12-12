@@ -339,9 +339,17 @@ export function leavePit(
         routes,
         // Shields come back at the pit stop. Damage does not: the crew goes on
         // patching it as the ship flies, and the rest waits for the garage.
+        //
+        // What it gathered comes through the pit with it. A heat pays what a
+        // ship collected "at the end of the heat", and the restart used to
+        // hand back a state with an empty hold — so every lap but the last
+        // was flown for nothing, and a pocket or a collector shield earned
+        // half of what the design said it did on a two-lap heat.
         state: {
           ...startRace(ship.entrant.stats, ship.entrant.build ?? [], routes[0] ?? 0),
           condition: ship.state.condition,
+          salvage: ship.state.salvage,
+          darkMatter: ship.state.darkMatter,
         },
         waiting: false,
       };

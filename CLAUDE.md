@@ -101,7 +101,9 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
 correctly. `window.__race` is there for a script: `state()`, `setCamera(mode)`,
 `seek(share)` and `hold(bool)` put a particular moment on screen so a
-screenshot is of something. Frame rate cannot be judged this way; say so.
+screenshot is of something. `?track=halo` flies the pacing lap on any circuit
+whose name contains the word, which is how a new track gets looked at without
+playing a season to reach it. Frame rate cannot be judged this way; say so.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.
 Before opening a PR, also `npm run build`, or use the `deploy-checker`
