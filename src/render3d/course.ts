@@ -166,7 +166,23 @@ export class Course {
   private readonly signs: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly disposables: { dispose(): void }[] = [];
 
-  constructor(readonly track: Track) {
+  /** Half the width of the road as drawn. */
+  readonly halfWidth: number;
+  private readonly corridor: boolean;
+  /** How much brighter than usual the road is drawn: for a camera that stands a long way off. */
+  private readonly glow: number;
+
+  constructor(
+    readonly track: Track,
+    /**
+     * How the road is drawn, where that is not the classic game's way: a
+     * wider ribbon, and no corridor beside it for a ruleset that has none.
+     */
+    options: { readonly halfWidth?: number; readonly corridor?: boolean; readonly glow?: number } = {},
+  ) {
+    this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
+    this.corridor = options.corridor ?? true;
+    this.glow = options.glow ?? 1;
     this.relief = reliefOf(track);
     const { min, max } = track.bounds;
     this.centre = toWorld((min.x + max.x) / 2, (min.y + max.y) / 2, 0);
@@ -366,8 +382,9 @@ export class Course {
       return geometry;
     };
 
-    const path = new THREE.Mesh(strip(PATH_HALF_WIDTH), material);
-    const field = new THREE.Mesh(strip(TRACK_HALF_WIDTH), corridor);
+    const path = new THREE.Mesh(strip(this.halfWidth), material);
+    const field = new THREE.Mesh(strip(Math.max(TRACK_HALF_WIDTH, this.halfWidth * 1.5)), corridor);
+    field.visible = this.corridor;
     for (const mesh of [path, field]) {
       mesh.frustumCulled = false;
       mesh.renderOrder = 2;
@@ -392,9 +409,12 @@ export class Course {
       if (road.route === 0 || needs <= sight.nav) bright = planned ? 1 : 0.5;
       else if (needs <= sight.nav + 1) bright = 0.14;
       else bright = 0;
-      (road.material.uniforms.uBright as { value: number }).value = bright;
+      (road.material.uniforms.uBright as { value: number }).value = bright * this.glow;
       (road.material.uniforms.uFlow as { value: number }).value = planned ? 1 : 0;
-      for (const mesh of road.meshes) mesh.visible = bright > 0;
+      road.meshes.forEach((mesh, i) => {
+        // The second mesh is the corridor, which some circuits do not have.
+        mesh.visible = bright > 0 && (i === 0 || this.corridor);
+      });
     }
   }
 
@@ -411,7 +431,8 @@ export class Course {
       const at = this.pose(sector.start + 0.01, 0);
       const first = i === 0;
       const kit = new Kit();
-      const radius = first ? GATE_RADIUS * 1.12 : GATE_RADIUS;
+      const base = Math.max(GATE_RADIUS, this.halfWidth * 1.7);
+      const radius = first ? base * 1.12 : base;
       polygonRing(kit, 'gunmetal', radius, 6, 3.2, first ? 5 : 3.4, Math.PI / 6);
       polygonRing(kit, 'glowCyan', radius - 1.9, 6, 0.45, 0.6, Math.PI / 6);
       polygonRing(kit, 'dark', radius + 1.9, 6, 0.6, first ? 6 : 4.2, Math.PI / 6);
@@ -556,7 +577,7 @@ export class Course {
             for (let n = 0; n < length / 3.5; n += 1) {
               const along = band.start + random() * length;
               const side = random() < 0.5 ? -1 : 1;
-              const out = side * (PATH_HALF_WIDTH + 2 + random() * random() * 46);
+              const out = side * (this.halfWidth + 2 + random() * random() * 46);
               const at = this.pose(canonical(along), index, out, (random() - 0.5) * 16);
               const size = 0.6 + random() * random() * 4.2;
               rocks.push(
@@ -573,7 +594,7 @@ export class Course {
           if ((band.properties.pocket ?? 0) > 0) {
             for (let along = band.start + 6; along < band.end; along += 14) {
               for (const side of [-1, 1]) {
-                const at = this.pose(canonical(along), index, side * (PATH_HALF_WIDTH - 2.5), 2.6);
+                const at = this.pose(canonical(along), index, side * (this.halfWidth - 2.5), 2.6);
                 motes.push(
                   new THREE.Matrix4().compose(
                     at.position,

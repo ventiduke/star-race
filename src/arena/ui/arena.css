@@ -354,6 +354,65 @@ svg {
   font: 500 11px var(--body);
   color: var(--dim);
 }
+/* A faction is a shape, not a colour: the colour on a part is its class. */
+.set.league .ico {
+  color: var(--ink);
+  font-size: 10px;
+}
+.set.league.on {
+  border-bottom-color: var(--ink);
+  background: rgba(230, 233, 237, 0.14);
+}
+.sets:empty {
+  display: none;
+}
+.sets + .sets {
+  margin-top: 3px;
+  min-height: 0;
+}
+.fac {
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  font-size: 8px;
+  color: var(--soft);
+}
+.fi {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 3px;
+  vertical-align: baseline;
+  font-style: normal;
+}
+.fi svg {
+  width: 100%;
+  height: 100%;
+}
+.inl {
+  font: inherit !important;
+  font-weight: 700 !important;
+  color: var(--amber) !important;
+  margin: 0 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+.augs {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+.aug {
+  padding: 1px 6px;
+  font: 600 10px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--amber);
+  border: 1px solid rgba(245, 166, 35, 0.45);
+}
 
 /* ---------------------------------------------------------------------------
    The garage: slots, shop, the strip that explains, and Go
@@ -1320,6 +1379,50 @@ svg {
   text-transform: uppercase;
   color: var(--red);
   border: 1px solid var(--red);
+}
+.augments {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.augment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--plate);
+  border-left: 3px solid var(--amber);
+  text-align: left;
+}
+.augment span {
+  font: 600 10px var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.augment b {
+  font: 700 18px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.augment em {
+  font-style: normal;
+  font-size: 13px;
+}
+.augment.money {
+  border-left-color: var(--green);
+}
+.augment.rule {
+  border-left-color: var(--tech);
+}
+.augment.emblem {
+  border-left-color: var(--cyan);
+}
+.augment:active {
+  background: var(--plate-2);
 }
 .sheet footer {
   display: flex;

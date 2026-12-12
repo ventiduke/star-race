@@ -2,7 +2,7 @@
 // loaded, so there is no art to wait for and every one takes its colour from
 // the text around it.
 
-import type { PartClass, StatKey } from '../sim/parts';
+import type { Faction, PartClass, StatKey } from '../sim/parts';
 
 const svg = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -18,6 +18,21 @@ export const CLASS_ICON: Record<PartClass, string> = {
   arms: svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
   // A bolt.
   tech: svg('<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'),
+};
+
+const solid = (body: string): string =>
+  `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+
+/**
+ * The factions, as plain shapes. A class is a colour; a faction is a shape —
+ * two different kinds of mark for two different kinds of thing, so a part can
+ * wear both and neither is mistaken for the other.
+ */
+export const FACTION_ICON: Record<Faction, string> = {
+  helix: solid('<path d="M12 2l8.7 5v10L12 22l-8.700-5V7z"/>'),
+  forge: solid('<path d="M12 3l10 18H2z"/>'),
+  aegis: solid('<circle cx="12" cy="12" r="9.5"/>'),
+  drift: solid('<path d="M12 2l10 10-10 10L2 12z"/>'),
 };
 
 export const STAT_ICON: Record<StatKey, string> = {

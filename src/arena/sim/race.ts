@@ -10,6 +10,8 @@
 //   - Damage takes the shield first, then the hull. Hull gone, it is wrecked:
 //     dead in space for a couple of seconds, then whole again.
 //   - An ability charges, then fires by itself when it has something to do.
+//   - A faction's set ties those together: an ability firing is a surge of
+//     speed, a hit is a slowed rival, a shield up is pace, a pass is a slingshot.
 //
 // The race is computed whole before any of it is shown, so the result is a
 // film — every ship at every tick — plus the events that happened and a report
@@ -26,17 +28,21 @@ import {
   BASE_TOP_SPEED,
   BOOST_ACCEL,
   BOOST_SPEED,
+  COMPANY,
   DEBRIS_DAMAGE,
   DT,
   EMP_DRAIN,
   GRID_GAP,
+  GRID_RUN,
   GRIP_PER_POINT,
+  LANES,
   LAPS,
   LIMP_SPEED,
   MINE_ARM,
   MINE_LIFE,
   MINE_TRIGGER,
   MISSILE_FLIGHT,
+  PASS_FROM,
   RACE_LIMIT,
   REACTOR_PER_POINT,
   SHIELD_REGEN,
@@ -59,6 +65,8 @@ export interface Entrant {
   readonly id: string;
   readonly name: string;
   readonly parts: readonly Owned[];
+  /** The augments its racer has taken. None, if left out. */
+  readonly augments?: readonly string[];
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -71,6 +79,10 @@ export const FLAG = {
   debris: 32,
   done: 64,
   safe: 128,
+  /** The three things a faction can do to a ship's pace. */
+  surge: 256,
+  sling: 512,
+  slowed: 1024,
 } as const;
 
 /** One ship at one tick. */
@@ -223,6 +235,10 @@ interface Ship {
   safeUntil: number;
   recovering: boolean;
   boostUntil: number;
+  surgeUntil: number;
+  slingUntil: number;
+  slowUntil: number;
+  slowBy: number;
   wideIn: number;
   corner: number;
   lap: number;
@@ -274,7 +290,7 @@ export function runRace(
   const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
 
   const ships: Ship[] = entrants.map((entrant, index) => {
-    const stats = statsOf(entrant.parts);
+    const stats = statsOf(entrant.parts, entrant.augments ?? []);
     const pace = paceOf(stats);
     const slot = slotOf.get(index) ?? index;
     return {
@@ -283,8 +299,8 @@ export function runRace(
       pace,
       limit: speedLimit(layout, pace),
       wideOdds: wideChance(stats),
-      // Two columns on the grid, and the same lane all race when in company.
-      lane: (slot % 2 === 0 ? 1 : -1) * (2.2 + (Math.floor(slot / 2) % 2) * 2.6),
+      // A lane of its own, from its grid slot, and the same one all race.
+      lane: LANES[slot % LANES.length] ?? 0,
       d: -GRID_GAP * (slot + 1),
       v: 0,
       off: 0,
@@ -296,6 +312,10 @@ export function runRace(
       safeUntil: -1,
       recovering: false,
       boostUntil: -1,
+      surgeUntil: -1,
+      slingUntil: -1,
+      slowUntil: -1,
+      slowBy: 0,
       wideIn: -1,
       corner: -1,
       lap: 0,
@@ -359,6 +379,12 @@ export function runRace(
     if (sender !== undefined) sender.dealt += amount;
     if (!quiet) events.push({ tick, kind: 'hit', ship: target.index, other: from, what, amount });
 
+    // Forge: a weapon that lands also slows what it landed on.
+    if (sender !== undefined && WEAPONS.includes(what) && sender.stats.scorch > 0) {
+      target.slowBy = Math.max(tick < target.slowUntil ? target.slowBy : 0, sender.stats.scorch);
+      target.slowUntil = Math.max(target.slowUntil, tick + Math.round(sender.stats.scorchTime * TICK_HZ));
+    }
+
     // Thrown back, once: a reflection is never itself reflected.
     if (sender !== undefined && what !== 'reflect' && WEAPONS.includes(what) && target.stats.reflect > 0) {
       hurt(sender, amount * target.stats.reflect, target.index, 'reflect');
@@ -373,6 +399,11 @@ export function runRace(
       target.boostUntil = -1;
       target.wrecks += 1;
       if (sender !== undefined) sender.wrecksCaused += 1;
+      // Whatever the debris had done so far is told now, not after the ship has restarted.
+      if (target.inDebris > 0) {
+        events.push({ tick, kind: 'hit', ship: target.index, other: -1, what: 'debris', amount: target.inDebris });
+        target.inDebris = 0;
+      }
       events.push({ tick, kind: 'wreck', ship: target.index, other: from, what });
     }
   };
@@ -458,7 +489,10 @@ export function runRace(
         // Worth dropping only with somebody behind to run into it.
         const chased = ships.some(
           (other) =>
-            other !== ship && running(other) && ship.d - other.d > 4 && ship.d - other.d < MINE_TRIGGER,
+            other !== ship &&
+            running(other) &&
+            ship.d - other.d > TOW_NEAREST &&
+            ship.d - other.d < MINE_TRIGGER,
         );
         if (!chased || ship.d < 0) return false;
         mines.push({
@@ -496,6 +530,9 @@ export function runRace(
       const i = along(ship.d);
       let flags = 0;
       if (tick < ship.boostUntil) flags |= FLAG.boost;
+      if (tick < ship.surgeUntil) flags |= FLAG.surge;
+      if (tick < ship.slingUntil) flags |= FLAG.sling;
+      if (tick < ship.slowUntil) flags |= FLAG.slowed;
       if (ship.wideIn >= 0) flags |= FLAG.wide;
       if (wrecked(ship)) flags |= FLAG.wrecked;
       if (layout.debris[i] === 1 && running(ship)) flags |= FLAG.debris;
@@ -578,10 +615,18 @@ export function runRace(
       ship.towed = towed;
       const pull = towed ? 1 + ship.stats.scoop : 0;
 
-      const top = ship.pace.top * (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull);
-      const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull);
-      const clean = Math.min(top, ship.limit[i] as number);
-      let cap = clean;
+      // Aegis: a ship with any shield up is a ship running clean.
+      const clean = ship.shield > 0 ? ship.stats.shieldPace : 0;
+      const surge = tick < ship.surgeUntil ? ship.stats.surge : 0;
+      const sling = tick < ship.slingUntil ? ship.stats.sling : 0;
+      const drag = tick < ship.slowUntil ? 1 - ship.slowBy : 1;
+      const top =
+        ship.pace.top *
+        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean) *
+        drag;
+      const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean);
+      const open = Math.min(top, ship.limit[i] as number);
+      let cap = open;
       if (ship.wideIn >= 0) {
         const r = layout.radius[i] as number;
         if (r > 0) cap = Math.min(cap, Math.sqrt(ship.pace.grip * r) * WIDE_SPEED);
@@ -596,10 +641,10 @@ export function runRace(
       ship.d += ship.v * DT;
 
       // What it cost, as road not covered. Turned into seconds at the end.
-      const short = Math.max(0, clean - ship.v) * DT;
+      const short = Math.max(0, open - ship.v) * DT;
       if (down || ship.recovering) {
         ship.wreckLost += short;
-        if (!down && ship.v >= clean * 0.97) ship.recovering = false;
+        if (!down && ship.v >= open * 0.97) ship.recovering = false;
       } else if (ship.wideIn >= 0) ship.wideLost += short;
 
       if (!down) {
@@ -611,10 +656,12 @@ export function runRace(
 
       // Debris: a steady grind for as long as it is in there, told once on the way out.
       if (layout.debris[i] === 1 && ship.d > 0) {
-        const amount = DEBRIS_DAMAGE * DT;
-        const whole = tick >= ship.safeUntil;
-        hurt(ship, amount, -1, 'debris', true);
-        if (whole) ship.inDebris += amount;
+        const amount = DEBRIS_DAMAGE * ship.stats.debris * DT;
+        if (amount > 0 && tick >= ship.safeUntil) {
+          // Counted before it lands, so a wreck in the field can say what it was.
+          ship.inDebris += amount;
+          hurt(ship, amount, -1, 'debris', true);
+        }
       } else if (ship.inDebris > 0) {
         events.push({ tick, kind: 'hit', ship: ship.index, other: -1, what: 'debris', amount: ship.inDebris });
         ship.inDebris = 0;
@@ -622,14 +669,17 @@ export function runRace(
 
       // Shields grow back when left alone.
       if (ship.stats.shield > 0 && tick - ship.lastHit > SHIELD_REST * TICK_HZ) {
-        ship.shield = Math.min(ship.stats.shield, ship.shield + ship.stats.shield * SHIELD_REGEN * DT);
+        ship.shield = Math.min(
+          ship.stats.shield,
+          ship.shield + ship.stats.shield * SHIELD_REGEN * ship.stats.regen * DT,
+        );
       }
 
       // Where it is drawn across the road: its own lane in company, nearer the
       // middle alone, and carried to the outside when it has run wide.
       let want = ship.lane * 0.35;
-      const crowded = ships.some((other) => other !== ship && Math.abs(other.d - ship.d) < 16);
-      if (crowded || ship.d < 40) want = ship.lane;
+      const crowded = ships.some((other) => other !== ship && Math.abs(other.d - ship.d) < COMPANY);
+      if (crowded || ship.d < GRID_RUN) want = ship.lane;
       if (ship.wideIn >= 0) {
         const turn = layout.corners[ship.wideIn]?.turn ?? 0;
         want = -turn * WIDE_REACH + ship.lane * 0.2;
@@ -681,11 +731,17 @@ export function runRace(
       // --- Abilities charge, and fire when there is something to do ---------
       for (const ship of ships) {
         if (!running(ship) || wrecked(ship)) continue;
-        const rate = 1 + REACTOR_PER_POINT * ship.stats.reactor;
+        const rate = (1 + REACTOR_PER_POINT * ship.stats.reactor) * (1 + ship.stats.hasten);
         ship.stats.abilities.forEach((fitted, slot) => {
           const charge = Math.min(1, (ship.charge[slot] ?? 0) + (rate * DT) / fitted.ability.charge);
           ship.charge[slot] = charge;
-          if (charge >= 1 && fire(ship, slot)) ship.charge[slot] = 0;
+          if (charge >= 1 && fire(ship, slot)) {
+            ship.charge[slot] = 0;
+            // Helix: anything firing is a surge of speed.
+            if (ship.stats.surge > 0) {
+              ship.surgeUntil = tick + Math.round(ship.stats.surgeTime * TICK_HZ);
+            }
+          }
         });
       }
 
@@ -694,8 +750,10 @@ export function runRace(
         if (!running(a)) continue;
         for (const b of ships) {
           if (a === b || !running(b)) continue;
-          if ((before[a.index] as number) <= (before[b.index] as number) && a.d > b.d && a.d > 30) {
+          if ((before[a.index] as number) <= (before[b.index] as number) && a.d > b.d && a.d > PASS_FROM) {
             a.passes += 1;
+            // Drift: a pass slings the ship that made it.
+            if (a.stats.sling > 0) a.slingUntil = tick + Math.round(a.stats.slingTime * TICK_HZ);
             b.passed += 1;
             events.push({ tick, kind: 'pass', ship: a.index, other: b.index });
           }

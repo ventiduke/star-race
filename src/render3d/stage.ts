@@ -24,7 +24,7 @@ import { lookOf, type ShipLook } from './livery';
 import { buildShip, type KitItem, type Mounted, type ShipModel } from './ships';
 import { Sky } from './sky';
 
-export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit' | 'arena';
+export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit' | 'arena' | 'pack';
 export type Quality = 'high' | 'low';
 
 /** Who is racing, which only changes between segments. */
@@ -95,6 +95,11 @@ export interface FrameInput {
 
 /** The arena camera: a long lens from high up, so the circuit reads as a board. */
 const ARENA_FOV = 24;
+/** The pack camera: road shown beyond the outermost ships, the least it will frame, and how slowly it moves. */
+const PACK_MARGIN = 55;
+const PACK_EASE = 0.9;
+/** It never comes closer than this share of all the way out, however bunched the ships are. */
+const PACK_CLOSEST = 0.5;
 /** How steeply it looks down: more on a tall screen, where depth is the long way. */
 const ARENA_PITCH_WIDE = (54 * Math.PI) / 180;
 const ARENA_PITCH_TALL = (70 * Math.PI) / 180;
@@ -346,13 +351,18 @@ export class Stage {
   // Setting the scene
   // -------------------------------------------------------------------------
 
-  setTrack(track: Track): void {
+  setTrack(
+    track: Track,
+    road: { readonly halfWidth?: number; readonly corridor?: boolean; readonly glow?: number } = {},
+  ): void {
     if (this.course?.track === track) return;
     this.course?.dispose();
     if (this.sky?.rocks !== undefined) this.sky.rocks.removeFromParent();
     this.sky?.dispose();
 
-    this.course = new Course(track);
+    this.course = new Course(track, road);
+    this.arena = undefined;
+    this.packEye = undefined;
     this.scene.add(this.course.group);
     this.sky = new Sky(track.name, this.course.centre, this.course.span);
     if (this.sky.rocks !== undefined) this.scene.add(this.sky.rocks);
@@ -629,7 +639,7 @@ export class Stage {
     this.placeRim();
     // Dust streaks are the feel of riding with the ship; from a tower they are noise.
     this.streaks.lines.visible = this.lastMode === 'chase';
-    if (input.camera === 'arena') this.streaks.lines.visible = false;
+    if (input.camera === 'arena' || input.camera === 'pack') this.streaks.lines.visible = false;
     this.streaks.update(this.camera, seconds);
   }
 
@@ -677,7 +687,7 @@ export class Stage {
 
   private aim(course: Course, pose: Pose, now: ShipNow, input: FrameInput, seconds: number): void {
     const film = Math.min(0.25, Math.max(0, input.filmSeconds));
-    let mode: 'chase' | 'tv' | 'orbit' | 'arena';
+    let mode: 'chase' | 'tv' | 'orbit' | 'arena' | 'pack';
     if (input.camera === 'auto') {
       this.cut.left -= seconds;
       const lap = course.track.length;
@@ -708,12 +718,32 @@ export class Stage {
     let roll = 0;
     let snap = !this.settled;
 
-    if (mode === 'arena') {
-      const view = this.arenaView(course, input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 });
-      eye = view.eye.clone();
-      look = view.look.clone();
+    if (mode === 'arena' || mode === 'pack') {
+      const inset = input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+      const whole = this.arenaView(course, inset);
+      const reach = whole.eye.distanceTo(whole.look);
+      let want = whole.eye;
+      this.zoom = 1;
+      if (mode === 'pack') {
+        // The same camera, the same way up, come down to where the ships are.
+        const dir = whole.eye.clone().sub(whole.look).normalize();
+        const pack = this.packView(dir, inset, reach);
+        if (pack !== undefined) want = pack;
+      }
+      if (this.packEye === undefined || mode === 'arena' || this.lastMode !== mode) {
+        this.packEye = want.clone();
+      } else {
+        // Eased, and slowly: a camera that follows six ships exactly twitches
+        // every time one of them changes its mind.
+        const step = Math.max(seconds, film);
+        this.packEye.lerp(want, 1 - Math.exp(-step / PACK_EASE));
+      }
+      eye = this.packEye.clone();
+      // The direction never changes, so where it looks is wherever that leads.
+      look = eye.clone().add(whole.look.clone().sub(whole.eye));
+      this.zoom = Math.min(1, (eye.y - 0) / Math.max(1, whole.eye.y));
       fov = ARENA_FOV;
-      // A fixed camera does not ease anywhere: it is where it is.
+      // Its own easing is above; the shared one below would ease it twice.
       snap = true;
     } else if (mode === 'tv' && this.spots.length > 0) {
       const lap = course.track.length;
@@ -784,7 +814,72 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  private lastMode: 'chase' | 'tv' | 'orbit' | 'arena' = 'chase';
+  private lastMode: 'chase' | 'tv' | 'orbit' | 'arena' | 'pack' = 'chase';
+
+  private packEye: THREE.Vector3 | undefined;
+  /**
+   * How far in the arena camera is, as a share of all the way out: 1 is the
+   * whole circuit. The caller draws ships smaller as it comes in, so a ship is
+   * about the same size on screen wherever the camera is.
+   */
+  zoom = 1;
+
+  /**
+   * Where the camera would stand to frame every ship, looking the way `dir`
+   * says: over the middle of them, and as close as still shows them all with
+   * road to spare. Undefined when there is nobody to frame.
+   */
+  private packView(
+    dir: THREE.Vector3,
+    inset: { top: number; right: number; bottom: number; left: number },
+    reach: number,
+  ): THREE.Vector3 | undefined {
+    const poses = this.actors.map((actor) => actor.pose?.position).filter((p) => p !== undefined);
+    if (poses.length === 0) return undefined;
+    const aspect = this.size.width / Math.max(1, this.size.height);
+    const forward = dir.clone().negate();
+    const across = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(across, forward).normalize();
+
+    let a0 = Infinity;
+    let a1 = -Infinity;
+    let b0 = Infinity;
+    let b1 = -Infinity;
+    let near = Infinity;
+    let far = -Infinity;
+    for (const p of poses) {
+      const a = p.dot(across);
+      const b = p.dot(up);
+      const c = p.dot(forward);
+      a0 = Math.min(a0, a);
+      a1 = Math.max(a1, a);
+      b0 = Math.min(b0, b);
+      b1 = Math.max(b1, b);
+      near = Math.min(near, c);
+      far = Math.max(far, c);
+    }
+    const tanV = Math.tan((ARENA_FOV * Math.PI) / 360);
+    const tanH = tanV * aspect;
+    // The part of the view the screen's furniture leaves free, in the camera's own units.
+    const freeW = 1 - inset.left - inset.right;
+    const freeH = 1 - inset.top - inset.bottom;
+    const halfA = (a1 - a0) / 2 + PACK_MARGIN;
+    const halfB = (b1 - b0) / 2 + PACK_MARGIN * 0.7;
+    // Far enough that the widest pair of ships is inside the free part of the view.
+    const depth = Math.max(halfA / (tanH * freeW), halfB / (tanV * freeH)) + (far - near) / 2;
+    const distance = Math.min(reach, Math.max(reach * PACK_CLOSEST, depth));
+    // All the way out is the whole circuit, and that view is already worked out.
+    if (distance >= reach * 0.96) return undefined;
+
+    // Over the middle of them, shifted so that middle sits in the middle of what is free.
+    const shiftX = (inset.left - inset.right) * tanH * distance;
+    const shiftY = (inset.bottom - inset.top) * tanV * distance;
+    const mid = (near + far) / 2;
+    return new THREE.Vector3()
+      .addScaledVector(across, (a0 + a1) / 2 - shiftX)
+      .addScaledVector(up, (b0 + b1) / 2 - shiftY)
+      .addScaledVector(forward, mid - distance);
+  }
 
   private arena: { key: string; eye: THREE.Vector3; look: THREE.Vector3 } | undefined;
 

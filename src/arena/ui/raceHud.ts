@@ -32,7 +32,7 @@ export interface HudFrame {
   readonly phase: 'hold' | 'racing' | 'done';
   readonly rate: number;
   readonly paused: boolean;
-  readonly camera: 'arena' | 'chase';
+  readonly camera: 'pack' | 'arena' | 'chase';
   /** 0 to 1 through the film. */
   readonly progress: number;
 }
@@ -150,7 +150,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         <div class="r-ctl">
           <button data-do="pause" class="pause">❚❚</button>
           <button data-do="rate" class="rate">×1</button>
-          <button data-do="cam" class="cam">Follow</button>
+          <button data-do="cam" class="cam">Field</button>
           <button data-do="skip">Skip</button>
         </div>
         <div class="r-tags">
@@ -278,6 +278,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         if ((mine.flags & FLAG.wrecked) !== 0) states.push('<span class="bad">WRECKED</span>');
         if ((mine.flags & FLAG.boost) !== 0) states.push('<span class="good">BOOST</span>');
         if ((mine.flags & FLAG.tow) !== 0) states.push('<span class="good">TOW</span>');
+        if ((mine.flags & FLAG.surge) !== 0) states.push('<span class="good">SURGE</span>');
+        if ((mine.flags & FLAG.sling) !== 0) states.push('<span class="good">SLING</span>');
+        if ((mine.flags & FLAG.slowed) !== 0) states.push('<span class="bad">SLOWED</span>');
         if ((mine.flags & FLAG.wide) !== 0) states.push('<span class="warn">WIDE</span>');
         if ((mine.flags & FLAG.debris) !== 0) states.push('<span class="warn">DEBRIS</span>');
         put('state', states.join(''), () => {
@@ -300,7 +303,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         q('.pause').textContent = frame.paused ? '▶' : '❚❚';
       });
       put('cam', frame.camera, () => {
-        q('.cam').textContent = frame.camera === 'arena' ? 'Follow' : 'Arena';
+        // Says what is showing, not what the next press would show.
+        q('.cam').textContent =
+          frame.camera === 'pack' ? 'Field' : frame.camera === 'arena' ? 'Circuit' : 'Follow';
       });
       (q('.r-film').firstElementChild as HTMLElement).style.width = `${(frame.progress * 100).toFixed(1)}%`;
       put('big', frame.phase, () => {

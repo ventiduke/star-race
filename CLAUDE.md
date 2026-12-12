@@ -42,9 +42,10 @@ is `design/catalogue/framework.md`.
 
 ```
 src/arena/     THE GAME.
-  sim/         PURE, by the same lint rule as src/sim. tuning.ts and parts.ts hold
-               every number; race.ts is a race; garage.ts the shop; season.ts the
-               season; bots.ts the rivals; debrief.ts what a race said.
+  sim/         PURE, by the same lint rule as src/sim. tuning.ts, parts.ts and
+               augments.ts hold every number; build.ts adds a ship up; race.ts is a
+               race; garage.ts the shop; season.ts the season; bots.ts the rivals;
+               debrief.ts what a race said.
   ui/          The one-screen garage, the race HUD, the results, arena.css.
   main.ts      Garage → race → results, and a cursor through a film.
 tests/arena/   The arena game's tests.
@@ -124,7 +125,7 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 **Looking at it without a GPU.** The stage draws under headless Chromium with
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
 correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
-`hold(bool)`, `camera('arena' | 'chase')`, and `ticksOf(kind)` with
+`hold(bool)`, `camera('pack' | 'arena' | 'chase')`, and `ticksOf(kind)` with
 `seekTick(tick)` to go and look at a particular wreck or shot; `?seed=7` starts
 a known season. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit

@@ -102,7 +102,7 @@ describe('stars and sets', () => {
       0,
     );
     expect(four.speed).toBe(raw + SETS.drive[1].speed);
-    expect(setsOf([{ id: 'ion-thruster', copies: 9 }]).find((s) => s.cls === 'drive')?.count).toBe(1);
+    expect(setsOf([{ id: 'ion-thruster', copies: 9 }]).sets.find((s) => s.key === 'drive')?.count).toBe(1);
   });
 
   it('lets the best steadying part win rather than stacking them to zero', () => {

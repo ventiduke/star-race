@@ -2178,3 +2178,47 @@ and `?q=low` is there.
    judged. Until then nothing imports from the arena into it or relies on it
    changing.
 
+## A2 — factions, augments, flatter money, and a camera that frames the field
+
+_Landed 2026-12-12, the same day as A1, on the owner's second read:_ moving in
+the right direction; wants interactions across mods (factions, two does X and
+four does Y); the economy snowballs; augments after each cut; the arena is
+cramped and the view should follow the ships without ever losing one.
+
+### What was measured
+
+- **Snowballing was mostly in the prize.** `npm run arena:balance` now reports
+  it. Under 4/3/2/1 on a base of 5 the champion earned 31% more credits a race
+  than last place (8.4 against 6.4); under 2/1/1 on a base of 6, 14% (8.2
+  against 7.2). The leader after race three takes the title 39% of the time
+  either way — that part is points and a better ship, not money.
+- **The all-rounder won 44% of titles from the player's seat**, then 53% once
+  the prize was flattened, because the five rivals each over-bought one class
+  and three of them never banked. With every rival banking five for the first
+  three races and wanting pace as well as their own class, six styles land
+  between 12% and 24%.
+- **Weapons were too weak to matter once the rivals got quicker**: 0.3 wrecks a
+  ship a race, the gunship on 7% of titles. Damage went up by about a third
+  (laser 10→14, missile 42→56, mines 34→46, EMP 20→28) and it is 0.5 and 15%.
+- **Making the world 1.6 times bigger changed nothing**, which was the idea:
+  every part measures within 0.02s of what it did.
+
+### What is not known
+
+Still stills, still software GL. **The pack camera has never been watched
+moving.** It is eased over 0.9 seconds and never rotates, which should be
+calm; whether it is, and whether coming in to half the circuit is too close or
+not close enough, needs eyes. `PACK_CLOSEST`, `PACK_MARGIN` and `PACK_EASE` in
+`src/render3d/stage.ts` are the three numbers.
+
+### Next
+
+1. **What the owner says.** The open calls in `DESIGN.md`.
+2. **The rivals do not build factions on purpose.** They will finish a faction
+   set they are one short of and no more. A rival that goes for four Helix
+   would show a player what the faction is for.
+3. **A map in the corner**, for when the camera is in close and the player has
+   lost where on the lap they are.
+4. **Weapons seen from above** — still drawn at a ship's true size.
+5. **Tech.** Carried by rivals about once in forty seasons.
+
