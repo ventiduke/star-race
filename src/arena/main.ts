@@ -41,7 +41,7 @@ import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 
-const SAVE = 'star-race.arena.v4';
+const SAVE = 'star-race.arena.v5';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -91,6 +91,7 @@ function load(): Season {
         Array.isArray(season.racers) &&
         season.racers.length === FIELD &&
         typeof season.round === 'number' &&
+        typeof season.pacing === 'number' &&
         season.racers.every(
           (racer) => Array.isArray(racer.garage?.augments) && Array.isArray(racer.garage?.bench),
         );

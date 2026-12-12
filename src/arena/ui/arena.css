@@ -1777,16 +1777,58 @@ svg {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
+/* A card is the button. Tap it to choose it; tap it again to buy it. The band
+   along its foot is pinned there and says which of those the next tap is — so
+   however much a part has to say about itself, that is never pushed off the card. */
 .offer {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: clamp(2px, 1vh, 6px);
   min-width: 0;
   min-height: 0;
-  padding: clamp(6px, 1.8vh, 12px) 9px;
+  padding: clamp(6px, 1.8vh, 12px) 9px calc(clamp(26px, 8vh, 38px) + 6px);
   background: var(--plate);
   border-top: 3px solid var(--k, var(--rule));
+  text-align: left;
   overflow: hidden;
+}
+.offer.chosen {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+  background: var(--plate-2);
+}
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(26px, 8vh, 38px);
+  padding: 0 6px;
+  background: var(--carbon);
+  border-top: 1px solid var(--rule);
+  font: 600 clamp(10px, 3vh, 12px) / 1.1 var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--soft);
+}
+.offer.chosen .foot {
+  background: var(--cyan);
+  border-top-color: var(--cyan);
+  color: #04202a;
+  font-weight: 700;
+  font-size: clamp(11px, 3.4vh, 14px);
+}
+.foot.cant,
+.offer.chosen .foot.cant {
+  background: var(--carbon);
+  border-top-color: var(--rule);
+  color: var(--amber);
 }
 .offer.sold {
   align-items: center;
@@ -1820,10 +1862,27 @@ svg {
   font: 700 clamp(13px, 4.2vh, 17px) var(--display);
   color: var(--amber);
 }
-.offer p {
-  margin: 0;
+.offer .blurb,
+.offer .facts,
+.offer .copy {
+  display: block;
   font-size: clamp(11px, 3.5vh, 14px);
   line-height: 1.25;
+}
+/* What it is for can be cut short. What it does cannot. */
+.offer .blurb {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-height: 1.25em;
+}
+.offer .facts,
+.offer .copy,
+.offer .oh,
+.offer .ties {
+  flex: none;
 }
 .offer .blurb {
   color: var(--soft);
@@ -1886,24 +1945,9 @@ svg {
 .tie.hit b {
   color: var(--green);
 }
-.offer .buy {
-  flex: none;
-  min-height: clamp(34px, 10vh, 46px);
-  padding: 2px 4px;
-  background: var(--cyan);
-  color: #04202a;
-  font: 700 clamp(13px, 4.2vh, 17px) / 1.1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.offer .buy:disabled {
-  background: var(--plate-2);
-  color: var(--soft);
-  font-size: clamp(9px, 2.8vh, 11px);
-  letter-spacing: 0.06em;
-}
 .offer.no .oh,
-.offer.no p {
+.offer.no .blurb,
+.offer.no .facts {
   opacity: 0.6;
 }
 .shopsheet footer {
@@ -1948,31 +1992,26 @@ svg {
     align-content: start;
   }
   .offer {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 8px;
-    padding: 8px 10px;
+    padding: 8px 10px 40px;
+    gap: 3px;
   }
-  .offer .oh {
-    flex: 1 1 100%;
-  }
-  .offer p {
-    flex: 1 1 100%;
+  .offer .blurb,
+  .offer .facts,
+  .offer .copy {
     font-size: 13px;
   }
   .ties {
-    flex: 1 1 0;
-    margin-top: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 2px;
   }
   .tie,
   .tie em {
     font-size: 11px;
   }
-  .offer .buy {
-    flex: 0 0 108px;
-    min-height: 42px;
-    font-size: 15px;
+  .foot {
+    height: 32px;
+    font-size: 12px;
   }
   .offer.sold {
     min-height: 44px;

@@ -5,6 +5,12 @@
 // eight the two racers with the fewest points are out, so the field goes ten,
 // eight, six and a final four, and the last race counts double.
 //
+// Before any of that, three pacing laps: the player alone against two pace
+// ships, slower than a bare hull, for a winner's pay and no points. Every
+// rival is paid the same and shops the same, off the track, so when the first
+// race starts all ten have had three visits to the shop and a ship to show
+// for it.
+//
 // The cut is the risk that makes saving a decision. Banked credits earn
 // interest and a slot bought early is a bigger ship all season — but both
 // spend races being slower than a racer who bought parts, and the cut does not
@@ -23,6 +29,9 @@ import {
   FIELD,
   FINAL_WEIGHT,
   MOST_SLOTS,
+  PACE_HANDICAP,
+  PACING_LAPS,
+  PACING_LENGTH,
   POINTS,
   ROUNDS,
 } from './tuning';
@@ -46,6 +55,8 @@ export interface Season {
   readonly round: number;
   readonly racers: readonly Racer[];
   readonly over: boolean;
+  /** Pacing laps still to be run before the first race. */
+  readonly pacing: number;
   /**
    * Augments the player has been offered and not yet chosen between. While
    * this is here the season is waiting on `chooseAugment`, not on a race.
@@ -98,7 +109,7 @@ function rivalsShop(season: Season): Season {
  * A new season. `playerStyle` puts a bot in the player's seat, which is how
  * the balance harness plays a season nobody is watching.
  */
-export function newSeason(seed: number, playerStyle?: Style): Season {
+export function newSeason(seed: number, playerStyle?: Style, pacing: number = PACING_LAPS): Season {
   const racers: Racer[] = [
     { id: 'player', name: 'You', isPlayer: true, style: playerStyle },
     ...RIVALS.slice(0, FIELD - 1).map((rival) => ({ ...rival, isPlayer: false })),
@@ -110,8 +121,14 @@ export function newSeason(seed: number, playerStyle?: Style): Season {
     places: [],
   }));
   // The rivals shop first, so their ships can be looked at before the player buys.
-  return rivalsShop({ seed, round: 0, racers, over: false });
+  return rivalsShop({ seed, round: 0, racers, over: false, pacing });
 }
+
+/** The two ships a pacing lap is run against. Bare, and held back. */
+export const PACE_SHIPS: readonly Entrant[] = [
+  { id: 'pace-1', name: 'Pace ship A', parts: [], handicap: PACE_HANDICAP },
+  { id: 'pace-2', name: 'Pace ship B', parts: [], handicap: PACE_HANDICAP },
+];
 
 /** Racers still in, best first: points, then the better last result. */
 export function standings(season: Season): readonly Racer[] {
@@ -170,6 +187,8 @@ export interface RoundResult {
   /** Who the cut took after this race: nobody, most races. */
   readonly cuts: readonly string[];
   readonly round: number;
+  /** Which pacing lap this was, from 1 — and so that it was not a race. */
+  readonly pacing?: number;
 }
 
 /** Swap the player's garage for a new one: every shop action goes through here. */
@@ -187,7 +206,63 @@ export const playerOf = (season: Season): Racer =>
  * Run the race the season is waiting on, pay it out, apply the cut, deal
  * everybody a fresh shop and send the rivals to theirs.
  */
+/**
+ * A pacing lap: the player against the two pace ships, and nothing scored.
+ * Everyone is paid as a winner — the player for winning, the rivals for the
+ * laps they are taken to have run somewhere else — and everyone shops.
+ */
+function playPacing(season: Season, layout: Layout): RoundResult {
+  const lap = PACING_LAPS - season.pacing + 1;
+  const ready: Season = {
+    ...season,
+    racers: season.racers.map((racer, index) =>
+      racer.isPlayer && racer.style !== undefined
+        ? {
+            ...racer,
+            garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)),
+          }
+        : racer,
+    ),
+  };
+  const me = playerOf(ready);
+  const entrants: Entrant[] = [
+    { id: me.id, name: me.name, parts: me.garage.parts, augments: me.garage.augments },
+    ...PACE_SHIPS,
+  ];
+  // The player on pole: it is their lap.
+  const race = runRace(
+    layout,
+    entrants,
+    raceSeed(season.seed, 200 + lap),
+    entrants.map((_, i) => i),
+    PACING_LENGTH,
+  );
+
+  const place = race.reports[0]?.place ?? 1;
+  const payouts: Payout[] = entrants.map((_, ship) =>
+    ship === 0 ? payoutFor(me.garage, place) : { base: 0, place: 0, interest: 0, salvage: 0, total: 0 },
+  );
+  const racers = ready.racers.map((racer, index) => {
+    const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
+    const paid = { ...racer.garage, credits: racer.garage.credits + pay.total };
+    return { ...racer, garage: reroll(paid, racerSeed(season.seed, index), true) };
+  });
+
+  const next: Season = { ...ready, racers, pacing: season.pacing - 1 };
+  return {
+    season: rivalsShop(next),
+    race,
+    entrants,
+    payouts,
+    scored: entrants.map(() => 0),
+    cuts: [],
+    round: season.round,
+    pacing: lap,
+  };
+}
+
 export function playRound(season: Season, layout: Layout): RoundResult {
+  if (season.pacing > 0) return playPacing(season, layout);
   // A bot in the player's seat shops now; a person already has.
   const ready: Season = {
     ...season,
@@ -275,6 +350,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     round,
     racers,
     over,
+    pacing: 0,
     ...(offer === undefined ? {} : { offer }),
   };
   return {
@@ -298,6 +374,7 @@ export function chooseAugment(season: Season, id: string): Season {
     round: season.round,
     racers: season.racers,
     over: season.over,
+    pacing: season.pacing,
   };
   return withPlayerGarage(rest, takeAugment(playerOf(season).garage, id));
 }

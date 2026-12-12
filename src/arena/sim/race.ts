@@ -67,6 +67,11 @@ export interface Entrant {
   readonly parts: readonly Owned[];
   /** The augments its racer has taken. None, if left out. */
   readonly augments?: readonly string[];
+  /**
+   * A share of its speed, acceleration and grip that it is held to. For the
+   * pace ships of a pacing lap, which are there to be beaten; nobody else has one.
+   */
+  readonly handicap?: number;
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -291,7 +296,14 @@ export function runRace(
 
   const ships: Ship[] = entrants.map((entrant, index) => {
     const stats = statsOf(entrant.parts, entrant.augments ?? []);
-    const pace = paceOf(stats);
+    const full = paceOf(stats);
+    const held = entrant.handicap ?? 1;
+    const pace: Pace = {
+      top: full.top * held,
+      accel: full.accel * held,
+      grip: full.grip * held,
+      brake: full.brake,
+    };
     const slot = slotOf.get(index) ?? index;
     return {
       index,

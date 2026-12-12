@@ -80,8 +80,21 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 ## The loop
 
 ```
-garage  →  race  →  results  →  garage  →  …  eight races, three cuts
+three pacing laps  →  garage → race → results → garage → …  ten races, three cuts
 ```
+
+**A season opens with three pacing laps.** Each is the player alone against
+two pace ships, for one lap of the circuit, and the pace ships are held to
+four-fifths of what a bare hull can do: **the player wins every one**, with
+nothing fitted at all (1,200 laps out of 1,200, by eight-tenths of a second at
+the least). A pacing lap pays a winner's money and scores nothing. Between
+them the shop is open as usual.
+
+Every rival is paid the same three times and shops the same three times, off
+the track. So when the first race starts, all ten ships have had four visits
+to the shop, and nobody — the player least of all — is lining up for something
+that counts with two parts and a guess. That is what the laps are for: the
+owner asked for them as a way to **start a season warm**.
 
 A season is **ten racers and ten races**. Everybody races everybody, every
 round: one grid, one race. Between races each racer visits the shop. After
@@ -367,8 +380,13 @@ numbers on the left show what the move would do before it is made.
 enough to carry everything about its part: what it does, what it costs, the
 sets it counts toward and where buying it would leave them — lit when it would
 complete one, with what that pays written out — where it would go if the ship
-is full, and its own Buy. Reroll and Add a slot are there too. The button says
-how many offers are left and turns amber when the shop is new.
+is full. **A card is the button: tap it to choose it, tap it again to buy
+it.** A band pinned along the foot of every card says which of those the next
+tap is, or why there is not one — _Tap to choose_, _Tap again to buy_, _Not
+enough credits_. (Each card used to carry a Buy button of its own, and a part
+with a lot to say about itself pushed the button off the bottom of the card.)
+Reroll and Add a slot are there too. The shop's button says how many offers
+are left and turns amber when the shop is new.
 
 This is the fourth arrangement, and each was the owner's read of the one
 before. First a row of small cards beside everything else, tap to look and
@@ -426,29 +444,29 @@ a bare hull (44.1s), 24 seeds:
 Armour, weapons, the reactor and the jammer read zero there by construction:
 they need company. They are judged by seasons.
 
-`npm run arena:balance -- --seasons 300` — ten styles, the all-rounder in the
-player's seat. A fair share of titles is 10%:
+`npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
+player's seat, pacing laps and all. A fair share of titles is 10%:
 
 | Style         | Titles | Cut |
 | ------------- | ------ | --- |
-| Late braker   | 21%    | 40% |
-| All-rounder   | 15%    | 47% |
-| Flat out      | 14%    | 48% |
-| Unbreakable   | 10%    | 53% |
-| Aegis works   | 10%    | 56% |
-| Forge works   | 9%     | 65% |
-| Reactor build | 7%     | 75% |
-| Drift works   | 6%     | 65% |
-| Gunship       | 5%     | 77% |
-| Helix works   | 4%     | 74% |
+| Flat out      | 27%    | 35% |
+| Late braker   | 20%    | 35% |
+| All-rounder   | 9%     | 50% |
+| Unbreakable   | 9%     | 51% |
+| Drift works   | 8%     | 62% |
+| Aegis works   | 7%     | 69% |
+| Forge works   | 7%     | 67% |
+| Gunship       | 6%     | 75% |
+| Reactor build | 5%     | 79% |
+| Helix works   | 3%     | 80% |
 
 Everybody wins titles, and the spread is wider than it should be: **pace
-still beats everything**, and the three rivals who mostly buy Drive and Aero
-take half the titles between them. Corners most of all, which a Gyro cut from
-+10 Grip to +6 only dented.
+still beats everything**, and more so with the pacing laps in — three more
+visits to the shop is three more parts, and the two rivals who spend all of
+them on going faster take nearly half the titles between them.
 
 **Snowballing**, same run, by credits a race against where a racer finished
-the season: 8.0 for the champion, 7.0 for anybody from fifth down.
+the season: 8.1 for the champion, about 7.1 for anybody from fifth down.
 
 ## Open calls — these are the owner's
 
@@ -459,14 +477,17 @@ the season: 8.0 for the champion, 7.0 for anybody from fifth down.
    what gives Hull and Shield a job.
 3. **Are these the right four factions?** The names, the rules and which part
    sits in which square are all first guesses.
-4. **Pace beats everything.** A ship of Drive and Aero wins more than a ship
-   built round a faction or round guns. Either the faction sets are worth
-   more than they are now, or pace is worth less.
+4. **Pace beats everything**, and the pacing laps made it worse. A ship of
+   Drive and Aero wins more than a ship built round a faction or round guns.
+   Either the faction sets are worth more than they are now, or pace is worth
+   less. This is the next thing to tune.
 5. **Is ten too many to read?** Ten tags in a pack is a lot of numbers. The
    order strip and the lanes carry it; whether they carry it well enough
    needs eyes on a race in motion.
 6. **Two cut at a time**, and augments only after a cut. An opening augment
    before race one would give every season a different start.
+   **Three pacing laps of one lap each** is the owner's number and the first
+   guess at a length; they could as easily be where an opening augment goes.
 7. **The bench is free.** Swapping costs nothing and can be done every race.
    That is generous; a cost, or a limit, is one number away.
 8. **Nothing for the player to do during a race.**
