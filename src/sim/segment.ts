@@ -57,6 +57,35 @@ export interface Frame {
   readonly hitBy: string | undefined;
   /** Who its deflector turned a hit onto this tick, so that can be drawn going somewhere too. */
   readonly deflectedAt: string | undefined;
+
+  // What the screen needs to show a build *working*: none of it is new state,
+  // it is the race state the film used to throw away.
+
+  /** The sector it is in, so a moment can be named by where it happened. */
+  readonly sector: number;
+  /** Where the throttle and the steering actually are, each 0 to 1 and -1 to 1. */
+  readonly throttle: number;
+  readonly steer: number;
+  /** How intact each fitted part is, in the order the build lists them. */
+  readonly parts: readonly number[];
+  /** An excursion is in progress: over the edge and not yet settled back. */
+  readonly outside: boolean;
+  /** Against the corridor wall. */
+  readonly onWall: boolean;
+  /** A boost is burning, a tow is pulling, a chain of perfect bends is running. */
+  readonly boosting: boolean;
+  readonly towing: boolean;
+  readonly perfect: number;
+  /** What it has banked so far this race. */
+  readonly salvage: number;
+  readonly darkMatter: number;
+  /**
+   * What the navigation is currently wrong about its own pace by: the slow
+   * wander the pilot scales its speed ceiling with. The debrief reads it to tell
+   * a ship held back by its navigation from one held back by its engine, which
+   * look the same on the clock and want different parts.
+   */
+  readonly wanderPace: number;
 }
 
 export interface Segment {
@@ -102,6 +131,18 @@ const frameOf = (ship: FieldState['ships'][number], tick: number): Frame => ({
   hit: ship.state.lastHitTick === tick ? ship.state.lastHit : undefined,
   hitBy: ship.state.lastHitTick === tick ? ship.state.lastHitBy : undefined,
   deflectedAt: turnedOnto(ship.state.emitted),
+  sector: ship.state.sector,
+  throttle: ship.state.throttle,
+  steer: ship.state.steer,
+  parts: ship.state.condition.parts,
+  outside: ship.state.outside,
+  onWall: ship.state.onWall,
+  boosting: ship.state.boostLeft > 0,
+  towing: ship.state.towLeft > 0,
+  perfect: ship.state.perfectLeft,
+  salvage: ship.state.salvage,
+  darkMatter: ship.state.darkMatter,
+  wanderPace: ship.state.wanderPace,
 });
 
 /** Who this tick's deflection was sent at, if a deflector turned anything away. */

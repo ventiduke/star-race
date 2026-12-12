@@ -156,17 +156,25 @@ describe('the simulation is untouched by any of it', () => {
     // spent on the pace rather than on the line, so an unguided ship saws at
     // the steering far less, stays inside the path, and is quicker for it.
     //
-    // And again when the crew became the pilot. Two things reach a bare hull:
-    // it is flown by the hull's own autopilot, which is a shade better than
+    // And twice more on 2026-12-12. Once when the crew became the pilot: a
+    // bare hull is flown by its own autopilot, which is a shade better than
     // nothing at all (`AUTOPILOT_BY_NAV[0]`), and a worn crew no longer costs
     // a ship its grip — there is nobody aboard this one to wear out, and it
-    // used to pay for them anyway. Both make it a little quicker; the Coil
-    // most, since the Coil is where the wear was.
+    // used to pay for them anyway. Both make it a little quicker.
+    //
+    // And once for the only reason level data should move
+    // them: the roads changed. The Meridian's first sweep ends in cloud now
+    // (+99) and the Cinder's coil is in shadow (+1, which is what shadow is
+    // worth to a ship this slow); the Kestrel's main line is untouched, and
+    // the last three are tracks that did not exist.
     const expected: Record<string, number> = {
       'Kestrel Loop': 3626,
-      'Meridian Run': 5073,
+      'Meridian Run': 5128,
       'Cinder Coil': 2273,
       'The Proving Ground': 3289,
+      'Halo Ringway': 5600,
+      'Event Horizon': 5672,
+      'Umbra Crossing': 5523,
     };
     for (const track of TRACKS) {
       const config = { track, stats: bareShip(1, 1), seed: seedFrom('kestrel') };

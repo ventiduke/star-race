@@ -62,13 +62,16 @@ do. The result exists before the playback does, so the playback can be skipped,
 paused or replayed. And a heat could as easily be resolved somewhere else and
 watched here, which is the shape a networked race has to have.
 
-**A race takes 30 seconds to watch, however long it took to fly.** Because the
+**A race takes 45 seconds to watch, however long it took to fly.** Because the
 film exists before the first frame of it is drawn, its length is known, so the
 cursor is moved at whatever rate fits the whole race into that: a heat of two
-laps gives each lap fifteen seconds of wall clock, and the pacing lap gets the
-thirty to itself. Nothing is ever played _slower_ than it was flown, so a race
-already shorter than its share keeps its own speed — thirty seconds is a
-ceiling as well as the usual answer.
+laps gives each lap twenty-two and a half seconds of wall clock, and the pacing
+lap gets the forty-five to itself. Nothing is ever played _slower_ than it was
+flown, so a race already shorter than its share keeps its own speed — forty-five
+seconds is a ceiling as well as the usual answer. It was thirty until the race
+became something to look at; thirty was the length of a readout, and a bend
+watched in the round wants longer. The player holds the projector too: the film
+can be **paused**, **scrubbed** along its strip, and run at **×2** or **×4**.
 
 This is the projector and not the film. Every lap time, gap, par and standing
 is still counted in ticks, and the readouts still report the seconds the ship
@@ -132,6 +135,11 @@ push a rival off their line, mines wait on the road, and an engine's boost can
 leave a black hole behind it. Since 2026-12-12 the crew is the pilot and the
 navigation system the autopilot under it, and the catalogue has thrusters,
 dampeners, a deflector, an afterburner and a plain engine in it.
+
+The race is drawn in three dimensions and dressed as a broadcast, and when a
+heat ends the game **says what the build did**: every part flown without, so its
+worth is a measurement, and the heat's own events turned into findings. See
+"What the player sees" and "The debrief".
 
 ## How a track is built
 
@@ -446,6 +454,77 @@ one long one. Lift does not notice, because both halves share a holding speed;
 Charge found 41 ticks. It is written that way because the builder's shelf has no
 family wider than a hairpin's 180°, and a track that ships has to be one the
 builder can describe.
+
+### Seven tracks, and what each one asks (2026-12-12)
+
+The three above were shapes and nothing else. They have something to say about
+themselves now, and there are three more. `TRACKS` is all seven; the table is
+what `npx tsx scripts/routes.ts` prints, and the measured trades behind the last
+column are in `BACKLOG.md` under the same date.
+
+| Track              | Length | Sectors | Tightest | Par  | What it asks                                             |
+| ------------------ | ------ | ------- | -------- | ---- | -------------------------------------------------------- |
+| **Kestrel Loop**   | 1408   | 4       | r42      | 3724 | a bit of everything; two lines that pay and one to find  |
+| **Meridian Run**   | 2370   | 4       | r62      | 5370 | top speed, and shields if you want the short way         |
+| **Cinder Coil**    | 688    | 3       | r26      | 2529 | grip; the dark line is worth a tenth of the heat         |
+| **Proving Ground** | 1252   | 4       | r50      | 3633 | nothing — it shows what a road can be made of            |
+| **Halo Ringway**   | 2579   | 6       | r90      | 5618 | thrust or greed: the ring scrapes, the outside pays      |
+| **Event Horizon**  | 2560   | 6       | r32      | 6094 | can you read a black hole, soak one, or find the way round |
+| **Umbra Crossing** | 2326   | 6       | r46      | 5600 | can you see what is coming                               |
+
+**Every split has a reason other than its length.** There are five, and each
+fork on a race track is one of them (`tests/sim/content.test.ts` checks it):
+
+- **A line that pays.** Longer or slower, with a pocket on it
+  (`WIDE_LINE_POCKET`, salvage per 100 units). The Kestrel's long way round and
+  its cut, the Meridian's outer arc, the Halo's outer ring. Each is worth about
+  20 credits a heat for 150 to 300 ticks, which is roughly what those ticks are
+  worth in purse and points early in a season and more than they are worth
+  late — so greed pays a ship that is not fighting for a place.
+- **A short line that scrapes.** Through debris: the Meridian's inside line and
+  the Halo's debris lane. A shielded ship takes it for nothing and an
+  unshielded one pays in parts that stay broken for the rest of the heat.
+- **Hull for credits.** The Cinder's slingshot is no quicker than the road it
+  leaves; it runs through scrap that both bites and can be gathered.
+- **The way round something.** The golden path has a cloud on it (the
+  Meridian's first sweep), a shadow (its second, the Cinder's coil), or a black
+  hole (Event Horizon, twice), and the split does not.
+- **A dark road that is the better road.** The Kestrel's needle, the Cinder's
+  tight line, the Halo's thread, Event Horizon's skirt, Umbra's sunward cut —
+  quicker for every ship measured, and visible only to `NAV_FOR_DARK`. The
+  Meridian's dark road is the exception that keeps the rule: nothing through
+  that sector beats the golden path, so its far side is the richest pocket in
+  the game instead.
+
+**Halo Ringway** is long sweepers round a ringed planet, none tighter than 90.
+Its third sector forks three ways from one checkpoint — the golden path, the
+chord through the ring, and the long way outside it — which is the track's
+question asked in one place.
+
+**Event Horizon** winds in toward a black hole — 200, 150, 110, 95, 60, 64, 32 —
+passes under its own way out, and is flung back round the outside. The two
+tightest corners each have a **track-authored black hole** at the exit
+(`TRACK_HOLE_POWER`). A ship that `readsHoles` leaves each one faster than it
+arrived; every other ship is bitten, and the two splits are the ways round. **It
+sweeps two whole turns, not one.** A lap that crosses itself once turns through
+nothing or through two circles, never one, so the rule above — every track
+sweeps a full turn negative — is, for this track, two of them. Still clockwise,
+still every bend a right-hander on the way in.
+
+**Umbra Crossing** is two lobes and a tongue: round the sunlit limb, north in
+the dark under the long straight, a hairpin, back under it, and out through
+cloud to the bridge. **It is not a figure of eight and cannot be**, for the same
+reason — one crossing cannot keep one turn — so it crosses twice, and the bridge
+is a single viaduct with the road under it two times. Every bend near the
+crossing is in shadow. Honest note: measured, shadow costs a ship with any
+navigation system almost nothing (see `BACKLOG.md`), so today the track asks
+its question more quietly than its name does.
+
+On both crossed tracks the sectors at the bridge have no split. A fork there
+would cross the same road again a few units along and the two humps would add.
+
+Three tracks now have a hill on the golden path — the Proving Ground, Event
+Horizon and Umbra Crossing — not one.
 
 A loop is authored as a **half** that turns through 180°, walked twice: the
 second copy is the first rotated half a turn, so the circuit closes exactly and
@@ -883,24 +962,60 @@ case, which is one special case fewer than there was.
 
 ## What the player sees
 
-**Two views of one race, and the player says which is big.**
+**The race is a broadcast: one big picture, a map in the corner, and the
+numbers a director would put over it.**
 
-The **chase camera** is the race as it is flown: the eye sits above and behind
-the ship, looking along the track. The golden path runs away ahead and
-dissolves into the void — there is no ground under it and no sky over it, only
-a ribbon of track hung in space. Rivals are where they actually are, so one
-alongside is alongside and one ahead is a shape up the road. Tapping the small
-view swaps the two.
+The **stage** is the race in three dimensions (`src/render3d`, drawn with
+three.js over WebGL). There is still no ground and no sky: the road is a
+translucent ribbon of light hung in space with its edges lit, the golden path
+down the middle of it, hexagonal gates at the sector lines, and one grounded
+piece of astronomy behind each circuit — a planet, a ring, an accretion disc —
+so a track is somewhere. The ships are built, not drawn: a hull in its team's
+livery, and **every fitted part is a piece of the model**, mounted where the
+part would be. An engine bell is on the ship because an engine is in the build.
+
+Four cameras, and the player picks: **Director** cuts between the others on
+what is happening, **Chase** sits behind the player's ship, **Trackside** is a
+long lens from the outside of the bend ahead, **Orbit** is the whole circuit
+turning slowly. The camera only reads the film; nothing in the sim knows it is
+being watched.
 
 The **map** is the race as a standings sheet: the whole loop at once, every
-ship's place on it, every split. It was the game's only view and is now the
-small one, because the two answer different questions — the camera answers
-"what is happening to me", the map answers "where am I in the race", and
-neither is any use for the other.
+ship's place on it, every split. It sits in the corner and a tap makes it big.
+The two answer different questions — the stage answers "what is happening to
+me", the map answers "where am I in the race".
 
-Both draw the same world from the same numbers. The chase camera is a pinhole
-over a flat plane, so a position is projected rather than modelled, and nothing
-in the sim knows either view exists.
+Over the stage sits the **broadcast layer**, and it is where a build explains
+itself while the race is still running:
+
+- **The timing tower**, top left: place, team colour, tag and the gap to the
+  ship ahead, counted from the film as it stands at the cursor and never from
+  its end.
+- **The telemetry block**, bottom left: speed, throttle, steer, shield, crew,
+  hull and charge for the player's ship, and whether it is on the line.
+- **Labels tethered to parts.** As a lap opens every fitted part is named on
+  the ship with a leader line to where it is mounted; after that a label comes
+  back only when its part is doing something — firing, holding, struck, idle —
+  and says what in a few words. This is the answer to "what is that part for"
+  given at the moment it is for something.
+- **Race radio**, bottom centre: one line at a time, the loudest thing that just
+  happened, in words — who hit whom with what, which bend threw the ship and
+  why, a sector time. The lines are the same moments the debrief counts.
+- **The film strip**, along the bottom: the cursor, a mark at every event so far
+  (never one that has not happened yet), pause and speed.
+- **Rival tags** over the ships near enough to matter: place, tag, gap.
+
+In the **garage** the same stage is a studio: the ship on a stand, turning, with
+every part labelled and rated, and each label says what that part adds to this
+build or that it adds nothing here. Buying a part puts it on the model.
+
+**The flat view is still there.** A device that cannot open a WebGL context —
+or a player who adds `?view=2d` — gets the chase camera and map drawn on a 2D
+canvas as before, with the panel below carrying the race. `?q=low` and
+`?q=high` pick the stage's detail by hand; otherwise it follows the device.
+
+Everything here is drawing. The same film, the same ticks, the same nine lap
+times; the stage and the layer over it read the film and write nothing.
 
 **A view interpolates where the simulation snaps.** The track is sampled every 3
 units and a ship covers 0.85 of one in a tick, so the position the tick loop
@@ -1115,8 +1230,16 @@ track and prints what each par should be, and `tests/sim/par.test.ts` says what
 a par has to be true of. Run the first after anything that changes how a ship
 flies.
 
+**The rest of the season is dealt, not drawn** (2026-12-12). The six tracks that
+are not the Proving Ground are shuffled on the season's seed and raced in that
+order as heats two to seven, so a season sees every track once before it sees
+any of them twice; after that all seven are shuffled again. **No track is raced
+twice running** — where one deck ends on the track the next begins with, the top
+two cards of the new deck change places. A draw per heat repeated a track back
+to back in most seasons once there were seven, and could leave one out entirely.
+
 **The first track is always The Proving Ground**, whatever the seed. Every other
-heat is drawn, but the opening one is spent on the track that says what a road
+heat is dealt, but the opening one is spent on the track that says what a road
 can be made of — every property, one per sector, one of each kind of fixture,
 and the only hill a player meets on the line they fly. Drawn at random it turned
 up on a plain loop three times in four. It costs the variety one heat of nine.
@@ -1421,6 +1544,117 @@ Two crews carried a number the shop showed and nothing applied.
 - **Scientists** make upgrades cost less. An upgrade is paid in copies, so the
   only place "less" can land is the copy: breaking one down hands back
   `upgradeDiscount` of its level-one price (`researchRefund`), 25% / 35% / 45%.
+
+## The debrief: what a part was worth
+
+**The player does not drive, so the race has to say what the build did.** They
+fit a ship and watch it fly; if nothing tells them which bend it was too fast for
+or which part was along for the ride, the only thing they can learn from a heat
+is its result. `src/sim/debrief.ts` reads a finished film and says it. It is not
+simulation: it changes no outcome, and no lap time depends on it.
+
+It reads a race three ways.
+
+**Moments** are timed things that happened to a ship, for a radio or a ticker:
+ran wide, back on the path, hit the wall, crew spent, shields down and back, a
+part hit, an ability fired, a weapon landed, a pass on the road, a sector time,
+salvage kept, charge full with nowhere to spend it. **A moment at tick T is
+worked out from frames at or before T and nothing else.** The film is computed
+before it is watched, so a callout that read ahead would be announcing the lap.
+Cut the film short at any tick and the moments up to there are the same moments.
+And nothing is said twice: an excursion is one moment when it starts and one when
+it ends, not one per tick.
+
+**A report** is one ship's heat in numbers: its laps and sectors, the ticks it
+spent on straights and in bends, how often it left the path and for how long, what
+its shields soaked and what got through, what it fired, what it collected.
+Everything in it is counted off the film except one figure, which is marked as an
+estimate.
+
+**Worth** is what each fitted part was worth, **found by flying the heat again
+without it.** The sim is deterministic, so this is exact rather than estimated: a
+part's worth is the ticks the ship would have lost without it, the finishing
+places, and the credits it would not have collected. A part is **idle** when
+taking it off changes nobody's time and nobody's takings. The heat is flown one
+more time as it was, and if that does not reproduce the film — a build changed at
+the pit stop is the one way it cannot — the debrief says so rather than passing
+one race's worth off as another's.
+
+### Why a ship went wide
+
+An excursion has one of five causes, and they want different parts, so they are
+told apart rather than added up.
+
+- **Pushed**: a weapon or a fixture landed on it within `DEBRIEF_PUSH_WINDOW`.
+- **Too fast**: over the bend's holding speed by more than `DEBRIEF_HOT_EXCESS`.
+  This one is the build.
+- **The crew**: inside the holding speed and off the path anyway, with the crew
+  doing less than `DEBRIEF_CREW_FLYING` of the flying. A worn crew does not cost
+  a ship its grip; it costs it the pilot, and the autopilot slid off a bend the
+  ship could hold.
+- **The line**: inside the holding speed and off the path anyway, with whoever
+  flies the ship still flying it. The ship had the grip and misread the bend.
+- **A straight**: nowhere near a bend.
+
+The holding speed is worked out the way the race works it out — the handling left
+after damage, and the grip of the road underfoot — and followed through the
+bend, with how much of the flying was still the crew's kept beside it. A bend
+goes on being the cause for `DEBRIEF_BEND_WINDOW` after the ship has left it:
+most excursions cross the edge on the way out.
+
+### Held back
+
+**A ship can be slow without ever doing anything wrong.** A pilot that
+misjudges its own pace believes the road slower than it is and flies to the
+belief: on the path, crew fresh, nothing hit, and losing time on every stretch.
+On the clock that is indistinguishable from too little engine, and it wants a
+different part.
+
+So the debrief works out the speed the road allowed on every tick — top speed,
+the bend underfoot, and what could still be braked for the next bend in sight —
+exactly as the race does for the pilot. A ship is **held back** on a tick where
+it is on the path and its pilot asked for less throttle than that allowed. What
+it gave away is the share of that speed it was not carrying, summed. This is the
+report's one estimate. Only a ship flown perfectly is never held back, and no
+crew in the catalogue flies perfectly, so every ship is held back a little and
+it is said once it adds up to `DEBRIEF_LOSS_TICKS`. What it is told to do
+about it depends on who was flying: hire a crew if nobody was; a tougher crew,
+dampeners or a better system underneath if the crew was spent and the autopilot
+had the ship for most of it; a better crew otherwise.
+
+### Findings
+
+The findings are the handful of sentences a player can act on: what is
+**working**, what is **costing**, what is **idle**, and the odd **tip**. There are
+at most `DEBRIEF_MOST_FINDINGS`, most important first, and each that points
+anywhere says what to reach for in the shop. Every one is made of numbers
+measured off the heat it came from.
+
+- **Ran wide** is said once `DEBRIEF_WIDE_BENDS` excursions began at a bend, for
+  the commonest cause of them: too fast reaches for handling, and a worn crew
+  or a misread line for the crew — who is the pilot.
+- **Where the time went** is said against the ship that won. Time on the straights
+  and time in the bends add up to the whole gap; each is put down to being held
+  back when that explains `DEBRIEF_HELD_SHARE` of it, otherwise to the stat the
+  ship was short of, otherwise to the pilot — how well the winner was flown over
+  the heat against how well this ship was.
+  **A loss is never put down to an engine the ship already has.**
+- **Outflown, not outbuilt** is being held back while matching the winner for
+  thrust and handling, with no more than `DEBRIEF_CLEAN_EXCURSIONS` off the path
+  and a crew that was not spent.
+- **Shields** are praised for what they soaked and blamed for what got through;
+  a ship with none is told what went straight into its parts. What an
+  afterburner cooks off its own drive is not a hit and is not counted as one:
+  the debrief works the burner's wear and the crew's patch forward and calls a
+  part hit only when it is below that.
+- **Charge** that sat full is a tip, with what the ability was waiting for — and,
+  for a boost, the longest straight on the line flown when that is too short.
+- **A part's worth** is said for the few that mattered most. **The place wins
+  over the clock**: a weapon that cost its owner time and a rival more was worth a
+  place, and is called that, because the season pays by place.
+
+Every threshold is in `tuning.ts` under `DEBRIEF_`. None of them reaches the
+race: moving one changes what the player is told and never a lap time.
 
 ## The shop, and what a level is worth
 

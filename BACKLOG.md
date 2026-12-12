@@ -1610,6 +1610,185 @@ average? — and S7 waits on the answer.
   measured on a course with no bumpers, under a comment promising "the numbers
   you feel".
 
+## Track content — seven tracks, and a reason for every split (2026-12-12)
+
+**Done.** The three race tracks have properties and re-authored splits, there
+are three new tracks (Halo Ringway, Event Horizon, Umbra Crossing), the season
+deals across all seven with no track twice running, and every par is re-derived.
+`DESIGN.md` › "Seven tracks, and what each one asks" is the description; this is
+the measurement.
+
+### The instrument
+
+`npx tsx scripts/routes.ts` (`--track <name>`, `--seeds N`, `--md`, `--worth`).
+For every track, sector and road it flies a whole heat — two laps, the pit stop,
+the track's own fixtures — in four builds, taking that one split and the golden
+path everywhere else, and prints the difference from the all-golden-path heat:
+ticks, damage (what the shields soaked plus what broke), and salvage. A probe is
+given the navigation to be *allowed* every road and is still flown by what its
+build can do. The builds: **opening** (balanced engine 1, nav 1), **mid**
+(engine 2, nav 2, general shields 1), **late** (engine 3, nav 3, shields 2),
+**dark** (dark matter engine 2, nav 2, collector shield 1).
+
+It is not an `npm run` script only because `package.json` was off limits to the
+session that wrote it. Add `"routes": "tsx scripts/routes.ts"` when convenient.
+
+### What a tick is worth, which is what a pocket has to beat
+
+`npx tsx scripts/routes.ts --worth --seasons 12`: seasons of bots, and for each
+phase what finishing N ticks later would have cost in purse and points.
+
+| Later by | Phase 1 | Phase 2 | Phase 3 |
+| --- | --- | --- | --- |
+| 40 ticks | 1.5 cr · 0.32 pt | 0.9 cr · 0.18 pt | 0.0 cr · 0.03 pt |
+| 80 ticks | 3.1 cr · 0.67 pt | 1.6 cr · 0.39 pt | 0.5 cr · 0.17 pt |
+| 160 ticks | 4.7 cr · 1.09 pt | 2.7 cr · 0.62 pt | 2.4 cr · 0.56 pt |
+| 320 ticks | 8.4 cr · 1.99 pt | 6.7 cr · 1.41 pt | 5.6 cr · 1.25 pt |
+
+So a wide line costing 150 to 300 ticks a heat should pay 10 to 20 credits, not
+the 40 a lap this file once guessed at ("pocket 10 over 400 units") — that would
+have been worth more than winning. `WIDE_LINE_POCKET = 2` puts every paying line
+at about 20 credits a heat, which is the gap between second and third.
+
+### The table
+
+Δ against the golden path, per **heat** (two laps), mean of 8 seeds.
+
+**Kestrel Loop — 1408 units · 4 sectors · tightest r42 · par 3724**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 6806t · dmg 0 · 0cr | 5378t · dmg 0 · 0cr | 4198t · dmg 0 · 0cr | 5600t · dmg 0 · 0cr |
+| S1 **The long way round** | clear | 13% longer · opens up · r85 | pocket 2×492u = 10/lap | +238t · +0 dmg · +20cr | +191t · +0 dmg · +20cr | +160t · +0 dmg · +20cr | +206t · +0 dmg · +20cr |
+| S2 **The cut** | dim | 7% shorter · tighter · r26 | pocket 4×250u = 10/lap | +182t · +0 dmg · +20cr | +209t · +0 dmg · +20cr | +278t · +0 dmg · +20cr | +230t · +0 dmg · +20cr |
+| S4 **The needle** | dark | 12% shorter · tighter · r38 | open road | −110t · +0 dmg · +0cr | −83t · +0 dmg · +0cr | −78t · +0 dmg · +0cr | −110t · +0 dmg · +0cr |
+
+**Meridian Run — 2370 units · 4 sectors · tightest r62 · par 5370**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 10125t · dmg 0 · 0cr | 7688t · dmg 0 · 0cr | 5854t · dmg 0 · 0cr | 7375t · dmg 0 · 0cr |
+| S1 **The outer arc** | clear | 10% longer · same bends · r85 | pocket 1×889u = 9/lap | +323t · +0 dmg · +18cr | +258t · +0 dmg · +18cr | +174t · +0 dmg · +18cr | +265t · −0 dmg · +18cr |
+| S2 main | clear | 376u · r62 | nebula 70u | — | — | — | — |
+| S2 **The wide line** | dim | 16% longer · opens up · r70 | open road | −23t · +0 dmg · +0cr | −10t · +0 dmg · +0cr | −70t · +0 dmg · +0cr | −64t · +0 dmg · +0cr |
+| S3 **The inside line** | clear | 11% shorter · tighter · r70 | debris 720u | −207t · +5 dmg · +0cr | −216t · +7 dmg · +0cr | −114t · +8 dmg · +0cr | −222t · +7 dmg · +0cr |
+| S4 main | clear | 376u · r62 | shadow 270u | — | — | — | — |
+| S4 **The far side** | dark | 19% longer · opens up · r120 | pocket 4×449u = 18/lap | +230t · +0 dmg · +36cr | +125t · +0 dmg · +36cr | +134t · +0 dmg · +36cr | +112t · −0 dmg · +36cr |
+
+**Cinder Coil — 688 units · 3 sectors · tightest r26 · par 2529**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 4415t · dmg 0 · 0cr | 3556t · dmg 0 · 0cr | 2796t · dmg 0 · 0cr | 3857t · dmg 0 · 0cr |
+| S1 **The tight line** | dark | 19% shorter · opens up · r30 | open road | −423t · +0 dmg · +0cr | −340t · +0 dmg · +0cr | −256t · +0 dmg · +0cr | −377t · +0 dmg · +0cr |
+| S2 main | clear | 262u · r30 | shadow 135u | — | — | — | — |
+| S2 **The outside** | dim | 15% longer · opens up · r45 | open road | −16t · +0 dmg · +0cr | −25t · +0 dmg · +0cr | −38t · +0 dmg · +0cr | −6t · +0 dmg · +0cr |
+| S3 **The slingshot** | clear | 8% longer · same bends · r26 | debris 233u, pocket 4×233u = 9/lap | +130t · +3 dmg · +19cr | +1t · +5 dmg · +19cr | +42t · +7 dmg · +19cr | −31t · +5 dmg · +19cr |
+
+**The Proving Ground — 1252 units · 4 sectors · tightest r50 · par 3633**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 7080t · dmg 54 · 40cr | 4826t · dmg 103 · 40cr | 3736t · dmg 115 · 40cr | 4970t · dmg 50 · 47cr |
+| S1 **The long way round** | dim | 86% longer · opens up · r90 | open road | +1305t · −1 dmg · +0cr | +781t · +1 dmg · +0cr | +504t · −0 dmg · +0cr | +824t · +1 dmg · +0cr |
+| S2 main | clear | 205u · r75 | nebula 205u, mine 26 | — | — | — | — |
+| S3 main | clear | 421u · r50 | debris 220u, pocket 9×220u = 20/lap, debris 201u | — | — | — | — |
+| S4 main | clear | 205u · r75 | shadow 205u, black-hole 22 | — | — | — | — |
+
+**Halo Ringway — 2579 units · 6 sectors · tightest r90 · par 5618**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 10542t · dmg 0 · 0cr | 7991t · dmg 0 · 0cr | 5772t · dmg 0 · 0cr | 7574t · dmg 0 · 0cr |
+| S2 **The thread** | dark | 10% shorter · opens up · r100 | open road | −191t · +0 dmg · +0cr | −159t · +0 dmg · +0cr | −178t · +0 dmg · +0cr | −170t · +0 dmg · +0cr |
+| S3 **The debris lane** | dim | 12% shorter · tighter · r150 | debris 561u | −18t · +7 dmg · +0cr | −190t · +10 dmg · +0cr | −44t · +12 dmg · +0cr | −96t · +10 dmg · +0cr |
+| S3 **The outer ring** | clear | 12% longer · tighter · r100 | pocket 2×524u = 10/lap | +279t · +0 dmg · +21cr | +254t · +0 dmg · +21cr | +310t · +0 dmg · +21cr | +434t · +0 dmg · +21cr |
+
+**Event Horizon — 2560 units · 6 sectors · tightest r32 · par 6094**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 11627t · dmg 24 · 0cr | 8316t · dmg 24 · 0cr | 6318t · dmg 24 · 0cr | 8191t · dmg 0 · 0cr |
+| S3 main | clear | 340u · r60 | black-hole 6 | — | — | — | — |
+| S3 **The inner orbit** | dim | 25% shorter · tighter · r40 | open road | −498t · −12 dmg · +0cr | −27t · −12 dmg · +0cr | +24t · −12 dmg · +0cr | +39t · +0 dmg · +0cr |
+| S4 main | clear | 311u · r32 | black-hole 6 | — | — | — | — |
+| S4 **The skirt** | dark | 28% shorter · opens up · r46 | open road | −646t · −12 dmg · +0cr | −207t · −12 dmg · +0cr | −94t · −12 dmg · +0cr | −83t · +0 dmg · +0cr |
+
+**Umbra Crossing — 2326 units · 6 sectors · tightest r46 · par 5600**
+
+| Road | Grade | Shape | What it says | opening | mid | late | dark |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| _the golden path, whole heat_ | | | | 10441t · dmg 0 · 0cr | 7937t · dmg 0 · 0cr | 5966t · dmg 0 · 0cr | 7907t · dmg 2 · 0cr |
+| S1 **The penumbra** | dim | 17% shorter · tighter · r80 | shadow 401u | −285t · +0 dmg · +0cr | −127t · +0 dmg · +0cr | −8t · +0 dmg · +0cr | −22t · −1 dmg · +0cr |
+| S2 main | clear | 472u · r60 | shadow 382u | — | — | — | — |
+| S3 main | clear | 256u · r46 | shadow 256u | — | — | — | — |
+| S3 **The sunward cut** | dark | 42% shorter · tighter · r36 | open road | −315t · +0 dmg · +0cr | −227t · +0 dmg · +0cr | −80t · +0 dmg · +0cr | −165t · −2 dmg · +0cr |
+| S4 main | clear | 405u · r60 | shadow 244u, nebula 161u | — | — | — | — |
+| S5 main | clear | 340u · r90 | nebula 115u | — | — | — | — |
+
+### What the table says
+
+- **Every dark split is now the best road**, which three of them were not. The
+  Kestrel's needle was 100 ticks a heat *slower* than the esses; re-searched
+  (`[S(30)]`, radius 38) it is 80 to 110 quicker. The Meridian's inside line
+  came back at radius 34 and lost 170 to 210; at radius 70 it gains 110 to 220
+  and costs hull instead. Nothing through the Meridian's last sweep beats the
+  golden path in any shape tried — 30 candidates — so its dark road is a pocket.
+- **Shields decide Event Horizon.** A hole of 6 costs the unshielded opening
+  build about 250 ticks a bite; a ship with one level of general shields soaks
+  it whole at any power up to 18. Power is therefore a dial for unshielded
+  ships only. 6 was chosen so a bare rival is hurt, not eliminated; at 14
+  skirting the hairpin was worth 1100 ticks a heat to the opening build.
+- **Hull has no price beyond the heat.** Condition resets between heats, so
+  every hazard is finally denominated in ticks. "Hull for ticks" trades are
+  real within a heat and invisible to the economy. If damage should ever cost
+  credits, the repair bill is the missing rule — a design decision, not made
+  here.
+- **Shadow is worth almost nothing.** Shadowing the Cinder's coil moved a bare
+  ship's lap by one tick and the reference build's not at all; the Meridian's
+  shadowed sweep the same. `sight` shortens the warning a ship gets of a bend,
+  and at the speeds these ships carry into these corners the warning was never
+  the constraint. Umbra Crossing is built on shadow and its penumbra split is
+  simply quicker for everyone who can see it. **This is the next thing to look
+  at**: either `ENVIRONMENTS.shadow.sight` needs to be far lower than 0.55 or
+  shadow needs to do something else (hide the corner plan, hide rivals).
+- **Bots do not read any of this.** `botRoutes` scores a road on length and
+  tightness alone, so a rival will take a debris line with no shields and will
+  never take a pocket for the credits. Not changed here — bot rules were out of
+  scope — and it is the obvious follow-up now that roads differ in more than
+  shape.
+
+### Found on the way, and what was done
+
+- **A pit stop emptied the hold.** `leavePit` restarted each ship from
+  `startRace`, which zeroes salvage and dark matter, so a two-lap heat paid for
+  its last lap only. Fixed in `src/sim/field.ts`, own commit, test in
+  `content.test.ts`. **This doubles collector income** on any heat with a mine
+  or hole on the track, and `SALVAGE_PER_POWER` and `DARK_MATTER_VALUE` were
+  tuned with the bug in. A level-3 collector on Event Horizon's golden path
+  now banks 4 holes × 12 × 1.4 = 67 credits a heat, which is a win's purse.
+  Re-run `npx tsx scripts/balance.ts --only collector` before trusting either.
+- **Pars were measured on a road the player never gets.** `scripts/pars.ts` and
+  `par.test.ts` flew a bare `stepRace`, which has no world, so a track's own
+  holes and mines were not on it. Both fly through the field now, and on the
+  same four seeds — they used eight and four, which only agreed by luck.
+- **A true figure of eight cannot ship.** One self-crossing means the lap turns
+  through 0° or 720°, never 360°, and the handedness tests want a clockwise
+  turn. Umbra Crossing therefore crosses twice; Event Horizon sweeps −720°.
+- **A track that ships cannot use `closingSection`.** The closer picks whatever
+  radius the gap needs and the builder's catalogue has no family for most of
+  them, so all three new rings were closed by solving two straights instead.
+  A catalogue-aware closer would make the builder's "close the loop" shippable.
+- **Catalogue families are closed intervals read back through floats.**
+  `B(160, 30)` reads back as 29.9999° and belongs to no family. Stay a degree
+  inside every boundary, or give `familyOf` an epsilon.
+- **The Proving Ground's split is 86% longer than the road it leaves** (+500 to
+  +1300 ticks a heat), not the 21% its comment says. Not re-authored — it is
+  the demonstration track — but nobody should take it.
+- **Heats on the new tracks are long**: 174 to 194 seconds in the opening build
+  against 113 on the Kestrel. All three are 2300 to 2600 units. If that is too
+  long to watch, scale the rings before anything is tuned against them.
+
 ## Not scheduled
 
 **Real players.** The destination, and the reason for the third rule in
@@ -1693,3 +1872,58 @@ never compared positions anyway. Loosening it would open up a whole family of
 track shapes — figure-eights, crossovers — that cannot be authored today. Left
 alone for now because the four tracks that ship are all plain loops and nothing
 is waiting on it; the change is to the _invariant_, not to any code.
+
+## B1 — the race is a broadcast, and a heat says what the build did
+
+_Landed 2026-12-12._ The owner's brief: the race has to be entertaining to
+watch, and the player has to be able to pick up what is working, what is not,
+and what needs adjusting in their build. Three things answer it.
+
+- **The stage** (`src/render3d`, three.js). Built ships whose fitted parts are
+  pieces of the model, a holo-ribbon road, sector gates, a landmark behind each
+  circuit, four cameras. The flat canvas is the corner map and the fallback.
+- **The broadcast layer** (`src/ui/hud.ts`, `readout.ts`, `story.ts`). Timing
+  tower, telemetry, labels tethered to the parts that are doing something,
+  race radio, a film strip with pause, scrub and ×2/×4.
+- **The debrief** (`src/sim/debrief.ts`, `src/ui/debrief.ts`). The heat flown
+  again without each part, so "what was it worth" is a measurement; findings
+  in words; sector times against the quickest rival. DESIGN.md has the rules.
+
+`VIEW_SECONDS` went from 30 to 45 with this: thirty was the length of a
+readout, and it was too short once there was something to look at. The section
+above headed "A race takes 30 seconds to watch" is the history, not the number.
+
+### Not checked, and it needs a person
+
+Everything above was verified in headless Chromium on software GL, which draws
+correctly at a few frames a second. So: **frame rate on a real GPU, and on a
+phone, has never been seen.** `?q=low` is the lever if a phone struggles; the
+automatic choice is by device pixel ratio and core count and is a guess. The
+director camera's cuts have been seen as stills and never in motion.
+
+### What writing the debrief found in the sim
+
+The debrief reads the film closely enough to notice things the film gets
+wrong. None of these is fixed; each is a rule question or a bug to take one at
+a time.
+
+- **Wall scrub is never charged for sliding into the wall.** DESIGN.md says it
+  is.
+- **Collection resets at the pit stop**, so salvage and dark matter are paid
+  for the last lap only. DESIGN.md says "paid at the end of the heat".
+- **A swing mark carries the wrong sector** when its bend ends on a checkpoint.
+- **Crew is never spent with shop parts fitted and never recovers.** DESIGN.md's
+  "Coasting sheds it" describes something that does not happen.
+- **The 'crew' and 'line' causes of an excursion never occur** in a season.
+- **A missile's shove over the edge does hazard damage**, against "Weapons
+  displace, they do not damage".
+- **`Frame.firedAt` is not tick-guarded**, and the comment on throttle says 0–1
+  where the value runs −1..1.
+
+### Left over in the renderer
+
+- `course.ts` fills a `spinners` array nothing reads.
+- The pure halves of the HUD (`placeLabels`, `raceReadout`) have no tests.
+- The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
+  could be split so the garage paints before the stage loads.
+

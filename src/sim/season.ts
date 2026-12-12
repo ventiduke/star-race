@@ -124,6 +124,9 @@ export function newSeason(seed: number): Season {
   return { seed, phase: 0, heat: 0, paced: false, racers, log: [] };
 }
 
+/** A stream of its own for dealing tracks, clear of every other fork of the season's seed. */
+const TRACK_DEAL_SALT = 7001;
+
 /**
  * Which track a given heat is on. The season decides; the player does not.
  *
@@ -140,13 +143,53 @@ export function newSeason(seed: number): Season {
  * track is also heat one, and the rivals shop against it before the season
  * starts. Three callers, one answer, or the field turns up built for a track it
  * is not racing.
+ *
+ * **The rest are dealt from a deck**, so no track is raced twice running and a
+ * season sees all seven before it sees any of them again.
  */
 export function trackAt(seed: number, phase: number, heat: number): Track {
-  if (phase === 0 && heat === 0) return PROVING_GROUND;
-  const draw = makeRng(seed)
-    .fork(phase * 101 + heat * 17)
-    .unitInterval();
-  return TRACKS[Math.floor(draw * TRACKS.length) % TRACKS.length] as Track;
+  const index = phase * HEATS_PER_PHASE + heat;
+  if (index <= 0) return PROVING_GROUND;
+
+  // Dealt, not drawn. A draw per heat raced the same track twice running about
+  // one season in two once there were seven of them, and could leave a track
+  // out of a season altogether. So the season is a deck: the six that are not
+  // the Proving Ground, shuffled, are heats two to seven — every track is
+  // raced once before any is raced twice — and after that the whole seven are
+  // shuffled again for as long as the season lasts.
+  //
+  // Walked from the top each time rather than kept anywhere. A season is nine
+  // heats, the walk is a couple of shuffles, and the alternative is a second
+  // copy of the answer for the three callers to disagree about.
+  const others = TRACKS.filter((track) => track !== PROVING_GROUND);
+  let last: Track = PROVING_GROUND;
+  let dealt = 1;
+  for (let deal = 0; ; deal += 1) {
+    const deck = shuffled(deal === 0 ? others : TRACKS, makeRng(seed).fork(TRACK_DEAL_SALT + deal));
+    // No track twice running: the only place it can happen is where one deck
+    // ends and the next begins, and there the top two cards change places.
+    const second = deck[1];
+    if (deck[0] === last && second !== undefined) {
+      deck[1] = deck[0] as Track;
+      deck[0] = second;
+    }
+    const found = deck[index - dealt];
+    if (found !== undefined) return found;
+    dealt += deck.length;
+    last = deck[deck.length - 1] ?? last;
+  }
+}
+
+/** Fisher–Yates, on a copy. */
+function shuffled<T>(cards: readonly T[], rng: { unitInterval(): number }): T[] {
+  const deck = [...cards];
+  for (let i = deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng.unitInterval() * (i + 1));
+    const held = deck[i] as T;
+    deck[i] = deck[j] as T;
+    deck[j] = held;
+  }
+  return deck;
 }
 
 export const stillIn = (season: Season): readonly Racer[] =>

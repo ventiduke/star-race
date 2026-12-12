@@ -764,11 +764,7 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   // Before the repair, so a crew that rebuilds as it flies is answering it.
   const cooked =
     burning > 0
-      ? cook(
-          state.condition,
-          config.build,
-          burning * stats.afterburn * AFTERBURN_WEAR * (1 - stats.dampening * DAMPENING_ON_SHIP),
-        )
+      ? cook(state.condition, config.build, burnerWear(stats, burning))
       : state.condition;
   const repaired = repair(cooked, stats.repair);
   const { condition, broken } =
@@ -1227,17 +1223,33 @@ function cook(
   return {
     parts: condition.parts.map((c, i) => {
       const item = build[i];
-      if (item === undefined) return c;
-      const component = componentById(item.componentId);
-      const drive =
-        component?.category === 'engine' ||
-        component?.levels[item.level - 1]?.afterburn !== undefined;
       // In proportion to what is left of it: a drive running whole cooks
       // fastest, and one already half gone has less to lose. That is what
       // lets a crew's repair hold it somewhere, rather than merely slow it.
-      return drive ? Math.max(0, c - wear * c) : c;
+      return item !== undefined && isDrive(item) ? Math.max(0, c - wear * c) : c;
     }),
   };
+}
+
+/**
+ * The share of its remaining condition a drive part loses this tick to the
+ * burner. Out in the open so that whatever reads a film back — the debrief —
+ * can tell a part being cooked from a part being hit: they are both a number
+ * going down, and only one of them is something a shield would have stopped.
+ */
+export function burnerWear(stats: ShipStats, burning: number): number {
+  return (
+    burning * stats.afterburn * AFTERBURN_WEAR * (1 - stats.dampening * DAMPENING_ON_SHIP)
+  );
+}
+
+/** A part the burner cooks: an engine, or the burner itself. */
+export function isDrive(item: Fitted): boolean {
+  const component = componentById(item.componentId);
+  return (
+    component?.category === 'engine' ||
+    component?.levels[item.level - 1]?.afterburn !== undefined
+  );
 }
 
 /** Everything a crew can reach, patched a little further back toward whole. */

@@ -14,6 +14,7 @@ import {
   type Season,
 } from '../sim/season';
 import { HEATS_PER_PHASE, PHASES, TICK_HZ } from '../sim/tuning';
+import { cssOf, lookOf } from '../render3d/livery';
 
 export interface SeasonPanel {
   readonly element: HTMLElement;
@@ -55,8 +56,11 @@ export function mountSeason(parent: HTMLElement): SeasonPanel {
         .map((racer) => {
           if (!racer.out) alive += 1;
           const drawLine = line !== undefined && !racer.out && alive === survivors + 1;
+          const look = lookOf(racer.id);
           const row = `<div class="racer${racer.isPlayer ? ' me' : ''}${racer.out ? ' gone' : ''}">
-            <span class="r-name">${racer.name}${facing.has(racer.id) ? ' <em>·next</em>' : ''}</span>
+            <span class="r-chip" style="background:${cssOf(look.primary)}"></span>
+            <span class="r-no">${look.number}</span>
+            <span class="r-name">${racer.name}<small>${look.team}</small>${facing.has(racer.id) ? '<em>next</em>' : ''}</span>
             <span class="r-pts">${racer.points}</span>
             <span class="r-cred">${racer.out ? '—' : `${racer.garage.credits}c`}</span>
           </div>`;

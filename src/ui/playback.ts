@@ -16,7 +16,7 @@ import { TICK_HZ } from '../sim/tuning';
  * more than one segment, so each lap gets its share of this and the race as a
  * whole lands on it.
  */
-export const VIEW_SECONDS = 30;
+export const VIEW_SECONDS = 45;
 
 /** Wall-clock milliseconds per tick when a film plays at the rate it was flown. */
 export const REAL_MS_PER_TICK = 1000 / TICK_HZ;

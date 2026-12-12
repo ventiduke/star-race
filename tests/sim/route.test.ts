@@ -153,25 +153,19 @@ describe.each(TRACKS)('$name splits', (track: Track) => {
 });
 
 describe('what a split is worth', () => {
-  it('costs an unguided ship less the more grip it has, on a tighter line', () => {
-    // **No split that ships is a win for a ship that is flown well.** Every
-    // one of them was authored against the swing, where a tighter line was
-    // worth taking if you could hold it; under the flight model a tighter line
-    // is simply a lower holding speed, and the ship slows for it. Measured on
-    // the Meridian's inside line over sixteen seeds, flown perfectly, it costs
-    // 115 / 114 / 116 ticks at handling 0.7 / 1.2 / 1.8 — and the best crew
-    // there is to hire pays 84 / 74 / 31.
+  it('is a win on the clock where the road was authored to be one', () => {
+    // This test used to pin the opposite. Every split that shipped had been
+    // authored against the swing, and under the flight model none of them was
+    // worth taking by a ship flown well: the Meridian's inside line came back
+    // at a radius of 34 and cost 108 to 121 ticks a lap at any grip. That was
+    // recorded as a content job, and this is the job done — the line comes
+    // back at 70 now and is a ninth shorter.
     //
-    // That is a content job rather than an engineering one, and it is recorded
-    // in BACKLOG.md: the splits need re-authoring against the road the ships
-    // now fly.
+    // What it costs instead is hull, because it runs through debris; that half
+    // is pinned in `tests/sim/content.test.ts`. Here it is only the clock.
     //
-    // What is pinned here is the mechanism: for a ship with nobody flying it
-    // the cost is a function of what it can hold, and falls away steeply with
-    // grip — 58 / 31 / −17 ticks at the same three handlings, so at the top
-    // of the range a loose line stops being a cost at all. That is
-    // the nearest thing to a split being worth taking that the game currently
-    // has, and it is worth knowing if it moves.
+    // "Flown well" was a maxed navigation system when that was the pilot. It
+    // is the lever `lapTicks` has now: a ship flown at a grade of 1.
     //
     // Averaged over seeds, not measured on one: taking a split changes which
     // seeded stream its pilot draws from.
@@ -186,14 +180,18 @@ describe('what a split is worth', () => {
     const inside = [0, 0, 1, 0];
     const cost = (handling: number, flying?: number): number =>
       over(inside, handling, flying) - over(main, handling, flying);
-    expect(cost(0.7)).toBeGreaterThan(0);
-    expect(cost(1.8)).toBeLessThan(cost(0.7) / 4);
-    // Flown well, it is a cost at every grip there is.
-    expect(cost(1.8, 1)).toBeGreaterThan(0);
+    // Flown well, it is quicker at every grip there is.
+    for (const handling of [0.7, 1.2, 1.8]) {
+      expect(cost(handling, 1), `handling ${handling}`).toBeLessThan(0);
+    }
   });
 
   it('puts the ship on a different road, not just on a different clock', () => {
-    const sector = KESTREL_LOOP.sectors[3] as Sector;
+    // The Kestrel's long way round. It used to be asked of the needle, which
+    // has since been re-authored into a road that runs close beside the esses
+    // rather than far outside them — nearer than two corridors, which is the
+    // same thing the Cinder says out loud about its own tight line.
+    const sector = KESTREL_LOOP.sectors[0] as Sector;
     const split = routeOf(sector, 1);
     const main = routeOf(sector, 0);
     let apart = 0;

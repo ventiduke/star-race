@@ -1,0 +1,785 @@
+// The 3D view of a race: one WebGL scene, fed the same film the old canvas was.
+//
+// It reads and never writes. Everything it draws is a number that was already
+// in the film or the track — where a ship is, what it has fitted, what it is
+// doing with its throttle — and nothing it does can reach back into a race.
+// That is the same wall `src/render` has always stood behind; this is a second
+// room on the same side of it.
+//
+// It also has a second job the canvas never had: the **studio**, a turntable
+// for the garage, so a build is something you can look at and not only read.
+
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { Fitted } from '../sim/ship';
+import { shortestTurn, type Track } from '../sim/track';
+import { PATH_HALF_WIDTH, SPEED_PER_THRUST } from '../sim/tuning';
+import { Course, puffTexture, type Pose, type RouteSight } from './course';
+import { Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
+import { INK } from './kit';
+import { lookOf, type ShipLook } from './livery';
+import { buildShip, type Mounted, type ShipModel } from './ships';
+import { Sky } from './sky';
+
+export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit';
+export type Quality = 'high' | 'low';
+
+/** Who is racing, which only changes between segments. */
+export interface ShipSpec {
+  readonly id: string;
+  readonly isPlayer: boolean;
+  readonly build: readonly Fitted[];
+  /** What its shields hold when full, so what is left can be drawn as a share. */
+  readonly shieldMax: number;
+}
+
+/** One ship at the instant being drawn. All of it is read off the film. */
+export interface ShipNow {
+  readonly distance: number;
+  readonly route: number;
+  readonly offset: number;
+  readonly yaw: number;
+  readonly speed: number;
+  readonly wide: boolean;
+  readonly throttle: number;
+  readonly steer: number;
+  readonly boosting: boolean;
+  readonly towing: boolean;
+  readonly shields: number;
+  readonly parts: readonly number[];
+  /** 1 on the tick something landed, falling to 0. */
+  readonly struck: number;
+  readonly wake: readonly { distance: number; offset: number; route: number }[];
+  /** A shot it has in flight: who at, how far through its flight, and what kind. */
+  readonly shot?: { target: number; age: number; kind: string } | undefined;
+}
+
+export interface FixtureNow {
+  readonly kind: 'mine' | 'black-hole';
+  readonly distance: number;
+  readonly route: number;
+  readonly offset: number;
+  readonly mine: boolean;
+}
+
+export interface FrameInput {
+  readonly ships: readonly ShipNow[];
+  readonly fixtures: readonly FixtureNow[];
+  readonly sight: RouteSight;
+  /** Film seconds since the last frame: the camera lags by film time, not wall time. */
+  readonly filmSeconds: number;
+  /** Wall-clock seconds since the last frame, for things that are only paint. */
+  readonly seconds: number;
+  readonly width: number;
+  readonly height: number;
+  readonly camera: CameraMode;
+  readonly studio: boolean;
+}
+
+/** How far above the ribbon a ship floats. */
+const HOVER = 2.1;
+/** Ships fly one line; each is drawn in its own lane so three are three. */
+const LANE = PATH_HALF_WIDTH * 0.5;
+const LANES = [0, -LANE, LANE, -LANE * 2, LANE * 2] as const;
+
+const CHASE_BACK = 15;
+const CHASE_UP = 5.6;
+const CHASE_AHEAD = 16;
+
+/** One ship on the stage: its model, and everything it gives off. */
+class Actor {
+  readonly holder = new THREE.Group();
+  readonly model: ShipModel;
+  readonly look: ShipLook;
+  private readonly plumes: Plume[] = [];
+  private readonly trail: Trail;
+  private readonly shield: ShieldShell | undefined;
+  private readonly flash: THREE.Sprite;
+  readonly shot = new Shot();
+  readonly signature: string;
+  pose: Pose | undefined;
+  private bob = Math.random() * 6;
+
+  constructor(
+    readonly spec: ShipSpec,
+    scene: THREE.Object3D,
+  ) {
+    this.look = lookOf(spec.id);
+    this.signature = signatureOf(spec);
+    this.model = buildShip(this.look, spec.build);
+    this.holder.rotation.order = 'YZX';
+    this.holder.add(this.model.root);
+    for (const nozzle of this.model.nozzles) {
+      const plume = new Plume(nozzle);
+      this.plumes.push(plume);
+      this.holder.add(plume.group);
+    }
+    if (spec.shieldMax > 0) {
+      const collector = spec.build.some((item) => item.componentId === 'collector-shield');
+      this.shield = new ShieldShell(this.model.radius * 1.12, collector ? INK.green : INK.cyan);
+      this.holder.add(this.shield.mesh);
+    }
+    this.flash = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: puffTexture(),
+        color: 0xffe9b0,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    this.holder.add(this.flash);
+    this.trail = new Trail(28, this.look.primary);
+    scene.add(this.holder, this.trail.mesh, this.shot.group);
+  }
+
+  update(course: Course, now: ShipNow, lane: number, time: number, seconds: number, sparks: Sparks): void {
+    const pose = course.pose(now.distance, now.route, now.offset + lane, HOVER);
+    this.pose = pose;
+    this.bob += seconds * 2.2;
+    this.holder.position.copy(pose.position);
+    this.holder.position.y += Math.sin(this.bob) * 0.12;
+    // Yaw is the slide: the hull points where it is going to, not where the road
+    // goes. Positive yaw points the nose right of the road, so it comes off the heading.
+    this.holder.rotation.set(
+      -pose.bank - now.steer * 0.22,
+      pose.heading - now.yaw,
+      pose.slope + (now.throttle - 0.5) * 0.03,
+    );
+
+    const top = SPEED_PER_THRUST * 1.6;
+    const pace = Math.min(1, now.speed / top);
+    for (const plume of this.plumes) {
+      const main = this.model.nozzles[this.plumes.indexOf(plume)]?.main ?? false;
+      const power = main
+        ? now.throttle * (0.5 + 0.5 * pace) * (now.boosting ? 1.9 : 1)
+        : 0.25 + 0.25 * now.throttle + 0.5 * Math.abs(now.steer);
+      plume.update(power, now.boosting && main, time);
+    }
+
+    this.shield?.update(
+      this.spec.shieldMax <= 0 ? 0 : Math.max(0, Math.min(1, now.shields / this.spec.shieldMax)),
+      now.struck,
+      time,
+    );
+    this.flash.material.opacity = now.struck * 0.9;
+    this.flash.scale.setScalar(4 + (1 - now.struck) * 16);
+
+    // The wake, read off the film: every other frame is plenty for a ribbon.
+    const points: THREE.Vector3[] = [];
+    const lefts: THREE.Vector3[] = [];
+    for (let i = now.wake.length % 2; i < now.wake.length; i += 2) {
+      const was = now.wake[i];
+      if (was === undefined) continue;
+      const p = course.pose(was.distance, was.route, was.offset + lane, HOVER - 0.3);
+      points.push(p.position);
+      lefts.push(new THREE.Vector3(-Math.sin(p.heading), 0, -Math.cos(p.heading)));
+    }
+    points.push(pose.position.clone());
+    lefts.push(new THREE.Vector3(-Math.sin(pose.heading), 0, -Math.cos(pose.heading)));
+    this.trail.set(points, lefts, 1.1, 0.12 + 0.3 * pace + (now.boosting ? 0.6 : 0));
+
+    // Off the path it scrapes: sparks from under the hull, thrown backwards.
+    const back = new THREE.Vector3(-Math.cos(pose.heading), 0, Math.sin(pose.heading));
+    if (now.wide && seconds > 0) {
+      const under = pose.position.clone().add(new THREE.Vector3(0, -0.8, 0));
+      sparks.emit(under, back.clone().multiplyScalar(18 + now.speed * 30), 9, 0xff8a3a, 0.5, 2);
+    }
+    // A hurt part throws sparks from where it is bolted on.
+    for (const part of this.model.mounted) {
+      const condition = now.parts[part.index] ?? 1;
+      if (condition < 0.7 && Math.random() < (1 - condition) * 0.5) {
+        const at = this.holder.localToWorld(part.anchor.clone());
+        sparks.emit(at, back.clone().multiplyScalar(10), 5, condition < 0.35 ? 0xff4a3a : 0xffc04a, 0.45);
+      }
+    }
+    if (now.struck > 0.92) {
+      sparks.emit(pose.position, back.clone().multiplyScalar(8), 26, 0xfff0c0, 0.7, 14);
+    }
+  }
+
+  dispose(): void {
+    this.holder.removeFromParent();
+    this.trail.mesh.removeFromParent();
+    this.shot.group.removeFromParent();
+    this.model.dispose();
+    for (const plume of this.plumes) plume.dispose();
+    this.trail.dispose();
+    this.shield?.dispose();
+    this.shot.dispose();
+    this.flash.material.dispose();
+  }
+}
+
+function signatureOf(spec: ShipSpec): string {
+  return `${spec.id}|${spec.shieldMax > 0 ? 's' : ''}|${spec.build
+    .map((item) => `${item.componentId}:${item.level}`)
+    .join(',')}`;
+}
+
+/** A place a broadcast camera stands, and the stretch of lap it covers. */
+interface Spot {
+  readonly at: number;
+  readonly position: THREE.Vector3;
+}
+
+export class Stage {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.5, 6000);
+  private composer: EffectComposer | undefined;
+  private bloom: UnrealBloomPass | undefined;
+  private skyPass: RenderPass | undefined;
+  private quality: Quality;
+
+  private course: Course | undefined;
+  private sky: Sky | undefined;
+  private actors: Actor[] = [];
+  private readonly sparks = new Sparks();
+  private readonly streaks = new Streaks();
+  private readonly fixtures = new Map<string, THREE.Group>();
+  private spots: Spot[] = [];
+
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 3.2);
+  private readonly bounce = new THREE.DirectionalLight(INK.cyan, 0.9);
+  private readonly rim = new THREE.DirectionalLight(0xbfd9ff, 1.1);
+
+  // The studio.
+  private readonly studio = new THREE.Group();
+  private studioActor: Actor | undefined;
+  private studioSpin = 0.6;
+
+  // What the camera remembers between frames.
+  private settled = false;
+  private camHeading = 0;
+  private readonly eye = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+  private cut: { mode: 'chase' | 'tv'; left: number } = { mode: 'chase', left: 7 };
+  private activeSpot: Spot | undefined;
+  private time = 0;
+  private size = { width: 0, height: 0, ratio: 0 };
+
+  // Frame cost, so a slow device can be given less to draw.
+  private slow = 0;
+  private frames = 0;
+  private readonly fixedQuality: boolean;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    quality?: Quality,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.autoClear = false;
+    this.fixedQuality = quality !== undefined;
+    this.quality = quality ?? 'high';
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.32;
+    pmrem.dispose();
+
+    this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, this.rim, this.rim.target);
+    this.scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x05070c, 0.28));
+    this.bounce.position.set(0, -1, 0);
+    this.scene.add(this.sparks.points, this.streaks.lines);
+    this.buildStudio();
+  }
+
+  /** True if this device can draw the 3D view at all. */
+  static supported(): boolean {
+    try {
+      const probe = document.createElement('canvas');
+      return probe.getContext('webgl2') !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Setting the scene
+  // -------------------------------------------------------------------------
+
+  setTrack(track: Track): void {
+    if (this.course?.track === track) return;
+    this.course?.dispose();
+    if (this.sky?.rocks !== undefined) this.sky.rocks.removeFromParent();
+    this.sky?.dispose();
+
+    this.course = new Course(track);
+    this.scene.add(this.course.group);
+    this.sky = new Sky(track.name, this.course.centre, this.course.span);
+    if (this.sky.rocks !== undefined) this.scene.add(this.sky.rocks);
+
+    this.sun.color.copy(this.sky.sunColour);
+    this.sun.position.copy(this.sky.sunDirection);
+    this.bounce.color.setHex(this.sky.venue.bounce);
+    this.spots = this.placeSpots(track);
+    this.settled = false;
+    this.activeSpot = undefined;
+    if (this.skyPass !== undefined) this.skyPass.scene = this.sky.scene;
+    for (const group of this.fixtures.values()) group.removeFromParent();
+    this.fixtures.clear();
+  }
+
+  /** The caption for where this circuit is. */
+  get venueCaption(): string {
+    return this.sky?.venue.caption ?? '';
+  }
+
+  /** Who is on the grid. Models are rebuilt only when a build really changed. */
+  setField(specs: readonly ShipSpec[]): void {
+    const same =
+      specs.length === this.actors.length &&
+      specs.every((spec, i) => this.actors[i]?.signature === signatureOf(spec));
+    if (same) return;
+    for (const actor of this.actors) actor.dispose();
+    this.actors = specs.map((spec) => new Actor(spec, this.scene));
+    this.settled = false;
+  }
+
+  /** The ship on the turntable. */
+  setStudio(spec: ShipSpec): void {
+    if (this.studioActor?.signature === signatureOf(spec)) return;
+    this.studioActor?.dispose();
+    this.studioActor = new Actor(spec, this.studio);
+    this.studioActor.holder.position.set(0, 1.9, 0);
+  }
+
+  private buildStudio(): void {
+    const deck = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.4, 7.8, 0.5, 64),
+      new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.82, metalness: 0.35 }),
+    );
+    deck.position.y = -0.25;
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: INK.cyan, toneMapped: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(7.05, 0.05, 6, 96), ringMaterial);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.03;
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.025, 6, 72), ringMaterial);
+    inner.rotation.x = Math.PI / 2;
+    inner.position.y = 0.03;
+    const ticks = new THREE.Group();
+    for (let i = 0; i < 36; i += 1) {
+      const a = (i / 36) * Math.PI * 2;
+      const tick = new THREE.Mesh(
+        new THREE.BoxGeometry(i % 3 === 0 ? 0.6 : 0.28, 0.02, 0.04),
+        new THREE.MeshBasicMaterial({ color: 0x3a414a }),
+      );
+      tick.position.set(Math.cos(a) * 6.3, 0.03, Math.sin(a) * 6.3);
+      tick.rotation.y = -a;
+      ticks.add(tick);
+    }
+    this.studio.add(deck, ring, inner, ticks);
+    this.studio.visible = false;
+    // Far from any circuit, so the two never share a frame.
+    this.studio.position.set(0, -4000, 0);
+    this.scene.add(this.studio);
+  }
+
+  /** Where the broadcast cameras stand: outside every real bend, and off each gate. */
+  private placeSpots(track: Track): Spot[] {
+    const course = this.course as Course;
+    const spots: Spot[] = [];
+    for (const bend of track.bends) {
+      const mid = (bend.start + bend.end) / 2;
+      const pose = course.pose(mid, 0, -bend.turn * 44, 12);
+      spots.push({ at: mid, position: pose.position });
+    }
+    for (const sector of track.sectors) {
+      const mid = sector.start + Math.min(60, (sector.end - sector.start) * 0.25);
+      const pose = course.pose(mid, 0, sector.index % 2 === 0 ? 38 : -38, 9);
+      spots.push({ at: mid, position: pose.position });
+    }
+    return spots.sort((a, b) => a.at - b.at);
+  }
+
+  // -------------------------------------------------------------------------
+  // A frame
+  // -------------------------------------------------------------------------
+
+  private resize(width: number, height: number): void {
+    const cap = this.quality === 'high' ? 2 : 1.25;
+    const ratio = Math.min(window.devicePixelRatio || 1, cap);
+    if (this.size.width === width && this.size.height === height && this.size.ratio === ratio) return;
+    this.size = { width, height, ratio };
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / Math.max(1, height);
+    this.camera.updateProjectionMatrix();
+    this.buildComposer();
+  }
+
+  private buildComposer(): void {
+    this.composer?.dispose();
+    this.composer = undefined;
+    this.bloom = undefined;
+    this.skyPass = undefined;
+    if (this.quality !== 'high') return;
+    const { width, height, ratio } = this.size;
+    const target = new THREE.WebGLRenderTarget(
+      Math.max(2, Math.round(width * ratio)),
+      Math.max(2, Math.round(height * ratio)),
+      { type: THREE.HalfFloatType, samples: 4 },
+    );
+    const composer = new EffectComposer(this.renderer, target);
+    this.skyPass = new RenderPass(this.sky?.scene ?? new THREE.Scene(), this.camera);
+    const world = new RenderPass(this.scene, this.camera);
+    world.clear = false;
+    world.clearDepth = true;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.6, 0.85);
+    composer.addPass(this.skyPass);
+    composer.addPass(world);
+    composer.addPass(this.bloom);
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+  }
+
+  frame(input: FrameInput): void {
+    if (input.width < 2 || input.height < 2) return;
+    this.resize(input.width, input.height);
+    const seconds = Math.min(0.1, Math.max(0, input.seconds));
+    this.time += seconds;
+    const started = performance.now();
+
+    const course = this.course;
+    const studio = input.studio && this.studioActor !== undefined;
+    this.studio.visible = studio;
+    if (course !== undefined) course.group.visible = !studio;
+    for (const actor of this.actors) {
+      actor.holder.visible = !studio;
+    }
+
+    if (studio) {
+      this.frameStudio(seconds);
+    } else if (course !== undefined) {
+      course.setSight(input.sight);
+      course.update(this.time);
+      this.frameRace(course, input, seconds);
+    }
+
+    this.sparks.update(seconds, this.size.ratio, input.height);
+    this.sky?.update(this.camera, this.time, this.size.ratio);
+
+    if (this.composer !== undefined) {
+      this.composer.render(seconds);
+    } else {
+      if (this.sky !== undefined) this.renderer.render(this.sky.scene, this.camera);
+      else this.renderer.clear();
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, this.camera);
+    }
+
+    // A device that cannot keep up is given less to draw, once, and told nothing.
+    if (!this.fixedQuality && this.quality === 'high') {
+      this.frames += 1;
+      if (performance.now() - started > 26 || seconds > 0.045) this.slow += 1;
+      if (this.frames === 90) {
+        if (this.slow > 45) this.setQuality('low');
+        this.frames = 0;
+        this.slow = 0;
+      }
+    }
+  }
+
+  setQuality(quality: Quality): void {
+    if (this.quality === quality) return;
+    this.quality = quality;
+    this.size = { width: 0, height: 0, ratio: 0 };
+  }
+
+  get currentQuality(): Quality {
+    return this.quality;
+  }
+
+  private frameStudio(seconds: number): void {
+    const actor = this.studioActor as Actor;
+    this.studioSpin += seconds * 0.22;
+    const centre = this.studio.position;
+    const radius = this.camera.aspect < 1 ? 16.5 : 12.5;
+    this.camera.fov = 34;
+    this.camera.position.set(
+      centre.x + Math.cos(this.studioSpin) * radius,
+      centre.y + 4.1,
+      centre.z + Math.sin(this.studioSpin) * radius,
+    );
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(centre.x, centre.y + 1.7, centre.z);
+    this.camera.updateProjectionMatrix();
+    this.placeRim();
+    // Idle on the stand: engines ticking over, shields up.
+    const idle: ShipNow = {
+      distance: 0,
+      route: 0,
+      offset: 0,
+      yaw: 0,
+      speed: 0.2,
+      wide: false,
+      throttle: 0.16,
+      steer: 0,
+      boosting: false,
+      towing: false,
+      shields: actor.spec.shieldMax,
+      parts: [],
+      struck: 0,
+      wake: [],
+    };
+    this.updateStudioActor(actor, idle);
+    this.streaks.lines.visible = false;
+  }
+
+  private updateStudioActor(actor: Actor, idle: ShipNow): void {
+    // The studio has no course, so the actor is posed by hand and only its
+    // exhaust and shield are driven.
+    const fake = {
+      pose: () => ({
+        position: new THREE.Vector3(0, 1.9, 0),
+        heading: 0,
+        bank: 0,
+        slope: 0,
+      }),
+    } as unknown as Course;
+    actor.update(fake, idle, 0, this.time, 0, this.sparks);
+    actor.holder.position.set(0, 1.9 + Math.sin(this.time * 1.3) * 0.08, 0);
+  }
+
+  private frameRace(course: Course, input: FrameInput, seconds: number): void {
+    const lanes = input.ships.length === 1 ? [0] : LANES;
+    input.ships.forEach((now, i) => {
+      const actor = this.actors[i];
+      if (actor === undefined) return;
+      actor.update(course, now, lanes[i] ?? 0, this.time, seconds, this.sparks);
+    });
+    // Shots are drawn once both ends have been placed this frame.
+    input.ships.forEach((now, i) => {
+      const actor = this.actors[i];
+      if (actor === undefined) return;
+      const target = now.shot === undefined ? undefined : this.actors[now.shot.target];
+      if (now.shot === undefined || target?.pose === undefined || actor.pose === undefined) {
+        actor.shot.hide();
+        return;
+      }
+      const beam = now.shot.kind === 'tractor';
+      actor.shot.update(
+        actor.pose.position,
+        target.pose.position,
+        now.shot.age,
+        beam,
+        beam ? INK.amber : 0xff5a4a,
+      );
+    });
+    this.placeFixtures(course, input.fixtures);
+
+    const player = Math.max(
+      0,
+      this.actors.findIndex((actor) => actor.spec.isPlayer),
+    );
+    const me = this.actors[player];
+    const now = input.ships[player];
+    if (me?.pose !== undefined && now !== undefined) {
+      this.aim(course, me.pose, now, input, seconds);
+    }
+    this.placeRim();
+    // Dust streaks are the feel of riding with the ship; from a tower they are noise.
+    this.streaks.lines.visible = this.lastMode === 'chase';
+    this.streaks.update(this.camera, seconds);
+  }
+
+  private placeFixtures(course: Course, fixtures: readonly FixtureNow[]): void {
+    const live = new Set<string>();
+    for (const fixture of fixtures) {
+      const key = `${fixture.kind}:${fixture.distance.toFixed(1)}:${fixture.route}:${fixture.offset.toFixed(1)}`;
+      live.add(key);
+      let group = this.fixtures.get(key);
+      if (group === undefined) {
+        group = fixtureMesh(fixture.kind, fixture.mine);
+        const pose = course.pose(fixture.distance, fixture.route, fixture.offset, 2.4);
+        group.position.copy(pose.position);
+        this.scene.add(group);
+        this.fixtures.set(key, group);
+      }
+      const pulse = group.getObjectByName('pulse');
+      if (pulse !== undefined) {
+        pulse.scale.setScalar(1 + 0.18 * Math.sin(this.time * 5));
+        pulse.rotation.y = this.time * 0.8;
+      }
+      const spin = group.getObjectByName('spin');
+      if (spin !== undefined) spin.rotation.z = this.time * 1.4;
+      group.getObjectByName('face')?.lookAt(this.camera.position);
+    }
+    for (const [key, group] of this.fixtures) {
+      if (!live.has(key)) {
+        group.removeFromParent();
+        this.fixtures.delete(key);
+      }
+    }
+  }
+
+  /** The rim light rides with the camera: it is there to cut a dark hull out of a dark sky. */
+  private placeRim(): void {
+    const side = new THREE.Vector3(1, 0.5, 0).applyQuaternion(this.camera.quaternion);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    this.rim.position.copy(forward.multiplyScalar(2).add(side));
+    this.rim.target.position.set(0, 0, 0);
+  }
+
+  // -------------------------------------------------------------------------
+  // The cameras
+  // -------------------------------------------------------------------------
+
+  private aim(course: Course, pose: Pose, now: ShipNow, input: FrameInput, seconds: number): void {
+    const film = Math.min(0.25, Math.max(0, input.filmSeconds));
+    let mode: 'chase' | 'tv' | 'orbit';
+    if (input.camera === 'auto') {
+      this.cut.left -= seconds;
+      const lap = course.track.length;
+      const round = ((now.distance % lap) + lap) % lap;
+      // Start and finish are watched from behind the ship: that is where the result is.
+      const pinned = round < lap * 0.04 || round > lap * 0.9 || now.struck > 0 || now.shot !== undefined;
+      if (pinned) {
+        if (this.cut.mode !== 'chase') this.cut = { mode: 'chase', left: 4 };
+      } else if (this.cut.left <= 0) {
+        this.cut =
+          this.cut.mode === 'chase' ? { mode: 'tv', left: 4.2 } : { mode: 'chase', left: 7.5 };
+        if (this.cut.mode === 'tv') this.activeSpot = undefined;
+      }
+      mode = this.cut.mode;
+    } else {
+      mode = input.camera;
+    }
+
+    const forward = (heading: number): THREE.Vector3 =>
+      new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+
+    if (!this.settled) this.camHeading = pose.heading;
+    this.camHeading += shortestTurn(this.camHeading, pose.heading) * (1 - Math.exp(-film / 0.14));
+
+    let eye: THREE.Vector3;
+    let look: THREE.Vector3;
+    let fov: number;
+    let roll = 0;
+    let snap = !this.settled;
+
+    if (mode === 'tv' && this.spots.length > 0) {
+      const lap = course.track.length;
+      const round = ((now.distance % lap) + lap) % lap;
+      const ahead = (spot: Spot): number => (((spot.at - round) % lap) + lap) % lap;
+      const current = this.activeSpot;
+      // Hold a camera until the ship is well past it, then cut to the next one up the road.
+      const passed = current === undefined ? true : ahead(current) > 60 && ahead(current) < lap - 55;
+      if (passed) {
+        let best: Spot | undefined;
+        for (const spot of this.spots) {
+          const gap = ahead(spot);
+          if (gap > 30 && (best === undefined || gap < ahead(best))) best = spot;
+        }
+        if (best !== undefined && best !== current) {
+          this.activeSpot = best;
+          snap = true;
+        }
+      }
+      const spot = this.activeSpot ?? (this.spots[0] as Spot);
+      eye = spot.position.clone();
+      look = pose.position.clone();
+      const distance = eye.distanceTo(look);
+      fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(11 / distance)), 7, 50);
+    } else if (mode === 'orbit') {
+      const a = this.time * 0.12;
+      const reach = course.span * 0.46 + 90;
+      eye = course.centre.clone().add(new THREE.Vector3(Math.cos(a) * reach, reach * 0.55, Math.sin(a) * reach));
+      look = course.centre.clone().lerp(pose.position, 0.35);
+      fov = 50;
+    } else {
+      const f = forward(this.camHeading);
+      // The eye leans a little toward the inside of where the ship has drifted.
+      const base = course.pose(now.distance, now.route, now.offset * 0.55, HOVER);
+      // A tall screen sees less to either side, so the eye stands further back.
+      const tall = this.camera.aspect < 1 ? 1 + (1 - this.camera.aspect) * 1.3 : 1;
+      eye = base.position
+        .clone()
+        .addScaledVector(f, -CHASE_BACK * tall)
+        .add(new THREE.Vector3(0, CHASE_UP * (0.6 + 0.4 * tall), 0));
+      look = pose.position.clone().addScaledVector(f, CHASE_AHEAD).add(new THREE.Vector3(0, 1.2, 0));
+      // Look along the climb, so a hill has a direction.
+      look.y += Math.tan(pose.slope) * CHASE_AHEAD * 0.6;
+      fov = 60 + (now.boosting ? 9 : 0) + Math.min(6, now.speed * 4);
+      // The eye leans with the road, the same way the hull does: a banked bend
+      // is one you are in, not one you are watching.
+      roll = pose.bank * 0.45;
+      if (mode !== this.lastMode) snap = true;
+    }
+    if (mode !== this.lastMode) snap = true;
+    this.lastMode = mode;
+
+    if (snap) {
+      this.eye.copy(eye);
+      this.look.copy(look);
+      this.camera.fov = fov;
+      this.settled = true;
+    } else {
+      const share = 1 - Math.exp(-film / (mode === 'chase' ? 0.07 : 0.2));
+      this.eye.lerp(eye, mode === 'tv' ? 1 : share);
+      this.look.lerp(look, 1 - Math.exp(-film / 0.09));
+      this.camera.fov += (fov - this.camera.fov) * (1 - Math.exp(-seconds / 0.25));
+    }
+    this.camera.position.copy(this.eye);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(this.look);
+    if (roll !== 0) this.camera.rotateZ(roll);
+    this.camera.updateProjectionMatrix();
+  }
+
+  private lastMode: 'chase' | 'tv' | 'orbit' = 'chase';
+
+  // -------------------------------------------------------------------------
+  // For the layer of the screen that is not WebGL
+  // -------------------------------------------------------------------------
+
+  /**
+   * Where a ship (or a point on it) is on screen, in CSS pixels — which is how
+   * a label gets tethered to the part it is naming.
+   */
+  screenOf(
+    ship: number,
+    local?: THREE.Vector3,
+    studio = false,
+  ): { x: number; y: number; visible: boolean; depth: number } {
+    const actor = studio ? this.studioActor : this.actors[ship];
+    if (actor === undefined) return { x: 0, y: 0, visible: false, depth: 0 };
+    actor.holder.updateWorldMatrix(true, false);
+    const world = actor.holder.localToWorld((local ?? new THREE.Vector3()).clone());
+    const depth = world.distanceTo(this.camera.position);
+    const p = world.project(this.camera);
+    return {
+      x: (p.x * 0.5 + 0.5) * this.size.width,
+      y: (-p.y * 0.5 + 0.5) * this.size.height,
+      visible: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1,
+      depth,
+    };
+  }
+
+  /** What is bolted to a ship, and where. */
+  mountedOn(ship: number, studio = false): readonly Mounted[] {
+    return (studio ? this.studioActor : this.actors[ship])?.model.mounted ?? [];
+  }
+
+  /** What the last frame cost, for a script that wants to know. */
+  stats(): { calls: number; triangles: number; quality: Quality } {
+    return {
+      calls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      quality: this.quality,
+    };
+  }
+}

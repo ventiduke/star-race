@@ -28,7 +28,7 @@
  *   npm run pars
  */
 
-import { startRace, stepRace, type RaceConfig } from '../src/sim/race';
+import { startField, stepField, type Entrant } from '../src/sim/field';
 import { seedFrom } from '../src/sim/rng';
 import { resolveBuild, type Fitted } from '../src/sim/ship';
 import { TRACKS, type Track } from '../src/sim/track';
@@ -69,15 +69,37 @@ const BUILDS: ReadonlyArray<readonly [string, Fitted[]]> = [
 /** How far under par the full pacing bonus needs, which is what par is built on. */
 const FULL_BONUS = Math.round(PACING_CAP / PACING_PER_TICK);
 
-/** Eight seeds, because a pilot that is not perfect draws its own lap. */
+/**
+ * Eight seeds, because a pilot that is not perfect draws its own lap — and the
+ * *same* eight `tests/sim/par.test.ts` flies. It was eight here and four
+ * there, which only worked while the two means happened to agree: the test asks
+ * that the mean reference lap takes the whole bonus, and a par built on a
+ * different sample of laps can miss that by a handful of ticks. Eight rather
+ * than four because a level one crew's laps are spread a tenth either side of
+ * their mean, and four of them is not enough to say what a par is.
+ */
 const SEEDS = Array.from({ length: 8 }, (_, i) => `par${i}`);
 
+/**
+ * One lap from a standing start, flown through the field rather than the bare
+ * race. The pacing lap in the game is flown on a track with its own holes and
+ * mines on it, and a bare `stepRace` has no world to put them in — so a par
+ * measured that way is a par for a road the player never gets.
+ */
 function lap(track: Track, build: Fitted[], seed: string): number {
-  const stats = resolveBuild(build);
-  const config: RaceConfig = { track, stats, build, seed: seedFrom(seed) };
-  let state = startRace(stats, build);
-  while (state.lap < 1 && state.tick < 40_000) state = stepRace(state, config);
-  return state.tick;
+  const entrant: Entrant = {
+    id: 'par',
+    name: 'par',
+    stats: resolveBuild(build),
+    build,
+    isPlayer: false,
+  };
+  const config = { track, laps: 1, seed: seedFrom(seed) };
+  let field = startField([entrant], [{ routes: track.sectors.map(() => 0) }], track);
+  for (let i = 0; i < 40_000 && field.phase === 'racing'; i += 1) {
+    field = stepField(field, config);
+  }
+  return field.ships[0]?.totalTicks ?? 40_000;
 }
 
 const meanLap = (track: Track, build: Fitted[]): number =>

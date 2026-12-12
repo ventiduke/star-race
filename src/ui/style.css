@@ -1,0 +1,1810 @@
+/*
+  One sheet for the whole page: the broadcast layer over the race, and the garage.
+
+  The look is a motorsport broadcast set in hard science fiction: near-black
+  space, carbon panels, one cyan for anything holographic, amber for anything
+  that pays or burns, and uppercase condensed lettering for every label. A
+  colour means one thing everywhere: cyan is the track and your own systems,
+  amber is energy being spent, orange is a line being lost, red is damage,
+  green is something gained.
+*/
+:root {
+  color-scheme: dark;
+  --space: #06090f;
+  --carbon: #0d1117;
+  --plate: #131920;
+  --plate-2: #1a212b;
+  --rule: #28313d;
+  --gun: #3a414a;
+  --ink: #e6e9ed;
+  --soft: #8e9aab;
+  --dim: #5b6676;
+  --cyan: #38d9ff;
+  --cobalt: #1e88e5;
+  --orange: #ff7a2f;
+  --amber: #f5a623;
+  --red: #ff4d5a;
+  --green: #4be3a0;
+  /* The names the older markup still asks for. */
+  --deep: var(--space);
+  --panel: var(--carbon);
+  --gold: var(--amber);
+  --warn: var(--orange);
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --body: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--space);
+  color: var(--ink);
+  font: 14px/1.4 var(--body);
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+button {
+  font-family: var(--display);
+  -webkit-tap-highlight-color: transparent;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+}
+
+/* ---------------------------------------------------------------------------
+   The view: the 3D stage, the flat canvas, and the layer of labels over both
+   ------------------------------------------------------------------------ */
+#view {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--space);
+}
+#stage,
+#game {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+}
+#app.flat #stage {
+  display: none;
+}
+/* With the 3D view up, the flat canvas is the circuit map in the corner. */
+#app.three #game {
+  inset: 10px 10px auto auto;
+  width: 148px;
+  height: 148px;
+  border: 1px solid rgba(56, 217, 255, 0.28);
+  border-top: 2px solid var(--cyan);
+  background: rgba(6, 9, 15, 0.62);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  z-index: 2;
+}
+#app.three #game.big {
+  width: min(70vw, 420px);
+  height: min(70vw, 420px);
+}
+#app.flat:has(.panel[data-screen='garage']) #view {
+  display: none;
+}
+#app.three:has(.panel[data-screen='garage']) #game {
+  display: none;
+}
+/* The garage: the ship on its stand, and everything you can do to it. */
+#app.three:has(.panel[data-screen='garage']) #view {
+  flex: 0 0 34%;
+  border-bottom: 1px solid var(--rule);
+}
+#app:has(.panel[data-screen='garage']) #panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 900px) {
+  #app.three:has(.panel[data-screen='garage']) {
+    flex-direction: row;
+  }
+  #app.three:has(.panel[data-screen='garage']) #view {
+    flex: 1 1 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--rule);
+  }
+  #app.three:has(.panel[data-screen='garage']) #panel {
+    flex: 0 0 min(520px, 46vw);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The broadcast layer
+   ------------------------------------------------------------------------ */
+.h-plate {
+  background: linear-gradient(180deg, rgba(13, 17, 23, 0.88), rgba(13, 17, 23, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* Where you are and what lap it is. */
+.h-title {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 16px 6px;
+  text-align: center;
+  border-top: 2px solid var(--cyan);
+  white-space: nowrap;
+}
+.h-title b {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+}
+.h-title span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--soft);
+}
+.h-sectors {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+  justify-content: center;
+}
+.h-sectors i {
+  width: 28px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.h-sectors i.done {
+  background: var(--cyan);
+  opacity: 0.55;
+}
+.h-sectors i.now {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* The timing tower. */
+.h-tower {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 196px;
+  border-top: 2px solid var(--cyan);
+}
+.h-tower-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--soft);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.h-tower-head b {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.h-row {
+  display: grid;
+  grid-template-columns: 20px 4px 34px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  height: 25px;
+  padding: 0 9px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background 0.25s;
+}
+.h-row .pos {
+  text-align: center;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.07);
+  height: 100%;
+  line-height: 25px;
+}
+.h-row .chip {
+  width: 4px;
+  height: 15px;
+}
+.h-row .tag {
+  letter-spacing: 0.1em;
+}
+.h-row .flag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 0 4px;
+  justify-self: start;
+  line-height: 14px;
+}
+.h-row .flag.wide {
+  color: #1a0d04;
+  background: var(--orange);
+}
+.h-row .flag.boost {
+  color: #1a1204;
+  background: var(--amber);
+}
+.h-row .flag.hit {
+  color: #fff;
+  background: var(--red);
+}
+.h-row .flag.tow {
+  color: #041418;
+  background: var(--cyan);
+}
+.h-row .gap {
+  font: 600 11.5px var(--mono);
+  letter-spacing: 0;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.h-row.me {
+  background: rgba(30, 136, 229, 0.22);
+}
+.h-row.me .pos {
+  background: var(--cyan);
+  color: #04141a;
+}
+.h-row.me .gap {
+  color: var(--ink);
+}
+
+/* The player's own numbers. */
+.h-tele {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 232px;
+  padding: 8px 10px 9px;
+  border-left: 2px solid var(--cyan);
+}
+.h-speed {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.h-speed b {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  min-width: 68px;
+}
+.h-speed span {
+  font-size: 11px;
+  color: var(--soft);
+  letter-spacing: 0.16em;
+}
+.h-speed em {
+  margin-left: auto;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  padding: 1px 7px;
+  color: var(--cyan);
+  border: 1px solid currentColor;
+}
+.h-speed em.wide {
+  color: var(--orange);
+}
+.h-speed em.boost {
+  color: #1a1204;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.h-speed em.hit {
+  color: #fff;
+  background: var(--red);
+  border-color: var(--red);
+}
+.h-speed em.clean {
+  color: var(--green);
+}
+.h-meter {
+  display: grid;
+  grid-template-columns: 54px 1fr 38px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--soft);
+}
+.h-meter .m-bar {
+  position: relative;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.h-meter .m-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--cyan);
+}
+.h-meter .m-val {
+  font: 600 10.5px var(--mono);
+  letter-spacing: 0;
+  text-align: right;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.h-meter.amber .m-bar i {
+  background: var(--amber);
+}
+.h-meter.low .m-bar i {
+  background: var(--orange);
+}
+.h-meter.bad .m-bar i {
+  background: var(--red);
+}
+.h-meter.low .m-val,
+.h-meter.bad .m-val {
+  color: var(--orange);
+}
+.h-meter.ready {
+  color: var(--amber);
+}
+.h-meter.ready .m-bar i {
+  box-shadow: 0 0 8px var(--amber);
+}
+.h-meter[hidden] {
+  display: none;
+}
+/* Steering: a needle either side of centre. */
+.h-meter .m-bar.steer i {
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  inset-block: 0;
+  background: var(--ink);
+}
+.h-meter .m-bar.steer::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* What is bolted on, and how each of them is doing. */
+.h-parts {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 214px;
+}
+.h-part {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+  padding: 4px 8px 5px;
+  border-right: 2px solid var(--gun);
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.h-part .p-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.08em;
+}
+.h-part .p-stars {
+  font-size: 10px;
+  color: var(--amber);
+  letter-spacing: 0.1em;
+}
+.h-part .p-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.h-part .p-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--cyan);
+}
+.h-part .p-note {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h-part.hurt {
+  border-right-color: var(--orange);
+}
+.h-part.hurt .p-bar i {
+  background: var(--orange);
+}
+.h-part.dead {
+  border-right-color: var(--red);
+  opacity: 0.75;
+}
+.h-part.dead .p-bar i {
+  background: var(--red);
+}
+.h-part.live {
+  border-right-color: var(--amber);
+  background: linear-gradient(90deg, rgba(245, 166, 35, 0.05), rgba(245, 166, 35, 0.3));
+}
+.h-part.live .p-note {
+  color: var(--amber);
+}
+.h-part.struck {
+  border-right-color: var(--red);
+  background: linear-gradient(90deg, rgba(255, 77, 90, 0.05), rgba(255, 77, 90, 0.32));
+}
+.h-part.struck .p-note {
+  color: #ffb3b8;
+}
+
+/* The race engineer, in your ear. */
+.h-radio {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: min(46vw, 520px);
+  padding: 6px 14px 7px;
+  border-left: 3px solid var(--cyan);
+  text-align: left;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.h-radio.on {
+  opacity: 1;
+}
+.h-radio span {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--cyan);
+}
+.h-radio b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+  text-transform: none;
+}
+.h-radio.good {
+  border-left-color: var(--green);
+}
+.h-radio.good span {
+  color: var(--green);
+}
+.h-radio.warn {
+  border-left-color: var(--orange);
+}
+.h-radio.warn span {
+  color: var(--orange);
+}
+.h-radio.bad {
+  border-left-color: var(--red);
+}
+.h-radio.bad span {
+  color: var(--red);
+}
+.h-radio.hot {
+  border-left-color: var(--amber);
+}
+.h-radio.hot span {
+  color: var(--amber);
+}
+
+/* Labels tethered to the thing they name. */
+.h-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.h-lines path {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 1;
+  opacity: 0.85;
+}
+.h-lines circle {
+  fill: var(--space);
+  stroke: var(--cyan);
+  stroke-width: 1.2;
+}
+.h-lines .warn {
+  stroke: var(--orange);
+}
+.h-lines .bad {
+  stroke: var(--red);
+}
+.h-lines .hot {
+  stroke: var(--amber);
+}
+.h-lines .idle {
+  stroke: var(--dim);
+}
+.h-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.15;
+  text-shadow: 0 0 6px var(--space), 0 0 2px var(--space);
+}
+.h-label b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.h-label b i {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--amber);
+  letter-spacing: 0.08em;
+  margin-left: 5px;
+}
+.h-label b,
+.h-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.h-label span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--soft);
+}
+.h-label.right {
+  text-align: right;
+}
+.h-label.warn span {
+  color: var(--orange);
+}
+.h-label.bad span {
+  color: var(--red);
+}
+.h-label.hot span {
+  color: var(--amber);
+}
+.h-label.idle {
+  opacity: 0.6;
+}
+/* Who that is, over a rival. */
+.h-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px 1px 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  background: rgba(6, 9, 15, 0.72);
+  white-space: nowrap;
+}
+.h-tag i {
+  width: 4px;
+  height: 16px;
+}
+.h-tag em {
+  font: 600 10.5px var(--mono);
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--soft);
+}
+
+/* The few things you can press on the broadcast layer. */
+.h-cams {
+  position: absolute;
+  top: 166px;
+  right: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  width: 148px;
+  pointer-events: auto;
+}
+.h-cams button,
+.h-play button {
+  padding: 4px 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(13, 17, 23, 0.78);
+  color: var(--soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.h-cams button.on,
+.h-play button.on {
+  color: #04141a;
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+/* The film: where in the lap you are, and what happened where. */
+.h-film {
+  position: absolute;
+  left: 252px;
+  right: 234px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+.h-play {
+  display: flex;
+  gap: 3px;
+}
+.h-play button {
+  width: 34px;
+}
+.h-reel {
+  position: relative;
+  flex: 1 1 auto;
+  height: 18px;
+  cursor: pointer;
+}
+.h-reel::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.h-reel .played {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  height: 2px;
+  background: var(--cyan);
+}
+.h-reel .head {
+  position: absolute;
+  top: 3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.h-reel .mark {
+  position: absolute;
+  top: 5px;
+  width: 3px;
+  height: 8px;
+  margin-left: -1px;
+  background: var(--soft);
+}
+.h-reel .mark.warn {
+  background: var(--orange);
+}
+.h-reel .mark.bad {
+  background: var(--red);
+}
+.h-reel .mark.hot {
+  background: var(--amber);
+}
+.h-reel .mark.good {
+  background: var(--green);
+}
+.h-reel .mark.gate {
+  top: 7px;
+  width: 1px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.4);
+}
+/* The radio sits above the film when both are up. */
+.h-film ~ .h-radio,
+.h-radio {
+  bottom: 40px;
+}
+
+/* The same layer over the garage: only the ship's labels. */
+#hud.studio .h-tower,
+#hud.studio .h-title,
+#hud.studio .h-tele,
+#hud.studio .h-parts,
+#hud.studio .h-radio,
+#hud.studio .h-cams,
+#hud.studio .h-film,
+#hud.off > * {
+  display: none;
+}
+.h-studio {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  display: none;
+}
+#hud.studio .h-studio {
+  display: block;
+}
+.h-studio b {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
+.h-studio span {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--soft);
+}
+
+@media (max-width: 760px) {
+  #app.three #game {
+    width: 96px;
+    height: 96px;
+    inset: 8px 8px auto auto;
+  }
+  .h-title {
+    display: none;
+  }
+  .h-tower {
+    top: 8px;
+    left: 8px;
+    min-width: 150px;
+  }
+  .h-row {
+    grid-template-columns: 18px 4px 32px 1fr auto;
+    height: 22px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .h-row .pos {
+    line-height: 22px;
+  }
+  .h-cams {
+    top: 110px;
+    right: 8px;
+    width: 96px;
+  }
+  .h-cams button {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  .h-tele {
+    left: 8px;
+    bottom: 34px;
+    width: 150px;
+    padding: 5px 7px 6px;
+  }
+  .h-tele [data-m='throttle'],
+  .h-tele [data-m='steer'] {
+    display: none;
+  }
+  .h-meter {
+    margin-top: 3px;
+  }
+  .h-speed b {
+    font-size: 30px;
+    min-width: 50px;
+  }
+  .h-meter {
+    grid-template-columns: 44px 1fr 30px;
+    font-size: 10px;
+    gap: 5px;
+  }
+  .h-parts {
+    right: 8px;
+    bottom: 34px;
+    width: 150px;
+  }
+  .h-part {
+    font-size: 11px;
+    padding: 3px 6px 4px;
+  }
+  .h-part .p-note {
+    display: none;
+  }
+  .h-part.live .p-note,
+  .h-part.struck .p-note {
+    display: block;
+  }
+  .h-film {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+  }
+  .h-radio {
+    bottom: auto;
+    top: 96px;
+    left: 8px;
+    transform: none;
+    max-width: calc(100% - 124px);
+  }
+  .h-film ~ .h-radio,
+  .h-radio {
+    bottom: auto;
+  }
+  .h-radio b {
+    font-size: 13.5px;
+  }
+  .h-label b {
+    font-size: 11.5px;
+  }
+  .h-label span {
+    font-size: 9.5px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The panel: a strip under the race, the whole garage beside the ship
+   ------------------------------------------------------------------------ */
+#panel {
+  flex: 0 0 auto;
+  background: var(--carbon);
+  border-top: 1px solid var(--rule);
+}
+.panel {
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.brand {
+  font: 700 19px/1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.brand b {
+  color: var(--cyan);
+  font-weight: 700;
+}
+.screens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.screen {
+  padding: 7px 4px 6px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  background: var(--plate);
+  color: var(--soft);
+  font: 600 13px var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.screen.on {
+  border-color: var(--rule);
+  border-bottom-color: var(--cyan);
+  background: var(--plate-2);
+  color: var(--ink);
+}
+/* Race screen: the panel is one strip — where you are, and the way on. */
+.panel[data-screen='race'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'mast state go';
+  align-items: center;
+  gap: 4px 12px;
+}
+.panel[data-screen='race'] .masthead {
+  grid-area: mast;
+  margin: 0;
+}
+.panel[data-screen='race'] .screens {
+  min-width: 190px;
+}
+.panel[data-screen='race'] .state {
+  grid-area: state;
+  padding: 0;
+}
+.panel[data-screen='race'] .seedrow {
+  grid-area: go;
+  margin: 0;
+  padding: 0;
+  position: static;
+  box-shadow: none;
+}
+.panel[data-screen='race'] .seasonrow {
+  display: none;
+}
+#app.three .panel[data-screen='race'] .bar,
+#app.three .panel[data-screen='race'] .charge {
+  display: none;
+}
+#app.flat .panel[data-screen='race'] {
+  grid-template-areas:
+    'mast state go'
+    'bar bar bar'
+    'charge charge charge';
+}
+#app.flat .panel[data-screen='race'] .bar {
+  grid-area: bar;
+}
+#app.flat .panel[data-screen='race'] .charge {
+  grid-area: charge;
+}
+@media (max-width: 760px) {
+  .panel[data-screen='race'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'state state'
+      'mast go';
+  }
+  #app.flat .panel[data-screen='race'] {
+    grid-template-areas:
+      'bar bar'
+      'charge charge'
+      'state state'
+      'mast go';
+  }
+  .panel[data-screen='race'] .brand {
+    display: none;
+  }
+  .panel[data-screen='race'] .screens {
+    min-width: 0;
+  }
+}
+
+/* The season: the table you read to know whether you survive the cut. */
+h3,
+.season h3,
+.board h3,
+.routes-head,
+.debrief h3 {
+  margin: 14px 0 5px;
+  font: 600 12.5px var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h3::after,
+.routes-head::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+.season h3 {
+  margin-top: 4px;
+}
+.racers {
+  display: grid;
+  gap: 1px;
+}
+.racer {
+  display: grid;
+  grid-template-columns: 4px 26px minmax(0, 1fr) 34px 52px;
+  gap: 7px;
+  align-items: center;
+  padding: 3px 7px 3px 0;
+  font-size: 12.5px;
+  color: var(--soft);
+  background: var(--plate);
+}
+.racer.head {
+  grid-template-columns: minmax(0, 1fr) 34px 52px;
+  padding-left: 44px;
+  font: 600 10px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  background: none;
+}
+.racer .r-chip {
+  width: 4px;
+  height: 18px;
+}
+.racer .r-no {
+  font: 700 12.5px var(--display);
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.racer.me {
+  background: rgba(30, 136, 229, 0.2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.racer.gone {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.racer .r-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.racer .r-name small {
+  font: 500 10px var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-left: 6px;
+}
+.racer .r-name em {
+  font: 700 9.5px var(--display);
+  font-style: normal;
+  color: #04141a;
+  background: var(--cyan);
+  padding: 0 4px;
+  margin-left: 6px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.racer .r-pts,
+.racer .r-cred {
+  text-align: right;
+  font: 600 11.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.racer.me .r-pts {
+  color: var(--amber);
+}
+/* Where the cut falls. One more place is a thing you can see. */
+.cutline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  font: 600 9.5px var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+.cutline::before,
+.cutline::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--red);
+  opacity: 0.5;
+}
+.hint {
+  margin: 0 0 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+/* The route: one row per sector, one button per way through it. */
+.routes {
+  display: grid;
+  gap: 4px;
+}
+.sector {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+.sector-n {
+  display: grid;
+  place-items: center;
+  font: 700 13px var(--display);
+  color: var(--soft);
+  background: var(--plate);
+}
+.route-choices {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.route {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-left-width: 2px;
+  background: var(--plate);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.route b {
+  font: 600 13.5px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.route span {
+  font: 400 10.5px var(--body);
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.route.on {
+  border-color: var(--cyan);
+  background: rgba(56, 217, 255, 0.1);
+}
+.route.on b {
+  color: var(--cyan);
+}
+/* A line your navigation cannot read: shown, so you know what you are missing. */
+.route.unread {
+  border-style: dashed;
+  opacity: 0.5;
+}
+.route[disabled] {
+  cursor: default;
+}
+/* Why nothing you do here touches the lap on screen. */
+.staged {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border-left: 2px solid var(--amber);
+  background: var(--plate);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+/* The tracking bar: the race in one strip, for when the garage is open. */
+.bar {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.lane {
+  display: grid;
+  grid-template-columns: 4px 84px 1fr 56px;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px 3px 0;
+  font-size: 12px;
+  color: var(--soft);
+  background: var(--plate);
+}
+.lane.me {
+  background: rgba(30, 136, 229, 0.2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.pip {
+  width: 4px;
+  height: 16px;
+}
+.who {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.track-bar i {
+  display: block;
+  height: 100%;
+}
+.gap {
+  text-align: right;
+  font: 600 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.state {
+  text-align: center;
+  font: 600 13px var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--soft);
+  padding: 3px 0 7px;
+}
+.state.wide {
+  color: var(--orange);
+}
+.state.pit {
+  color: var(--amber);
+}
+.state.struck {
+  color: var(--red);
+}
+.state.fired {
+  color: var(--amber);
+}
+.state.done {
+  color: var(--ink);
+  font-size: 14.5px;
+}
+/* The charge meter. Always up while a ship that can spend one is racing:
+   a resource nobody can see is a resource nobody believes in. */
+.charge {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 7px;
+  align-items: center;
+  padding: 2px 0 4px;
+  font: 600 10.5px var(--display);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.c-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.c-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--amber);
+  transition: width 90ms linear;
+}
+.charge.ready {
+  color: var(--amber);
+}
+.charge.ready .c-bar > i {
+  box-shadow: 0 0 6px var(--amber);
+}
+.c-for {
+  letter-spacing: 0.1em;
+  opacity: 0.8;
+}
+
+/* ---------------------------------------------------------------------------
+   The board: fitted, shelf, shop
+   ------------------------------------------------------------------------ */
+.board {
+  margin-top: 4px;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+}
+.totals span {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 5px 8px 4px;
+  background: var(--plate);
+  font: 600 10px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.totals b {
+  color: var(--ink);
+  font: 700 17px var(--display);
+  letter-spacing: 0.04em;
+}
+.totals span.money b {
+  color: var(--amber);
+}
+.part {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding: 6px 8px 6px 0;
+  background: var(--plate);
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+.part::before {
+  content: '';
+  align-self: stretch;
+  background: var(--gun);
+}
+.part[data-cat='engine']::before {
+  background: var(--orange);
+}
+.part[data-cat='thrusters']::before {
+  background: #ffd166;
+}
+.part[data-cat='shields']::before {
+  background: var(--cyan);
+}
+.part[data-cat='crew']::before {
+  background: var(--green);
+}
+.part[data-cat='navigation']::before {
+  background: var(--cobalt);
+}
+.part[data-cat='weapons']::before {
+  background: var(--red);
+}
+.part[data-cat='collection']::before,
+.part[data-cat='utility']::before {
+  background: #b48cff;
+}
+.part .t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.part .t > span {
+  font: 600 14.5px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.part .t em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--soft);
+}
+.part .t b {
+  color: var(--amber);
+  font: 700 11px var(--display);
+  letter-spacing: 0.1em;
+}
+.part .t .stars {
+  color: var(--amber);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  margin-left: 4px;
+}
+.part .actions {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.part button {
+  padding: 6px 9px 5px;
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+  color: var(--ink);
+  font: 600 12px var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.part button[data-do='buy']:not([disabled]),
+.part button[data-do='fit']:not([disabled]) {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.part button[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+/* A part that would add nothing to the build as it stands. Dimmed rather
+   than hidden: knowing a second crew is worthless is worth knowing. */
+.part.idle {
+  opacity: 0.5;
+}
+.part .gain {
+  color: var(--green);
+  font: 600 11px var(--body);
+  letter-spacing: 0;
+}
+.part .worth {
+  color: var(--cyan);
+}
+.part .worth.neg {
+  color: var(--orange);
+}
+.board .empty,
+.waiting {
+  font-size: 11.5px;
+  color: var(--soft);
+  line-height: 1.4;
+  margin: 6px 0 0;
+}
+.waiting b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The way on. The garage scrolls, so it has to come with you. */
+.seedrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  position: sticky;
+  bottom: calc(-8px - env(safe-area-inset-bottom));
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  background: var(--carbon);
+  box-shadow: 0 -10px 12px -6px var(--carbon);
+}
+.seasonrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.seasonrow label {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 11px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.seasonrow input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  padding: 6px 8px;
+  font: 13px var(--mono);
+}
+.seedrow button,
+.seasonrow button {
+  white-space: nowrap;
+  padding: 8px 14px 7px;
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+  color: var(--ink);
+  font: 600 13.5px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.panel[data-screen='garage'] .seedrow button.go {
+  flex: 1 1 auto;
+  padding-block: 11px 10px;
+  font-size: 15px;
+}
+.seedrow button.go {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04141a;
+  font-weight: 700;
+  padding-inline: 22px;
+}
+.seedrow button[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   The debrief: what the heat said about the build
+   ------------------------------------------------------------------------ */
+.debrief {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px max(14px, calc(50% - 400px)) 18px;
+  background: linear-gradient(180deg, rgba(6, 9, 15, 0.82), rgba(6, 9, 15, 0.94));
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 5;
+  font-family: var(--body);
+}
+.debrief.on {
+  display: block;
+}
+.debrief .d-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  border-bottom: 2px solid var(--cyan);
+  padding-bottom: 8px;
+}
+.debrief .d-place {
+  font: 700 58px/0.85 var(--display);
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.debrief .d-place small {
+  font-size: 22px;
+  color: var(--soft);
+  letter-spacing: 0.08em;
+}
+.debrief .d-what {
+  flex: 1;
+  min-width: 0;
+}
+.debrief .d-what b {
+  display: block;
+  font: 700 20px/1.1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.debrief .d-what span {
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.debrief .d-results {
+  display: grid;
+  gap: 1px;
+  margin-top: 8px;
+}
+.debrief .d-result {
+  display: grid;
+  grid-template-columns: 26px 4px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 9px 4px 0;
+  background: rgba(19, 25, 32, 0.9);
+  font-size: 13px;
+}
+.debrief .d-result.me {
+  background: rgba(30, 136, 229, 0.24);
+  font-weight: 600;
+}
+.debrief .d-result .pos {
+  text-align: center;
+  font: 700 15px var(--display);
+}
+.debrief .d-result i {
+  width: 4px;
+  height: 18px;
+}
+.debrief .d-result .time,
+.debrief .d-result .pay {
+  font: 600 11.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.debrief .d-result .pay {
+  color: var(--amber);
+  min-width: 52px;
+  text-align: right;
+}
+.debrief .d-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 18px;
+}
+@media (min-width: 760px) {
+  .debrief .d-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.finding {
+  display: grid;
+  grid-template-columns: 4px minmax(0, 1fr);
+  gap: 9px;
+  padding: 6px 9px 7px 0;
+  margin-bottom: 2px;
+  background: rgba(19, 25, 32, 0.9);
+}
+.finding::before {
+  content: '';
+  background: var(--cyan);
+}
+.finding.good::before {
+  background: var(--green);
+}
+.finding.warn::before {
+  background: var(--orange);
+}
+.finding.bad::before {
+  background: var(--red);
+}
+.finding b {
+  display: block;
+  font: 600 14.5px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.finding span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.finding .do {
+  color: var(--ink);
+  margin-top: 2px;
+}
+.worth-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 62px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 9px;
+  margin-bottom: 2px;
+  background: rgba(19, 25, 32, 0.9);
+  font-size: 12.5px;
+}
+.worth-row .w-name {
+  font: 600 13.5px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.worth-row .w-name small {
+  display: block;
+  font: 400 10.5px var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.worth-row .w-bar {
+  position: relative;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.worth-row .w-bar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.worth-row .w-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--green);
+}
+.worth-row .w-bar i.neg {
+  background: var(--orange);
+}
+.worth-row .w-val {
+  text-align: right;
+  font: 600 11.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.worth-row .w-val.pos {
+  color: var(--green);
+}
+.worth-row .w-val.neg {
+  color: var(--orange);
+}
+.sectors-table {
+  display: grid;
+  gap: 1px;
+  font-size: 12px;
+}
+.sectors-table .s-row {
+  display: grid;
+  grid-template-columns: 30px repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 9px;
+  background: rgba(19, 25, 32, 0.9);
+  align-items: center;
+}
+.sectors-table .s-row.head {
+  background: none;
+  font: 600 10px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.sectors-table .s-row span {
+  font: 600 11.5px var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.sectors-table .s-row span:first-child {
+  text-align: left;
+  font: 700 13px var(--display);
+}
+.sectors-table .best {
+  color: var(--green);
+}
+.sectors-table .lost {
+  color: var(--orange);
+}
+.debrief .d-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 0;
+}
+.debrief .d-actions button {
+  padding: 9px 18px 8px;
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+  color: var(--ink);
+  font: 600 14px var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.debrief .d-actions button.go {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #04141a;
+  font-weight: 700;
+}
+
+/* An empty star: the same glyph as a full one, so the row keeps its width. */
+.p-stars s,
+.stars s,
+.h-label b i s {
+  text-decoration: none;
+  color: var(--gun);
+}
+
+/* The debrief belongs to the race: in the garage the view is the ship's stand. */
+#app:has(.panel[data-screen='garage']) .debrief {
+  display: none;
+}
+.debrief .d-facts b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.worth-row .stars {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--amber);
+  margin-left: 6px;
+  letter-spacing: 0.08em;
+}

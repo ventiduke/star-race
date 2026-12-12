@@ -1001,3 +1001,114 @@ export const AFTERBURN_WEAR = 0.008;
 
 /** How much of an inertia dampener's share also comes off the burner's wear. */
 export const DAMPENING_ON_SHIP = 1;
+
+// ---------------------------------------------------------------------------
+// Track content: what the authored roads pay and what they cost. Measured with
+// `npx tsx scripts/routes.ts`; the tables are in BACKLOG.md (2026-12-12).
+// ---------------------------------------------------------------------------
+
+/** Salvage per `POCKET_PER` units on a wide line authored to pay for its length. */
+export const WIDE_LINE_POCKET = 2;
+
+/** How hard a black hole authored into a race track bites a ship that cannot read it. */
+export const TRACK_HOLE_POWER = 6;
+
+// ---------------------------------------------------------------------------
+// THE DEBRIEF
+//
+// What `src/sim/debrief.ts` calls worth saying. None of these reaches the
+// race: they are thresholds on what a finished film is *described* as, so
+// moving one changes what the player is told and never a lap time.
+// ---------------------------------------------------------------------------
+
+/** Gravity carried at which a crew is called spent, and what it must shed to be called back. */
+export const DEBRIEF_CREW_SPENT = 0.95;
+export const DEBRIEF_CREW_BACK = 0.7;
+
+/**
+ * The share of the flying a crew must still be doing for a bend they slid off
+ * to be put down to the line rather than to their wear.
+ */
+export const DEBRIEF_CREW_FLYING = 0.5;
+
+/** Share of its full shielding a ship must regrow before the shields are called back. */
+export const DEBRIEF_SHIELDS_BACK = 0.5;
+
+/**
+ * Track units one ship must be clear of another before a pass counts. Without
+ * it two ships running level trade places every tick and the ticker is noise.
+ */
+export const DEBRIEF_PASS_MARGIN = 6;
+
+/** Ticks after a weapon or a mine lands in which going wide is blamed on it. */
+export const DEBRIEF_PUSH_WINDOW = 45;
+
+/** Ticks after leaving a bend in which going wide is still that bend's doing. */
+export const DEBRIEF_BEND_WINDOW = 90;
+
+/**
+ * Speed over a bend's holding speed, as a share of it, that counts as too fast.
+ * Not zero: a pilot trails the brake in and sits a hair over without harm.
+ */
+export const DEBRIEF_HOT_EXCESS = 0.03;
+
+/**
+ * How much less throttle than the road allowed a pilot must be asking for
+ * before it counts as holding back. Not zero: a pilot a hair under its ceiling
+ * is easing off, which is flying, and only a real gap is a misjudgement.
+ */
+export const DEBRIEF_LIFT_THROTTLE = 0.25;
+
+/**
+ * The share of a loss that the ship holding back must explain before the
+ * navigation is blamed for it rather than the engine.
+ */
+export const DEBRIEF_HELD_SHARE = 0.5;
+
+/** Bends run wide before the debrief says so. One is a moment; two is a habit. */
+export const DEBRIEF_WIDE_BENDS = 2;
+
+/** Share of the heat a crew must be spent for before it is worth a finding. */
+export const DEBRIEF_CREW_SHARE = 0.12;
+
+/** Ticks lost — to the winner on the straights or in the bends, or to holding back — before it is worth saying. */
+export const DEBRIEF_LOSS_TICKS = 45;
+
+/** The most excursions a heat may hold and still be called clean. */
+export const DEBRIEF_CLEAN_EXCURSIONS = 1;
+
+/** Damage the shields must soak before they are praised for it. */
+export const DEBRIEF_SOAK_WORTH = 6;
+
+/** Share of the heat a ship must sit on a full charge before it is called wasted. */
+export const DEBRIEF_CHARGE_SHARE = 0.12;
+
+/** Ticks a part must move the finish by before it is called worth, or costly. */
+export const DEBRIEF_WORTH_TICKS = 20;
+
+/** How many findings a debrief holds, and how many of them may be about single parts. */
+export const DEBRIEF_MOST_FINDINGS = 6;
+export const DEBRIEF_MOST_PARTS = 3;
+
+// How findings are ordered. Every weight is in ticks or stands in for them, so
+// the list reads most-time-first; these are the exchange rates for the things
+// that are not already a number of ticks.
+
+/** What a finishing place is worth, in ticks, when ordering what a part did. */
+export const DEBRIEF_PLACE_WEIGHT = 240;
+
+/** A slot spent on a part that changed nothing ranks like this many ticks lost. */
+export const DEBRIEF_IDLE_WEIGHT = 90;
+
+/** A hit that got through to a part ranks like this many ticks. */
+export const DEBRIEF_HIT_WEIGHT = 40;
+
+/** A point of damage soaked, and a credit collected, each rank like this many ticks. */
+export const DEBRIEF_SOAK_WEIGHT = 2;
+export const DEBRIEF_CREDIT_WEIGHT = 3;
+
+/** A tick sat on a full charge ranks like this share of one lost. */
+export const DEBRIEF_CHARGE_WEIGHT = 0.2;
+
+/** What plain praise ranks at: below anything the player could act on. */
+export const DEBRIEF_PRAISE_WEIGHT = 15;
