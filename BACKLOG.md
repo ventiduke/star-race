@@ -2222,3 +2222,36 @@ not close enough, needs eyes. `PACK_CLOSEST`, `PACK_MARGIN` and `PACK_EASE` in
 4. **Weapons seen from above** — still drawn at a ship's true size.
 5. **Tech.** Carried by rivals about once in forty seasons.
 
+## A3 — ten on the grid, a wider road again, landscape, and sets you can always see
+
+_Landed 2026-12-12, on the owner's third read:_ good; the faction info could
+not be tapped; the track wider still; start with ten and cut later; landscape
+by default.
+
+- **"I can't click on faction info" was not a dead button.** Real touch and
+  mouse presses were tested against the chips and they answered. The chips
+  were only drawn for factions the ship already had a part of, and the
+  faction named on a card was plain text — so there was nothing to tap for a
+  faction a player was thinking about buying into. All nine sets are always
+  drawn now, and a part's class and faction are buttons.
+- **The world is 2× its first size**, road 56 wide, ten lanes, two-abreast
+  grid. Each part still measures within a few hundredths of a second of what
+  it did.
+- **Ten racers, ten races, two cut after races 4, 6 and 8.** Four new rivals,
+  each building one faction on purpose (`house` in `bots.ts`).
+- **The rivals were turning up to race one with nothing fitted.** Banking five
+  from the start left one credit of the opening six to spend. They bank from
+  the second race.
+- **Landscape.** The garage is two columns sized off the screen's height; the
+  results are two columns; the augment choice is three across. Checked at
+  844×390 and 1280×800, and upright at 390×780.
+
+### What is off
+
+- **Balance at ten is wider than at six**: 4% to 21% round a fair 10%. The
+  three pace rivals take half the titles. See open call 4 in `DESIGN.md`.
+- **A stale label**: the order strip showed LEADER on second place when the
+  gap rounded to nothing. Fixed; the cache key had no place in it.
+- **Under software GL ten ships is one or two frames a second**, so nothing
+  about how it moves has been seen. A real phone has not been tried.
+

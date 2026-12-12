@@ -1,9 +1,9 @@
-// A season: six racers, eight races, and a cut.
+// A season: ten racers, ten races, and three cuts.
 //
 // Everybody races everybody, every round — one grid, one race, the whole field
-// on the road at once. Points by finishing place. After rounds three, five and
-// seven the racer with the fewest points is out, so the field shrinks to a
-// final three and the last race counts double.
+// on the road at once. Points by finishing place. After races four, six and
+// eight the two racers with the fewest points are out, so the field goes ten,
+// eight, six and a final four, and the last race counts double.
 //
 // The cut is the risk that makes saving a decision. Banked credits earn
 // interest and a slot bought early is a bigger ship all season — but both
@@ -19,6 +19,7 @@ import { runRace, type Entrant, type Race } from './race';
 import {
   AUGMENT_CHOICES,
   CUT_AFTER,
+  CUT_COUNT,
   FIELD,
   FINAL_WEIGHT,
   MOST_SLOTS,
@@ -52,13 +53,21 @@ export interface Season {
   readonly offer?: readonly string[];
 }
 
-/** The rivals, in the order the liveries were drawn for them. */
+/**
+ * The rivals, in the order the liveries were drawn for them. Five lean on a
+ * class and four on a faction, so that between them the field shows a player
+ * what every set in the game looks like when somebody goes for it.
+ */
 export const RIVALS: readonly { id: string; name: string; style: Style }[] = [
   { id: 'rival-1', name: 'Vex Ardo', style: 'gunner' },
   { id: 'rival-2', name: 'Sable Rook', style: 'tank' },
   { id: 'rival-3', name: 'Juno Kest', style: 'racer' },
   { id: 'rival-4', name: 'Ilsa Crane', style: 'cornerer' },
   { id: 'rival-5', name: 'Mott Rell', style: 'engineer' },
+  { id: 'rival-6', name: 'Cass Delune', style: 'helix' },
+  { id: 'rival-7', name: 'Orrin Vale', style: 'drift' },
+  { id: 'rival-8', name: 'Thessa Kyre', style: 'aegis' },
+  { id: 'rival-9', name: 'Nyx Tarrow', style: 'forge' },
 ];
 
 const racerSeed = (seed: number, index: number): number =>
@@ -158,8 +167,8 @@ export interface RoundResult {
   /** Per ship: what it was paid, and the points it scored. */
   readonly payouts: readonly Payout[];
   readonly scored: readonly number[];
-  /** Who the cut took after this race, if it took anyone. */
-  readonly cut: string | undefined;
+  /** Who the cut took after this race: nobody, most races. */
+  readonly cuts: readonly string[];
   readonly round: number;
 }
 
@@ -221,12 +230,12 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     };
   });
 
-  let cut: string | undefined;
+  let cuts: string[] = [];
   const after: Season = { ...ready, racers };
   if (cutAfter(season.round)) {
     const table = standings(after).filter((racer) => !racer.out);
-    cut = table[table.length - 1]?.id;
-    racers = racers.map((racer) => (racer.id === cut ? { ...racer, out: true } : racer));
+    cuts = table.slice(-CUT_COUNT).map((racer) => racer.id);
+    racers = racers.map((racer) => (cuts.includes(racer.id) ? { ...racer, out: true } : racer));
   }
 
   const round = season.round + 1;
@@ -243,7 +252,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
   // After a cut, everyone still in is offered augments. A rival takes one on
   // the spot; a person is shown theirs, and the season waits for the choice.
   let offer: readonly string[] | undefined;
-  if (cut !== undefined && !over) {
+  if (cuts.length > 0 && !over) {
     racers = racers.map((racer, index) => {
       if (racer.out) return racer;
       const dealt = dealAugments(
@@ -274,7 +283,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     entrants,
     payouts,
     scored,
-    cut,
+    cuts,
     round: season.round,
   };
 }

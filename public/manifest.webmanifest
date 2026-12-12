@@ -1,0 +1,10 @@
+{
+  "name": "Star Race",
+  "short_name": "Star Race",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06090f",
+  "theme_color": "#06090f",
+  "start_url": "./",
+  "scope": "./"
+}

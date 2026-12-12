@@ -26,20 +26,20 @@ import {
   type RoundResult,
   type Season,
 } from './sim/season';
-import { ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
+import { FIELD, ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 
-const SAVE = 'star-race.arena.v2';
+const SAVE = 'star-race.arena.v3';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
  * a ship is about the same size on screen however much road is showing.
  */
-const SCALE_FULL = 4.6;
-const SCALE_LEAST = 1.7;
+const SCALE_FULL = 5.4;
+const SCALE_LEAST = 2;
 type View = 'pack' | 'arena' | 'chase';
 const VIEWS: readonly View[] = ['pack', 'arena', 'chase'];
 const RATES = [1, 2, 4] as const;
@@ -80,6 +80,7 @@ function load(): Season {
       const season = JSON.parse(saved) as Season;
       const whole =
         Array.isArray(season.racers) &&
+        season.racers.length === FIELD &&
         typeof season.round === 'number' &&
         season.racers.every((racer) => Array.isArray(racer.garage?.augments));
       if (whole && !season.over) return season;
@@ -117,6 +118,19 @@ const garage = mountGarage($('top'), $('over'), $('deck'), {
   onSlot: () => shop(addSlot),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onRace: startRace,
+  onFull: () => {
+    // Full screen first: a page may only ask for an orientation once it has
+    // the whole screen, and some phones will not let it ask at all.
+    const root = document.documentElement;
+    const lock = (): void => {
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (kind: string) => Promise<void>;
+      };
+      orientation.lock?.('landscape').catch(() => undefined);
+    };
+    if (document.fullscreenElement !== null) void document.exitFullscreen();
+    else root.requestFullscreen?.().then(lock, () => undefined);
+  },
 });
 
 const hud = mountRaceHud($('hud'), {
@@ -323,7 +337,7 @@ function frame(now: number): void {
       // down the side, and the player's numbers along the bottom.
       inset: tall
         ? { top: 0.13, right: 0.02, bottom: 0.19, left: 0.02 }
-        : { top: 0.05, right: 0.02, bottom: 0.17, left: 0.15 },
+        : { top: 0.12, right: 0.02, bottom: 0.2, left: 0.17 },
     });
 
     const tick = Math.floor(cursor);

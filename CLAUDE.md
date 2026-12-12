@@ -17,8 +17,8 @@ and the 3D renderer (`src/render3d`).
 ## What this is
 
 Auto-chess meets racing. The player builds a ship between races; the ship flies
-the circuit on its own, the whole field at once, and the whole circuit is on
-screen the whole time. Parts instead of units, classes instead of traits, a
+the circuit on its own, ten at once, and every ship is on screen the whole
+time. It is made to be held in landscape. Parts instead of units, classes instead of traits, a
 shop with rerolls and interest, and a cut that makes saving a risk. The bar it
 has to clear is the owner's: **can you see what happened, and can you tell
 what to change?**

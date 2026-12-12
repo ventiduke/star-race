@@ -194,7 +194,7 @@ describe('augments in a season', () => {
     while (!season.over) {
       const result = playRound(season, ARENA);
       season = result.season;
-      if (result.cut === undefined || season.over) continue;
+      if (result.cuts.length === 0 || season.over) continue;
       cuts += 1;
       for (const racer of season.racers) {
         if (!racer.out) expect(racer.garage.augments).toHaveLength(cuts);

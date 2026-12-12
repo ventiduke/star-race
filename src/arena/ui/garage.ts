@@ -45,6 +45,8 @@ import {
   INTEREST_PER,
   MOST_SLOTS,
   PLACE_INCOME,
+  CUT_AFTER,
+  CUT_COUNT,
   ROUNDS,
   SET_SIZES,
   SETS,
@@ -57,6 +59,8 @@ export interface GarageHooks {
   readonly onSlot: () => void;
   readonly onReroll: () => void;
   readonly onRace: () => void;
+  /** Fill the screen and, where the device lets a page ask, turn it on its side. */
+  readonly onFull: () => void;
 }
 
 type Pick =
@@ -120,6 +124,11 @@ export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
 }
 
 const classStyle = (cls: PartClass): string => `style="--k: var(--${cls})"`;
+
+/** A part's class and faction, each a button that opens what that set pays. */
+const tiesOf = (part: PartDef): string =>
+  `<button class="lnk" data-do="set" data-k="${part.cls}" ${classStyle(part.cls)}>${CLASS_NAME[part.cls]}</button>` +
+  `<button class="lnk" data-do="league" data-k="${part.faction}"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</button>`;
 
 function partTile(owned: Owned, attrs: string, extra = ''): string {
   const part = partById(owned.id);
@@ -218,6 +227,9 @@ export function mountGarage(
         pick = undefined;
         hooks.onRace();
         break;
+      case 'full':
+        hooks.onFull();
+        break;
       default:
         break;
     }
@@ -233,15 +245,19 @@ export function mountGarage(
     const alive = table.filter((racer) => !racer.out);
     const cutDue = cutAfter(now.round);
     const sure = sureIncome(me.garage);
+    const nextCut = CUT_AFTER.find((round) => round > now.round);
     const note = isFinal(now.round)
       ? 'Final — double points'
       : cutDue
-        ? 'Last place is cut after this race'
-        : '';
+        ? `The bottom ${CUT_COUNT} are cut after this race`
+        : nextCut === undefined
+          ? ''
+          : `Next cut after race ${nextCut}`;
+    const doomed = new Set(alive.slice(-CUT_COUNT).map((racer) => racer.id));
     const chips = table
       .map((racer, i) => {
         const look = lookOf(racer.id);
-        const danger = cutDue && !racer.out && racer.id === alive[alive.length - 1]?.id;
+        const danger = cutDue && !racer.out && doomed.has(racer.id);
         const picked = pick?.kind === 'racer' && pick.id === racer.id;
         return `<button class="racer ${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''} ${danger ? 'danger' : ''} ${picked ? 'picked' : ''}"
           data-do="racer" data-k="${racer.id}" style="--c:${cssOf(look.primary)}">
@@ -251,6 +267,7 @@ export function mountGarage(
       .join('');
     return `
       <div class="bar">
+        <button class="full" data-do="full" title="Full screen, on its side">⛶</button>
         <div class="brand">STAR <b>RACE</b></div>
         <div class="round"><b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span></div>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank">
@@ -274,29 +291,40 @@ export function mountGarage(
         <span class="track"><i style="width:${(Math.max(share, after) * 100).toFixed(1)}%" class="${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}"></i><i style="width:${(Math.min(share, after) * 100).toFixed(1)}%"></i></span>
       </button>`;
     }).join('');
-    const sets = stats.sets
-      .filter((set) => set.count > 0)
-      .map(
-        (set) => `<button class="set ${set.level > 0 ? 'on' : ''} ${pick?.kind === 'set' && pick.cls === set.key ? 'picked' : ''}"
+    return `<div class="stats">${cells}</div>`;
+  }
+
+  /**
+   * Every class and every faction, always there, whether or not the ship has
+   * any of it: a set a player has never seen is a set they cannot plan for.
+   * Tap one for what it pays. With a card picked, the two it would count
+   * toward show the count they would reach.
+   */
+  function setsHtml(stats: ShipStats, preview: ShipStats | undefined): string {
+    const target = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
+    const classes = stats.sets
+      .map((set, i) => {
+        const after = preview?.sets[i]?.count ?? set.count;
+        const moved = after !== set.count;
+        return `<button class="set ${set.level > 0 ? 'on' : ''} ${set.count === 0 ? 'none' : ''} ${moved ? 'moved' : ''} ${pick?.kind === 'set' && pick.cls === set.key ? 'picked' : ''}"
           data-do="set" data-k="${set.key}" ${classStyle(set.key)}>
-          <span class="ico">${CLASS_ICON[set.key]}</span>${CLASS_NAME[set.key]}
-          <b>${set.count}/${set.level === 2 ? SET_SIZES[1] : SET_SIZES[set.level]}</b>
-        </button>`,
-      )
+          <span class="ico">${CLASS_ICON[set.key]}</span><span class="sn">${CLASS_NAME[set.key]}</span>
+          <b class="${after > set.count ? 'up' : after < set.count ? 'down' : ''}">${after}/${target(set.level)}</b>
+        </button>`;
+      })
       .join('');
-    const leagues = stats.leagues
-      .filter((league) => league.count > 0)
-      .map(
-        (league) => `<button class="set league ${league.level > 0 ? 'on' : ''} ${pick?.kind === 'league' && pick.faction === league.key ? 'picked' : ''}"
+    const factions = stats.leagues
+      .map((league, i) => {
+        const after = preview?.leagues[i]?.count ?? league.count;
+        const moved = after !== league.count;
+        return `<button class="set league ${league.level > 0 ? 'on' : ''} ${league.count === 0 ? 'none' : ''} ${moved ? 'moved' : ''} ${pick?.kind === 'league' && pick.faction === league.key ? 'picked' : ''}"
           data-do="league" data-k="${league.key}">
-          <span class="ico">${FACTION_ICON[league.key]}</span>${FACTION_NAME[league.key]}
-          <b>${league.count}/${league.level === 2 ? SET_SIZES[1] : SET_SIZES[league.level]}</b>
-        </button>`,
-      )
+          <span class="ico">${FACTION_ICON[league.key]}</span><span class="sn">${FACTION_NAME[league.key]}</span>
+          <b class="${after > league.count ? 'up' : after < league.count ? 'down' : ''}">${after}/${target(league.level)}</b>
+        </button>`;
+      })
       .join('');
-    return `<div class="stats">${cells}</div>
-      <div class="sets">${sets || '<span class="hint">Two parts of one class, or of one faction, make a set.</span>'}</div>
-      <div class="sets">${leagues}</div>`;
+    return `<div class="setsbox"><div class="sets classes">${classes}</div><div class="sets factions">${factions}</div></div>`;
   }
 
   function slotsHtml(garage: Garage): string {
@@ -378,7 +406,7 @@ export function mountGarage(
               ? ` · this copy makes it ${'★'.repeat(star + 1)}`
               : ` · ${copiesToNext(held.copies) - 1} more after this for ${'★'.repeat(star + 1)}`;
         return `<div class="info" ${classStyle(part.cls)}>
-            <b>${part.name}</b><span class="cls">${CLASS_NAME[part.cls]} · <i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}${progress}</span>
+            <b>${part.name}</b><span class="cls">${tiesOf(part)}${progress}</span>
             <p>${part.blurb}</p><p class="facts">${factsOf(part, star).join(' · ')}</p>
           </div>
           <button class="act" data-do="buy" data-i="${pick.index}" ${no === undefined ? '' : 'disabled'}>
@@ -396,7 +424,7 @@ export function mountGarage(
             ? 'As good as it gets.'
             : `${need} more ${need === 1 ? 'copy' : 'copies'} for ${'★'.repeat(star + 1)}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
         return `<div class="info" ${classStyle(part.cls)}>
-            <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${CLASS_NAME[part.cls]} · <i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</span>
+            <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}</span>
             <p class="facts">${factsOf(part, star).join(' · ')}</p><p class="dim">${next}</p>
           </div>
           <button class="act sell" data-do="sell" data-i="${pick.index}">Sell<b>+${CREDIT} ${sellValue(owned)}</b></button>`;
@@ -500,6 +528,7 @@ export function mountGarage(
     top.innerHTML = topHtml(season, me);
     over.innerHTML = statsHtml(stats, preview);
     deck.innerHTML = `
+      ${setsHtml(stats, preview)}
       ${slotsHtml(garage)}
       ${shopHtml(garage)}
       <div class="inspect">${inspectHtml(season, me)}</div>

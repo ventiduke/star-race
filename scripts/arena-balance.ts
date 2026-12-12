@@ -15,6 +15,7 @@ import { STYLES, type Style } from '../src/arena/sim/bots';
 import { ARENA } from '../src/arena/sim/circuit';
 import { PARTS } from '../src/arena/sim/parts';
 import { newSeason, playRound, standings, type Season } from '../src/arena/sim/season';
+import { CUT_AFTER, FIELD, ROUNDS } from '../src/arena/sim/tuning';
 
 const arg = (name: string, fallback: string): string => {
   const i = process.argv.indexOf(`--${name}`);
@@ -60,7 +61,7 @@ for (let s = 0; s < seasons; s += 1) {
       earned.set(entrant.id, (earned.get(entrant.id) ?? 0) + (result.payouts[ship]?.total ?? 0));
       if (result.round === 0 && result.race.reports[ship]?.place === 1) firstWinner = entrant.id;
     });
-    if (result.round === 2) leaderAtThree = standings(result.season)[0]?.id ?? '';
+    if (result.round === CUT_AFTER[0] - 1) leaderAtThree = standings(result.season)[0]?.id ?? '';
     const times = result.race.reports.map((r) => r.time);
     raceTime += Math.min(...times);
     spread += Math.max(...times) - Math.min(...times);
@@ -77,11 +78,11 @@ for (let s = 0; s < seasons; s += 1) {
       row.wrecks += report?.wrecks ?? 0;
       row.wide += report?.wide ?? 0;
       tally.set(key, row);
-      if (result.cut === entrant.id) row.cut.push(result.round + 1);
+      if (result.cuts.includes(entrant.id)) row.cut.push(result.round + 1);
     });
     // A bot in the player's seat is never "out" in the sense that ends a season
     // for a person; here the season runs on regardless so every style is measured.
-    season = { ...result.season, over: result.season.round >= 8 };
+    season = { ...result.season, over: result.season.round >= ROUNDS };
   }
   const table = standings(season);
   if (table[0]?.id === firstWinner) firstWinnerTitles += 1;
@@ -108,10 +109,10 @@ for (let s = 0; s < seasons; s += 1) {
 
 const pct = (n: number, of: number): string => `${((100 * n) / Math.max(1, of)).toFixed(0)}%`.padStart(4);
 
-console.log(`\n${seasons} seasons, '${seat}' in the player's seat. A fair share of titles is 17%.\n`);
+console.log(`\n${seasons} seasons, '${seat}' in the player's seat. A fair share of titles is ${(100 / FIELD).toFixed(0)}%.\n`);
 console.log('style        titles   avg rank  avg place  cut  (when)        wrecks/race  wide/race  slots  stars');
 for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
-  const when = [3, 5, 7].map((r) => row.cut.filter((c) => c === r).length).join('/');
+  const when = CUT_AFTER.map((r) => row.cut.filter((c) => c === r).length).join('/');
   console.log(
     `${key.padEnd(12)} ${pct(row.titles, seasons)}     ${(row.rank / seasons).toFixed(2)}      ${(row.place / row.races).toFixed(2)}     ${pct(row.cut.length, seasons)}  ${when.padEnd(12)}  ${(row.wrecks / row.races).toFixed(2)}         ${(row.wide / row.races).toFixed(2)}       ${(row.slots / seasons).toFixed(1)}    ${(row.stars / seasons).toFixed(1)}`,
   );
@@ -119,7 +120,7 @@ for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
 
 console.log(`\nraces: ${raceCount}, winner's time ${(raceTime / raceCount).toFixed(1)}s on average, first to last ${(spread / raceCount).toFixed(1)}s\n`);
 console.log(
-  `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader after race 3 ${pct(leaderAtThreeTitles, seasons)} (17% would be no memory at all)`,
+  `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader at the first cut ${pct(leaderAtThreeTitles, seasons)} (${(100 / FIELD).toFixed(0)}% would be no memory at all)`,
 );
 console.log(
   `credits a race, by where a racer finished the season: ${earnedByRank.map((sum, i) => (sum / Math.max(1, rankCount[i] ?? 1)).toFixed(1)).join(' / ')}\n`,

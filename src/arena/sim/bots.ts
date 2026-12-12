@@ -20,10 +20,20 @@ import {
   whyNot,
   type Garage,
 } from './garage';
-import { partById, type PartClass, type StatKey } from './parts';
+import { partById, type Faction, type PartClass, type StatKey } from './parts';
 import { INTEREST_PER, REROLL_COST, ROUNDS, SET_SIZES } from './tuning';
 
-export type Style = 'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder';
+export type Style =
+  | 'racer'
+  | 'cornerer'
+  | 'tank'
+  | 'gunner'
+  | 'engineer'
+  | 'allrounder'
+  | 'helix'
+  | 'forge'
+  | 'aegis'
+  | 'drift';
 
 export interface StyleDef {
   readonly label: string;
@@ -35,10 +45,13 @@ export interface StyleDef {
   readonly rerolls: number;
   /** Parts it wants more than its lean alone says. */
   readonly loves?: readonly string[];
+  /** A faction it builds toward on purpose, rather than only finishing by accident. */
+  readonly house?: Faction;
 }
 
 /** Everybody banks a little early: a racer who never does is simply poorer by race four. */
-const early = (round: number): number => (round < 3 ? INTEREST_PER : 0);
+// Not before the first race, though: six credits banked is a bare hull on the grid.
+const early = (round: number): number => (round > 0 && round < 4 ? INTEREST_PER : 0);
 
 export const STYLES: Record<Style, StyleDef> = {
   racer: {
@@ -63,7 +76,7 @@ export const STYLES: Record<Style, StyleDef> = {
   },
   gunner: {
     label: 'Gunship',
-    lean: { drive: 1.8, aero: 1.6, bulwark: 0.9, arms: 2.1, tech: 1.1 },
+    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1 },
     bank: early,
     rerolls: 2,
   },
@@ -82,7 +95,40 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 1,
   },
+  // The four who build a faction on purpose. Their lean is the all-rounder's,
+  // near enough: what makes them different is whose badge they collect.
+  helix: {
+    label: 'Helix works',
+    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.4, tech: 1.3 },
+    bank: early,
+    rerolls: 2,
+    house: 'helix',
+  },
+  forge: {
+    label: 'Forge works',
+    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1 },
+    bank: early,
+    rerolls: 2,
+    house: 'forge',
+  },
+  aegis: {
+    label: 'Aegis works',
+    lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2 },
+    bank: early,
+    rerolls: 2,
+    house: 'aegis',
+  },
+  drift: {
+    label: 'Drift works',
+    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2 },
+    bank: early,
+    rerolls: 2,
+    house: 'drift',
+  },
 };
+
+/** How much more a racer wants a part of its own faction. */
+const HOUSE_PULL = 1.35;
 
 const TIER_WORTH = [1, 1.45, 2.1] as const;
 
@@ -91,6 +137,7 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
   const part = partById(id);
   let score = style.lean[part.cls] * (TIER_WORTH[part.tier - 1] as number);
   if (style.loves?.includes(id) === true) score *= 1.8;
+  if (style.house === part.faction) score *= HOUSE_PULL;
   // Money that pays later is worth less the less later there is.
   if (id === 'salvage-rig') score *= Math.max(0, (ROUNDS - 2 - round) / ROUNDS) * 1.6;
 
@@ -192,6 +239,7 @@ export function pickAugment(
     if (augment.emblem?.faction !== undefined) {
       const count = counts.factions[augment.emblem.faction];
       score = SET_SIZES.some((size) => count + 1 === size) ? 1.6 : 0.4;
+      if (style.house === augment.emblem.faction) score *= HOUSE_PULL;
     }
     if (augment.kind === 'money') score = 0.8 + 1.6 * left;
     if (score > bestScore) {
