@@ -2272,3 +2272,46 @@ Checked at 844×390, 390×780 and 1280×800, with real presses. Not checked on
 a phone. The one thing to watch: at 667×375 and smaller the panel's strip is
 the row that gives, and a long faction bonus may still clip.
 
+## A5 — one pane round a diagram of the ship, and a bench
+
+_Landed 2026-12-12, on the owner's fifth read:_ rather than split panes, one
+pane. The ship as a diagram showing what is in each slot, bigger with more
+slots; opponents on the right; the shop still a toggle; a bottom row of
+things bought and not equipped; stats down the left, or a toggle to sets.
+
+- **The diagram** (`shipHtml` in `ui/garage.ts`) is a hull polygon behind
+  seven module positions, drawn to fill whatever space it is given. Slots are
+  bought in a fixed order, so the ship grows the same way every time. Tapping
+  a rival draws theirs.
+- **The bench is a rule, not only a row** (`bench`, `stow`, `fit`, `sellBench`,
+  `landsOn` in `sim/garage.ts`; `BENCH_SIZE`). Benched parts race for nothing
+  and still take copies. Rivals ignore it.
+- **The 3D model is no longer drawn in the garage.** The stage rests there and
+  starts again for the race.
+- Checked with real presses — buy to a full ship, stow, swap, refit — at
+  844×390 and 390×780.
+
+### A mistake to know about
+
+**#82 deleted most of `DESIGN.md`.** An edit meant for the paragraph that
+begins "It is held on its side" under "What the player sees" matched the list
+item near the top that begins with the same words, and everything between
+them — the loop, the race, the stats, damage, abilities, parts, augments, the
+money, the rivals — went with it. No code changed and no test could have
+noticed. It is restored here from #81's copy with the edits reapplied.
+
+The lesson is about the tool rather than the doc: **when replacing a stretch
+of a long file by its first and last words, assert that the first words occur
+once**, or find them after the heading they belong under. And look at the
+headings of `DESIGN.md` before committing a change to it.
+
+### To look at
+
+- **A benched part still gets stars for free.** Buying copies of a part that
+  is not racing costs only the credits. Fine, probably; say if not.
+- **The hull at three slots is a pinched shape.** The outline is generated
+  from the slots present; a few hand-drawn outlines might look better than
+  one rule.
+- **Upright, the left column is narrow** and the stat names lose their icons
+  to fit. Landscape is the layout that was designed.
+

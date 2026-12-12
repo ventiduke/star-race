@@ -16,7 +16,16 @@ import './ui/arena.css';
 import { cssOf, lookOf } from '../render3d/livery';
 import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
 import { ARENA, TESSALY_RING } from './sim/circuit';
-import { addSlot, buy, garageStats, reroll, sell, type Garage } from './sim/garage';
+import {
+  addSlot,
+  buy,
+  fit,
+  reroll,
+  sell,
+  sellBench,
+  stow,
+  type Garage,
+} from './sim/garage';
 import {
   chooseAugment,
   newSeason,
@@ -32,7 +41,7 @@ import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 
-const SAVE = 'star-race.arena.v3';
+const SAVE = 'star-race.arena.v4';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -82,7 +91,9 @@ function load(): Season {
         Array.isArray(season.racers) &&
         season.racers.length === FIELD &&
         typeof season.round === 'number' &&
-        season.racers.every((racer) => Array.isArray(racer.garage?.augments));
+        season.racers.every(
+          (racer) => Array.isArray(racer.garage?.augments) && Array.isArray(racer.garage?.bench),
+        );
       if (whole && !season.over) return season;
     }
   } catch {
@@ -112,9 +123,13 @@ let camera: View = 'pack';
 // The three screens
 // ---------------------------------------------------------------------------
 
-const garage = mountGarage($('top'), $('rail'), $('over'), $('deck'), $('shop'), {
+const garage = mountGarage(
+  { top: $('top'), side: $('side'), over: $('over'), rail: $('rail'), deck: $('deck'), shop: $('shop') },
+  {
   onBuy: (offer) => shop((g) => buy(g, offer)),
-  onSell: (slot) => shop((g) => sell(g, slot)),
+  onSell: (where, index) => shop((g) => (where === 'bench' ? sellBench(g, index) : sell(g, index))),
+  onStow: (slot) => shop((g) => stow(g, slot)),
+  onFit: (bench, slot) => shop((g) => fit(g, bench, slot)),
   onSlot: () => shop(addSlot),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onRace: startRace,
@@ -131,7 +146,8 @@ const garage = mountGarage($('top'), $('rail'), $('over'), $('deck'), $('shop'),
     if (document.fullscreenElement !== null) void document.exitFullscreen();
     else root.requestFullscreen?.().then(lock, () => undefined);
   },
-});
+  },
+);
 
 const hud = mountRaceHud($('hud'), {
   onRate: () => {
@@ -265,13 +281,6 @@ const DEBRIS_AT: readonly number[] = (() => {
 
 type Spot = { x: number; y: number; visible: boolean };
 
-/** How much of the bottom of the ship's view its numbers cover, as a share of its height. */
-function statsShare(viewHeight: number): number {
-  const stats = document.querySelector('#over .stats');
-  if (stats === null || viewHeight <= 0) return 0;
-  return stats.getBoundingClientRect().height / viewHeight;
-}
-
 /**
  * Tags that would sit on top of each other are nudged apart. On the grid and
  * in a pack six ships are within a few pixels, and six numbers in one place
@@ -389,34 +398,18 @@ function frame(now: number): void {
       shipScale: SCALE_FULL,
       ownLanes: true,
     });
-  } else if (stage !== undefined) {
-    // The garage: the player's ship on the stand, with whatever is fitted.
-    const mine = playerOf(season).garage;
-    stage.setStudio(specOf('player', mine.parts, garageStats(mine).shield));
-    stage.frame({
-      ships: [],
-      fixtures: [],
-      sight: { planned: [], nav: 0 },
-      filmSeconds: 0,
-      seconds: elapsed,
-      width: box.width,
-      height: box.height,
-      camera: 'arena',
-      studio: true,
-      // The ship's numbers are drawn over the bottom of this view: keep the ship above them.
-      inset: {
-        top: 0,
-        right: 0,
-        left: 0,
-        bottom: Math.min(0.6, $('over').getBoundingClientRect().height > 0 ? statsShare(box.height) : 0),
-      },
-    });
   }
+  // The garage draws nothing here: its ship is a diagram, and the page draws that.
   requestAnimationFrame(frame);
 }
 
 toGarage();
 requestAnimationFrame(frame);
+
+// The ship's diagram stands on its tail in a tall space and lies down in a wide one.
+window.addEventListener('resize', () => {
+  if (mode === 'garage') garage.render(season);
+});
 
 // For a script: what is on screen, and a way to put a particular moment there.
 declare global {

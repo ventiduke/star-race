@@ -19,6 +19,7 @@ import {
   COPIES_FOR,
   INTEREST_MOST,
   INTEREST_PER,
+  BENCH_SIZE,
   MOST_SLOTS,
   PLACE_INCOME,
   REROLL_COST,
@@ -34,7 +35,10 @@ import {
 export interface Garage {
   readonly credits: number;
   readonly slots: number;
+  /** What is fitted, slot by slot. This is the ship. */
   readonly parts: readonly Owned[];
+  /** What is owned and not fitted. It races for nothing. */
+  readonly bench: readonly Owned[];
   /** What is on offer. A null is an offer already taken. */
   readonly shop: readonly (string | null)[];
   /** How many shops this garage has been dealt: what makes the next one different. */
@@ -69,6 +73,7 @@ export function newGarage(seed: number): Garage {
     credits: START_CREDITS,
     slots: START_SLOTS,
     parts: [],
+    bench: [],
     shop: rollShop(START_SLOTS, makeRng(seed)),
     rolls: 1,
     augments: [],
@@ -81,28 +86,60 @@ export function slotPrice(garage: Garage): number | undefined {
   return garage.slots >= MOST_SLOTS ? undefined : SLOT_COST[garage.slots - START_SLOTS];
 }
 
+/** Where a part the racer owns is: on the ship, on the bench, or nowhere. */
+export function whereIs(garage: Garage, id: string): 'ship' | 'bench' | undefined {
+  if (garage.parts.some((part) => part.id === id)) return 'ship';
+  if (garage.bench.some((part) => part.id === id)) return 'bench';
+  return undefined;
+}
+
+/** Where buying an offer would put it: onto a part already owned, a free slot, or the bench. */
+export function landsOn(garage: Garage, id: string): 'copy' | 'ship' | 'bench' | undefined {
+  if (whereIs(garage, id) !== undefined) return 'copy';
+  if (garage.parts.length < garage.slots) return 'ship';
+  if (garage.bench.length < BENCH_SIZE) return 'bench';
+  return undefined;
+}
+
 /** Why an offer cannot be bought, or undefined if it can. */
 export function whyNot(garage: Garage, offer: number): string | undefined {
   const id = garage.shop[offer];
   if (id === null || id === undefined) return 'Sold';
   if (costOf(id) > garage.credits) return 'Not enough credits';
-  const held = garage.parts.find((part) => part.id === id);
+  const held = [...garage.parts, ...garage.bench].find((part) => part.id === id);
   if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 'Already at three stars' : undefined;
-  if (garage.parts.length >= garage.slots) return 'No free slot — sell a part or add a slot';
+  if (landsOn(garage, id) === undefined) return 'Ship and bench are full';
   return undefined;
 }
 
-/** Buy an offer. A copy of a part already aboard goes onto that part. */
+const plusCopy = (list: readonly Owned[], id: string): Owned[] =>
+  list.map((part) => (part.id === id ? { ...part, copies: part.copies + 1 } : part));
+
+/**
+ * Buy an offer. A copy of a part already owned goes onto that part, wherever
+ * it is. A new part goes into a free slot if there is one, and onto the bench
+ * if there is not.
+ */
 export function buy(garage: Garage, offer: number): Garage {
   if (whyNot(garage, offer) !== undefined) return garage;
   const id = garage.shop[offer] as string;
-  const held = garage.parts.some((part) => part.id === id);
+  const lands = landsOn(garage, id);
+  const at = whereIs(garage, id);
   return {
     ...garage,
     credits: garage.credits - costOf(id),
-    parts: held
-      ? garage.parts.map((part) => (part.id === id ? { ...part, copies: part.copies + 1 } : part))
-      : [...garage.parts, { id, copies: 1 }],
+    parts:
+      at === 'ship'
+        ? plusCopy(garage.parts, id)
+        : lands === 'ship'
+          ? [...garage.parts, { id, copies: 1 }]
+          : garage.parts,
+    bench:
+      at === 'bench'
+        ? plusCopy(garage.bench, id)
+        : lands === 'bench'
+          ? [...garage.bench, { id, copies: 1 }]
+          : garage.bench,
     shop: garage.shop.map((item, i) => (i === offer ? null : item)),
   };
 }
@@ -111,6 +148,7 @@ export function buy(garage: Garage, offer: number): Garage {
 export const sellValue = (owned: Owned): number =>
   Math.max(0, owned.copies * costOf(owned.id) - SELL_LOSS);
 
+/** Sell a fitted part. */
 export function sell(garage: Garage, slot: number): Garage {
   const owned = garage.parts[slot];
   if (owned === undefined) return garage;
@@ -118,6 +156,52 @@ export function sell(garage: Garage, slot: number): Garage {
     ...garage,
     credits: garage.credits + sellValue(owned),
     parts: garage.parts.filter((_, i) => i !== slot),
+  };
+}
+
+/** Sell a part off the bench. */
+export function sellBench(garage: Garage, index: number): Garage {
+  const owned = garage.bench[index];
+  if (owned === undefined) return garage;
+  return {
+    ...garage,
+    credits: garage.credits + sellValue(owned),
+    bench: garage.bench.filter((_, i) => i !== index),
+  };
+}
+
+/** Take a fitted part off the ship and put it on the bench, if the bench has room. */
+export function stow(garage: Garage, slot: number): Garage {
+  const owned = garage.parts[slot];
+  if (owned === undefined || garage.bench.length >= BENCH_SIZE) return garage;
+  return {
+    ...garage,
+    parts: garage.parts.filter((_, i) => i !== slot),
+    bench: [...garage.bench, owned],
+  };
+}
+
+/**
+ * Fit a part from the bench. Named a slot that is taken, the two change
+ * places; otherwise it goes into the next free slot, and if there is none it
+ * stays where it is.
+ */
+export function fit(garage: Garage, index: number, slot?: number): Garage {
+  const owned = garage.bench[index];
+  if (owned === undefined) return garage;
+  const there = slot === undefined ? undefined : garage.parts[slot];
+  if (there !== undefined) {
+    return {
+      ...garage,
+      parts: garage.parts.map((part, i) => (i === slot ? owned : part)),
+      bench: garage.bench.map((part, i) => (i === index ? there : part)),
+    };
+  }
+  if (garage.parts.length >= garage.slots) return garage;
+  return {
+    ...garage,
+    parts: [...garage.parts, owned],
+    bench: garage.bench.filter((_, i) => i !== index),
   };
 }
 
@@ -192,7 +276,8 @@ export function sureIncome(garage: Garage): number {
 
 /** Everything the ship is worth if it were all sold: for comparing racers. */
 export const worthOf = (garage: Garage): number =>
-  garage.credits + garage.parts.reduce((sum, part) => sum + part.copies * costOf(part.id), 0);
+  garage.credits +
+  [...garage.parts, ...garage.bench].reduce((sum, part) => sum + part.copies * costOf(part.id), 0);
 
 /** Stars across the ship, for a one-number read of how developed a build is. */
 export const starTotal = (garage: Garage): number =>

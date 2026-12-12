@@ -182,6 +182,12 @@ export const FACTION_SETS = {
 export const START_CREDITS = 6;
 export const START_SLOTS = 3;
 export const MOST_SLOTS = 7;
+/**
+ * The bench: parts bought and not fitted. They do nothing in a race — no
+ * stats, no sets, no abilities — but they are owned, so copies still go onto
+ * them, and they can be swapped onto the ship between races.
+ */
+export const BENCH_SIZE = 6;
 /** What the fourth, fifth, sixth and seventh slots cost. */
 export const SLOT_COST = [5, 7, 9, 12] as const;
 
