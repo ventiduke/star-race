@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import { statsOf, type Owned } from '../../src/arena/sim/build';
+import { ARENA, layoutOf, TESSALY_RING } from '../../src/arena/sim/circuit';
+import { FLAG, paceOf, runRace, type Entrant, type Race } from '../../src/arena/sim/race';
+import { LAPS, RACE_LIMIT, TICK_HZ } from '../../src/arena/sim/tuning';
+
+/**
+ * The race is the thing every other part of the game stands on, and it is
+ * judged by eye. What can be pinned is that it is a function of its inputs,
+ * that its numbers stay inside what they mean, and that each rule a player is
+ * told about actually moves the result the way the player was told it would.
+ */
+
+const ship = (name: string, parts: readonly (readonly [string, number])[] = []): Entrant => ({
+  id: name,
+  name,
+  parts: parts.map(([id, copies]): Owned => ({ id, copies })),
+});
+
+const SEEDS = [3, 17, 101, 2024, 9001];
+
+/** Mean race time of one ship alone on the track. */
+const solo = (parts: readonly (readonly [string, number])[]): number =>
+  SEEDS.reduce((sum, seed) => sum + (runRace(ARENA, [ship('a', parts)], seed).reports[0]?.time ?? 0), 0) /
+  SEEDS.length;
+
+const FIELD: Entrant[] = [
+  ship('bare'),
+  ship('drive', [['ion-thruster', 1], ['torque-coil', 1], ['afterburner', 1]]),
+  ship('aero', [['winglets', 1], ['air-brake', 1], ['gyro', 1]]),
+  ship('tank', [['hull-plating', 1], ['shield-cell', 1], ['repair-drone', 1]]),
+  ship('guns', [['pulse-laser', 1], ['missile-rack', 1], ['mine-layer', 1]]),
+  ship('tech', [['capacitor', 1], ['tow-scoop', 1], ['jammer', 1]]),
+];
+
+describe('the circuit', () => {
+  it('is all straight, corner or both, and adds up', () => {
+    const { makeup, length } = ARENA;
+    expect(makeup.straight + makeup.corner).toBeCloseTo(1, 6);
+    expect(length).toBe(Math.round(TESSALY_RING.length));
+    expect(makeup.debris).toBeGreaterThan(0);
+  });
+
+  it('counts a corner that straddles the line once', () => {
+    const { corners, cornerAt, length } = layoutOf(TESSALY_RING);
+    const first = cornerAt[0] as number;
+    const last = cornerAt[length - 1] as number;
+    // The last hairpin runs up to the line; whatever unit 0 is in, it is not a second corner.
+    if (first >= 0) expect(first).toBe(last);
+    corners.forEach((corner, i) => expect(corner.index).toBe(i));
+  });
+
+  it('has corners tight enough to run wide in, and one that is not', () => {
+    expect(ARENA.corners.some((corner) => corner.tight)).toBe(true);
+    expect(ARENA.corners.some((corner) => !corner.tight)).toBe(true);
+  });
+});
+
+describe('a race is a function of who is in it and a seed', () => {
+  it('comes out the same twice', () => {
+    const a = runRace(ARENA, FIELD, 42);
+    const b = runRace(ARENA, FIELD, 42);
+    expect(b.order).toEqual(a.order);
+    expect(b.ticks).toBe(a.ticks);
+    expect(b.events).toEqual(a.events);
+    expect(b.frames[b.ticks - 1]).toEqual(a.frames[a.ticks - 1]);
+  });
+
+  it('can come out differently on another seed', () => {
+    const times = SEEDS.map((seed) => runRace(ARENA, FIELD, seed).reports.map((r) => r.time.toFixed(3)).join());
+    expect(new Set(times).size).toBeGreaterThan(1);
+  });
+
+  it('does not depend on anything but its arguments', () => {
+    // Run something else in between: no state may leak from one race to the next.
+    const a = runRace(ARENA, FIELD, 7);
+    runRace(ARENA, [...FIELD].reverse(), 8);
+    expect(runRace(ARENA, FIELD, 7).events).toEqual(a.events);
+  });
+});
+
+describe('the numbers stay inside what they mean', () => {
+  const races: Race[] = SEEDS.map((seed) => runRace(ARENA, FIELD, seed));
+
+  it('finishes everyone, well inside the limit, each in a place of their own', () => {
+    for (const race of races) {
+      expect(race.reports.every((r) => r.finished)).toBe(true);
+      expect(Math.max(...race.reports.map((r) => r.time))).toBeLessThan(RACE_LIMIT * 0.6);
+      expect([...race.order].sort()).toEqual(FIELD.map((_, i) => i));
+      expect(race.reports.map((r) => r.place).sort()).toEqual(FIELD.map((_, i) => i + 1));
+      for (const report of race.reports) expect(report.laps).toHaveLength(LAPS);
+    }
+  });
+
+  it('never moves a ship backwards, below no hull, or above its shield', () => {
+    for (const race of races) {
+      const hull = race.stats.map((s) => s.hull);
+      const shield = race.stats.map((s) => s.shield);
+      for (let t = 1; t < race.ticks; t += 1) {
+        race.frames[t]?.forEach((frame, i) => {
+          expect(frame.d).toBeGreaterThanOrEqual((race.frames[t - 1]?.[i]?.d ?? 0) - 1e-9);
+          expect(frame.hull).toBeGreaterThanOrEqual(0);
+          expect(frame.hull).toBeLessThanOrEqual((hull[i] as number) + 1e-6);
+          expect(frame.shield).toBeGreaterThanOrEqual(-1e-6);
+          expect(frame.shield).toBeLessThanOrEqual((shield[i] as number) + 1e-6);
+          for (const charge of frame.charge) {
+            expect(charge).toBeGreaterThanOrEqual(0);
+            expect(charge).toBeLessThanOrEqual(1);
+          }
+        });
+      }
+    }
+  });
+
+  it('holds everyone on the grid until the lights', () => {
+    const race = races[0] as Race;
+    const go = race.events.find((event) => event.kind === 'go');
+    expect(go).toBeDefined();
+    const before = race.frames[(go?.tick ?? 1) - 1] ?? [];
+    for (const frame of before) {
+      expect(frame.v).toBe(0);
+      expect(frame.d).toBeLessThan(0);
+    }
+  });
+
+  it('reports time on the road that is no more than the race took', () => {
+    for (const race of races) {
+      for (const report of race.reports) {
+        expect(report.straightTime + report.cornerTime).toBeLessThanOrEqual(report.time + 1 / TICK_HZ);
+        expect(report.wideLost).toBeGreaterThanOrEqual(0);
+        expect(report.wreckLost).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  it('says every wreck, and restarts every one', () => {
+    for (const race of races) {
+      const wrecks = race.events.filter((event) => event.kind === 'wreck');
+      expect(wrecks.length).toBe(race.reports.reduce((sum, r) => sum + r.wrecks, 0));
+      for (const wreck of wrecks) {
+        if (wreck.kind !== 'wreck') continue;
+        const restarted = race.events.some(
+          (event) => event.kind === 'restart' && event.ship === wreck.ship && event.tick > wreck.tick,
+        );
+        const finishedDown = (race.frames[race.ticks - 1]?.[wreck.ship]?.flags ?? 0) & FLAG.wrecked;
+        expect(restarted || finishedDown !== 0).toBe(true);
+      }
+    }
+  });
+});
+
+describe('each stat does the one thing it says', () => {
+  const bare = solo([]);
+
+  it('Speed, Accel and Grip each make a ship quicker alone', () => {
+    expect(solo([['ion-thruster', 1]])).toBeLessThan(bare);
+    expect(solo([['torque-coil', 1]])).toBeLessThan(bare);
+    expect(solo([['winglets', 1]])).toBeLessThan(bare);
+  });
+
+  it('pays more at more stars', () => {
+    for (const id of ['ion-thruster', 'torque-coil', 'winglets']) {
+      expect(solo([[id, 3]])).toBeLessThan(solo([[id, 1]]));
+      expect(solo([[id, 9]])).toBeLessThan(solo([[id, 3]]));
+    }
+  });
+
+  it('turns stats into pace the way the garage says', () => {
+    const slow = paceOf(statsOf([]));
+    const fast = paceOf(statsOf([{ id: 'fusion-drive', copies: 1 }]));
+    expect(fast.top).toBeGreaterThan(slow.top);
+    expect(fast.accel).toBeGreaterThan(slow.accel);
+    expect(fast.grip).toBe(slow.grip);
+  });
+
+  it('never lets a three-star Gyro run wide', () => {
+    for (const seed of SEEDS) {
+      const race = runRace(ARENA, [ship('a', [['gyro', 9]])], seed);
+      expect(race.reports[0]?.wide).toBe(0);
+    }
+  });
+
+  it('runs a bare hull wide sometimes, and counts what it cost', () => {
+    const reports = SEEDS.map((seed) => runRace(ARENA, [ship('a')], seed).reports[0]);
+    expect(reports.reduce((sum, r) => sum + (r?.wide ?? 0), 0)).toBeGreaterThan(0);
+    expect(reports.reduce((sum, r) => sum + (r?.wideLost ?? 0), 0)).toBeGreaterThan(0);
+  });
+});
+
+describe('ships reach each other', () => {
+  it('tows a ship that follows another down a straight', () => {
+    const race = runRace(ARENA, [ship('lead'), ship('chase')], 5);
+    const behind = race.order[1] as number;
+    expect(race.reports[behind]?.towTime).toBeGreaterThan(0);
+    // And nobody is towed with nobody ahead.
+    expect(runRace(ARENA, [ship('alone')], 5).reports[0]?.towTime).toBe(0);
+  });
+
+  it('wrecks a bare hull with enough guns behind it, and that costs it the race', () => {
+    const guns: readonly (readonly [string, number])[] = [
+      ['pulse-laser', 9],
+      ['missile-rack', 9],
+      ['torque-coil', 1],
+    ];
+    let wrecks = 0;
+    let lost = 0;
+    for (const seed of SEEDS) {
+      // The target starts on pole with the gunship right behind it.
+      const race = runRace(ARENA, [ship('target', [['torque-coil', 1]]), ship('guns', guns)], seed, [0, 1]);
+      wrecks += race.reports[0]?.wrecks ?? 0;
+      lost += race.reports[0]?.wreckLost ?? 0;
+      expect(race.reports[1]?.dealt).toBeGreaterThan(0);
+    }
+    expect(wrecks).toBeGreaterThan(0);
+    expect(lost).toBeGreaterThan(1);
+  });
+
+  it('is wrecked less with armour on', () => {
+    const guns: readonly (readonly [string, number])[] = [['pulse-laser', 9], ['missile-rack', 9], ['torque-coil', 1]];
+    const wrecksOf = (target: readonly (readonly [string, number])[]): number =>
+      SEEDS.reduce(
+        (sum, seed) =>
+          sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, [0, 1]).reports[0]?.wrecks ?? 0),
+        0,
+      );
+    expect(wrecksOf([['torque-coil', 1], ['hull-plating', 9], ['shield-cell', 9]])).toBeLessThan(
+      wrecksOf([['torque-coil', 1]]),
+    );
+  });
+
+  it('cannot hurt a ship that is already down', () => {
+    const race = runRace(ARENA, FIELD, 17);
+    for (const event of race.events) {
+      if (event.kind !== 'hit') continue;
+      const frame = race.frames[event.tick - 1]?.[event.ship];
+      // Safe covers the stall and the grace after it.
+      expect((frame?.flags ?? 0) & FLAG.safe).toBe(0);
+    }
+  });
+
+  it('only fires a weapon at somebody, and a mine only with somebody behind', () => {
+    const alone = runRace(ARENA, [ship('guns', [['pulse-laser', 1], ['missile-rack', 1], ['mine-layer', 1], ['emp', 1]])], 3);
+    expect(alone.events.filter((event) => event.kind === 'fire')).toHaveLength(0);
+    expect(alone.reports[0]?.uses.every((n) => n === 0)).toBe(true);
+  });
+
+  it('throws damage back off reactive armour', () => {
+    const race = runRace(
+      ARENA,
+      [ship('armour', [['reactive-armor', 9]]), ship('guns', [['pulse-laser', 9], ['torque-coil', 3]])],
+      9,
+      [0, 1],
+    );
+    expect(race.reports[1]?.taken.reflect).toBeGreaterThan(0);
+  });
+});

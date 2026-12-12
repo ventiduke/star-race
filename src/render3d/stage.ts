@@ -15,24 +15,23 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Fitted } from '../sim/ship';
 import { shortestTurn, type Track } from '../sim/track';
 import { PATH_HALF_WIDTH, SPEED_PER_THRUST } from '../sim/tuning';
 import { Course, puffTexture, type Pose, type RouteSight } from './course';
 import { Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
 import { INK } from './kit';
 import { lookOf, type ShipLook } from './livery';
-import { buildShip, type Mounted, type ShipModel } from './ships';
+import { buildShip, type KitItem, type Mounted, type ShipModel } from './ships';
 import { Sky } from './sky';
 
-export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit';
+export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit' | 'arena';
 export type Quality = 'high' | 'low';
 
 /** Who is racing, which only changes between segments. */
 export interface ShipSpec {
   readonly id: string;
   readonly isPlayer: boolean;
-  readonly build: readonly Fitted[];
+  readonly build: readonly KitItem[];
   /** What its shields hold when full, so what is left can be drawn as a share. */
   readonly shieldMax: number;
 }
@@ -78,7 +77,27 @@ export interface FrameInput {
   readonly height: number;
   readonly camera: CameraMode;
   readonly studio: boolean;
+  /**
+   * How much bigger than life the ships are drawn. From a camera that takes in
+   * the whole circuit a ship at its true size is a few pixels, so the arena
+   * view draws them like pieces on a board.
+   */
+  readonly shipScale?: number;
+  /** The caller has already put every ship in a lane of its own. */
+  readonly ownLanes?: boolean;
+  /**
+   * For the arena camera: how much of each edge of the view is spoken for by
+   * the screen's own furniture, as shares of the width and height. The
+   * circuit is fitted into what is left.
+   */
+  readonly inset?: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
 }
+
+/** The arena camera: a long lens from high up, so the circuit reads as a board. */
+const ARENA_FOV = 24;
+/** How steeply it looks down: more on a tall screen, where depth is the long way. */
+const ARENA_PITCH_WIDE = (54 * Math.PI) / 180;
+const ARENA_PITCH_TALL = (70 * Math.PI) / 180;
 
 /** How far above the ribbon a ship floats. */
 /**
@@ -146,8 +165,17 @@ class Actor {
     scene.add(this.holder, this.trail.mesh, this.shot.group);
   }
 
-  update(course: Course, now: ShipNow, lane: number, time: number, seconds: number, sparks: Sparks): void {
-    const pose = course.pose(now.distance, now.route, now.offset + lane, HOVER);
+  update(
+    course: Course,
+    now: ShipNow,
+    lane: number,
+    time: number,
+    seconds: number,
+    sparks: Sparks,
+    scale = 1,
+  ): void {
+    const pose = course.pose(now.distance, now.route, now.offset + lane, HOVER * (0.6 + 0.4 * scale));
+    this.holder.scale.setScalar(scale);
     this.pose = pose;
     this.bob += seconds * 2.2;
     this.holder.position.copy(pose.position);
@@ -190,7 +218,7 @@ class Actor {
     }
     points.push(pose.position.clone());
     lefts.push(new THREE.Vector3(-Math.sin(pose.heading), 0, -Math.cos(pose.heading)));
-    this.trail.set(points, lefts, 1.1, 0.12 + 0.3 * pace + (now.boosting ? 0.6 : 0));
+    this.trail.set(points, lefts, 1.1 * scale, 0.12 + 0.3 * pace + (now.boosting ? 0.6 : 0));
 
     // Off the path it scrapes: sparks from under the hull, thrown backwards.
     const back = new THREE.Vector3(-Math.cos(pose.heading), 0, Math.sin(pose.heading));
@@ -562,11 +590,12 @@ export class Stage {
   }
 
   private frameRace(course: Course, input: FrameInput, seconds: number): void {
-    const lanes = input.ships.length === 1 ? [0] : LANES;
+    const lanes = input.ships.length === 1 || input.ownLanes === true ? [] : LANES;
+    const scale = input.shipScale ?? 1;
     input.ships.forEach((now, i) => {
       const actor = this.actors[i];
       if (actor === undefined) return;
-      actor.update(course, now, lanes[i] ?? 0, this.time, seconds, this.sparks);
+      actor.update(course, now, lanes[i] ?? 0, this.time, seconds, this.sparks, scale);
     });
     // Shots are drawn once both ends have been placed this frame.
     input.ships.forEach((now, i) => {
@@ -577,13 +606,13 @@ export class Stage {
         actor.shot.hide();
         return;
       }
-      const beam = now.shot.kind === 'tractor';
+      const beam = now.shot.kind === 'tractor' || now.shot.kind === 'laser';
       actor.shot.update(
         actor.pose.position,
         target.pose.position,
         now.shot.age,
         beam,
-        beam ? INK.amber : 0xff5a4a,
+        now.shot.kind === 'tractor' ? INK.amber : 0xff5a4a,
       );
     });
     this.placeFixtures(course, input.fixtures);
@@ -600,6 +629,7 @@ export class Stage {
     this.placeRim();
     // Dust streaks are the feel of riding with the ship; from a tower they are noise.
     this.streaks.lines.visible = this.lastMode === 'chase';
+    if (input.camera === 'arena') this.streaks.lines.visible = false;
     this.streaks.update(this.camera, seconds);
   }
 
@@ -647,7 +677,7 @@ export class Stage {
 
   private aim(course: Course, pose: Pose, now: ShipNow, input: FrameInput, seconds: number): void {
     const film = Math.min(0.25, Math.max(0, input.filmSeconds));
-    let mode: 'chase' | 'tv' | 'orbit';
+    let mode: 'chase' | 'tv' | 'orbit' | 'arena';
     if (input.camera === 'auto') {
       this.cut.left -= seconds;
       const lap = course.track.length;
@@ -678,7 +708,14 @@ export class Stage {
     let roll = 0;
     let snap = !this.settled;
 
-    if (mode === 'tv' && this.spots.length > 0) {
+    if (mode === 'arena') {
+      const view = this.arenaView(course, input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 });
+      eye = view.eye.clone();
+      look = view.look.clone();
+      fov = ARENA_FOV;
+      // A fixed camera does not ease anywhere: it is where it is.
+      snap = true;
+    } else if (mode === 'tv' && this.spots.length > 0) {
       const lap = course.track.length;
       const round = ((now.distance % lap) + lap) % lap;
       const ahead = (spot: Spot): number => (((spot.at - round) % lap) + lap) % lap;
@@ -747,7 +784,95 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  private lastMode: 'chase' | 'tv' | 'orbit' = 'chase';
+  private lastMode: 'chase' | 'tv' | 'orbit' | 'arena' = 'chase';
+
+  private arena: { key: string; eye: THREE.Vector3; look: THREE.Vector3 } | undefined;
+
+  /**
+   * Where the arena camera stands: high, on a long lens, turned so the long
+   * side of the circuit lies along the long side of the screen, and exactly
+   * far enough back that the whole loop fits in the part of the view the
+   * screen's furniture leaves free. Worked out once per circuit and size.
+   */
+  private arenaView(
+    course: Course,
+    inset: { top: number; right: number; bottom: number; left: number },
+  ): { eye: THREE.Vector3; look: THREE.Vector3 } {
+    const { width, height } = this.size;
+    const key = `${course.track.name}|${width}x${height}|${inset.top},${inset.right},${inset.bottom},${inset.left}`;
+    if (this.arena?.key === key) return this.arena;
+
+    const { min, max } = course.track.bounds;
+    const pad = 16;
+    const points: THREE.Vector3[] = [];
+    for (const x of [min.x - pad, max.x + pad]) {
+      for (const y of [min.y - pad, max.y + pad]) {
+        for (const h of [0, 9]) points.push(new THREE.Vector3(x, h, -y));
+      }
+    }
+    const aspect = width / Math.max(1, height);
+    const lyingWide = max.x - min.x >= max.y - min.y;
+    // Looking along the circuit's long side when the screen is tall, across it when wide.
+    const alongX = (aspect < 1) === lyingWide;
+    const pitch = aspect < 1 ? ARENA_PITCH_TALL : ARENA_PITCH_WIDE;
+    const dir = alongX
+      ? new THREE.Vector3(-Math.cos(pitch), Math.sin(pitch), 0)
+      : new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
+
+    const probe = new THREE.PerspectiveCamera(ARENA_FOV, aspect, 1, 20000);
+    const look = new THREE.Vector3((min.x + max.x) / 2, 0, -(min.y + max.y) / 2);
+    const left = -1 + 2 * inset.left;
+    const right = 1 - 2 * inset.right;
+    const top = 1 - 2 * inset.top;
+    const bottom = -1 + 2 * inset.bottom;
+
+    const box = (distance: number): { x0: number; x1: number; y0: number; y1: number } => {
+      probe.position.copy(look).addScaledVector(dir, distance);
+      probe.lookAt(look);
+      probe.updateMatrixWorld(true);
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (const point of points) {
+        const p = point.clone().project(probe);
+        x0 = Math.min(x0, p.x);
+        x1 = Math.max(x1, p.x);
+        y0 = Math.min(y0, p.y);
+        y1 = Math.max(y1, p.y);
+      }
+      return { x0, x1, y0, y1 };
+    };
+
+    let distance = 600;
+    const half = Math.tan((ARENA_FOV * Math.PI) / 360);
+    for (let round = 0; round < 6; round += 1) {
+      // Back until it fits...
+      let near = 20;
+      let far = 8000;
+      for (let i = 0; i < 28; i += 1) {
+        const mid = (near + far) / 2;
+        const b = box(mid);
+        if (b.x1 - b.x0 <= right - left && b.y1 - b.y0 <= top - bottom) far = mid;
+        else near = mid;
+      }
+      distance = far;
+      // ...then sideways until it is in the middle of what is free.
+      const b = box(distance);
+      const offX = (b.x0 + b.x1) / 2 - (left + right) / 2;
+      const offY = (b.y0 + b.y1) / 2 - (bottom + top) / 2;
+      const across = new THREE.Vector3(1, 0, 0).applyQuaternion(probe.quaternion);
+      const away = new THREE.Vector3(0, 0, -1).applyQuaternion(probe.quaternion);
+      away.y = 0;
+      away.normalize();
+      look
+        .addScaledVector(across, offX * half * distance * aspect)
+        .addScaledVector(away, (offY * half * distance) / Math.sin(pitch));
+    }
+    const eye = look.clone().addScaledVector(dir, distance);
+    this.arena = { key, eye, look: look.clone() };
+    return this.arena;
+  }
 
   // -------------------------------------------------------------------------
   // For the layer of the screen that is not WebGL
@@ -773,6 +898,17 @@ export class Stage {
       y: (-p.y * 0.5 + 0.5) * this.size.height,
       visible: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1,
       depth,
+    };
+  }
+
+  /** Where a point on the road is on screen: for a label that belongs to the track. */
+  screenAt(distance: number, offset = 0, hover = 0): { x: number; y: number; visible: boolean } {
+    if (this.course === undefined) return { x: 0, y: 0, visible: false };
+    const p = this.course.pose(distance, 0, offset, hover).position.project(this.camera);
+    return {
+      x: (p.x * 0.5 + 0.5) * this.size.width,
+      y: (-p.y * 0.5 + 0.5) * this.size.height,
+      visible: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1,
     };
   }
 

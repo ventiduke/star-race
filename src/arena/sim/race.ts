@@ -1,0 +1,768 @@
+// One race, start to finish, as a pure function of who is in it and a seed.
+//
+// Everything a player has to be able to read is a rule in here that fits in a
+// sentence:
+//
+//   - A ship goes as fast as its Speed on the straights and as fast as its
+//     Grip through the corners, and gets from one to the other with its Accel.
+//   - At a tight corner it may run wide, and lose speed until the corner ends.
+//   - Close behind another ship on a straight, it is towed.
+//   - Damage takes the shield first, then the hull. Hull gone, it is wrecked:
+//     dead in space for a couple of seconds, then whole again.
+//   - An ability charges, then fires by itself when it has something to do.
+//
+// The race is computed whole before any of it is shown, so the result is a
+// film — every ship at every tick — plus the events that happened and a report
+// of what each ship's race was made of.
+
+import { makeRng } from '../../sim/rng';
+import { statsOf, type Owned, type ShipStats } from './build';
+import type { Layout } from './circuit';
+import {
+  ACCEL_PER_POINT,
+  BASE_ACCEL,
+  BASE_BRAKE,
+  BASE_GRIP,
+  BASE_TOP_SPEED,
+  BOOST_ACCEL,
+  BOOST_SPEED,
+  DEBRIS_DAMAGE,
+  DT,
+  EMP_DRAIN,
+  GRID_GAP,
+  GRIP_PER_POINT,
+  LAPS,
+  LIMP_SPEED,
+  MINE_ARM,
+  MINE_LIFE,
+  MINE_TRIGGER,
+  MISSILE_FLIGHT,
+  RACE_LIMIT,
+  REACTOR_PER_POINT,
+  SHIELD_REGEN,
+  SHIELD_REST,
+  SPEED_PER_POINT,
+  START_HOLD,
+  TICK_HZ,
+  TOW_ACCEL,
+  TOW_NEAREST,
+  TOW_RANGE,
+  TOW_SPEED,
+  WIDE_CHANCE,
+  WIDE_REACH,
+  WIDE_SPEED,
+  WRECK_GRACE,
+  WRECK_STALL,
+} from './tuning';
+
+export interface Entrant {
+  readonly id: string;
+  readonly name: string;
+  readonly parts: readonly Owned[];
+}
+
+/** What a ship is doing, as bits, so a frame stays small. */
+export const FLAG = {
+  boost: 1,
+  tow: 2,
+  wide: 4,
+  wrecked: 8,
+  braking: 16,
+  debris: 32,
+  done: 64,
+  safe: 128,
+} as const;
+
+/** One ship at one tick. */
+export interface ShipFrame {
+  /** Distance from the line since the start; negative on the grid. */
+  readonly d: number;
+  /** Units a second. */
+  readonly v: number;
+  /** Off the middle of the road, positive to the left. Drawing only. */
+  readonly off: number;
+  /** How far round it has spun, wrecked. Drawing only. */
+  readonly spin: number;
+  readonly hull: number;
+  readonly shield: number;
+  readonly flags: number;
+  /** Each ability's charge, 0 to 1, in the order `statsOf` lists them. */
+  readonly charge: readonly number[];
+}
+
+export type Weapon = 'laser' | 'missile' | 'mine' | 'emp';
+export type Cause = Weapon | 'debris' | 'reflect';
+
+export type RaceEvent =
+  | { readonly tick: number; readonly kind: 'go' }
+  | { readonly tick: number; readonly kind: 'boost' | 'repair'; readonly ship: number; readonly amount: number }
+  /** A weapon leaves `ship`. `other` is who it is aimed at, or -1. */
+  | { readonly tick: number; readonly kind: 'fire'; readonly ship: number; readonly other: number; readonly what: Weapon }
+  /** Something lands on `ship`. `other` is who sent it, or -1 for the track. */
+  | { readonly tick: number; readonly kind: 'hit'; readonly ship: number; readonly other: number; readonly what: Cause; readonly amount: number }
+  | { readonly tick: number; readonly kind: 'miss'; readonly ship: number; readonly other: number; readonly what: Weapon }
+  | { readonly tick: number; readonly kind: 'wide'; readonly ship: number }
+  | { readonly tick: number; readonly kind: 'wreck'; readonly ship: number; readonly other: number; readonly what: Cause }
+  | { readonly tick: number; readonly kind: 'restart'; readonly ship: number }
+  | { readonly tick: number; readonly kind: 'pass'; readonly ship: number; readonly other: number }
+  | { readonly tick: number; readonly kind: 'lap'; readonly ship: number; readonly amount: number }
+  | { readonly tick: number; readonly kind: 'finish'; readonly ship: number; readonly amount: number };
+
+/** A mine on the road, for as long as it is there. */
+export interface MineRecord {
+  readonly owner: number;
+  /** Where on the lap, in units from the line. */
+  readonly at: number;
+  readonly off: number;
+  readonly from: number;
+  /** The tick it went off or expired. */
+  readonly until: number;
+}
+
+/** What one ship's race was made of. Seconds and hull, never ticks. */
+export interface ShipReport {
+  readonly ship: number;
+  readonly place: number;
+  /** Race time in seconds; for a ship that never finished, the limit. */
+  readonly time: number;
+  readonly finished: boolean;
+  readonly laps: readonly number[];
+  /** Seconds spent on straights and in corners while running, not wrecked. */
+  readonly straightTime: number;
+  readonly cornerTime: number;
+  readonly wide: number;
+  /** Seconds lost running wide, and to wrecks: distance not covered, as time. */
+  readonly wideLost: number;
+  readonly wrecks: number;
+  readonly wreckLost: number;
+  /** Hull and shield lost, by what did it. */
+  readonly taken: Readonly<Record<Cause, number>>;
+  readonly absorbed: number;
+  readonly healed: number;
+  readonly dealt: number;
+  readonly wrecksCaused: number;
+  readonly towTime: number;
+  readonly boostTime: number;
+  /** Per ability, in `statsOf` order: times fired, and total damage or healing. */
+  readonly uses: readonly number[];
+  readonly worth: readonly number[];
+  readonly passes: number;
+  readonly passed: number;
+}
+
+export interface Race {
+  readonly laps: number;
+  readonly ticks: number;
+  /** `frames[tick][ship]`. */
+  readonly frames: readonly (readonly ShipFrame[])[];
+  readonly events: readonly RaceEvent[];
+  readonly mines: readonly MineRecord[];
+  /** Ship indices, winner first. */
+  readonly order: readonly number[];
+  readonly reports: readonly ShipReport[];
+  readonly stats: readonly ShipStats[];
+}
+
+/** What a build turns into on the road. */
+export interface Pace {
+  readonly top: number;
+  readonly accel: number;
+  readonly grip: number;
+  readonly brake: number;
+}
+
+export function paceOf(stats: ShipStats): Pace {
+  return {
+    top: BASE_TOP_SPEED * (1 + SPEED_PER_POINT * stats.speed),
+    accel: BASE_ACCEL * (1 + ACCEL_PER_POINT * stats.accel),
+    grip: BASE_GRIP * (1 + GRIP_PER_POINT * stats.grip),
+    brake: BASE_BRAKE * (1 + stats.brake),
+  };
+}
+
+/** The chance this build runs wide at a tight corner. */
+export const wideChance = (stats: ShipStats): number => WIDE_CHANCE * stats.steady;
+
+/**
+ * The fastest a ship may be going at each unit of the lap and still make every
+ * corner ahead of it: the corner speeds, walked backwards through the braking.
+ */
+function speedLimit(layout: Layout, pace: Pace): Float32Array {
+  const n = layout.length;
+  const limit = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const r = layout.radius[i] as number;
+    limit[i] = r > 0 ? Math.sqrt(pace.grip * r) : 1e6;
+  }
+  // Twice round, so the braking for the first corner reaches back over the line.
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = n - 1; i >= 0; i -= 1) {
+      const next = limit[(i + 1) % n] as number;
+      const reach = Math.sqrt(next * next + 2 * pace.brake);
+      if (reach < (limit[i] as number)) limit[i] = reach;
+    }
+  }
+  return limit;
+}
+
+interface Ship {
+  readonly index: number;
+  readonly stats: ShipStats;
+  readonly pace: Pace;
+  readonly limit: Float32Array;
+  readonly wideOdds: number;
+  readonly lane: number;
+  d: number;
+  v: number;
+  off: number;
+  spin: number;
+  hull: number;
+  shield: number;
+  lastHit: number;
+  wreckedUntil: number;
+  safeUntil: number;
+  recovering: boolean;
+  boostUntil: number;
+  wideIn: number;
+  corner: number;
+  lap: number;
+  lapStart: number;
+  finished: number | undefined;
+  inDebris: number;
+  charge: number[];
+  /** Two facts about this tick that only the frame wants. */
+  towed: boolean;
+  slowing: boolean;
+  // The report, as it accumulates.
+  laps: number[];
+  straight: number;
+  bent: number;
+  wide: number;
+  wideLost: number;
+  wrecks: number;
+  wreckLost: number;
+  taken: Record<Cause, number>;
+  absorbed: number;
+  healed: number;
+  dealt: number;
+  wrecksCaused: number;
+  tow: number;
+  boost: number;
+  uses: number[];
+  worth: number[];
+  passes: number;
+  passed: number;
+}
+
+const WEAPONS: readonly Cause[] = ['laser', 'missile', 'mine', 'emp'];
+
+/**
+ * Run a race. `grid` is who starts where: entrant indices, pole first. Left
+ * out, they start in the order given.
+ */
+export function runRace(
+  layout: Layout,
+  entrants: readonly Entrant[],
+  seed: number,
+  grid?: readonly number[],
+  laps: number = LAPS,
+): Race {
+  const n = entrants.length;
+  const length = layout.length;
+  const rng = makeRng(seed);
+  const order = grid ?? entrants.map((_, i) => i);
+  const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
+
+  const ships: Ship[] = entrants.map((entrant, index) => {
+    const stats = statsOf(entrant.parts);
+    const pace = paceOf(stats);
+    const slot = slotOf.get(index) ?? index;
+    return {
+      index,
+      stats,
+      pace,
+      limit: speedLimit(layout, pace),
+      wideOdds: wideChance(stats),
+      // Two columns on the grid, and the same lane all race when in company.
+      lane: (slot % 2 === 0 ? 1 : -1) * (2.2 + (Math.floor(slot / 2) % 2) * 2.6),
+      d: -GRID_GAP * (slot + 1),
+      v: 0,
+      off: 0,
+      spin: 0,
+      hull: stats.hull,
+      shield: stats.shield,
+      lastHit: -1e9,
+      wreckedUntil: -1,
+      safeUntil: -1,
+      recovering: false,
+      boostUntil: -1,
+      wideIn: -1,
+      corner: -1,
+      lap: 0,
+      lapStart: 0,
+      finished: undefined,
+      inDebris: 0,
+      charge: stats.abilities.map(() => (stats.primed ? 1 : 0)),
+      towed: false,
+      slowing: false,
+      laps: [],
+      straight: 0,
+      bent: 0,
+      wide: 0,
+      wideLost: 0,
+      wrecks: 0,
+      wreckLost: 0,
+      taken: { laser: 0, missile: 0, mine: 0, emp: 0, debris: 0, reflect: 0 },
+      absorbed: 0,
+      healed: 0,
+      dealt: 0,
+      wrecksCaused: 0,
+      tow: 0,
+      boost: 0,
+      uses: stats.abilities.map(() => 0),
+      worth: stats.abilities.map(() => 0),
+      passes: 0,
+      passed: 0,
+    };
+  });
+  for (const ship of ships) ship.off = ship.lane;
+
+  const wideRng = ships.map((ship) => rng.fork(101 + ship.index));
+  const jamRng = ships.map((ship) => rng.fork(211 + ship.index));
+
+  const events: RaceEvent[] = [];
+  const frames: ShipFrame[][] = [];
+  const mines: { owner: number; at: number; off: number; from: number; until: number; power: number }[] = [];
+  const incoming: { land: number; from: number; to: number; power: number }[] = [];
+
+  const goTick = Math.round(START_HOLD * TICK_HZ);
+  const lastTick = Math.round(RACE_LIMIT * TICK_HZ);
+  const finishLine = laps * length;
+  let tick = 0;
+  let endAt = lastTick;
+  let placed = 0;
+
+  const along = (d: number): number => ((Math.floor(d) % length) + length) % length;
+  const running = (ship: Ship): boolean => ship.finished === undefined;
+  const wrecked = (ship: Ship): boolean => tick < ship.wreckedUntil;
+
+  /** Take `amount` off a ship: shield first, then hull, then a wreck. */
+  const hurt = (target: Ship, amount: number, from: number, what: Cause, quiet = false): void => {
+    if (amount <= 0 || !running(target) || tick < target.safeUntil) return;
+    const soaked = Math.min(target.shield, amount);
+    target.shield -= soaked;
+    target.absorbed += soaked;
+    target.hull -= amount - soaked;
+    target.lastHit = tick;
+    target.taken[what] += amount;
+    const sender = from >= 0 ? ships[from] : undefined;
+    if (sender !== undefined) sender.dealt += amount;
+    if (!quiet) events.push({ tick, kind: 'hit', ship: target.index, other: from, what, amount });
+
+    // Thrown back, once: a reflection is never itself reflected.
+    if (sender !== undefined && what !== 'reflect' && WEAPONS.includes(what) && target.stats.reflect > 0) {
+      hurt(sender, amount * target.stats.reflect, target.index, 'reflect');
+    }
+
+    if (target.hull <= 0) {
+      target.hull = 0;
+      const stall = Math.round(WRECK_STALL * target.stats.stall * TICK_HZ);
+      target.wreckedUntil = tick + stall;
+      target.safeUntil = target.wreckedUntil + Math.round(WRECK_GRACE * TICK_HZ);
+      target.recovering = true;
+      target.boostUntil = -1;
+      target.wrecks += 1;
+      if (sender !== undefined) sender.wrecksCaused += 1;
+      events.push({ tick, kind: 'wreck', ship: target.index, other: from, what });
+    }
+  };
+
+  /** The nearest running ship ahead of `ship` within `reach`, or undefined. */
+  const ahead = (ship: Ship, reach: number, floor = 0): Ship | undefined => {
+    let best: Ship | undefined;
+    for (const other of ships) {
+      if (other === ship || !running(other)) continue;
+      const gap = other.d - ship.d;
+      if (gap <= floor || gap > reach) continue;
+      if (best === undefined || gap < best.d - ship.d) best = other;
+    }
+    return best;
+  };
+
+  const fire = (ship: Ship, slot: number): boolean => {
+    const fitted = ship.stats.abilities[slot];
+    if (fitted === undefined) return false;
+    const { ability } = fitted;
+    const reach = (ability.range ?? 0) * (1 + ship.stats.range);
+    const power = fitted.power * (1 + ship.stats.damage);
+    const used = (amount: number): void => {
+      ship.uses[slot] = (ship.uses[slot] ?? 0) + 1;
+      ship.worth[slot] = (ship.worth[slot] ?? 0) + amount;
+    };
+    const aimed = (target: Ship, what: 'laser' | 'missile'): boolean => {
+      // A jammer makes the shot miss; the charge is spent either way.
+      if (target.stats.jam > 0 && (jamRng[target.index]?.unitInterval() ?? 1) < target.stats.jam) {
+        events.push({ tick, kind: 'miss', ship: target.index, other: ship.index, what });
+        return false;
+      }
+      return true;
+    };
+
+    switch (ability.id) {
+      case 'boost': {
+        const i = along(ship.d);
+        // Only where it can be used: on a straight, with room to run.
+        const clear = (layout.radius[i] as number) === 0 && (ship.limit[i] as number) >= ship.pace.top * 0.98;
+        if (!clear) return false;
+        ship.boostUntil = tick + Math.round(fitted.power * TICK_HZ);
+        used(fitted.power);
+        events.push({ tick, kind: 'boost', ship: ship.index, amount: fitted.power });
+        return true;
+      }
+      case 'repair': {
+        const missing = ship.stats.hull - ship.hull;
+        if (missing < fitted.power * 0.5) return false;
+        const healed = Math.min(missing, fitted.power);
+        ship.hull += healed;
+        ship.healed += healed;
+        used(healed);
+        events.push({ tick, kind: 'repair', ship: ship.index, amount: healed });
+        return true;
+      }
+      case 'laser': {
+        const target = ahead(ship, reach);
+        if (target === undefined || tick < target.safeUntil) return false;
+        events.push({ tick, kind: 'fire', ship: ship.index, other: target.index, what: 'laser' });
+        if (aimed(target, 'laser')) {
+          hurt(target, power, ship.index, 'laser');
+          used(power);
+        } else used(0);
+        return true;
+      }
+      case 'missile': {
+        const target = ahead(ship, reach);
+        if (target === undefined || tick < target.safeUntil) return false;
+        events.push({ tick, kind: 'fire', ship: ship.index, other: target.index, what: 'missile' });
+        if (aimed(target, 'missile')) {
+          incoming.push({
+            land: tick + Math.round(MISSILE_FLIGHT * TICK_HZ),
+            from: ship.index,
+            to: target.index,
+            power,
+          });
+        }
+        used(0);
+        return true;
+      }
+      case 'mine': {
+        // Worth dropping only with somebody behind to run into it.
+        const chased = ships.some(
+          (other) =>
+            other !== ship && running(other) && ship.d - other.d > 4 && ship.d - other.d < MINE_TRIGGER,
+        );
+        if (!chased || ship.d < 0) return false;
+        mines.push({
+          owner: ship.index,
+          at: ship.d,
+          off: ship.off,
+          from: tick,
+          until: tick + Math.round(MINE_LIFE * TICK_HZ),
+          power,
+        });
+        used(0);
+        events.push({ tick, kind: 'fire', ship: ship.index, other: -1, what: 'mine' });
+        return true;
+      }
+      case 'emp': {
+        const caught = ships.filter(
+          (other) =>
+            other !== ship && running(other) && Math.abs(other.d - ship.d) <= reach && tick >= other.safeUntil,
+        );
+        if (caught.length === 0) return false;
+        events.push({ tick, kind: 'fire', ship: ship.index, other: -1, what: 'emp' });
+        for (const other of caught) {
+          other.shield = 0;
+          other.charge = other.charge.map((c) => c * (1 - EMP_DRAIN));
+          hurt(other, power, ship.index, 'emp');
+        }
+        used(power * caught.length);
+        return true;
+      }
+    }
+  };
+
+  const snapshot = (): ShipFrame[] =>
+    ships.map((ship) => {
+      const i = along(ship.d);
+      let flags = 0;
+      if (tick < ship.boostUntil) flags |= FLAG.boost;
+      if (ship.wideIn >= 0) flags |= FLAG.wide;
+      if (wrecked(ship)) flags |= FLAG.wrecked;
+      if (layout.debris[i] === 1 && running(ship)) flags |= FLAG.debris;
+      if (!running(ship)) flags |= FLAG.done;
+      if (tick < ship.safeUntil) flags |= FLAG.safe;
+      if (ship.towed) flags |= FLAG.tow;
+      if (ship.slowing) flags |= FLAG.braking;
+      return {
+        d: ship.d,
+        v: ship.v,
+        off: ship.off,
+        spin: ship.spin,
+        hull: ship.hull,
+        shield: ship.shield,
+        flags,
+        charge: [...ship.charge],
+      };
+    });
+
+  for (; tick <= endAt; tick += 1) {
+    const racing = tick >= goTick;
+    if (tick === goTick) events.push({ tick, kind: 'go' });
+
+    // --- Missiles land, mines go off --------------------------------------
+    for (let i = incoming.length - 1; i >= 0; i -= 1) {
+      const shot = incoming[i];
+      if (shot === undefined || shot.land > tick) continue;
+      incoming.splice(i, 1);
+      const target = ships[shot.to];
+      const sender = ships[shot.from];
+      if (target === undefined || sender === undefined) continue;
+      const slot = sender.stats.abilities.findIndex((a) => a.ability.id === 'missile');
+      if (running(target) && tick >= target.safeUntil && slot >= 0) {
+        sender.worth[slot] = (sender.worth[slot] ?? 0) + shot.power;
+      }
+      hurt(target, shot.power, shot.from, 'missile');
+    }
+
+    const before = ships.map((ship) => ship.d);
+
+    // --- Every ship moves --------------------------------------------------
+    for (const ship of ships) {
+      ship.towed = false;
+      ship.slowing = false;
+      if (!racing) continue;
+
+      if (!running(ship)) {
+        // Over the line: roll on, slowing, out of everybody's way.
+        ship.v = Math.max(ship.pace.top * 0.35, ship.v - ship.pace.brake * 0.25 * DT);
+        ship.d += ship.v * DT;
+        continue;
+      }
+
+      const i = along(ship.d);
+      const down = wrecked(ship);
+      if (!down && ship.wreckedUntil >= 0 && tick === ship.wreckedUntil) {
+        ship.hull = ship.stats.hull;
+        events.push({ tick, kind: 'restart', ship: ship.index });
+      }
+
+      // Into a new corner: this is where a ship overcooks it.
+      const corner = layout.cornerAt[i] as number;
+      if (corner !== ship.corner) {
+        ship.corner = corner;
+        ship.wideIn = -1;
+        const entered = corner >= 0 ? layout.corners[corner] : undefined;
+        if (entered !== undefined && entered.tight && !down && ship.d > 0) {
+          if ((wideRng[ship.index]?.unitInterval() ?? 1) < ship.wideOdds) {
+            ship.wideIn = corner;
+            ship.wide += 1;
+            events.push({ tick, kind: 'wide', ship: ship.index });
+          }
+        }
+      }
+
+      const boosting = tick < ship.boostUntil;
+      const lead = down ? undefined : ahead(ship, TOW_RANGE * (1 + ship.stats.scoop * 0.5), TOW_NEAREST);
+      const towed =
+        lead !== undefined && !wrecked(lead) && (layout.radius[i] as number) === 0 && ship.d > 0;
+      ship.towed = towed;
+      const pull = towed ? 1 + ship.stats.scoop : 0;
+
+      const top = ship.pace.top * (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull);
+      const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull);
+      const clean = Math.min(top, ship.limit[i] as number);
+      let cap = clean;
+      if (ship.wideIn >= 0) {
+        const r = layout.radius[i] as number;
+        if (r > 0) cap = Math.min(cap, Math.sqrt(ship.pace.grip * r) * WIDE_SPEED);
+      }
+      if (down) cap = LIMP_SPEED;
+
+      if (ship.v < cap) ship.v = Math.min(cap, ship.v + shove * DT);
+      else if (ship.v > cap) {
+        ship.v = Math.max(cap, ship.v - ship.pace.brake * (down ? 1.6 : 1) * DT);
+        ship.slowing = true;
+      }
+      ship.d += ship.v * DT;
+
+      // What it cost, as road not covered. Turned into seconds at the end.
+      const short = Math.max(0, clean - ship.v) * DT;
+      if (down || ship.recovering) {
+        ship.wreckLost += short;
+        if (!down && ship.v >= clean * 0.97) ship.recovering = false;
+      } else if (ship.wideIn >= 0) ship.wideLost += short;
+
+      if (!down) {
+        if ((layout.radius[i] as number) > 0) ship.bent += DT;
+        else ship.straight += DT;
+      }
+      if (towed) ship.tow += DT;
+      if (boosting) ship.boost += DT;
+
+      // Debris: a steady grind for as long as it is in there, told once on the way out.
+      if (layout.debris[i] === 1 && ship.d > 0) {
+        const amount = DEBRIS_DAMAGE * DT;
+        const whole = tick >= ship.safeUntil;
+        hurt(ship, amount, -1, 'debris', true);
+        if (whole) ship.inDebris += amount;
+      } else if (ship.inDebris > 0) {
+        events.push({ tick, kind: 'hit', ship: ship.index, other: -1, what: 'debris', amount: ship.inDebris });
+        ship.inDebris = 0;
+      }
+
+      // Shields grow back when left alone.
+      if (ship.stats.shield > 0 && tick - ship.lastHit > SHIELD_REST * TICK_HZ) {
+        ship.shield = Math.min(ship.stats.shield, ship.shield + ship.stats.shield * SHIELD_REGEN * DT);
+      }
+
+      // Where it is drawn across the road: its own lane in company, nearer the
+      // middle alone, and carried to the outside when it has run wide.
+      let want = ship.lane * 0.35;
+      const crowded = ships.some((other) => other !== ship && Math.abs(other.d - ship.d) < 16);
+      if (crowded || ship.d < 40) want = ship.lane;
+      if (ship.wideIn >= 0) {
+        const turn = layout.corners[ship.wideIn]?.turn ?? 0;
+        want = -turn * WIDE_REACH + ship.lane * 0.2;
+      }
+      ship.off += (want - ship.off) * (1 - Math.exp(-DT / 0.3));
+      if (down) ship.spin += (4 + 10 * Math.max(0, (ship.wreckedUntil - tick) / (WRECK_STALL * TICK_HZ))) * DT;
+      else ship.spin *= Math.exp(-DT / 0.12);
+
+      // Laps, and the line.
+      const lap = Math.floor(ship.d / length);
+      if (ship.d >= 0 && lap > ship.lap) {
+        const took = (tick - ship.lapStart) * DT;
+        ship.lap = lap;
+        ship.lapStart = tick;
+        ship.laps.push(took);
+        events.push({ tick, kind: 'lap', ship: ship.index, amount: took });
+      }
+      if (ship.d >= finishLine) {
+        // To the fraction of a tick, so two ships on one tick are still in order.
+        const over = (ship.d - finishLine) / Math.max(1, ship.v * DT);
+        ship.finished = (tick + 1 - over - goTick) * DT;
+        placed += 1;
+        events.push({ tick, kind: 'finish', ship: ship.index, amount: placed });
+        if (placed === n) endAt = Math.min(endAt, tick + Math.round(1.5 * TICK_HZ));
+      }
+    }
+
+    if (racing) {
+      // --- Mines -----------------------------------------------------------
+      for (const mine of mines) {
+        if (mine.until <= tick || tick - mine.from < MINE_ARM * TICK_HZ) continue;
+        for (const ship of ships) {
+          if (ship.index === mine.owner || !running(ship) || tick < ship.safeUntil) continue;
+          const was = before[ship.index] as number;
+          // The same spot comes round every lap: find the pass of it nearest the ship.
+          const turns = Math.round((ship.d - mine.at) / length);
+          const spot = mine.at + turns * length;
+          if (was < spot && ship.d >= spot) {
+            mine.until = tick;
+            const owner = ships[mine.owner];
+            const slot = owner?.stats.abilities.findIndex((a) => a.ability.id === 'mine') ?? -1;
+            if (owner !== undefined && slot >= 0) owner.worth[slot] = (owner.worth[slot] ?? 0) + mine.power;
+            hurt(ship, mine.power, mine.owner, 'mine');
+            break;
+          }
+        }
+      }
+
+      // --- Abilities charge, and fire when there is something to do ---------
+      for (const ship of ships) {
+        if (!running(ship) || wrecked(ship)) continue;
+        const rate = 1 + REACTOR_PER_POINT * ship.stats.reactor;
+        ship.stats.abilities.forEach((fitted, slot) => {
+          const charge = Math.min(1, (ship.charge[slot] ?? 0) + (rate * DT) / fitted.ability.charge);
+          ship.charge[slot] = charge;
+          if (charge >= 1 && fire(ship, slot)) ship.charge[slot] = 0;
+        });
+      }
+
+      // --- Who got past whom -------------------------------------------------
+      for (const a of ships) {
+        if (!running(a)) continue;
+        for (const b of ships) {
+          if (a === b || !running(b)) continue;
+          if ((before[a.index] as number) <= (before[b.index] as number) && a.d > b.d && a.d > 30) {
+            a.passes += 1;
+            b.passed += 1;
+            events.push({ tick, kind: 'pass', ship: a.index, other: b.index });
+          }
+        }
+      }
+    }
+
+    frames.push(snapshot());
+  }
+
+  // Finishers by time; anyone still out there by how far they got.
+  const finalOrder = ships
+    .map((ship) => ship.index)
+    .sort((a, b) => {
+      const A = ships[a] as Ship;
+      const B = ships[b] as Ship;
+      if (A.finished !== undefined && B.finished !== undefined) return A.finished - B.finished;
+      if (A.finished !== undefined) return -1;
+      if (B.finished !== undefined) return 1;
+      return B.d - A.d;
+    });
+
+  const reports: ShipReport[] = ships.map((ship) => {
+    // Road not covered, as the time it would have taken at the ship's own pace.
+    const covered = Math.max(1, ship.d);
+    const racedFor = Math.max(1, ship.finished ?? RACE_LIMIT);
+    const pace = covered / racedFor;
+    return {
+      ship: ship.index,
+      place: finalOrder.indexOf(ship.index) + 1,
+      time: ship.finished ?? RACE_LIMIT,
+      finished: ship.finished !== undefined,
+      laps: ship.laps,
+      straightTime: ship.straight,
+      cornerTime: ship.bent,
+      wide: ship.wide,
+      wideLost: ship.wideLost / pace,
+      wrecks: ship.wrecks,
+      wreckLost: ship.wreckLost / pace,
+      taken: ship.taken,
+      absorbed: ship.absorbed,
+      healed: ship.healed,
+      dealt: ship.dealt,
+      wrecksCaused: ship.wrecksCaused,
+      towTime: ship.tow,
+      boostTime: ship.boost,
+      uses: ship.uses,
+      worth: ship.worth,
+      passes: ship.passes,
+      passed: ship.passed,
+    };
+  });
+
+  return {
+    laps,
+    ticks: frames.length,
+    frames,
+    events,
+    mines: mines.map(({ owner, at, off, from, until }) => ({
+      owner,
+      at: ((at % length) + length) % length,
+      off,
+      from,
+      until,
+    })),
+    order: finalOrder,
+    reports,
+    stats: ships.map((ship) => ship.stats),
+  };
+}

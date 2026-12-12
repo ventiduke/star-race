@@ -1,0 +1,240 @@
+// A season: six racers, eight races, and a cut.
+//
+// Everybody races everybody, every round — one grid, one race, the whole field
+// on the road at once. Points by finishing place. After rounds three, five and
+// seven the racer with the fewest points is out, so the field shrinks to a
+// final three and the last race counts double.
+//
+// The cut is the risk that makes saving a decision. Banked credits earn
+// interest and a slot bought early is a bigger ship all season — but both
+// spend races being slower than a racer who bought parts, and the cut does not
+// care why a racer is last.
+
+import { makeRng } from '../../sim/rng';
+import { shopAs, type Style } from './bots';
+import type { Layout } from './circuit';
+import { newGarage, payoutFor, reroll, type Garage, type Payout } from './garage';
+import { runRace, type Entrant, type Race } from './race';
+import { CUT_AFTER, FIELD, FINAL_WEIGHT, POINTS, ROUNDS } from './tuning';
+
+export interface Racer {
+  readonly id: string;
+  readonly name: string;
+  readonly isPlayer: boolean;
+  /** How it shops. The player has none: the player shops. */
+  readonly style: Style | undefined;
+  readonly garage: Garage;
+  readonly points: number;
+  readonly out: boolean;
+  /** Where it finished each race it ran, in order. */
+  readonly places: readonly number[];
+}
+
+export interface Season {
+  readonly seed: number;
+  /** The race about to be run, from 0. */
+  readonly round: number;
+  readonly racers: readonly Racer[];
+  readonly over: boolean;
+}
+
+/** The rivals, in the order the liveries were drawn for them. */
+export const RIVALS: readonly { id: string; name: string; style: Style }[] = [
+  { id: 'rival-1', name: 'Vex Ardo', style: 'gunner' },
+  { id: 'rival-2', name: 'Sable Rook', style: 'tank' },
+  { id: 'rival-3', name: 'Juno Kest', style: 'racer' },
+  { id: 'rival-4', name: 'Ilsa Crane', style: 'cornerer' },
+  { id: 'rival-5', name: 'Mott Rell', style: 'engineer' },
+];
+
+const racerSeed = (seed: number, index: number): number =>
+  (seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0;
+
+const raceSeed = (seed: number, round: number): number =>
+  (seed ^ Math.imul(round + 1, 0xc2b2ae35)) >>> 0;
+
+/** Every rival still in visits the shop for the race about to be run. */
+function rivalsShop(season: Season): Season {
+  return {
+    ...season,
+    racers: season.racers.map((racer, index) =>
+      racer.style === undefined || racer.out
+        ? racer
+        : {
+            ...racer,
+            garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)),
+          },
+    ),
+  };
+}
+
+/**
+ * A new season. `playerStyle` puts a bot in the player's seat, which is how
+ * the balance harness plays a season nobody is watching.
+ */
+export function newSeason(seed: number, playerStyle?: Style): Season {
+  const racers: Racer[] = [
+    { id: 'player', name: 'You', isPlayer: true, style: playerStyle },
+    ...RIVALS.slice(0, FIELD - 1).map((rival) => ({ ...rival, isPlayer: false })),
+  ].map((who, index) => ({
+    ...who,
+    garage: newGarage(racerSeed(seed, index)),
+    points: 0,
+    out: false,
+    places: [],
+  }));
+  // The rivals shop first, so their ships can be looked at before the player buys.
+  return rivalsShop({ seed, round: 0, racers, over: false });
+}
+
+/** Racers still in, best first: points, then the better last result. */
+export function standings(season: Season): readonly Racer[] {
+  const last = (racer: Racer): number => racer.places[racer.places.length - 1] ?? 99;
+  return [...season.racers].sort((a, b) => {
+    if (a.out !== b.out) return a.out ? 1 : -1;
+    if (b.points !== a.points) return b.points - a.points;
+    return last(a) - last(b);
+  });
+}
+
+export const activeRacers = (season: Season): readonly Racer[] =>
+  season.racers.filter((racer) => !racer.out);
+
+/** Is a cut due after the race about to be run? */
+export const cutAfter = (round: number): boolean =>
+  (CUT_AFTER as readonly number[]).includes(round + 1);
+
+export const isFinal = (round: number): boolean => round === ROUNDS - 1;
+
+/**
+ * The grid for the race about to be run: racer ids, pole first.
+ *
+ * The championship in reverse — the leader starts at the back — because a
+ * race where the fastest ship starts in front is a procession, and because
+ * it hands the racers who are behind a little of what they need. The first
+ * race has no championship, so it is drawn from the seed.
+ */
+export function gridOf(season: Season): readonly string[] {
+  const active = activeRacers(season);
+  if (season.round === 0) {
+    const rng = makeRng(raceSeed(season.seed, 99));
+    const deck = active.map((racer) => racer.id);
+    for (let i = deck.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng.unitInterval() * (i + 1));
+      const held = deck[i] as string;
+      deck[i] = deck[j] as string;
+      deck[j] = held;
+    }
+    return deck;
+  }
+  return [...standings(season)]
+    .filter((racer) => !racer.out)
+    .reverse()
+    .map((racer) => racer.id);
+}
+
+export interface RoundResult {
+  readonly season: Season;
+  readonly race: Race;
+  /** Who was in the race, in the race's own ship order. */
+  readonly entrants: readonly Entrant[];
+  /** Per ship: what it was paid, and the points it scored. */
+  readonly payouts: readonly Payout[];
+  readonly scored: readonly number[];
+  /** Who the cut took after this race, if it took anyone. */
+  readonly cut: string | undefined;
+  readonly round: number;
+}
+
+/** Swap the player's garage for a new one: every shop action goes through here. */
+export function withPlayerGarage(season: Season, garage: Garage): Season {
+  return {
+    ...season,
+    racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, garage } : racer)),
+  };
+}
+
+export const playerOf = (season: Season): Racer =>
+  season.racers.find((racer) => racer.isPlayer) as Racer;
+
+/**
+ * Run the race the season is waiting on, pay it out, apply the cut, deal
+ * everybody a fresh shop and send the rivals to theirs.
+ */
+export function playRound(season: Season, layout: Layout): RoundResult {
+  // A bot in the player's seat shops now; a person already has.
+  const ready: Season = {
+    ...season,
+    racers: season.racers.map((racer, index) =>
+      racer.isPlayer && racer.style !== undefined && !racer.out
+        ? {
+            ...racer,
+            garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)),
+          }
+        : racer,
+    ),
+  };
+
+  const active = activeRacers(ready);
+  const entrants: Entrant[] = active.map((racer) => ({
+    id: racer.id,
+    name: racer.name,
+    parts: racer.garage.parts,
+  }));
+  const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
+  const race = runRace(layout, entrants, raceSeed(season.seed, season.round), grid);
+
+  const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
+  const payouts: Payout[] = [];
+  const scored: number[] = [];
+  let racers = ready.racers.map((racer) => {
+    const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
+    if (ship < 0) return racer;
+    const place = race.reports[ship]?.place ?? entrants.length;
+    const payout = payoutFor(racer.garage, place);
+    const points = (POINTS[place - 1] ?? 0) * weight;
+    payouts[ship] = payout;
+    scored[ship] = points;
+    return {
+      ...racer,
+      points: racer.points + points,
+      places: [...racer.places, place],
+      garage: { ...racer.garage, credits: racer.garage.credits + payout.total },
+    };
+  });
+
+  let cut: string | undefined;
+  const after: Season = { ...ready, racers };
+  if (cutAfter(season.round)) {
+    const table = standings(after).filter((racer) => !racer.out);
+    cut = table[table.length - 1]?.id;
+    racers = racers.map((racer) => (racer.id === cut ? { ...racer, out: true } : racer));
+  }
+
+  const round = season.round + 1;
+  const playerOut = racers.some((racer) => racer.isPlayer && racer.out);
+  const over = round >= ROUNDS || playerOut;
+
+  // A free look at a new shop for everyone still in.
+  racers = racers.map((racer, index) =>
+    racer.out || over
+      ? racer
+      : { ...racer, garage: reroll(racer.garage, racerSeed(season.seed, index), true) },
+  );
+
+  const next: Season = { seed: season.seed, round, racers, over };
+  return {
+    season: over ? next : rivalsShop(next),
+    race,
+    entrants,
+    payouts,
+    scored,
+    cut,
+    round: season.round,
+  };
+}
+
+/** Where the player ended up: 1 for the title. */
+export function playerRank(season: Season): number {
+  return standings(season).findIndex((racer) => racer.isPlayer) + 1;
+}

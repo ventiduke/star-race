@@ -1,0 +1,106 @@
+/**
+ * Whole seasons of the arena game, nobody watching: is choosing well worth it,
+ * and is any one way of choosing the only way?
+ *
+ *   npx tsx scripts/arena-balance.ts [--seasons 200] [--seat allrounder]
+ *
+ * Six seats, six styles: the five rivals shop as themselves and `--seat` puts
+ * a style in the player's chair. What comes out is, per style, how often it
+ * won the title, where it finished on average, how often the cut took it and
+ * when; then which parts the champions were carrying.
+ */
+
+import { starsOf } from '../src/arena/sim/build';
+import { STYLES, type Style } from '../src/arena/sim/bots';
+import { ARENA } from '../src/arena/sim/circuit';
+import { PARTS } from '../src/arena/sim/parts';
+import { newSeason, playRound, standings, type Season } from '../src/arena/sim/season';
+
+const arg = (name: string, fallback: string): string => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? (process.argv[i + 1] ?? fallback) : fallback;
+};
+
+const seasons = Number(arg('seasons', '200'));
+const seat = arg('seat', 'allrounder') as Style;
+if (STYLES[seat] === undefined) throw new Error(`No such style: ${seat}`);
+
+interface Tally {
+  titles: number;
+  rank: number;
+  cut: number[];
+  place: number;
+  races: number;
+  time: number;
+  wrecks: number;
+  wide: number;
+  slots: number;
+  stars: number;
+}
+const tally = new Map<string, Tally>();
+const partWins = new Map<string, number>();
+const partSeen = new Map<string, number>();
+let raceTime = 0;
+let raceCount = 0;
+let spread = 0;
+
+for (let s = 0; s < seasons; s += 1) {
+  let season: Season = newSeason(1000 + s * 7919, seat);
+  while (!season.over) {
+    const result = playRound(season, ARENA);
+    const times = result.race.reports.map((r) => r.time);
+    raceTime += Math.min(...times);
+    spread += Math.max(...times) - Math.min(...times);
+    raceCount += 1;
+    result.entrants.forEach((entrant, ship) => {
+      const racer = season.racers.find((r) => r.id === entrant.id);
+      const key = racer?.style ?? 'player';
+      const row = tally.get(key) ?? {
+        titles: 0, rank: 0, cut: [], place: 0, races: 0, time: 0, wrecks: 0, wide: 0, slots: 0, stars: 0,
+      };
+      const report = result.race.reports[ship];
+      row.place += report?.place ?? 0;
+      row.races += 1;
+      row.wrecks += report?.wrecks ?? 0;
+      row.wide += report?.wide ?? 0;
+      tally.set(key, row);
+      if (result.cut === entrant.id) row.cut.push(result.round + 1);
+    });
+    // A bot in the player's seat is never "out" in the sense that ends a season
+    // for a person; here the season runs on regardless so every style is measured.
+    season = { ...result.season, over: result.season.round >= 8 };
+  }
+  const table = standings(season);
+  table.forEach((racer, i) => {
+    const key = racer.style ?? 'player';
+    const row = tally.get(key);
+    if (row === undefined) return;
+    row.rank += i + 1;
+    row.slots += racer.garage.slots;
+    row.stars += racer.garage.parts.reduce((sum, p) => sum + starsOf(p.copies), 0);
+    if (i === 0) {
+      row.titles += 1;
+      for (const part of racer.garage.parts) partWins.set(part.id, (partWins.get(part.id) ?? 0) + 1);
+    }
+    for (const part of racer.garage.parts) partSeen.set(part.id, (partSeen.get(part.id) ?? 0) + 1);
+  });
+}
+
+const pct = (n: number, of: number): string => `${((100 * n) / Math.max(1, of)).toFixed(0)}%`.padStart(4);
+
+console.log(`\n${seasons} seasons, '${seat}' in the player's seat. A fair share of titles is 17%.\n`);
+console.log('style        titles   avg rank  avg place  cut  (when)        wrecks/race  wide/race  slots  stars');
+for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
+  const when = [3, 5, 7].map((r) => row.cut.filter((c) => c === r).length).join('/');
+  console.log(
+    `${key.padEnd(12)} ${pct(row.titles, seasons)}     ${(row.rank / seasons).toFixed(2)}      ${(row.place / row.races).toFixed(2)}     ${pct(row.cut.length, seasons)}  ${when.padEnd(12)}  ${(row.wrecks / row.races).toFixed(2)}         ${(row.wide / row.races).toFixed(2)}       ${(row.slots / seasons).toFixed(1)}    ${(row.stars / seasons).toFixed(1)}`,
+  );
+}
+
+console.log(`\nraces: ${raceCount}, winner's time ${(raceTime / raceCount).toFixed(1)}s on average, first to last ${(spread / raceCount).toFixed(1)}s\n`);
+console.log('part              carried by   in a champion (share of the times it was carried)');
+for (const part of PARTS) {
+  const seen = partSeen.get(part.id) ?? 0;
+  const won = partWins.get(part.id) ?? 0;
+  console.log(`${part.id.padEnd(16)}  ${String(seen).padStart(5)}        ${String(won).padStart(4)}  ${pct(won, seen)}`);
+}

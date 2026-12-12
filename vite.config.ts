@@ -13,12 +13,14 @@ export default defineConfig({
   build: {
     target: 'es2022',
     rollupOptions: {
-      // Three pages: the game, the track builder that makes tracks for it, and
-      // the feel lab where how a ship drives is worked out before it reaches
-      // either. They ship with the site rather than living somewhere else,
-      // because a tool you have to set up is a tool you stop using.
+      // Four pages: the game, the game it replaced (`classic.html`, kept so
+      // the two can be played side by side while the new one is judged), the
+      // track builder, and the feel lab where how a ship drives is worked out.
+      // They ship with the site rather than living somewhere else, because a
+      // tool you have to set up is a tool you stop using.
       input: {
         main: resolve(__dirname, 'index.html'),
+        classic: resolve(__dirname, 'classic.html'),
         builder: resolve(__dirname, 'builder.html'),
         lab: resolve(__dirname, 'lab.html'),
       },

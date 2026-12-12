@@ -93,6 +93,18 @@ const VENUES: Record<string, Venue> = {
     rocks: 260,
     bounce: 0xff7a3a,
   },
+  'Tessaly Ring': {
+    // Seen from above, mostly: nothing below the horizon, so the circuit is
+    // drawn on plain space and a ship is never lost against a planet.
+    caption: 'Tessaly shipyards · the arena',
+    sun: { azimuth: 2.3, elevation: 0.62, colour: 0xfff1dc, size: 0.9 },
+    bodies: [
+      { kind: 'ice', azimuth: -1.2, elevation: 0.34, size: 0.2, rings: true, tilt: 0.3, seed: 21 },
+      { kind: 'moon', azimuth: 0.9, elevation: 0.5, size: 0.04, seed: 22 },
+    ],
+    rocks: 0,
+    bounce: 0x2f6fb0,
+  },
   'Halo Ringway': {
     caption: 'Inside the Halo rings',
     sun: { azimuth: 1.8, elevation: 0.36, colour: 0xffecc8, size: 0.9 },
