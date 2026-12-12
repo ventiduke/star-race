@@ -33,7 +33,6 @@ import {
   DRAG,
   MIN_ROLLING_SPEED,
   MOST_YAW,
-  NAV_BEST,
   NAV_LEAD_CURVE,
   NAV_LINE_CURVE,
   NAV_PACE_CURVE,
@@ -52,6 +51,7 @@ import {
   THROTTLE_RATE_DOWN,
   THROTTLE_RATE_UP,
   WANDER_SETTLE,
+  WORN_HOLDS,
 } from './tuning';
 
 /** What a ship is, as far as flying is concerned. */
@@ -64,6 +64,13 @@ export interface Flier {
   readonly brake: number;
   /** The lateral acceleration it can generate — handling, in the units that matter. */
   readonly grip: number;
+  /**
+   * Steering the ship has that does not come out of its grip, as a share of
+   * full lock: vector thrusters. The pilot never plans a bend around it — the
+   * holding speed is grip's alone — so it buys recovery, and forgiveness for
+   * arriving too hot, and not a faster bend.
+   */
+  readonly aux?: number;
 }
 
 /** Where a ship is and what it is doing, sideways included. */
@@ -141,7 +148,8 @@ export function advance(
   road: Underfoot,
 ): Motion {
   const askedThrottle = clamp(control.throttle, -1, 1);
-  const askedSteer = clamp(control.steer, -1, 1);
+  const most = 1 + (flier.aux ?? 0);
+  const askedSteer = clamp(control.steer, -most, most);
 
   // Controls have weight. Lifting off is quicker than getting on it, because a
   // ship has mass and a pilot does not.
@@ -223,7 +231,7 @@ export function wanderOn(was: number, unitDraw: number): number {
   return was + ((unitDraw * 2 - 1) * WANDER_GAIN - was) * WANDER_SETTLE;
 }
 
-/** How well a navigation rating flies, broken into the three things it is. */
+/** How well a rating flies, broken into the three things it is. */
 export interface Skill {
   /** How much of a steering lag it reads ahead, 0 to 1. */
   readonly reads: number;
@@ -234,23 +242,56 @@ export interface Skill {
 }
 
 /**
- * What a navigation system is worth, from the stat to the three failings.
+ * What a pilot is worth, from a rating between 0 and 1 to the three failings.
  *
- * A straight line through all three made no navigation and half of it feel
- * like the same ship, and simply making the bottom worse made none and a
- * quarter feel alike instead. What separates them is failing **differently**:
- * anticipation comes back fast, the wobble fades evenly, and misjudging its
- * own pace is concentrated at the very bottom — so a ship with no navigation
- * does not wobble more, it arrives at bends hopelessly wrong and blows them.
+ * A straight line through all three made no skill and half of it feel like the
+ * same ship, and simply making the bottom worse made none and a quarter feel
+ * alike instead. What separates them is failing **differently**: anticipation
+ * comes back fast, the wobble fades evenly, and misjudging its own pace is
+ * concentrated at the very bottom — so a ship flown by nobody does not wobble
+ * more, it arrives at bends hopelessly wrong and blows them.
+ *
+ * The rating used to be the navigation stat over its best. It is now whoever
+ * is flying: see `flyingOf`. The curves did not move.
  */
-export function skillOf(nav: number): Skill {
-  const rating = clamp(nav / NAV_BEST, 0, 1);
+export function skillOf(flying: number): Skill {
+  const rating = clamp(flying, 0, 1);
   const lost = 1 - rating;
   return {
     reads: Math.pow(rating, NAV_LEAD_CURVE),
     line: Math.pow(lost, NAV_LINE_CURVE) * NAV_WANDER_LINE,
     pace: Math.pow(lost, NAV_PACE_CURVE) * NAV_WANDER_PACE,
   };
+}
+
+/**
+ * How much of the flying the crew is still doing, 0 to 1.
+ *
+ * All of it until they are `WORN_HOLDS` worn, then less in a straight line,
+ * and none once they are spent. Nothing at all when the autopilot is the
+ * better pilot to begin with — a crew that flies worse than the system it is
+ * sat beside leaves the system to it.
+ */
+export function crewShare(pilot: number, autopilot: number, worn: number): number {
+  if (pilot <= autopilot) return 0;
+  const tired = clamp((worn - WORN_HOLDS) / (1 - WORN_HOLDS), 0, 1);
+  return 1 - tired;
+}
+
+/**
+ * Who is flying, as the one rating `skillOf` reads.
+ *
+ * **The crew flies the ship, and the navigation system is the autopilot
+ * underneath.** A fresh crew flies at its own grade. As gravity wears it out
+ * the ship slides toward what the navigation system can do alone, which has a
+ * lower ceiling than any crew worth hiring; with nobody aboard the autopilot
+ * is all there is. So a navigation system still matters to how a ship is
+ * flown — as the floor a tired crew falls back to — and endurance now
+ * protects the flying itself rather than a share of the grip.
+ */
+export function flyingOf(pilot: number, autopilot: number, worn: number): number {
+  const share = crewShare(pilot, autopilot, worn);
+  return clamp(autopilot + (pilot - autopilot) * share, 0, 1);
 }
 
 /**
@@ -321,14 +362,21 @@ export function pilot(flier: Flier, motion: Motion, seen: Sighted): Control {
   let ceiling = seen.ceiling;
   const under = Math.abs(seen.under);
   if (under > 0) {
-    const asked = Math.max(0, Math.abs(fix) - RECOVER_DEADBAND);
+    // What the thrusters can supply is not asked of the grip at all, so a
+    // ship that has them need not slow as far to get back.
+    const asked = Math.max(0, Math.abs(fix) - RECOVER_DEADBAND - (flier.aux ?? 0));
     const spare = Math.max(RECOVER_LEAST, 1 - Math.min(RECOVER_MOST, asked));
     ceiling = Math.min(ceiling, Math.sqrt((flier.grip * spare) / under));
   }
 
-  const room = Math.max(0, 1 - Math.abs(hold)) + RECOVER_OVERDRAW;
+  // Thrusters are lock the plan never counted on: the speed a bend is entered
+  // at is still worked out from grip alone, so what they add is only ever
+  // spent on what was not planned — the way back to the line, and a bend
+  // arrived at hotter than it can be held.
+  const aux = flier.aux ?? 0;
+  const room = Math.max(0, 1 - Math.abs(hold)) + RECOVER_OVERDRAW + aux;
   return {
     throttle: clamp((ceiling - motion.speed) / PILOT_SOFT, -1, 1),
-    steer: clamp(hold + clamp(fix, -room, room), -1, 1),
+    steer: clamp(hold + clamp(fix, -room, room), -1 - aux, 1 + aux),
   };
 }

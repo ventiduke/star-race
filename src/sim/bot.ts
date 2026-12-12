@@ -18,7 +18,7 @@ import {
   upgrade,
   type Garage,
 } from './garage';
-import { resolveBuild } from './ship';
+import { componentById, resolveBuild } from './ship';
 import { holdingSpeed, legalRoutes, routeOf, type Route, type Track } from './track';
 import {
   BOT_AGGRESSION,
@@ -47,15 +47,28 @@ const NAMES = [
   'Nome Ferrik',
 ];
 
-/** What a bot fills its spare slots with, once the engines are chosen. */
-const SUPPORT = [
-  'general-shields',
-  'collector-shield',
+/**
+ * Who a bot hires to fly it. A crew is no longer one of the things a rival
+ * might fill a spare slot with: the crew is the pilot, and a ship with nobody
+ * aboard is flown by whatever its hull can manage, which is not a rival.
+ */
+const CREWS = [
   'crew-androids',
   'crew-engineers',
   'crew-nanites',
+  'crew-mercenaries',
   'crew-scientists',
+] as const;
+
+/** What a bot fills its spare slots with, once the engine and the crew are chosen. */
+const SUPPORT = [
+  'general-shields',
+  'collector-shield',
+  'deflector-shields',
   'nav-system',
+  'vector-thrusters',
+  'inertia-dampeners',
+  'afterburner',
 ] as const;
 
 /** What it arms itself with when it decides to be a problem for somebody. */
@@ -82,8 +95,8 @@ export function tightness(track: Track): number {
 
 /**
  * A bot shops in the same garage the player does, with the same budget and the
- * same slots. It leans its engines toward what the track asks for, then fills
- * what is left with a shield or a crew on a seeded draw — so it commits to a
+ * same slots. It leans its engine toward what the track asks for, hires a crew
+ * to fly it, then fills what is left on a seeded draw — so it commits to a
  * build before it knows how the bends will fall, exactly as the player must.
  */
 export function makeBot(track: Track, seed: number, index: number): Entrant {
@@ -112,8 +125,9 @@ export function botName(index: number): string {
 
 /**
  * One shopping trip. A bot spends what it has on what the track asks for —
- * Handling where the bends are tight, Thrust where they are not — then fills
- * what is left with a shield, a crew or a navigation system on a seeded draw.
+ * Handling where the bends are tight, Thrust where they are not — hires a crew
+ * to fly it, then fills what is left with a shield, thrusters, a navigation
+ * system or a module on a seeded draw.
  *
  * Between heats it comes back with whatever it won and does this again, which
  * is the same loop the player is in: a rival that never spends its winnings is
@@ -135,6 +149,7 @@ export function botShop(
     lean > 0.58 ? 'handling-engine' : lean < 0.34 ? 'speed-engine' : 'balanced-engine';
   const pick = (): string =>
     SUPPORT[Math.floor(rng.unitInterval() * SUPPORT.length)] as string;
+  const crew = CREWS[Math.floor(rng.unitInterval() * CREWS.length)] as string;
   // Some rivals race the track and some race you. A bot that arms itself is
   // giving up a slot of pace for a slot of trouble, which is the same bet the
   // player is offered — and it has to make it before it knows who it is drawn
@@ -142,18 +157,29 @@ export function botShop(
   const armed = rng.unitInterval() < BOT_AGGRESSION;
   const weapon = WEAPONS[Math.floor(rng.unitInterval() * WEAPONS.length)] as string;
 
+  // One crew flies the ship and a second does nothing at all, so a rival
+  // that has hired does not hire again.
+  const crewed = garage.fitted.some(
+    (item) => componentById(item.componentId)?.category === 'crew',
+  );
+
   let next = garage;
   // Its engine, then support, then whatever it fancies. Each buy is tried and
   // simply does not happen if the credits or the slots are not there — and the
   // ship carries one engine, so a second is never on this list. It used to be,
   // and the fit quietly failed.
+  //
+  // The crew comes second because the crew flies the ship: an engine with
+  // nobody at the controls is most of a lap lost, and a rival knows it.
   const wanted = [
     engine,
+    // A crew that is good with weapons is worth most to a ship that brought
+    // one, which is the kind of thing a rival ought to know.
+    crewed ? pick() : armed && rng.unitInterval() < 0.5 ? 'crew-mercenaries' : crew,
     armed ? weapon : pick(),
-    pick(),
-    // A crew that is good with weapons is only worth a slot to a ship that
-    // brought one, which is the kind of thing a rival ought to know.
-    armed && rng.unitInterval() < 0.5 ? 'crew-mercenaries' : pick(),
+    // Scientists are no pilots, and a rival that hired them knows who will
+    // really be flying: it buys them the system that does.
+    crew === 'crew-scientists' ? 'nav-system' : pick(),
     pick(),
   ];
   for (const id of wanted) {

@@ -578,9 +578,9 @@ export const KESTREL_LOOP = assemblePlan({
   // `npm run pars`. A par is the reference lap plus 393 ticks, which is the
   // whole pacing bonus: a ship that spends its opening budget well takes all
   // of it, and one that does not takes part of it or none. The reference is an
-  // engine and a navigation system, one level each — 60 of the 100 a season
+  // engine and a crew to fly it, one level each — 62 of the 100 a season
   // opens with.
-  par: 3796,
+  par: 3654,
   ring: KESTREL_RING,
   splits: [
     {
@@ -636,7 +636,7 @@ export const MERIDIAN_RUN = assemblePlan({
   // `npm run pars`, as above. The only track a ship with two speed engines and
   // no navigation system beats — which is the track doing its job rather than
   // the par being soft: it is the one that pays for top speed.
-  par: 5422,
+  par: 5173,
   ring: MERIDIAN_RING,
   splits: [
     {
@@ -701,7 +701,7 @@ export const CINDER_COIL = assemblePlan({
   name: 'Cinder Coil',
   shape: 'short · tight and busy',
   // `npm run pars`, as above.
-  par: 2583,
+  par: 2478,
   ring: CINDER_RING,
   splits: [
     {
@@ -809,7 +809,7 @@ export const PROVING_GROUND = assemblePlan({
   // model — a reference build flew it in 1476 and par sat at 1875, which is
   // the full bonus to the tick — and the rule is what carries across the
   // change of model, not the number.
-  par: 3706,
+  par: 3382,
   ring: PROVING_RING,
   splits: [
     {

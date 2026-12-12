@@ -8,6 +8,7 @@ import { fires, grantsOf, type AbilityId, type Grant } from './ability';
 import { makeRng } from './rng';
 import {
   bareShip,
+  componentById,
   fullCondition,
   resolveBuild,
   type Condition,
@@ -33,6 +34,8 @@ import {
   advance,
   alongStep,
   bumperPush,
+  crewShare,
+  flyingOf,
   leadOf,
   paceBelief,
   pilot,
@@ -45,6 +48,13 @@ import {
 } from './flight';
 import {
   ACCEL_PER_THRUST,
+  AFTERBURN_GRAVITY,
+  AFTERBURN_WEAR,
+  DAMPENING_ON_SHIP,
+  DEFLECT_COST,
+  DEFLECT_KEEP,
+  DEFLECT_NEEDS,
+  DEFLECT_RANGE,
   BASE_HANDLING,
   BASE_THRUST,
   BRAKE_PER_TICK,
@@ -74,7 +84,6 @@ import {
   MIN_ROLLING_SPEED,
   BUMPER_FROM,
   BUMPER_PUSH,
-  WORN_HANDLING_LOSS,
   BLACK_HOLE_CARRY,
   BLACK_HOLE_POWER,
   BOOST_SPEED,
@@ -105,6 +114,7 @@ import {
   EMPTY_WORLD,
   fixturesHit,
   nearestAhead,
+  nearestRival,
   type Emission,
   type Impulse,
   type Presence,
@@ -128,6 +138,20 @@ export interface ShipStats {
   readonly repair: number;
   /** Which grades of split the ship can plan, and whether it can re-plan at a pit stop. */
   readonly nav: number;
+  /** How well the crew flies the ship, 0 to 1. Nothing with nobody aboard. */
+  readonly pilot: number;
+  /** How well the navigation system flies it alone — what a worn crew falls back to. */
+  readonly autopilot: number;
+  /** The share of gravity the dampeners take off the crew, and off the drive. */
+  readonly dampening: number;
+  /** Steering beyond grip, as a share of full lock: what vector thrusters add. */
+  readonly recover: number;
+  /** The share of a weapon's shove the thrusters cancel. */
+  readonly brace: number;
+  /** The chance a hit is turned away onto the nearest rival. */
+  readonly deflect: number;
+  /** Thrust the afterburner adds while lit, past the stat cap. */
+  readonly afterburn: number;
   /** A multiplier on what this ship's weapons carry and how far they reach. */
   readonly weaponPower: number;
   /** Keeps a weapon that hits it at full shields, to sell when the race ends. */
@@ -204,6 +228,13 @@ export interface RaceState {
   readonly lastBroken: string | undefined;
   /** Gravity the crew is carrying, 0 to 1. At 1 they are spent. */
   readonly worn: number;
+  /**
+   * How well the ship was flown this tick, 0 to 1: the crew's grade, sliding
+   * toward the autopilot's as they wear. See `whoFlies`.
+   */
+  readonly flying: number;
+  /** How hard the afterburner burned this tick, 0 to 1. Nothing without one. */
+  readonly burning: number;
   /** The ship is against the corridor wall, and has not yet come back inside it. */
   readonly onWall: boolean;
   /**
@@ -322,6 +353,8 @@ export function startRace(
     stats: stats ?? bareShip(BASE_THRUST, BASE_HANDLING),
     lastBroken: undefined,
     worn: 0,
+    flying: whoFlies(stats ?? bareShip(BASE_THRUST, BASE_HANDLING), 0).rating,
+    burning: 0,
     outside: false,
     onWall: false,
     bendKey: undefined,
@@ -377,9 +410,10 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
       : resolveBuild(config.build, state.condition);
 
   const thrust = clampStat(stats.thrust);
-  // A worn crew flies worse: the ship is being held by whatever is left of
-  // them, and by the nav system, which the framework says drifts wide.
-  const handling = clampStat(stats.handling) * (1 - state.worn * WORN_HANDLING_LOSS);
+  // A worn crew no longer costs the ship its grip. What it costs is the
+  // flying — see `flyingOf` below — which is the thing the grip loss was
+  // standing in for, and charging both billed the same tiredness twice.
+  const handling = clampStat(stats.handling);
 
   // Where the ship is: which sector, which way through it, and how far along
   // that line. Canonical distance stays on the main line so laps and standings
@@ -414,7 +448,15 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   // the same rule the whole sim runs on, applied to ships instead of players.
   const world = config.world ?? EMPTY_WORLD;
   const me = presenceOf(state, config.id ?? 'me');
-  const arrived = arrivals(state, stats, world, track, me, config.incoming ?? []);
+  const arrived = arrivals(
+    state,
+    stats,
+    world,
+    track,
+    me,
+    config.incoming ?? [],
+    config.seed,
+  );
 
   // 0b. Charge, and what the ship spends it on. Charge is gathered on the
   // golden path and nowhere else, so a lap spent being thrown wide arrives at
@@ -456,11 +498,16 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
     fired?.id === 'tractor' ? TRACTOR_TOW_TICKS : Math.max(0, state.towLeft - 1);
   // A boost is speed the engine did not have to build up to, so it lifts the
   // ceiling rather than the acceleration: what it buys is a faster straight.
+  //
+  // An afterburner is thrust the engine does not have, added past the cap a
+  // stat is held to. It is always there to be used; what it costs is charged
+  // further down, by how hard it actually burned.
+  const ownTop = SPEED_PER_THRUST * thrust;
   const topSpeed =
-    SPEED_PER_THRUST * thrust +
+    SPEED_PER_THRUST * (thrust + stats.afterburn) +
     (boostLeft > 0 ? BOOST_SPEED : 0) +
     (towLeft > 0 ? TRACTOR_TOW : 0);
-  const accel = ACCEL_PER_THRUST * thrust;
+  const accel = ACCEL_PER_THRUST * (thrust + stats.afterburn);
 
   // 1. Flight. The bend applies a force, the ship answers it with grip, and
   // where it ends up is whatever those two add to. Nothing is drawn: the same
@@ -474,7 +521,7 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   // arrive at exactly what it aimed for. That is how the length of a straight
   // reaches the answer: a long one arrives fast and is a real braking problem.
   const brake = BRAKE_PER_TICK * (1 + (handling - 1) * BRAKE_PER_HANDLING);
-  const flier: Flier = { topSpeed, accel, brake, grip };
+  const flier: Flier = { topSpeed, accel, brake, grip, aux: stats.recover };
 
   // A tractor beam is taken off the top: no shield answers a pull, and a black
   // hole read as a corner is speed the ship gains rather than loses.
@@ -501,7 +548,9 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   const wander = makeRng((config.seed ^ Math.imul(state.tick + 1, 0x9e3779b9)) >>> 0);
   const wanderLine = wanderOn(state.wanderLine, wander.unitInterval());
   const wanderPace = wanderOn(state.wanderPace, wander.unitInterval());
-  const skill = chaining ? { reads: 1, line: 0, pace: 0 } : skillOf(stats.nav);
+  // Who is flying: the crew, sliding toward the autopilot as they wear out.
+  const flying = flyingOf(stats.pilot, stats.autopilot, state.worn);
+  const skill = chaining ? { reads: 1, line: 0, pace: 0 } : skillOf(flying);
 
   const curvatureOn = (at: number): number => {
     const b = bendOn(route, at);
@@ -552,7 +601,25 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   // the engine is adding. Both come out of the numbers now rather than out of
   // which plan was picked, which is one special case fewer.
   const pushing = Math.max(0, speed - state.speed);
-  const load = cornering * GRAVITY_PER_CORNER + pushing * GRAVITY_PER_ACCEL;
+  // How hard the afterburner burned: fully while the ship is on the power, and
+  // for as long as it is carrying more speed than its own engine could.
+  const burning =
+    stats.afterburn > 0
+      ? Math.min(
+          1,
+          Math.max(
+            flown.throttle,
+            (speed - ownTop) / Math.max(1e-6, SPEED_PER_THRUST * stats.afterburn),
+            0,
+          ),
+        )
+      : 0;
+  // Dampeners take a share off all of it — bend, engine and burner alike.
+  const load =
+    (cornering * GRAVITY_PER_CORNER +
+      pushing * GRAVITY_PER_ACCEL +
+      burning * stats.afterburn * AFTERBURN_GRAVITY) *
+    (1 - stats.dampening);
   const endurance = Math.max(0.05, stats.endurance);
   // Coasting is what recovers a crew, so the two never cancel each other out.
   const worn = Math.min(
@@ -693,7 +760,17 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
   // A weapon displaces rather than damages; a black hole does both. So what
   // breaks a part is the hazard half, path and hole alike.
   const through = hit - soaked + arrived.damage;
-  const repaired = repair(state.condition, stats.repair);
+  // What the burner costs the ship rather than the crew: it cooks the drive.
+  // Before the repair, so a crew that rebuilds as it flies is answering it.
+  const cooked =
+    burning > 0
+      ? cook(
+          state.condition,
+          config.build,
+          burning * stats.afterburn * AFTERBURN_WEAR * (1 - stats.dampening * DAMPENING_ON_SHIP),
+        )
+      : state.condition;
+  const repaired = repair(cooked, stats.repair);
   const { condition, broken } =
     through > 0
       ? breakSomething(repaired, through, config.seed, state.tick, config.build)
@@ -749,6 +826,8 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
     stats,
     lastBroken: broken ?? state.lastBroken,
     worn,
+    flying,
+    burning,
     outside,
     onWall,
     bendKey,
@@ -769,7 +848,10 @@ export function stepRace(state: RaceState, config: RaceConfig): RaceState {
     towLeft,
     perfectLeft,
     lastPerfectTick,
-    emitted: emissionsFor(fired, state, stats, world, track, me),
+    emitted: [
+      ...emissionsFor(fired, state, stats, world, track, me),
+      ...deflections(arrived.deflected, world, track, me),
+    ],
     bandKey,
     // A pocket pays for the ground actually flown through it, which is why a
     // long way round that holds one can be worth more than the short way even
@@ -829,6 +911,14 @@ interface Arrival {
   readonly hit: string | undefined;
   /** Whose it was, so the screen can say who did it to you. */
   readonly hitBy: string | undefined;
+  /** What a deflector turned away this tick, still to be sent on to somebody. */
+  readonly deflected: readonly Deflected[];
+}
+
+/** One hit a deflector turned away: what it was, and what it still carries. */
+interface Deflected {
+  readonly what: string;
+  readonly power: number;
 }
 
 /**
@@ -847,6 +937,7 @@ function arrivals(
   track: Track,
   me: Presence,
   incoming: readonly Impulse[],
+  seed: number,
 ): Arrival {
   let push = 0;
   let scrub = 0;
@@ -860,6 +951,18 @@ function arrivals(
   let hitBy: string | undefined;
   let left = state.shields;
   const full = stats.shields > 0 && state.shields >= stats.shields;
+  const deflected: Deflected[] = [];
+  // The deflector's dice: this ship's, this tick's, and nobody else's. Drawn
+  // only when something actually arrives, in the order it arrived.
+  let dice: ReturnType<typeof makeRng> | undefined;
+  const turnsAway = (): boolean => {
+    if (stats.deflect <= 0 || stats.shields <= 0) return false;
+    // A deflector works while it is over half up, and each hit it turns away
+    // takes some of it — so a ship being shot at steadily runs out of them.
+    if (left < stats.shields * DEFLECT_NEEDS) return false;
+    dice ??= makeRng(seed).fork(state.tick * 31 + 11);
+    return dice.unitInterval() < stats.deflect;
+  };
 
   const take = (
     power: number,
@@ -869,6 +972,19 @@ function arrivals(
     from?: string,
   ): void => {
     if (power <= 0) return;
+    // A deflector turns the hit away before anything else has a say: it never
+    // lands here, and what is left of it goes looking for the nearest rival on
+    // the next tick. Turning it costs shielding, which is what stops a
+    // deflector being a wall.
+    if (turnsAway()) {
+      const cost = Math.min(left, power * DEFLECT_COST);
+      left -= cost;
+      spent += cost;
+      deflected.push({ what, power: power * DEFLECT_KEEP });
+      hit = `deflected ${what}`;
+      hitBy = from;
+      return;
+    }
     // A collector at full strength keeps the weapon: it never lands, and it
     // sells when the race ends. Catching it still costs the shielding, though —
     // without that the shield never leaves full, captures everything for the
@@ -899,7 +1015,9 @@ function arrivals(
     spent += soaked;
     const rest = power - soaked;
     if (hazard) damage += rest;
-    else push += rest * PUSH_PER_POWER * side;
+    // Thrusters that brace cancel a share of the shove. Not of a hazard: you
+    // cannot push back against a hole.
+    else push += rest * PUSH_PER_POWER * side * (1 - stats.brace);
     if (rest > 0) {
       hit = what;
       hitBy = from;
@@ -915,7 +1033,7 @@ function arrivals(
       hit = 'a tractor beam';
       hitBy = impulse.from;
     }
-    take(impulse.power, impulse.side, 'a missile', false, impulse.from);
+    take(impulse.power, impulse.side, impulse.what ?? 'a missile', false, impulse.from);
   }
 
   for (const fixture of fixturesHit(world, me, track.length)) {
@@ -954,7 +1072,47 @@ function arrivals(
     );
   }
 
-  return { push, scrub, carry, spent, damage, salvage, darkMatter, met, hit, hitBy };
+  return {
+    push,
+    scrub,
+    carry,
+    spent,
+    damage,
+    salvage,
+    darkMatter,
+    met,
+    hit,
+    hitBy,
+    deflected,
+  };
+}
+
+/**
+ * Where a deflector sends what it turned away: at the nearest rival, either
+ * way along the road, and never back at the ship that turned it.
+ *
+ * It leaves as an emission like any weapon, so it lands on the tick after —
+ * nothing lands on the tick it was fired, and a deflection is not an
+ * exception. With nobody in reach it is simply gone.
+ */
+function deflections(
+  turned: readonly Deflected[],
+  world: World,
+  track: Track,
+  me: Presence,
+): readonly Emission[] {
+  if (turned.length === 0) return [];
+  const target = nearestRival(world, me, DEFLECT_RANGE, track.length);
+  if (target === undefined) return [];
+  return turned.map((one) => ({
+    kind: 'deflect' as const,
+    from: me.id,
+    target: target.id,
+    // Like a missile: further off whatever line they are on.
+    side: Math.sign(target.offset) || 1,
+    power: one.power,
+    what: one.what,
+  }));
 }
 
 /** What this ship's fired ability sends out into the world. */
@@ -1036,6 +1194,50 @@ function emissionsFor(
     default:
       return [];
   }
+}
+
+/**
+ * Who is flying, for a readout: the rating the ship is being flown at, and how
+ * much of the flying is still the crew's. `crew` at 1 is a fresh crew; at 0 it
+ * is the autopilot alone — because they are spent, because nobody is aboard,
+ * or because the system simply flies better than they do.
+ */
+export function whoFlies(
+  stats: ShipStats,
+  worn: number,
+): { readonly rating: number; readonly crew: number } {
+  return {
+    rating: flyingOf(stats.pilot, stats.autopilot, worn),
+    crew: crewShare(stats.pilot, stats.autopilot, worn),
+  };
+}
+
+/**
+ * What an afterburner does to the ship: the engine and the burner itself each
+ * lose a little condition for every tick it burned. Nothing else aboard is
+ * touched — it cooks the drive, not the ship — so what it costs is exactly
+ * the thrust it was lit to add, unless somebody is rebuilding it as it flies.
+ */
+function cook(
+  condition: Condition,
+  build: readonly Fitted[] | undefined,
+  wear: number,
+): Condition {
+  if (build === undefined || wear <= 0) return condition;
+  return {
+    parts: condition.parts.map((c, i) => {
+      const item = build[i];
+      if (item === undefined) return c;
+      const component = componentById(item.componentId);
+      const drive =
+        component?.category === 'engine' ||
+        component?.levels[item.level - 1]?.afterburn !== undefined;
+      // In proportion to what is left of it: a drive running whole cooks
+      // fastest, and one already half gone has less to lose. That is what
+      // lets a crew's repair hold it somewhere, rather than merely slow it.
+      return drive ? Math.max(0, c - wear * c) : c;
+    }),
+  };
 }
 
 /** Everything a crew can reach, patched a little further back toward whole. */

@@ -103,8 +103,9 @@ export const BASE_REPAIR = 0.25;
 export const BASE_SHIELDS = 0;
 
 /**
- * Endurance with no crew aboard. Low, because nav is flying the ship alone —
- * which the framework says it does badly.
+ * Endurance with no crew aboard. Nothing reads it any more: with nobody
+ * aboard there is nobody to wear out, and the autopilot flies the whole lap
+ * at its own grade. Kept as the floor a crew's endurance is measured from.
  */
 export const BASE_ENDURANCE = 0.35;
 
@@ -205,17 +206,26 @@ export const GRAVITY_PER_ACCEL = 4;
  * Gravity accrued per unit of cornering load — speed squared over the bend's
  * radius. This is the part a crew really feels, and it is why the tight track
  * empties them and the open one does not.
+ *
+ * It was 0.95, set when a bend was charged at whatever speed a plan chose.
+ * Under flight a ship takes every bend at what it can hold, so the load in a
+ * bend is simply its grip, and at 0.95 no crew in the game got past a fifth
+ * worn in a lap: endurance was a stat that nothing read. At 11 a regular crew
+ * at level one is spent by the end of a lap of the Kestrel and four fifths
+ * worn on the Meridian, androids at level one finish both a little over half
+ * worn, and at level three they are still mostly the ones flying.
  */
-export const GRAVITY_PER_CORNER = 0.95;
+export const GRAVITY_PER_CORNER = 11;
 
 /** Charging through a bend loads the crew harder than a straight does. */
 export const GRAVITY_CHARGE_MULTIPLIER = 2.4;
 
-/** Gravity shed per tick when the ship is not accelerating. */
-export const GRAVITY_RECOVERY = 0.0016;
+/**
+ * Gravity shed per tick when the ship is not accelerating. A quarter of what
+ * it was: at 0.0016 one straight undid eight bends, so nothing accumulated.
+ */
+export const GRAVITY_RECOVERY = 0.0004;
 
-/** How much of its handling a fully spent crew loses. */
-export const WORN_HANDLING_LOSS = 0.32;
 
 // The garage.
 
@@ -282,8 +292,12 @@ export const RESEARCH_FOR_LEVEL: readonly number[] = [2, 4];
  * the problem was never the price. Shields stay unlimited on purpose: the
  * framework is explicit that two shields is a build rather than a mistake, and
  * a collector's storage scales with the ship's total shielding.
+ *
+ * **One set of thrusters**, for the engine's reason. They add grip, and the
+ * engine cap exists so that grip and thrust cannot simply be bought twice; a
+ * second set would be a second handling engine by another name.
  */
-export const FIT_LIMIT: Readonly<Record<string, number>> = { engine: 1 };
+export const FIT_LIMIT: Readonly<Record<string, number>> = { engine: 1, thrusters: 1 };
 
 /** What selling a component returns, as a share of everything paid for it. */
 export const SELL_RETURN = 0.6;
@@ -905,3 +919,85 @@ export const PACE_LEAST = 0.4;
 export const NAV_LEAD_CURVE = 0.65;
 export const NAV_LINE_CURVE = 1.3;
 export const NAV_PACE_CURVE = 0.7;
+
+// ---------------------------------------------------------------------------
+// WHO IS FLYING
+//
+// `nav` used to be the only thing that decided how well a ship was flown, and
+// a navigation build won 69 seasons in 72. The rating `skillOf` reads is now
+// **the crew's**, sliding toward the navigation system's own as the crew wears
+// out under gravity. See `flyingOf` in `flight.ts`.
+// ---------------------------------------------------------------------------
+
+/**
+ * How well a navigation system flies the ship by itself, by nav level, as a
+ * rating from 0 to 1. The first entry is a hull with no system at all —
+ * nearly nothing, and kept nearly nothing because a par has to be missed by a
+ * hull that spent nothing: at 0.14 a bare hull beat the Coil's on one lap in
+ * eight and was paid for it.
+ *
+ * A lower ceiling than any crew worth hiring, on purpose: the framework's
+ * sentence is "when the crew is out, Nav flies the ship alone, and a cheap one
+ * drifts wide at every bend". It is the floor a tired or absent crew falls
+ * back to, and the only pilot a ship with nobody aboard has.
+ */
+export const AUTOPILOT_BY_NAV = [0.07, 0.34, 0.5, 0.66] as const;
+
+/**
+ * How worn a crew may be and still fly the ship entirely themselves. Past
+ * this the ship slides toward the autopilot, and at fully worn it is the
+ * autopilot's alone.
+ *
+ * Without a grace band every crew was a little worse from the first bend of
+ * the lap, which reads as the grade on the part being a lie.
+ */
+export const WORN_HOLDS = 0.2;
+
+// --- Vector thrusters --------------------------------------------------------
+
+/**
+ * The most of a weapon's shove that bracing thrusters may cancel. The share
+ * itself is on the component's level; this is the ceiling, so that no future
+ * level can make a ship immovable.
+ */
+export const BRACE_MOST = 0.75;
+
+// --- Deflector shields -------------------------------------------------------
+
+/** A deflector only works while this share of the ship's shielding is still up. */
+export const DEFLECT_NEEDS = 0.5;
+
+/** Turning a hit away spends this share of its power from the shields. */
+export const DEFLECT_COST = 0.35;
+
+/** What a deflected hit still carries when it reaches the ship it was turned onto. */
+export const DEFLECT_KEEP = 0.8;
+
+/** How near, in track units either way along the road, a rival must be to catch it. */
+export const DEFLECT_RANGE = 320;
+
+// --- The afterburner ---------------------------------------------------------
+
+/**
+ * Gravity the crew takes per tick the burner is fully lit, per point of thrust
+ * it adds, before endurance and before any dampening. On top of whatever the
+ * bend and the engine add — so a bigger burner is harder on them.
+ */
+export const AFTERBURN_GRAVITY = 0.12;
+
+/**
+ * The share of their remaining condition the engine and the burner lose per
+ * tick it is fully lit, per point of thrust it adds.
+ *
+ * Per-tick wear is the thing this codebase has learned three times not to do
+ * to a ship, so this one is different in the two ways that matter: it is a
+ * part the player chose to fit, and it only ever cooks the drive — the engine
+ * and the burner itself — whose worth is what the burner was adding. It
+ * limits itself twice over: a cooked burner adds less and so cooks less, and
+ * the loss is a share of what is left, so a crew's repair holds the drive at
+ * some level rather than merely slowing its way to nothing.
+ */
+export const AFTERBURN_WEAR = 0.008;
+
+/** How much of an inertia dampener's share also comes off the burner's wear. */
+export const DAMPENING_ON_SHIP = 1;

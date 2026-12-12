@@ -37,11 +37,16 @@ const lapTicks = (
   routes: readonly number[],
   handling: number,
   seed = 'route',
-  nav?: number,
+  flying?: number,
 ): number => {
+  // `flying` is who is at the controls, as the autopilot's grade with nobody
+  // aboard. It used to be the navigation stat, back when that was the pilot.
   const config = {
     track,
-    stats: nav === undefined ? bareShip(1, handling) : { ...bareShip(1, handling), nav },
+    stats:
+      flying === undefined
+        ? bareShip(1, handling)
+        : { ...bareShip(1, handling), pilot: 0, autopilot: flying },
     routes,
     seed: seedFrom(seed),
   };
@@ -153,39 +158,38 @@ describe('what a split is worth', () => {
     // one of them was authored against the swing, where a tighter line was
     // worth taking if you could hold it; under the flight model a tighter line
     // is simply a lower holding speed, and the ship slows for it. Measured on
-    // the Meridian's inside line over sixteen seeds with a maxed navigation
-    // system it costs 108 / 111 / 121 ticks at handling 0.7 / 1.2 / 1.8 — and
-    // the better the ship, the more the detour costs, because the main line is
-    // being flown faster.
+    // the Meridian's inside line over sixteen seeds, flown perfectly, it costs
+    // 115 / 114 / 116 ticks at handling 0.7 / 1.2 / 1.8 — and the best crew
+    // there is to hire pays 84 / 74 / 31.
     //
     // That is a content job rather than an engineering one, and it is recorded
     // in BACKLOG.md: the splits need re-authoring against the road the ships
     // now fly.
     //
-    // What is pinned here is the mechanism: for a ship with no navigation
-    // system the cost is a function of what it can hold, and falls away
-    // steeply with grip — 100 / 42 / −7 ticks at the same three handlings, so
-    // at the top of the range a loose line stops being a cost at all. That is
+    // What is pinned here is the mechanism: for a ship with nobody flying it
+    // the cost is a function of what it can hold, and falls away steeply with
+    // grip — 58 / 31 / −17 ticks at the same three handlings, so at the top
+    // of the range a loose line stops being a cost at all. That is
     // the nearest thing to a split being worth taking that the game currently
     // has, and it is worth knowing if it moves.
     //
     // Averaged over seeds, not measured on one: taking a split changes which
-    // seeded stream its navigation draws from.
+    // seeded stream its pilot draws from.
     const seeds = Array.from({ length: 16 }, (_, i) => `worth${i}`);
-    const over = (routes: readonly number[], handling: number, nav?: number): number =>
+    const over = (routes: readonly number[], handling: number, flying?: number): number =>
       seeds.reduce(
-        (sum, seed) => sum + lapTicks(MERIDIAN_RUN, routes, handling, seed, nav),
+        (sum, seed) => sum + lapTicks(MERIDIAN_RUN, routes, handling, seed, flying),
         0,
       ) / seeds.length;
 
     const main = [0, 0, 0, 0];
     const inside = [0, 0, 1, 0];
-    const cost = (handling: number, nav?: number): number =>
-      over(inside, handling, nav) - over(main, handling, nav);
+    const cost = (handling: number, flying?: number): number =>
+      over(inside, handling, flying) - over(main, handling, flying);
     expect(cost(0.7)).toBeGreaterThan(0);
     expect(cost(1.8)).toBeLessThan(cost(0.7) / 4);
     // Flown well, it is a cost at every grip there is.
-    expect(cost(1.8, 3)).toBeGreaterThan(0);
+    expect(cost(1.8, 1)).toBeGreaterThan(0);
   });
 
   it('puts the ship on a different road, not just on a different clock', () => {

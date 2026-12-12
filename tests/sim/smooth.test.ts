@@ -148,18 +148,25 @@ describe('the simulation is untouched by any of it', () => {
     // `BASE_NAV`, which is no navigation system at all, and a ship that cannot
     // see where the line is now *flies* like one: it misjudges the line and
     // its own pace, and gets home about half as fast again as the same hull
-    // with a maxed navigation system. That gap is the point of the model, and
+    // flown perfectly. That gap is the point of the model, and
     // it is what makes these numbers what they are. Nothing here is a target —
     // the balance pass against them is still owed.
     //
     // They moved again when the misjudgement was rebalanced: most of it is now
     // spent on the pace rather than on the line, so an unguided ship saws at
     // the steering far less, stays inside the path, and is quicker for it.
+    //
+    // And again when the crew became the pilot. Two things reach a bare hull:
+    // it is flown by the hull's own autopilot, which is a shade better than
+    // nothing at all (`AUTOPILOT_BY_NAV[0]`), and a worn crew no longer costs
+    // a ship its grip — there is nobody aboard this one to wear out, and it
+    // used to pay for them anyway. Both make it a little quicker; the Coil
+    // most, since the Coil is where the wear was.
     const expected: Record<string, number> = {
-      'Kestrel Loop': 3675,
-      'Meridian Run': 5129,
-      'Cinder Coil': 2479,
-      'The Proving Ground': 3354,
+      'Kestrel Loop': 3626,
+      'Meridian Run': 5073,
+      'Cinder Coil': 2273,
+      'The Proving Ground': 3289,
     };
     for (const track of TRACKS) {
       const config = { track, stats: bareShip(1, 1), seed: seedFrom('kestrel') };

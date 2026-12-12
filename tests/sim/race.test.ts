@@ -4,9 +4,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { seedFrom } from '../../src/sim/rng';
-import { bareShip, integrity, resolveBuild, type Fitted } from '../../src/sim/ship';
+import {
+  COMPONENTS,
+  bareShip,
+  integrity,
+  resolveBuild,
+  type Fitted,
+} from '../../src/sim/ship';
 import { simulate, startRace, stepRace, type RaceConfig } from '../../src/sim/race';
-import { PATH_HALF_WIDTH } from '../../src/sim/tuning';
+import { AUTOPILOT_BY_NAV, PATH_HALF_WIDTH } from '../../src/sim/tuning';
 import {
   CINDER_COIL,
   KESTREL_LOOP,
@@ -24,17 +30,29 @@ const base = (overrides: Partial<RaceConfig> = {}): RaceConfig => ({
 });
 
 /**
- * The same ship, navigating better or worse.
+ * The same ship, flown better or worse.
  *
  * Nobody picks a line any more and nothing can be forced off one by fiat: a
- * ship works out its own entry speed and its navigation system decides how
- * near it gets. So a test that used to ask "what if it drove badly" asks for a
- * ship with no navigation instead, which is the only way to fly badly there is.
+ * ship works out its own entry speed and whoever is flying decides how near
+ * it gets. So a test that used to ask "what if it drove badly" asks for a
+ * worse pilot instead, which is the only way to fly badly there is.
+ *
+ * **This used to be `nav`.** The navigation system was the pilot; it is now
+ * the autopilot underneath a crew, and what it reads on a route is a separate
+ * thing. The lever here is the autopilot with nobody aboard, because a crew
+ * tires and an autopilot flies one grade all lap: `NOBODY` is a hull with no
+ * crew and no system, and `BEST_CREW` is the grade of the best crew there is
+ * to hire.
  */
-const navving = (nav: number, thrust = 1, handling = 1) => ({
+const flownAt = (flying: number, thrust = 1, handling = 1) => ({
   ...bareShip(thrust, handling),
-  nav,
+  pilot: 0,
+  autopilot: flying,
 });
+const NOBODY = AUTOPILOT_BY_NAV[0] ?? 0;
+const BEST_CREW = Math.max(
+  ...COMPONENTS.flatMap((c) => c.levels.map((level) => level.pilot ?? 0)),
+);
 
 describe.each(TRACKS)('$name', (track: Track) => {
   it('closes: the loop ends where it started', () => {
@@ -63,16 +81,27 @@ describe.each(TRACKS)('$name', (track: Track) => {
     expect(new Set(track.bends.map((b) => b.radius)).size).toBeGreaterThan(1);
   });
 
-  it('can be lapped, and how well it is navigated changes the lap', () => {
-    const lap = (nav: number): number =>
-      simulate(base({ track, stats: navving(nav) }), 20000).lastLapTicks ?? Infinity;
-    const laps = [lap(0), lap(1), lap(3)];
+  it('can be lapped, and how well it is flown changes the lap', () => {
+    const lap = (flying: number): number =>
+      simulate(base({ track, stats: flownAt(flying) }), 20000).lastLapTicks ?? Infinity;
+    const laps = [lap(NOBODY), lap(0.5), lap(BEST_CREW)];
     expect(Math.max(...laps)).toBeLessThan(Infinity);
     expect(new Set(laps).size).toBe(3);
-    // A maxed navigation system is quicker than none, on every track. Steps in
-    // between are not a single-seed property — a bad lap at rating 1 can beat
-    // a lucky one at 0 — so only the ends are claimed here.
+    // The best crew there is flies it quicker than nobody does, on every
+    // track. Steps in between are not a single-seed property — a bad lap at
+    // one grade can beat a lucky one at the grade below — so only the ends
+    // are claimed here.
     expect(laps[2]!).toBeLessThan(laps[0]!);
+  });
+
+  it('is not flown any better for a navigation stat that nobody is flying on', () => {
+    // The split this file's helper is named for. `nav` reads routes; it is
+    // `autopilot` that flies, and `resolveBuild` is what ties the two
+    // together. Raise one without the other and the lap does not move.
+    const lap = (nav: number): number =>
+      simulate(base({ track, stats: { ...flownAt(0.5), nav } }), 20000).lastLapTicks ??
+      Infinity;
+    expect(lap(3)).toBe(lap(0));
   });
 });
 
@@ -105,7 +134,7 @@ describe('the race', () => {
     expect(a.distance).not.toBe(b.distance);
   });
 
-  it('holds the path through every bend when it knows where the path is', () => {
+  it('holds the path through every bend when somebody good is flying it', () => {
     // A mark now records how far off the line a bend actually threw the ship,
     // not how far a draw wanted to. So the claim is about flying rather than
     // about arithmetic: a ship that reads the road holds it, and one that does
@@ -116,12 +145,16 @@ describe('the race', () => {
     // pace rather than on the line, so an unguided ship is slow and untidy
     // rather than wild. Leaving the path is what the bend below does to a ship
     // with speed and no grip, which is where the claim belongs.
-    const worstOf = (nav: number): number => {
-      const state = simulate(base({ stats: navving(nav), track: CINDER_COIL }), 4000);
+    //
+    // The two ends are the best crew there is and nobody at all, which is
+    // what "knows where the path is" means now that the crew is the pilot.
+    // Measured at 0.50 against 3.68.
+    const worstOf = (flying: number): number => {
+      const state = simulate(base({ stats: flownAt(flying), track: CINDER_COIL }), 4000);
       return Math.max(0, ...state.swings.map((e) => e.swing));
     };
-    expect(worstOf(3)).toBeLessThan(PATH_HALF_WIDTH);
-    expect(worstOf(0)).toBeGreaterThan(worstOf(3) * 5);
+    expect(worstOf(BEST_CREW)).toBeLessThan(PATH_HALF_WIDTH);
+    expect(worstOf(NOBODY)).toBeGreaterThan(worstOf(BEST_CREW) * 5);
   });
 
   it('runs wider the more engine it carries and the less grip', () => {
@@ -186,20 +219,31 @@ describe('hazards, shields and the crew', () => {
   it('hurts a ship that is thrown off the path, and not one that stays on it', () => {
     // Damage only has components to break, so this needs a ship with some.
     // `stepRace` re-derives a built ship's stats from its build, so a test
-    // about navigation has to *fit* one rather than assert one: passing
+    // about who is flying has to *fit* them rather than assert them: passing
     // `stats` alongside a `build` changes nothing at all.
     //
     // Level three, and that is the whole of what makes this ship one that gets
     // thrown: enough engine to arrive at a bend fast and not enough grip to
     // hold it. A pair of level ones is simply too slow to be thrown any more —
-    // being off the line is no longer something a bad navigation system does
-    // to a ship by itself, it is what speed does to a ship without the grip
-    // for it.
+    // being off the line is no longer something a bad pilot does to a ship by
+    // itself, it is what speed does to a ship without the grip for it.
+    //
+    // The ship that stays on the path used to be this one with a maxed
+    // navigation system, which flew it perfectly. Nothing flies perfectly any
+    // more: the best crew there is, with the best system under them, still
+    // puts this much engine off the Kestrel on 3 laps in 20. What holds it is
+    // what the catalogue says should — the best pilots, and thrusters to
+    // catch what they cannot. Measured at 11 in 20 flown by nobody and 0 in
+    // 20 with both.
     const blind = [
       { uid: 'a', componentId: 'speed-engine', level: 3 },
       { uid: 'b', componentId: 'speed-engine', level: 3 },
     ];
-    const guided = [...blind, { uid: 'n', componentId: 'nav-system', level: 3 }];
+    const guided = [
+      ...blind,
+      { uid: 'c', componentId: 'crew-androids', level: 3 },
+      { uid: 't', componentId: 'vector-thrusters', level: 3 },
+    ];
     // Over many seeds rather than one. A single seed was enough while the draws
     // never moved; then a checkpoint moved, the one seed this stood on happened
     // to stop going wide, and the test failed without the claim being any less
@@ -211,7 +255,7 @@ describe('hazards, shields and the crew', () => {
       seeds.map((seed) =>
         worstWorth(base({ stats: resolveBuild(build), build, seed: seedFrom(seed) }), build, 3000),
       );
-    // Navigating badly is not guaranteed to go wide on any given lap; it is
+    // Flying badly is not guaranteed to go wide on any given lap; it is
     // guaranteed to be the ship that does.
     expect(raced(blind).filter((worth) => worth < 1).length).toBeGreaterThan(
       seeds.length / 4,
@@ -257,36 +301,42 @@ describe('hazards, shields and the crew', () => {
   });
 
   it('wears a crew on a track of tight bends, and a better crew resists it', () => {
-    const weak = simulate(
-      {
-        track: CINDER_COIL,
-        stats: shipWith({ endurance: 0.35 }),
-        seed: seedFrom('c'),
-      },
-      3000,
-    );
-    const strong = simulate(
-      {
-        track: CINDER_COIL,
-        stats: shipWith({ endurance: 0.95 }),
-        seed: seedFrom('c'),
-      },
-      3000,
-    );
+    // Both ships carry the same pilot, because wear is charged to the flying
+    // now rather than to the handling: a worn crew hands the ship to the
+    // autopilot. With nobody aboard there is nobody to wear out, and the two
+    // ships below would fly the same race to the last decimal.
+    const crewed = (endurance: number) =>
+      simulate(
+        {
+          track: CINDER_COIL,
+          stats: shipWith({ endurance, pilot: 0.8 }),
+          seed: seedFrom('c'),
+        },
+        3000,
+      );
+    const weak = crewed(0.35);
+    const strong = crewed(0.95);
     expect(weak.worn).toBeGreaterThan(strong.worn);
     expect(weak.distance).toBeLessThan(strong.distance);
   });
 
-  it('leaves an open track easy on the crew', () => {
-    const state = simulate(
-      {
-        track: MERIDIAN_RUN,
-        stats: shipWith({ endurance: 0.35 }),
-        seed: seedFrom('m'),
-      },
-      3000,
-    );
-    expect(state.worn).toBeLessThan(0.2);
+  it('leaves an open track easier on the crew than a tight one', () => {
+    // This used to say a crew with no endurance to speak of came off the
+    // Meridian under a fifth worn. It did, and it came off the Coil the same
+    // way, because gravity was priced for a flight model that is gone and no
+    // crew anywhere wore out: endurance was a stat nothing read. Gravity was
+    // retuned until it is read (`GRAVITY_PER_CORNER`), so the claim is the
+    // comparison it always meant — the same strong crew, the same number of
+    // ticks, and the open track takes far less out of them. Measured at 0.41
+    // on the Meridian against 0.69 on the Coil.
+    const wornOn = (track: Track, seed: string): number =>
+      simulate(
+        { track, stats: shipWith({ endurance: 0.95, pilot: 0.8 }), seed: seedFrom(seed) },
+        3000,
+      ).worn;
+    const open = wornOn(MERIDIAN_RUN, 'm');
+    expect(open).toBeLessThan(0.5);
+    expect(open).toBeLessThan(wornOn(CINDER_COIL, 'm') * 0.75);
   });
 });
 
@@ -296,8 +346,8 @@ describe('damage that breaks things', () => {
    *
    * Damage used to be generated by picking Charge, and then by forcing a
    * hopeless entry speed. A ship flies its own line now, so being thrown into
-   * things is what *bad navigation* does — and `bareShip` carries `BASE_NAV`,
-   * which is none at all, so a kit with no navigation system is flying blind.
+   * things is what *bad flying* does — and a kit with no crew and no
+   * navigation system is flown by the bare autopilot, which is nearly nobody.
    *
    * No shields, deliberately. An excursion is milder than it was: a ship is
    * held near the line by the bumpers and gets back without flailing, so a
@@ -317,10 +367,22 @@ describe('damage that breaks things', () => {
     level: 3,
   }));
 
-  /** The same kit that can see where it is going. */
-  const guided = [...kit, { uid: 'nav', componentId: 'nav-system', level: 3 }];
+  /** The same kit with somebody good flying it, and a system under them. */
+  const guided = [
+    ...kit,
+    { uid: 'crew', componentId: 'crew-androids', level: 3 },
+    { uid: 'nav', componentId: 'nav-system', level: 3 },
+  ];
 
-  const configOf = (build: typeof kit): RaceConfig => ({
+  /**
+   * Eight races rather than one. The speed engine no longer takes grip off a
+   * ship, so this kit is thrown on about half its laps instead of nearly all
+   * of them, and a claim about what a hit does cannot stand on the one seed
+   * that happens to have one.
+   */
+  const SEEDS = ['damage', ...Array.from({ length: 7 }, (_, i) => `damage${i + 1}`)];
+
+  const configOf = (build: typeof kit, seed = 'damage'): RaceConfig => ({
     // The Kestrel rather than the Coil, which used to be the obvious choice as
     // the tightest track there is. Under flight a tight track is a *slow* one:
     // every bend has a low holding speed, so the ship is never carrying enough
@@ -330,7 +392,7 @@ describe('damage that breaks things', () => {
     track: KESTREL_LOOP,
     stats: resolveBuild(build),
     build,
-    seed: seedFrom('damage'),
+    seed: seedFrom(seed),
   });
 
   const heatOf = (build: typeof kit, ticks = 4000) => simulate(configOf(build), ticks);
@@ -342,8 +404,8 @@ describe('damage that breaks things', () => {
    * race long enough to be thrown a few times is also long enough to hide it:
    * read at the flag, a ship that lost an engine twice is back at full worth.
    */
-  const during = (build: typeof kit, ticks: number) => {
-    const config = configOf(build);
+  const during = (build: typeof kit, ticks: number, seed = 'damage') => {
+    const config = configOf(build, seed);
     let state = startRace(config.stats, build);
     const everHit = new Set<number>();
     let worst = 1;
@@ -362,10 +424,13 @@ describe('damage that breaks things', () => {
   };
 
   it('breaks parts rather than draining one pool', () => {
-    const race = during(kit, 4000);
-    expect(race.parts).toBe(kit.length);
-    expect(race.everHit.size).toBeGreaterThan(0);
-    expect(race.broken).toBeDefined();
+    const races = SEEDS.map((seed) => during(kit, 4000, seed));
+    const hit = races.filter((race) => race.everHit.size > 0);
+    // Thrown in a fair share of them, and every time it is, a named part of
+    // the ship is what took it. Measured at 4 in 8.
+    expect(hit.length).toBeGreaterThan(SEEDS.length / 4);
+    for (const race of races) expect(race.parts).toBe(kit.length);
+    for (const race of hit) expect(race.broken).toBeDefined();
   });
 
   it('makes a damaged ship worth less for the rest of the race', () => {
@@ -378,7 +443,12 @@ describe('damage that breaks things', () => {
   });
 
   it('leaves an undamaged ship at full worth', () => {
-    const state = heatOf(guided);
+    // One lap rather than a lap and a half. A solo race has no pit stop, so
+    // a crew that has flown past the flag is more worn than any crew in a
+    // heat ever is, and the second time round even this ship can be thrown —
+    // which is the other tests' subject and not this one's.
+    const state = heatOf(guided, 2600);
+    expect(state.lap).toBe(1);
     expect(integrity(state.condition)).toBe(1);
     expect(state.stats.thrust).toBe(resolveBuild(kit).thrust);
   });
@@ -388,14 +458,22 @@ describe('damage that breaks things', () => {
     // take the same hits and both eventually mend them, so the end state is 1
     // for everybody and says nothing at all; what a better crew buys is being
     // whole again sooner, and that only shows while the race is running.
+    //
+    // Summed over the eight races, because a crew is also the pilot now: on
+    // any one seed the better pilots can simply be hit less often, and the
+    // comparison is about mending rather than about flying. Measured at 3146
+    // ticks for the nanites against 7137 for the androids, who fly better
+    // and mend worse.
     const hurtTicks = (crew: string): number => {
       const build = [...kit, { uid: 'c', componentId: crew, level: 1 }];
-      const config = configOf(build);
-      let state = startRace(config.stats, build);
       let ticks = 0;
-      for (let i = 0; i < 12000; i += 1) {
-        state = stepRace(state, config);
-        if (integrity(state.condition) < 1) ticks += 1;
+      for (const seed of SEEDS) {
+        const config = configOf(build, seed);
+        let state = startRace(config.stats, build);
+        for (let i = 0; i < 12000; i += 1) {
+          state = stepRace(state, config);
+          if (integrity(state.condition) < 1) ticks += 1;
+        }
       }
       return ticks;
     };
@@ -417,6 +495,10 @@ describe('damage that breaks things', () => {
     const exposed = ['speed-engine', 'speed-engine', 'missile-rack', 'missile-rack'].map(
       (componentId, i) => ({ uid: `x${i}`, componentId, level: i < 2 ? 3 : 1 }),
     );
-    expect(during(exposed, 9000).everHit.size).toBeGreaterThan(1);
+    //
+    // The most parts any one of the eight races reached, for the reason given
+    // at `SEEDS`. Measured at all four in two of them.
+    const reached = SEEDS.map((seed) => during(exposed, 9000, seed).everHit.size);
+    expect(Math.max(...reached)).toBeGreaterThan(1);
   });
 });
