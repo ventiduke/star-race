@@ -7,6 +7,7 @@ import {
   buyOffer,
   buyProgress,
   fit,
+  progressPrice,
   remove,
   reroll,
   rerollCost,
@@ -21,7 +22,6 @@ import {
   upgrade,
   type Garage,
 } from '../sim/garage';
-import { PROGRESS_PRICE } from '../sim/tuning';
 import { stars } from './hud';
 import { resolveBuild } from '../sim/ship';
 import {
@@ -274,7 +274,7 @@ export function mountBoard(
             1
           }, and each slot costs more than the last</em></span>
           <span class="actions">
-            <button type="button" data-do="progress" ${PROGRESS_PRICE > garage.credits ? 'disabled' : ''}>Buy 1 for ${PROGRESS_PRICE}c</button>
+            <button type="button" data-do="progress" ${progressPrice(garage) > garage.credits ? 'disabled' : ''}>Buy 1 for ${progressPrice(garage)}c</button>
           </span>
         </div>`;
 

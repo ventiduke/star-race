@@ -25,12 +25,14 @@
 import type { AbilityId } from './ability';
 import type { ShipStats } from './race';
 import {
+  AUTOPILOT_BY_NAV,
   BASE_ENDURANCE,
   BASE_NAV,
   BASE_HANDLING,
   BASE_REPAIR,
   BASE_SHIELDS,
   BASE_THRUST,
+  BRACE_MOST,
   ABILITY_WORKS,
   STACK_FALLOFF,
   STAT_MAX,
@@ -39,11 +41,15 @@ import {
 
 export type Category =
   | 'engine'
+  /** Auxiliary thrusters: grip and recovery that do not come from the engine. */
+  | 'thrusters'
   | 'shields'
   | 'crew'
   | 'navigation'
   | 'weapons'
-  | 'collection';
+  | 'collection'
+  /** Modules that change how the ship is run rather than what it is. */
+  | 'utility';
 
 export interface Level {
   /** What this level adds to the ship's stats. Anything unset adds nothing. */
@@ -55,6 +61,21 @@ export interface Level {
   readonly shieldRegen?: number;
   /** How fast this crew patches damage back up mid-race. */
   readonly repair?: number;
+  /**
+   * How well this crew flies the ship, 0 to 1. The crew is the pilot; the
+   * navigation system is what flies it when they are worn out or not there.
+   */
+  readonly pilot?: number;
+  /** The share of gravity taken off the crew, and off whatever the ship feels. */
+  readonly dampening?: number;
+  /** Steering beyond grip, as a share of full lock. Spent on getting back to the line. */
+  readonly recover?: number;
+  /** The share of a weapon's shove the thrusters cancel. */
+  readonly brace?: number;
+  /** The chance a hit that reaches the ship is turned away, onto the nearest rival. */
+  readonly deflect?: number;
+  /** Thrust the afterburner is worth while it is lit, over and above the stat cap. */
+  readonly afterburn?: number;
   /** Navigation: which grades of split this can plan, and whether it can re-plan. */
   readonly nav?: number;
   /** A crew that makes a navigation system better. Worth nothing without one. */
@@ -124,22 +145,22 @@ export const COMPONENTS: readonly Component[] = [
     arrows: 'Thrust↑ Handling↓',
     levels: [
       {
-        thrust: 0.25,
-        handling: -0.08,
+        thrust: 0.24,
+        handling: 0,
         slots: 1,
         cost: 30,
-        note: 'Moderate acceleration, low handling.',
+        note: 'Moderate acceleration, and no grip at all beyond the hull\'s own.',
       },
       {
-        thrust: 0.52,
-        handling: -0.1,
+        thrust: 0.5,
+        handling: 0.03,
         slots: 1,
         cost: 28,
-        note: 'Twice the engine, and a little worse through a bend.',
+        note: 'Twice the engine, and next to nothing for the bends.',
       },
       {
-        thrust: 0.8,
-        handling: -0.12,
+        thrust: 0.78,
+        handling: 0.06,
         grants: 'boost',
         slots: 1,
         cost: 45,
@@ -154,22 +175,22 @@ export const COMPONENTS: readonly Component[] = [
     arrows: 'Handling↑ Thrust↓',
     levels: [
       {
-        thrust: -0.04,
-        handling: 0.25,
+        thrust: 0.03,
+        handling: 0.24,
         slots: 1,
         cost: 30,
         note: 'Moderate handling, low acceleration.',
       },
       {
-        thrust: -0.03,
-        handling: 0.52,
+        thrust: 0.08,
+        handling: 0.5,
         slots: 1,
         cost: 28,
         note: 'Twice the grip, and a little acceleration back.',
       },
       {
-        thrust: -0.02,
-        handling: 0.82,
+        thrust: 0.14,
+        handling: 0.78,
         grants: 'three-bends',
         slots: 2,
         cost: 45,
@@ -185,27 +206,27 @@ export const COMPONENTS: readonly Component[] = [
     levels: [
       {
         thrust: 0.15,
-        handling: 0.15,
+        handling: 0.14,
         slots: 1,
         cost: 34,
         note: 'Moderate acceleration and handling.',
       },
       {
-        thrust: 0.32,
-        handling: 0.32,
+        thrust: 0.3,
+        handling: 0.28,
         slots: 1,
         cost: 30,
         note: 'Twice as much of both.',
       },
       {
-        thrust: 0.52,
-        handling: 0.52,
+        thrust: 0.46,
+        handling: 0.42,
+        dampening: 0.2,
         slots: 1,
         cost: 48,
-        note: 'More again, with inertia dampeners — and it all fits in one slot.',
+        note: 'More again, with basic inertia dampeners — and it all fits in one slot.',
       },
     ],
-    waiting: 'its inertia dampeners',
   },
   {
     id: 'general-shields',
@@ -227,18 +248,20 @@ export const COMPONENTS: readonly Component[] = [
     id: 'crew-engineers',
     name: 'Engineers',
     category: 'crew',
-    arrows: 'endurance · Shields and abilities recharge↑',
+    arrows: 'pilot · endurance · Shields and abilities recharge↑',
     levels: [
       {
         endurance: 0.55,
+        pilot: 0.6,
         shieldRegen: 1.8,
         repair: 2.2,
         slots: 1,
         cost: 28,
-        note: 'Regular endurance; shields recharge faster, and they patch damage well.',
+        note: 'Decent pilots of regular endurance; shields recharge faster, and they patch damage well.',
       },
       {
         endurance: 0.7,
+        pilot: 0.71,
         shieldRegen: 2.3,
         repair: 2.8,
         slots: 1,
@@ -247,6 +270,7 @@ export const COMPONENTS: readonly Component[] = [
       },
       {
         endurance: 0.85,
+        pilot: 0.82,
         shieldRegen: 3,
         repair: 3.4,
         slots: 1,
@@ -259,18 +283,20 @@ export const COMPONENTS: readonly Component[] = [
     id: 'crew-androids',
     name: 'Androids',
     category: 'crew',
-    arrows: 'endurance↑↑↑ · Nav↑',
+    arrows: 'pilot↑↑ · endurance↑↑↑ · Nav↑',
     levels: [
       {
         endurance: 0.95,
+        pilot: 0.62,
         repair: 1,
         navBonus: 1,
         slots: 1,
         cost: 32,
-        note: 'Very strong endurance, and they read a navigation system a grade deeper. No mechanics, though.',
+        note: 'The most precise pilots there are, and very hard to wear out. They read a navigation system a grade deeper. No mechanics, though.',
       },
       {
         endurance: 1.15,
+        pilot: 0.74,
         repair: 1.2,
         navBonus: 1,
         slots: 1,
@@ -279,6 +305,7 @@ export const COMPONENTS: readonly Component[] = [
       },
       {
         endurance: 1.4,
+        pilot: 0.86,
         repair: 1.4,
         navBonus: 1,
         slots: 1,
@@ -291,18 +318,20 @@ export const COMPONENTS: readonly Component[] = [
     id: 'crew-scientists',
     name: 'Human scientists',
     category: 'crew',
-    arrows: 'endurance↓ · upgrades cost less',
+    arrows: 'pilot↓ · endurance↓ · upgrades cost less',
     levels: [
       {
         endurance: 0.4,
+        pilot: 0.48,
         repair: 1.3,
         upgradeDiscount: 0.25,
         slots: 1,
         cost: 24,
-        note: 'Weak endurance; upgrades cost a quarter less.',
+        note: 'Poor pilots who tire quickly — fit a navigation system and let it fly. Upgrades cost a quarter less.',
       },
       {
         endurance: 0.5,
+        pilot: 0.56,
         repair: 1.5,
         upgradeDiscount: 0.35,
         slots: 1,
@@ -311,6 +340,7 @@ export const COMPONENTS: readonly Component[] = [
       },
       {
         endurance: 0.6,
+        pilot: 0.64,
         repair: 1.7,
         upgradeDiscount: 0.45,
         slots: 1,
@@ -323,18 +353,20 @@ export const COMPONENTS: readonly Component[] = [
     id: 'crew-nanites',
     name: 'Nanites',
     category: 'crew',
-    arrows: 'endurance↑ · slots cost less',
+    arrows: 'pilot · endurance↑ · slots cost less',
     levels: [
       {
         endurance: 0.75,
+        pilot: 0.56,
         repair: 4,
         slotDiscount: 0.25,
         slots: 1,
         cost: 30,
-        note: 'Strong endurance, slots cost less — and they rebuild damage as you fly.',
+        note: 'Middling pilots of strong endurance. Slots cost less — and they rebuild damage as you fly.',
       },
       {
         endurance: 0.85,
+        pilot: 0.67,
         repair: 5,
         slotDiscount: 0.35,
         slots: 1,
@@ -343,6 +375,7 @@ export const COMPONENTS: readonly Component[] = [
       },
       {
         endurance: 1,
+        pilot: 0.78,
         repair: 6.5,
         slotDiscount: 0.5,
         slots: 1,
@@ -362,19 +395,19 @@ export const COMPONENTS: readonly Component[] = [
         nav: 1,
         slots: 1,
         cost: 26,
-        note: 'Reads the dim splits, so you can plan a way through them.',
+        note: 'Reads the dim splits, so you can plan a way through them — and flies the ship, after a fashion, when the crew cannot.',
       },
       {
         nav: 2,
         slots: 1,
         cost: 30,
-        note: 'Reads the dark ones too: every split on the track is yours to plan.',
+        note: 'Reads the dark ones too: every split on the track is yours to plan. A steadier autopilot.',
       },
       {
         nav: 3,
         slots: 2,
         cost: 44,
-        note: 'Takes a second slot, and lets you re-plan the route at a pit stop.',
+        note: 'Takes a second slot, lets you re-plan the route at a pit stop, and is the best autopilot there is.',
       },
     ],
   },
@@ -385,16 +418,16 @@ export const COMPONENTS: readonly Component[] = [
     arrows: 'Thrust↑ · reads black holes',
     levels: [
       {
-        thrust: 0.2,
-        handling: 0.05,
+        thrust: 0.22,
+        handling: 0.04,
         readsHoles: true,
         slots: 1,
         cost: 36,
         note: 'Reads a black hole as a corner: through one faster, and unharmed.',
       },
       {
-        thrust: 0.44,
-        handling: 0.06,
+        thrust: 0.48,
+        handling: 0.08,
         readsHoles: true,
         grants: 'dark-boost',
         slots: 1,
@@ -402,8 +435,8 @@ export const COMPONENTS: readonly Component[] = [
         note: 'Twice the engine — and it leaves a small black hole behind its boost.',
       },
       {
-        thrust: 0.7,
-        handling: 0.08,
+        thrust: 0.74,
+        handling: 0.12,
         readsHoles: true,
         grants: 'dark-boost',
         slots: 2,
@@ -521,18 +554,20 @@ export const COMPONENTS: readonly Component[] = [
     id: 'crew-mercenaries',
     name: 'Mercenaries',
     category: 'crew',
-    arrows: 'endurance · weapons↑',
+    arrows: 'pilot↑ · endurance · weapons↑',
     levels: [
       {
         endurance: 0.6,
+        pilot: 0.64,
         repair: 1.1,
         weaponPower: 1.3,
         slots: 1,
         cost: 30,
-        note: 'Regular endurance. Every weapon aboard reaches further and hits harder.',
+        note: 'They fly it hard and well, while they last. Every weapon aboard reaches further and hits harder.',
       },
       {
         endurance: 0.7,
+        pilot: 0.75,
         repair: 1.2,
         weaponPower: 1.55,
         slots: 1,
@@ -541,6 +576,7 @@ export const COMPONENTS: readonly Component[] = [
       },
       {
         endurance: 0.8,
+        pilot: 0.86,
         repair: 1.3,
         weaponPower: 1.85,
         slots: 1,
@@ -549,13 +585,158 @@ export const COMPONENTS: readonly Component[] = [
       },
     ],
   },
+  {
+    id: 'standard-engine',
+    name: 'Standard engine',
+    category: 'engine',
+    arrows: 'Thrust↑ Handling↑ · cheap',
+    levels: [
+      {
+        thrust: 0.12,
+        handling: 0.09,
+        slots: 1,
+        cost: 18,
+        note: 'The plain one. A little of both, for not very much.',
+      },
+      {
+        thrust: 0.24,
+        handling: 0.19,
+        slots: 1,
+        cost: 16,
+        note: 'A little more of both.',
+      },
+      {
+        thrust: 0.36,
+        handling: 0.3,
+        slots: 1,
+        cost: 26,
+        note: 'As far as a plain engine goes, which is not as far as the others.',
+      },
+    ],
+  },
+  {
+    id: 'vector-thrusters',
+    name: 'Vector thrusters',
+    category: 'thrusters',
+    arrows: 'Handling↑ · recovers the line',
+    levels: [
+      {
+        handling: 0.06,
+        recover: 0.25,
+        slots: 1,
+        cost: 28,
+        note: 'Grip the engine did not have to give, and a quicker way back to the line.',
+      },
+      {
+        handling: 0.12,
+        recover: 0.4,
+        slots: 1,
+        cost: 26,
+        note: 'More of both.',
+      },
+      {
+        handling: 0.18,
+        recover: 0.55,
+        brace: 0.5,
+        slots: 1,
+        cost: 40,
+        note: 'More again — and they brace against a shove, so a weapon moves you half as far.',
+      },
+    ],
+  },
+  {
+    id: 'inertia-dampeners',
+    name: 'Inertia dampeners',
+    category: 'utility',
+    arrows: 'gravity↓',
+    levels: [
+      {
+        dampening: 0.3,
+        slots: 1,
+        cost: 24,
+        note: 'Takes a third of the gravity off the crew, so they fly the ship for longer.',
+      },
+      {
+        dampening: 0.45,
+        slots: 1,
+        cost: 22,
+        note: 'Nearly half of it.',
+      },
+      {
+        dampening: 0.6,
+        slots: 1,
+        cost: 34,
+        note: 'Most of it. A crew behind these is hard to wear out, and an afterburner cooks far less.',
+      },
+    ],
+  },
+  {
+    id: 'deflector-shields',
+    name: 'Deflector shields',
+    category: 'shields',
+    arrows: 'Shields↑ · turns a hit onto a rival',
+    levels: [
+      {
+        shields: 14,
+        deflect: 0.35,
+        slots: 1,
+        cost: 30,
+        note: 'Thin shielding with a chance to turn a missile or a mine onto the nearest rival, while it is over half up.',
+      },
+      {
+        shields: 30,
+        deflect: 0.5,
+        slots: 1,
+        cost: 26,
+        note: 'Thicker, and it turns away one hit in two.',
+      },
+      {
+        shields: 50,
+        deflect: 0.65,
+        slots: 1,
+        cost: 40,
+        note: 'Two hits in three go to somebody else.',
+      },
+    ],
+  },
+  {
+    id: 'afterburner',
+    name: 'Afterburner',
+    category: 'utility',
+    arrows: 'Thrust↑↑ past the cap · cooks the engine · gravity↑',
+    levels: [
+      {
+        afterburn: 0.09,
+        slots: 1,
+        cost: 30,
+        note: 'More speed than the engine has, whenever it is on the power. It cooks the engine and presses the crew while it burns.',
+      },
+      {
+        afterburn: 0.15,
+        slots: 1,
+        cost: 26,
+        note: 'Burns hotter. Bring somebody who can rebuild an engine as it flies.',
+      },
+      {
+        afterburn: 0.22,
+        slots: 1,
+        cost: 40,
+        note: 'Hotter again: faster than any engine alone, for as long as the engine lasts.',
+      },
+    ],
+  },
 ];
 
 /** The rest of the catalogue, and what each is waiting for. Shown, not sold. */
 export const NOT_STOCKED: readonly { name: string; waiting: string }[] = [
-  { name: 'Deflector shields', waiting: 'hazards as objects, not as ground' },
   { name: 'Augments', waiting: 'a track that can be built from pieces' },
 ];
+
+/** How well a navigation system of this reading flies the ship by itself. */
+export function autopilotOf(nav: number): number {
+  const level = Math.max(0, Math.min(AUTOPILOT_BY_NAV.length - 1, Math.floor(nav)));
+  return AUTOPILOT_BY_NAV[level] as number;
+}
 
 export function componentById(id: string): Component | undefined {
   return COMPONENTS.find((c) => c.id === id);
@@ -595,6 +776,12 @@ export function resolveBuild(
   let nav = BASE_NAV;
   let navBonus = 0;
   let weaponPower = 1;
+  let pilot = 0;
+  let dampening = 0;
+  let recover = 0;
+  let brace = 0;
+  let deflect = 0;
+  let afterburn = 0;
   let captures = false;
   let readsHoles = false;
   let collects = 0;
@@ -619,6 +806,14 @@ export function resolveBuild(
     endurance = Math.max(endurance, (level.endurance ?? 0) * worth);
     shieldRegen = Math.max(shieldRegen, (level.shieldRegen ?? 1) * worth);
     repair = Math.max(repair, (level.repair ?? 0) * worth);
+    // Whoever flies best flies. A hurt crew flies worse, as it does everything.
+    pilot = Math.max(pilot, (level.pilot ?? 0) * worth);
+    // None of these stack either: one set of thrusters, the best dampener
+    // aboard, the best deflector, one burner. Each is worth what is left of it.
+    dampening = Math.max(dampening, (level.dampening ?? 0) * worth);
+    recover = Math.max(recover, (level.recover ?? 0) * worth);
+    brace = Math.max(brace, (level.brace ?? 0) * worth);
+    afterburn = Math.max(afterburn, (level.afterburn ?? 0) * worth);
     // Navigation is a gate, not a quantity: the best system aboard flies the
     // ship. A broken one reads less far, so damage can cost you a split.
     nav = Math.max(nav, Math.floor((level.nav ?? 0) * worth));
@@ -630,7 +825,10 @@ export function resolveBuild(
     captures = captures || (level.captures === true && working);
     readsHoles = readsHoles || (level.readsHoles === true && working);
     collects = Math.max(collects, working ? (level.collects ?? 0) : 0);
+    deflect = Math.max(deflect, working ? (level.deflect ?? 0) : 0);
   });
+  // A crew that reads navigation well is worth nothing without one to read.
+  const reads = nav > 0 ? nav + Math.floor(navBonus) : 0;
   const clamp = (v: number): number => Math.min(STAT_MAX, Math.max(STAT_MIN, v));
   return {
     thrust: clamp(thrust),
@@ -639,8 +837,16 @@ export function resolveBuild(
     endurance,
     shieldRegen,
     repair,
-    // A crew that reads navigation well is worth nothing without one to read.
-    nav: nav > 0 ? nav + Math.floor(navBonus) : 0,
+    nav: reads,
+    pilot,
+    // The system flies as well as it reads, up to the best there is. With no
+    // system this is the hull's own, which is barely a pilot at all.
+    autopilot: autopilotOf(reads),
+    dampening,
+    recover,
+    brace: Math.min(BRACE_MOST, brace),
+    deflect,
+    afterburn,
     weaponPower,
     captures,
     readsHoles,
@@ -661,6 +867,13 @@ export function bareShip(thrust: number, handling: number): ShipStats {
     shieldRegen: 1,
     repair: BASE_REPAIR,
     nav: BASE_NAV,
+    pilot: 0,
+    autopilot: autopilotOf(BASE_NAV),
+    dampening: 0,
+    recover: 0,
+    brace: 0,
+    deflect: 0,
+    afterburn: 0,
     weaponPower: 1,
     captures: false,
     readsHoles: false,

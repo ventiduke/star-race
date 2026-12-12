@@ -37,11 +37,16 @@ const lapTicks = (
   routes: readonly number[],
   handling: number,
   seed = 'route',
-  nav?: number,
+  flying?: number,
 ): number => {
+  // `flying` is who is at the controls, as the autopilot's grade with nobody
+  // aboard. It used to be the navigation stat, back when that was the pilot.
   const config = {
     track,
-    stats: nav === undefined ? bareShip(1, handling) : { ...bareShip(1, handling), nav },
+    stats:
+      flying === undefined
+        ? bareShip(1, handling)
+        : { ...bareShip(1, handling), pilot: 0, autopilot: flying },
     routes,
     seed: seedFrom(seed),
   };
@@ -159,22 +164,25 @@ describe('what a split is worth', () => {
     // What it costs instead is hull, because it runs through debris; that half
     // is pinned in `tests/sim/content.test.ts`. Here it is only the clock.
     //
+    // "Flown well" was a maxed navigation system when that was the pilot. It
+    // is the lever `lapTicks` has now: a ship flown at a grade of 1.
+    //
     // Averaged over seeds, not measured on one: taking a split changes which
-    // seeded stream its navigation draws from.
+    // seeded stream its pilot draws from.
     const seeds = Array.from({ length: 16 }, (_, i) => `worth${i}`);
-    const over = (routes: readonly number[], handling: number, nav?: number): number =>
+    const over = (routes: readonly number[], handling: number, flying?: number): number =>
       seeds.reduce(
-        (sum, seed) => sum + lapTicks(MERIDIAN_RUN, routes, handling, seed, nav),
+        (sum, seed) => sum + lapTicks(MERIDIAN_RUN, routes, handling, seed, flying),
         0,
       ) / seeds.length;
 
     const main = [0, 0, 0, 0];
     const inside = [0, 0, 1, 0];
-    const cost = (handling: number, nav?: number): number =>
-      over(inside, handling, nav) - over(main, handling, nav);
+    const cost = (handling: number, flying?: number): number =>
+      over(inside, handling, flying) - over(main, handling, flying);
     // Flown well, it is quicker at every grip there is.
     for (const handling of [0.7, 1.2, 1.8]) {
-      expect(cost(handling, 3), `handling ${handling}`).toBeLessThan(0);
+      expect(cost(handling, 1), `handling ${handling}`).toBeLessThan(0);
     }
   });
 

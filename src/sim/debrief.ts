@@ -33,8 +33,8 @@ import {
   type FieldConfig,
   type FieldState,
 } from './field';
-import { paceBelief, skillOf } from './flight';
-import type { ShipStats } from './race';
+import { crewShare, paceBelief, skillOf } from './flight';
+import { burnerWear, isDrive, type ShipStats } from './race';
 import { collectedBy } from './season';
 import type { Frame, Segment } from './segment';
 import { componentById, levelOf, resolveBuild, type Fitted } from './ship';
@@ -67,6 +67,7 @@ import {
   DEBRIEF_CLEAN_EXCURSIONS,
   DEBRIEF_CREDIT_WEIGHT,
   DEBRIEF_CREW_BACK,
+  DEBRIEF_CREW_FLYING,
   DEBRIEF_CREW_SHARE,
   DEBRIEF_CREW_SPENT,
   DEBRIEF_HIT_WEIGHT,
@@ -87,7 +88,6 @@ import {
   DEBRIEF_WIDE_BENDS,
   DEBRIEF_WORTH_TICKS,
   MIN_ROLLING_SPEED,
-  NAV_BEST,
   PERFECT_WANTS_BENDS,
   PILOT_SIGHT,
   PILOT_SOFT,
@@ -99,7 +99,6 @@ import {
   TRACK_HALF_WIDTH,
   TRACTOR_TOW,
   WALL_CLEAR,
-  WORN_HANDLING_LOSS,
 } from './tuning';
 
 // ---------------------------------------------------------------------------
@@ -208,9 +207,9 @@ function spotOf(track: Track, frame: Frame): Spot {
  * underfoot, and the most it can carry toward the next bend it can see and
  * still brake for it.
  *
- * This is the ceiling *before* the navigation has its say. What the pilot
- * believed of it is this times `paceBelief`, and the gap between the two is how
- * a ship held back by its navigation is told from one held back by its engine.
+ * This is the ceiling *before* the pilot has its say. What the pilot believed
+ * of it is this times `paceBelief`, and the gap between the two is how a ship
+ * held back by whoever is flying it is told from one held back by its engine.
  */
 function roadCeiling(
   track: Track,
@@ -220,10 +219,12 @@ function roadCeiling(
   stats: ShipStats,
   planned: readonly number[],
 ): number {
-  const handling = clampStat(stats.handling) * (1 - pre.worn * WORN_HANDLING_LOSS);
+  // A worn crew no longer costs the ship its grip: what it costs is the
+  // flying, which is `paceBelief`'s half of this and not the road's.
+  const handling = clampStat(stats.handling);
   const effect = effectOf(bandIn(spot.route.bands, spot.along)?.properties);
   let ceiling =
-    SPEED_PER_THRUST * clampStat(stats.thrust) +
+    SPEED_PER_THRUST * (clampStat(stats.thrust) + stats.afterburn) +
     (cur.boosting ? BOOST_SPEED : 0) +
     (cur.towing ? TRACTOR_TOW : 0);
   if (spot.radius > 0) {
@@ -303,12 +304,13 @@ function splitsOf(film: readonly Frame[], track: Track): readonly Split[] {
  * Why a ship left the path.
  *
  * - `pushed`: a weapon or a fixture landed on it just before.
- * - `too-fast`: over the bend's holding speed, and would have been with a
- *   fresh crew too. This one is the build.
- * - `crew`: over the holding speed only because the crew was worn — a fresh
- *   one would have held it.
- * - `line`: inside the holding speed and off the path anyway. The bend could
- *   be held; it was not flown well.
+ * - `too-fast`: over the bend's holding speed. This one is the build.
+ * - `crew`: inside the holding speed and off the path anyway, with the crew
+ *   so worn that the autopilot was doing most of the flying. A worn crew does
+ *   not cost a ship its grip any more; it costs it the pilot.
+ * - `line`: inside the holding speed and off the path anyway, with whoever
+ *   flies the ship still flying it. The bend could be held; it was not flown
+ *   well.
  * - `straight`: nowhere near a bend.
  */
 export type WideCause = 'pushed' | 'too-fast' | 'crew' | 'line' | 'straight';
@@ -339,10 +341,40 @@ interface Taken {
   readonly radius: number;
   /** It was over the holding speed on the tick it arrived. */
   readonly arrived: boolean;
-  /** Its speed over the holding speed, worst so far — as it was, and had the crew been fresh. */
+  /** Its speed over the holding speed, worst so far. */
   over: number;
+  /** How much of the flying was still the crew's, at its least. 1 with nobody aboard. */
   fresh: number;
   left: number | undefined;
+}
+
+/** A drop in a part's condition smaller than this is arithmetic, not a hit. */
+const HIT_FLOOR = 1e-9;
+
+/**
+ * What each part would be on this tick had nothing hit the ship: cooked by
+ * the burner if it is a drive part and the burner was lit, then patched by
+ * the crew, in the order the race does both.
+ *
+ * A part below this was hit. A part merely below what it was a tick ago may
+ * only have been cooked, which is the afterburner's price and not something a
+ * shield would have stopped — and an afterburner lit for a whole lap would
+ * otherwise be read as a thousand hits.
+ */
+function unhit(
+  pre: Frame,
+  cur: Frame,
+  build: readonly Fitted[],
+  stats: ShipStats,
+): readonly number[] {
+  const wear = cur.burning > 0 ? burnerWear(stats, cur.burning) : 0;
+  const patch = REPAIR_PER_TICK * stats.repair;
+  return pre.parts.map((condition, i) => {
+    const item = build[i];
+    const cooked =
+      wear > 0 && item !== undefined && isDrive(item) ? condition - wear * condition : condition;
+    return Math.min(1, Math.max(0, cooked) + patch);
+  });
 }
 
 function excursionsOf(
@@ -366,15 +398,16 @@ function excursionsOf(
 
     if (spot.bend !== undefined) {
       // The holding speed, worked out the way the race does: the handling left
-      // after damage and after the crew, and the grip of the road underfoot.
-      // It moves through a bend, because a long one wears the crew as it goes.
-      const handling = clampStat(statsAt(entrant, pre.parts).handling);
+      // after damage, and the grip of the road underfoot. The crew is not in
+      // it. What a worn crew changes is who is flying, so that is what is
+      // kept beside it: how much of the flying was still theirs, at its least.
+      const now = statsAt(entrant, pre.parts);
+      const handling = clampStat(now.handling);
       const grip = effectOf(bandIn(spot.route.bands, spot.along)?.properties).grip;
       const radius = spot.bend.radius;
-      const over =
-        cur.speed /
-        (holdingSpeed(radius, handling * (1 - pre.worn * WORN_HANDLING_LOSS)) * grip);
-      const fresh = cur.speed / (holdingSpeed(radius, handling) * grip);
+      const over = cur.speed / (holdingSpeed(radius, handling) * grip);
+      // Nobody aboard is not a worn crew: there was never a crew to wear.
+      const fresh = now.pilot > now.autopilot ? crewShare(now.pilot, now.autopilot, pre.worn) : 1;
       const key = `${spot.sector.index}:${pre.route}:${Math.round(spot.bend.start)}`;
       if (taken === undefined || taken.key !== key) {
         taken = {
@@ -388,7 +421,7 @@ function excursionsOf(
         };
       } else {
         taken.over = Math.max(taken.over, over);
-        taken.fresh = Math.max(taken.fresh, fresh);
+        taken.fresh = Math.min(taken.fresh, fresh);
         taken.left = undefined;
       }
     } else if (taken !== undefined && taken.left === undefined) {
@@ -407,7 +440,8 @@ function excursionsOf(
       let cause: WideCause = 'straight';
       if (pushed) cause = 'pushed';
       else if (near !== undefined) {
-        cause = near.over <= hot ? 'line' : near.fresh > hot ? 'too-fast' : 'crew';
+        cause =
+          near.over > hot ? 'too-fast' : near.fresh < DEBRIEF_CREW_FLYING ? 'crew' : 'line';
       }
       open = {
         tick: k,
@@ -450,7 +484,7 @@ function whyWide(
         ? `too fast for ${bend}: ${over} holding speed`
         : `ran over holding speed in ${bend}: ${over}`;
     case 'crew':
-      return `crew too worn to hold ${bend}: ${over} holding speed`;
+      return `crew too worn to fly ${bend}: off the line at ${over} holding speed`;
     case 'line':
       return `off the line in ${bend} at ${over} holding speed`;
     case 'straight':
@@ -656,14 +690,16 @@ export function momentsOf(
         touching = false;
       }
 
-      if (!spent && cur.worn >= DEBRIEF_CREW_SPENT) {
+      // Only a ship with a crew has one to be spent: empty seats wear too,
+      // and nobody needs telling.
+      if (!spent && cur.worn >= DEBRIEF_CREW_SPENT && entrant.stats.pilot > 0) {
         spent = true;
         say({
           tick: k,
           kind: 'crew-spent',
           tone: 'bad',
           text: 'Crew spent',
-          why: `handling down ${percent(cur.worn * WORN_HANDLING_LOSS)}`,
+          why: `the autopilot has the ship: flown at ${percent(cur.flying)}`,
           sector: pre.sector,
         });
       } else if (spent && cur.worn <= DEBRIEF_CREW_BACK) {
@@ -712,12 +748,15 @@ export function momentsOf(
       }
 
       // A hit that got through. One moment a hit, naming the part it cost most.
+      // What an afterburner cooks off its own drive is not a hit, and is taken
+      // out first: see `unhit`.
       let worst = -1;
       let lost = 0;
       let others = 0;
+      const whole = unhit(pre, cur, build, statsAt(entrant, pre.parts));
       cur.parts.forEach((condition, i) => {
-        const fell = (pre.parts[i] ?? condition) - condition;
-        if (fell <= 1e-12) return;
+        const fell = Math.min(pre.parts[i] ?? condition, whole[i] ?? condition) - condition;
+        if (fell <= HIT_FLOOR) return;
         others += 1;
         if (fell > lost) {
           lost = fell;
@@ -923,9 +962,9 @@ export interface ShipReport {
   readonly wallHits: number;
 
   /**
-   * Ticks the ship was held back by its own navigation: on the path, with the
-   * pilot asking for less throttle than the road allowed because it believed
-   * the road slower than it was. A ship with the best navigation never is.
+   * Ticks the ship was held back by its own pilot: on the path, asking for
+   * less throttle than the road allowed because it believed the road slower
+   * than it was. Only a ship flown perfectly never is.
    */
   readonly ticksLifting: number;
   /**
@@ -940,6 +979,8 @@ export interface ShipReport {
   readonly crewSpentTicks: number;
   readonly wornPeak: number;
   readonly wornMean: number;
+  /** How well it was flown, 0 to 1, averaged over the ticks it was racing. */
+  readonly flyingMean: number;
 
   /** Damage the shields took instead of the ship. */
   readonly shieldSoaked: number;
@@ -1010,6 +1051,7 @@ export function reportOf(
   let crewSpentTicks = 0;
   let wornPeak = 0;
   let wornSum = 0;
+  let flyingSum = 0;
   let shieldSoaked = 0;
   let shieldsDownTicks = 0;
   let damageTaken = 0;
@@ -1087,7 +1129,8 @@ export function reportOf(
         const stats = statsAt(flier, pre.parts);
         // A chained bend is flown perfectly, which is what the chain buys.
         const chained = pre.perfect > 0 || cur.fired === 'three-bends';
-        const belief = chained ? 1 : paceBelief(cur.wanderPace, skillOf(stats.nav).pace);
+        // Whoever flew this tick: the crew, or the autopilot under them.
+        const belief = chained ? 1 : paceBelief(cur.wanderPace, skillOf(cur.flying).pace);
         if (belief < 1) {
           const ceiling = roadCeiling(track, spot, pre, cur, stats, flown.routes);
           const could = clampThrottle((ceiling - pre.speed) / PILOT_SOFT);
@@ -1110,26 +1153,27 @@ export function reportOf(
         touching = false;
       }
 
-      if (cur.worn >= DEBRIEF_CREW_SPENT) crewSpentTicks += 1;
+      if (cur.worn >= DEBRIEF_CREW_SPENT && flier.stats.pilot > 0) crewSpentTicks += 1;
       wornPeak = Math.max(wornPeak, cur.worn);
       wornSum += cur.worn;
+      flyingSum += cur.flying;
 
       // Shields only ever fall by what they soaked: they regrow in a tick
       // where nothing reached the ship, and never in one where something did.
       shieldSoaked += Math.max(0, pre.shields - cur.shields);
       if (shielded && cur.shields <= 0) shieldsDownTicks += 1;
 
-      // Damage, read back off the parts. The crew patches before the hit lands,
-      // so the patch is put back to get what the hit itself took.
-      if (
-        cur.parts.some((condition, i) => condition < (pre.parts[i] ?? condition) - 1e-12)
-      ) {
+      // Damage, read back off the parts. The burner cooks and the crew patches
+      // before the hit lands, so both are worked forward to get what the part
+      // would have been, and the hit is what is missing from that.
+      const whole = unhit(pre, cur, fitted, statsAt(flier, pre.parts));
+      const struck = (condition: number, i: number): boolean =>
+        condition < Math.min(pre.parts[i] ?? condition, whole[i] ?? condition) - HIT_FLOOR;
+      if (cur.parts.some(struck)) {
         partHits += 1;
-        const patch = REPAIR_PER_TICK * statsAt(flier, pre.parts).repair;
         cur.parts.forEach((condition, i) => {
-          const was = Math.min(1, (pre.parts[i] ?? condition) + patch);
-          if (condition < (pre.parts[i] ?? condition) - 1e-12) {
-            damageTaken += (was - condition) / CONDITION_PER_DAMAGE;
+          if (struck(condition, i)) {
+            damageTaken += ((whole[i] ?? condition) - condition) / CONDITION_PER_DAMAGE;
           }
         });
       }
@@ -1194,6 +1238,7 @@ export function reportOf(
     crewSpentTicks,
     wornPeak,
     wornMean: racing === 0 ? 0 : wornSum / racing,
+    flyingMean: racing === 0 ? 0 : flyingSum / racing,
     shieldSoaked,
     shieldsDownTicks,
     damageTaken,
@@ -1483,6 +1528,20 @@ function findingsOf(
   const beaten = winner !== undefined && winner.ship !== player.ship;
   const ahead = beaten ? entrants[winner.ship]?.stats : undefined;
 
+  // Who flew it, and so what to say when the flying is what it was short of.
+  // Nobody; a crew that had handed most of the lap to the autopilot (flown,
+  // on average, nearer the system's grade than their own); or a crew that was
+  // simply not good enough.
+  const crewed = stats.pilot > stats.autopilot;
+  const handedOver = crewed && player.flyingMean < (stats.pilot + stats.autopilot) / 2;
+  const pilotFix = !crewed
+    ? stats.pilot > 0
+      ? 'The navigation system outflies this crew. A better crew.'
+      : 'Nobody is flying it but the autopilot. Hire a crew.'
+    : handedOver
+      ? 'The crew wore out and the autopilot had the ship. A tougher crew, inertia dampeners, or a better navigation system under them.'
+      : 'A better crew.';
+
   // --- The bends. Three different causes go wide, and each wants a different
   // part, so they are counted apart and said apart.
   const tooFast = player.wide['too-fast'];
@@ -1502,9 +1561,7 @@ function findingsOf(
       detail:
         `Up to ${times(player.worstOver)} holding speed, and ${secs(player.ticksOutside)} off the path` +
         ` over ${count(player.excursions, 'excursion')}. ` +
-        (stats.nav < NAV_BEST
-          ? 'More handling holds them; better navigation brakes for them in time.'
-          : 'More handling, or a lighter engine.'),
+        'More handling holds them; a better pilot brakes for them in time.',
       reach: 'handling',
       ticks: player.ticksOutside,
       weight: player.ticksOutside,
@@ -1515,8 +1572,8 @@ function findingsOf(
       title: `Slid wide at ${count(player.wide.line, 'bend')} it could hold`,
       detail:
         `Inside the holding speed each time and off the path anyway; ${secs(player.ticksOutside)} off it` +
-        ' in all. The ship had the grip and misread the line. Better navigation.',
-      reach: 'navigation',
+        ` in all. The ship had the grip and misread the line. ${pilotFix}`,
+      reach: 'crew',
       ticks: player.ticksOutside,
       weight: player.ticksOutside,
     });
@@ -1530,18 +1587,21 @@ function findingsOf(
       title:
         spentShare >= DEBRIEF_CREW_SHARE
           ? `Crew spent for ${percent(spentShare)} of the heat`
-          : `Crew too worn to hold ${count(player.wide.crew, 'bend')}`,
+          : `Crew too worn to fly ${count(player.wide.crew, 'bend')}`,
       detail:
-        `A spent crew costs ${percent(WORN_HANDLING_LOSS)} of the handling, and this one averaged ` +
+        `A spent crew hands the ship to the autopilot, which flies at ${percent(stats.autopilot)} ` +
+        `against their ${percent(stats.pilot)}, and this one averaged ` +
         `${percent(player.wornMean)} of the way there` +
         (player.wide.crew > 0
-          ? `; ${count(player.wide.crew, 'excursion')} would have held with a fresh one.`
+          ? `; ${count(player.wide.crew, 'excursion')} came inside the holding speed with the crew too worn to fly the line.`
           : '.') +
-        ' A tougher crew.',
+        ' A tougher crew, inertia dampeners, or a better navigation system under them.',
       reach: 'crew',
       ticks: player.crewSpentTicks,
+      // What a spent crew gives up is the gap between their grade and the
+      // autopilot's, for as long as they are spent.
       weight:
-        player.crewSpentTicks * WORN_HANDLING_LOSS +
+        player.crewSpentTicks * Math.max(0, stats.pilot - stats.autopilot) +
         player.wide.crew * DEBRIEF_HIT_WEIGHT,
     });
   }
@@ -1549,17 +1609,19 @@ function findingsOf(
   // --- Where the time went against the ship that won. Time on the straights
   // and time in the bends add up to the whole gap. Each is said only when it is
   // real, and each is put down to whichever of three things the numbers
-  // support: the navigation holding the ship back, the stat it was short of, or
+  // support: the pilot holding the ship back, the stat it was short of, or
   // — when it was short of neither — how it was flown.
   if (beaten && ahead !== undefined) {
-    const outflown = stats.nav < ahead.nav;
-    const flown = `What ${winner.name} has is navigation: ${ahead.nav} against ${stats.nav}. Better navigation.`;
+    const outflown = player.flyingMean < winner.flyingMean;
+    const flown =
+      `What ${winner.name} has is the pilot: flown at ${percent(winner.flyingMean)} over the heat ` +
+      `against ${percent(player.flyingMean)}. ${pilotFix}`;
     // What flying under the speed the road allowed gave away, said against the
     // loss it is being offered as the reason for — which it can exceed, when
     // the ship made some of it back elsewhere.
     const gaveAway = (cost: number, loss: number, where: string): string =>
       `Flying under the speed the ${where} allowed gave away about ${secs(cost)} there` +
-      `${cost >= loss ? ', which is the whole of it and more' : ''}. Better navigation.`;
+      `${cost >= loss ? ', which is the whole of it and more' : ''}. ${pilotFix}`;
     const sorry: string[] = [];
     if (spentShare >= DEBRIEF_CREW_SHARE) {
       sorry.push(`the crew was spent for ${percent(spentShare)} of the heat`);
@@ -1579,11 +1641,11 @@ function findingsOf(
       const outgunned = stats.thrust < ahead.thrust;
       const thrust = `thrust ${stats.thrust.toFixed(2)} against ${ahead.thrust.toFixed(2)}`;
       const reach: Reach | undefined = held
-        ? 'navigation'
+        ? 'crew'
         : outgunned
           ? 'thrust'
           : outflown
-            ? 'navigation'
+            ? 'crew'
             : undefined;
       findings.push({
         tone: 'costing',
@@ -1597,7 +1659,7 @@ function findingsOf(
               ? `It is outgunned: ${thrust}. More thrust.`
               : outflown
                 ? `Not for want of thrust (${thrust}). ${flown}`
-                : `Not for want of thrust (${thrust}) or of navigation.${otherwise}`),
+                : `Not for want of thrust (${thrust}) or of a pilot.${otherwise}`),
         ...(reach === undefined ? {} : { reach }),
         ticks: onStraights,
         weight: onStraights,
@@ -1611,11 +1673,11 @@ function findingsOf(
       const outgripped = stats.handling < ahead.handling;
       const handling = `handling ${stats.handling.toFixed(2)} against ${ahead.handling.toFixed(2)}`;
       const reach: Reach | undefined = held
-        ? 'navigation'
+        ? 'crew'
         : outgripped
           ? 'handling'
           : outflown
-            ? 'navigation'
+            ? 'crew'
             : undefined;
       findings.push({
         tone: 'costing',
@@ -1628,7 +1690,7 @@ function findingsOf(
               ? `It is outgripped: ${handling}. More handling.`
               : outflown
                 ? `Not for want of handling (${handling}). ${flown}`
-                : `Not for want of handling (${handling}) or of navigation.${otherwise}`),
+                : `Not for want of handling (${handling}) or of a pilot.${otherwise}`),
         ...(reach === undefined ? {} : { reach }),
         ticks: inBends,
         weight: inBends,
@@ -1651,9 +1713,9 @@ function findingsOf(
     }
   }
 
-  // --- Held back by its own navigation. The pilot believed the road slower
-  // than it was and flew to the belief; a ship with the best navigation never
-  // does, so this is the one loss that no amount of engine buys back.
+  // --- Held back by its own pilot. Whoever was flying believed the road
+  // slower than it was and flew to the belief; only a ship flown perfectly
+  // never does, so this is the one loss that no amount of engine buys back.
   if (player.liftCost >= DEBRIEF_LOSS_TICKS) {
     const clean =
       player.excursions <= DEBRIEF_CLEAN_EXCURSIONS && spentShare < DEBRIEF_CREW_SHARE;
@@ -1661,7 +1723,6 @@ function findingsOf(
       ahead !== undefined &&
       (stats.thrust < ahead.thrust || stats.handling < ahead.handling);
     const outflown = beaten && clean && !outbuilt;
-    const broken = stats.nav >= NAV_BEST;
     findings.push({
       tone: outflown ? 'tip' : 'costing',
       title: outflown
@@ -1672,14 +1733,9 @@ function findingsOf(
           ? `As much thrust and handling as ${winner.name}, on the path and with a fresh crew, and for ` +
             `${secs(player.ticksLifting)} the ship flew under the speed the road allowed. `
           : `For ${secs(player.ticksLifting)} the ship was on the path and flying under the speed the road allowed. `) +
-        (broken
-          ? 'A damaged navigation system misjudges its own pace'
-          : `Navigation ${stats.nav} of ${NAV_BEST} misjudges its own pace`) +
-        `; that gave away about ${secs(player.liftCost)}. ` +
-        (broken
-          ? 'Keep it whole: shields, or a crew that repairs.'
-          : 'Better navigation.'),
-      reach: broken ? 'shields' : 'navigation',
+        `Flown at ${percent(player.flyingMean)} of perfect over the heat, the pilot misjudges its own pace` +
+        `; that gave away about ${secs(player.liftCost)}. ${pilotFix}`,
+      reach: 'crew',
       ticks: Math.round(player.liftCost),
       weight: player.liftCost,
     });

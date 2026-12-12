@@ -132,7 +132,9 @@ plan is what their navigation can read. A heat is no longer the whole game: nine
 racers run a season of phases, a cut at the end of each, and what a heat pays is
 what you take into the next one. And the ships can now reach each other: weapons
 push a rival off their line, mines wait on the road, and an engine's boost can
-leave a black hole behind it.
+leave a black hole behind it. Since 2026-12-12 the crew is the pilot and the
+navigation system the autopilot under it, and the catalogue has thrusters,
+dampeners, a deflector, an afterburner and a plain engine in it.
 
 The race is drawn in three dimensions and dressed as a broadcast, and when a
 heat ends the game **says what the build did**: every part flown without, so its
@@ -607,7 +609,7 @@ contradicted the obvious thing:
    thrown wide by the time the lock is on, and at the limit there is no lock
    left over to correct with, so the moment is not recoverable. Measured: 0.4
    units off the line against 17–23, on every ship and bend tried.
-   **Anticipation is what a navigation system buys.**
+   **Anticipation is what a good pilot buys.**
 2. **The bend is served first.** The correction may only have the lock the
    feed-forward is not using, plus `RECOVER_OVERDRAW`. Without it a stiff
    correction fights the feed-forward and the ship leaves the bend: 6.8 units
@@ -641,13 +643,56 @@ steering, and that is what let the correction be gentle: a recovery used to
 swing past the centre and out the far side by nine units and ring back and
 forth. It now returns monotonically.
 
-## Navigation is how well a ship is flown
+## Who is flying
 
-`nav` used to decide which grades of split a ship could plan, and blurred a
-number. It still plans routes, and it is now also **the only thing that decides
-how well a ship flies**. At `NAV_BEST` a ship flies the reference line exactly,
-with no randomness in it at all. Below that the _same pilot_ is worse informed
-in three ways, each something a pilot would plausibly be bad at:
+**The crew flies the ship, and the navigation system is the autopilot
+underneath.** Every crew has a piloting grade between 0 and 1 (`pilot` on its
+level), and a fresh crew flies at it. As gravity wears them the ship slides
+toward what the navigation system can do by itself (`AUTOPILOT_BY_NAV`), and a
+spent crew has handed it over entirely. With nobody aboard the autopilot flies
+the whole lap; with nobody aboard and no system, almost nothing does.
+
+It used to be one stat. `nav` planned the routes and was also the only thing
+that decided how well a ship flew, and a navigation build won 69 seasons in 72
+because one part decided what every other part was worth. `nav` still does
+everything it did for a route — see _Navigation, and what it lets you plan_ —
+and nothing at all for the flying except through the autopilot it now is.
+
+| Crew        | pilot at level 1 / 2 / 3 | endurance | what else it is for         |
+| ----------- | ------------------------ | --------- | --------------------------- |
+| Mercenaries | 0.64 / 0.75 / 0.86       | regular   | weapons hit harder          |
+| Androids    | 0.62 / 0.74 / 0.86       | very high | read one grade further      |
+| Engineers   | 0.60 / 0.71 / 0.82       | regular   | shields and charge recharge |
+| Nanites     | 0.56 / 0.67 / 0.78       | high      | slots cost less; rebuild    |
+| Scientists  | 0.48 / 0.56 / 0.64       | low       | copies hand credits back    |
+
+| Navigation system | none | level 1 | level 2 | level 3 |
+| ----------------- | ---- | ------- | ------- | ------- |
+| flies at          | 0.07 | 0.28    | 0.42    | 0.56    |
+
+The hand-over is `flyingOf` in `flight.ts`, and it is three sentences. A crew
+flies entirely by itself until it is `WORN_HOLDS` worn — without that grace a
+grade started falling at the first bend, and a grade nobody ever flew at is a
+lie on the part. Past it the rating falls in a straight line to the
+autopilot's at fully worn. And a crew that flies worse than the system it is
+sat beside leaves the system to it, so that being exhausted can never make a
+ship better. Wear is reset at every pit stop, so the slide happens once a lap.
+
+**The system has a lower ceiling than a crew, on purpose.** Level for level the
+best crew outflies it, and the best system there is flies worse than any
+level-one crew but the scientists — so "nobody flies it, the box does" is a
+real build (it is `autopilot` in the harness, and it is a specialist on the
+tracks with the most to read) and the wrong one for a ship that wants flying.
+What a system buys a crewed ship is the floor: measured on a level two
+balanced engine over eight seeds, androids at level three lap the seven tracks
+in 3082 ticks on average alone and 3029 with a level three system under them,
+and nearly all of the gap is on the three long tracks, where even they tire.
+
+Whatever the rating, the pilot is the same pilot. At 1 a ship flies the
+reference line exactly, with no randomness in it at all, and nothing in the
+catalogue reaches 1 — only a chained run of bends does. Below that the _same
+pilot_ is worse informed in three ways, each something a pilot would plausibly
+be bad at:
 
 - **how far ahead it reads the road** — deterministic, and the big lever;
 - **where it thinks the line is** — a slow wander;
@@ -666,36 +711,44 @@ flown badly. Being late on the brakes and slow off them reads as a pilot; a
 twitching nose reads as a bug.
 
 There is a floor under how slowly a pilot will believe it can go, and there has
-to be. Without one a ship with no navigation spent a sixth of the lap under a
+to be. Without one a ship flown by nobody spent a sixth of the lap under a
 quarter of its own average speed, once for nearly five seconds together, which
 is not bad flying — it is a ship that has stopped. Only the downside is
 bounded: believing the road allows _more_ than it does is the interesting half,
 because the ship arrives too hot and runs wide, and that bounds itself.
 
 They fade at **different rates**, and that is deliberate. A straight line
-through all three made no navigation and half of it feel like the same ship;
+through all three made no skill and half of it feel like the same ship;
 making the bottom worse made none and a quarter feel alike instead. What
 separates them is failing _differently_ — anticipation comes back fast and the
 wobble fades evenly, while misjudging its own pace fades slowly and is still
-costing a ship at rating 2. Since the pace is where most of the failing now
-lives, concentrating it at the very bottom left the top half of the stat doing
-almost nothing.
+costing a ship two thirds of the way up. Since the pace is where most of the
+failing now lives, concentrating it at the very bottom left the top half of
+the rating doing almost nothing. The curves did not move when the rating
+changed hands; only what feeds them did.
 
-Measured on the tracks that ship, a stock hull with no navigation system laps
-about half as fast again as the same hull with a maxed one, in even steps:
+Measured on the tracks that ship, with a level two balanced engine and one
+other part, eight seeds each, in ticks a lap:
 
-| track | nav 0 | nav 1 | nav 2 | nav 3 |
-| --- | --- | --- | --- | --- |
-| Kestrel Loop | 58.7s | 52.8s | 47.5s | 40.4s |
-| Meridian Run | 89.0s | 77.6s | 69.5s | 56.5s |
-| Cinder Coil | 39.7s | 35.5s | 32.5s | 26.1s |
-| Proving Ground | 53.4s | 49.3s | 43.0s | 35.6s |
+| flown by                         | Kestrel | Meridian | Coil | Proving | Halo | Event Horizon | Umbra |
+| -------------------------------- | ------- | -------- | ---- | ------- | ---- | ------------- | ----- |
+| nobody                           | 3280    | 4788     | 2129 | 3039    | 5026 | 5199          | 5055  |
+| scientists, level 1              | 3092    | 4455     | 1959 | 2770    | 4830 | 5036          | 4867  |
+| engineers, level 1               | 2957    | 4237     | 1870 | 2654    | 4614 | 4837          | 4701  |
+| a level 3 system and nobody      | 2857    | 4185     | 1835 | 2630    | 4348 | 4469          | 4261  |
+| engineers, level 3               | 2655    | 3712     | 1697 | 2335    | 4091 | 4365          | 4121  |
+| androids, level 3                | 2508    | 3554     | 1639 | 2253    | 3758 | 4039          | 3826  |
+| androids, level 3, over a system | 2493    | 3554     | 1635 | 2219    | 3685 | 3905          | 3711  |
 
-It no longer leaves the golden path to do it. Off the line by 2.1 units rms
-against 0.2 for a maxed system, and never past the path's own nine — **going
-wide is what speed against grip does**, not what a bad navigation system does.
-A ship with a big engine and no grip is still thrown past the edge on most of
-its laps.
+(The main line throughout, in the bare race: no splits taken and nothing on the
+road. On the three long tracks a level three system with nobody aboard is
+quicker than level-one engineers, who are spent before the lap is out.)
+
+A badly flown ship does not leave the golden path to be slow. Most of the
+misjudgement is pace, so it is untidy and late rather than wild — **going wide
+is what speed against grip does**, not what a bad pilot does. A ship with a big
+engine and no grip is still thrown past the edge on about half its laps flown
+by nobody, and on one in five flown by the best crew there is.
 
 ## Sight is warning, measured in ticks
 
@@ -756,11 +809,10 @@ sees through it. The ladder is the framework's:
 | 2   | Plan the dark ones: every split on the track is yours. |
 | 3   | Re-plan the route at a pit stop. Takes a second slot.  |
 
-**And on top of all of it, the same stat now decides how well the ship is
-flown** — see _Navigation is how well a ship is flown_ above. That is a large
-amount of work for one number to do and it may want splitting later; it is one
-stat today because the flight model wanted a rating and this was the rating the
-game already had.
+**It used to decide how well the ship was flown as well**, which was a large
+amount of work for one number and was split on 2026-12-12 — see _Who is
+flying_ above. What is left to the stat is everything in this section, and
+what the system does for the flying is fly the ship when the crew cannot.
 
 A split one grade beyond your navigation is drawn as a hint — you can see
 something turns off there and no more than that. Anything further out you
@@ -872,10 +924,40 @@ Gravity is what the crew feels: **cornering load**, which is speed squared over
 the bend's radius, plus what the engine adds when it is pushing. Charging a
 bend does both at once. Coasting sheds it.
 
-**Endurance** decides how fast that bites. A spent crew loses
-`WORN_HANDLING_LOSS` of the ship's handling, which is the framework's "nav
-flies it alone, and drifts wide at every bend". With no crew fitted, endurance
-is `BASE_ENDURANCE` — low, because nobody is flying it but the nav.
+**Endurance** decides how fast that bites, and what it costs is **the
+flying**: a worn crew hands the ship to the autopilot (see _Who is flying_),
+which is the framework's "nav flies it alone, and drifts wide at every bend"
+said directly. It used to come off the ship's handling instead
+(`WORN_HANDLING_LOSS`, now gone). Charging both was measured and billed one
+tiredness twice — a further 34 to 111 ticks a lap on top of the hand-over — and
+a ship with nobody aboard paid it for a crew it did not have.
+
+**Gravity was repriced so that endurance is read at all.** Under flight a ship
+takes every bend at what it can hold, so the load in a bend is simply its grip,
+and at the old `GRAVITY_PER_CORNER` (0.95) no crew in the game got past a fifth
+worn in a lap. It is 8 now, and it sheds a quarter as fast. How worn a crew is
+at the flag, behind a level two balanced engine:
+
+| crew                            | Kestrel | Meridian | Coil | Proving | Halo | Event Horizon | Umbra |
+| ------------------------------- | ------- | -------- | ---- | ------- | ---- | ------------- | ----- |
+| scientists, level 1             | 1.00    | 0.87     | 0.95 | 0.99    | 1.00 | 1.00          | 0.99  |
+| engineers, level 1              | 0.85    | 0.61     | 0.72 | 0.82    | 0.98 | 1.00          | 0.98  |
+| mercenaries, level 1            | 0.78    | 0.57     | 0.66 | 0.77    | 0.93 | 1.00          | 0.98  |
+| nanites, level 1                | 0.61    | 0.42     | 0.52 | 0.59    | 0.72 | 0.87          | 0.79  |
+| androids, level 1               | 0.48    | 0.32     | 0.41 | 0.49    | 0.55 | 0.68          | 0.61  |
+| engineers, level 3              | 0.58    | 0.39     | 0.47 | 0.55    | 0.66 | 0.80          | 0.72  |
+| androids, level 3               | 0.34    | 0.22     | 0.28 | 0.32    | 0.39 | 0.48          | 0.42  |
+| engineers, level 1, dampeners 3 | 0.31    | 0.18     | 0.27 | 0.31    | 0.35 | 0.45          | 0.40  |
+
+**Wear is charged by the tick, so a long track is a hard one.** The three
+tracks of 2300 units and more spend every level-one crew but the androids, and
+that is what levels, androids, dampeners and a system underneath are bought
+against. It was priced at 11 on the four shorter tracks and came down to 8
+when the long ones arrived, where at 11 the autopilot flew every lap that
+mattered.
+
+**Inertia dampeners** take a share off all of it — bend, engine and burner
+alike — before endurance is asked. See _The parts that widened the catalogue_.
 
 Measuring acceleration alone was the first attempt and it read backwards: a
 ship holding top speed never accelerates, so it came out the gentlest way round
@@ -1102,6 +1184,12 @@ tilts the bot toward Handling; a run of open sweepers tilts it toward Thrust.
 The draw then pushes it off that, so a bot that reads the track well still has
 to commit before it knows how the bends fall.
 
+**It hires a crew, and only one.** The crew is the pilot, so a rival with
+nobody aboard is not a rival, and one crew does all the flying there is: once
+one is fitted it stops buying them. What is left of its slots goes on a seeded
+draw from shields, a deflector, thrusters, dampeners, a burner or a navigation
+system.
+
 Its plan follows its own build: a ship with Handling to spare can afford to
 Charge, and one without it usually Carries. It re-picks each lap.
 
@@ -1137,8 +1225,9 @@ against its `par`, and is paid `PACING_BASE` for turning up plus
 sight of a track and the first credits of a season, and nobody can lose it.
 
 **A par is the reference lap plus the whole pacing bonus.** The reference is
-the opening budget spent well — an engine and a navigation system, one level
-each, 60 of the 100 credits a season starts with — so spending it well takes
+the opening budget spent well — an engine and a crew to fly it, one level
+each, 62 of the 100 credits a season starts with (it was an engine and a
+navigation system while the system was the pilot) — so spending it well takes
 the entire payout, and spending it badly takes part of it or none. A hull that
 bought nothing misses par on every track and every lap tried.
 
@@ -1267,6 +1356,10 @@ the same flaw that made a short boost worth almost nothing.
 Being shot at a fork can therefore cost you a split, exactly as being thrown wide
 can. Nothing else about it is new.
 
+Two parts answer a shove without soaking it: **deflector shields** send it on
+to somebody else, and **vector thrusters** at level three brace against it.
+Both are under _The parts that widened the catalogue_.
+
 ### What is on the track
 
 A **fixture** is something somebody left on the road. It bites **once per ship per
@@ -1316,6 +1409,156 @@ third and leave the heat richer than the ship that beat it — which is the firs
 income in the game that does not come from beating somebody, and the first reason
 to spend late-season credits on something that is not a stat.
 
+## The parts that widened the catalogue
+
+Added 2026-12-12. Two categories are new — **thrusters** and **utility** — and
+every part below is three levels deep, stocked, and honoured by the race. The
+numbers are level 1 / 2 / 3.
+
+### The engines were rebalanced, and a plain one added
+
+The balanced engine was aboard every winning build because it traded nothing:
+at level three it out-accelerated the speed engine's grip-adjusted lap *and*
+out-gripped the handling engine's on every track that ships. An engine that
+takes grip away, or thrust away, is a part nobody can afford to specialise in,
+so neither specialist takes anything away any more, and the generalist gives
+less of both.
+
+| Engine      | thrust             | handling           | was (thrust · handling at level 3) |
+| ----------- | ------------------ | ------------------ | ---------------------------------- |
+| Speed       | 0.24 / 0.50 / 0.78 | 0 / 0.03 / 0.06    | 0.80 · −0.12                       |
+| Handling    | 0.03 / 0.08 / 0.14 | 0.24 / 0.50 / 0.78 | −0.02 · 0.82                       |
+| Balanced    | 0.15 / 0.30 / 0.46 | 0.14 / 0.28 / 0.42 | 0.52 · 0.52                        |
+| Dark matter | 0.22 / 0.48 / 0.74 | 0.04 / 0.08 / 0.12 | 0.70 · 0.08                        |
+| Standard    | 0.12 / 0.24 / 0.36 | 0.09 / 0.19 / 0.30 | new                                |
+
+Each is now at least a track's answer. Over 72 seasons the speed policy wins
+most of its heats on the Meridian and the handling policy most of its heats on
+the Coil, and neither had won a season in 72 before; the tables are in
+`BACKLOG.md`.
+
+**The standard engine** is the plain option: the cheapest engine at every
+level (18 / 16 / 26 against the balanced engine's 34 / 30 / 48), worse than
+the balanced one at both things, and with no ability and no second slot at
+level three. What it is for is the 46 credits it leaves in the garage, which
+is a set of thrusters or most of a crew's second level.
+
+**The balanced engine at level three carries basic inertia dampeners** — a
+fifth off gravity, less than the dedicated part's first level. That was the
+catalogue's sentence for it and it had been waiting on dampeners to exist.
+
+### Vector thrusters
+
+`thrusters` · handling +0.06 / +0.12 / +0.18 · `recover` 0.25 / 0.40 / 0.55 ·
+`brace` 0.5 at level three · 28 / 26 / 40 credits · one set to a ship.
+
+Thrusters steer the ship without asking the grip. `recover` is lock the pilot
+may use **beyond** full lock to get back to the line, and beyond the
+feed-forward's share of it — so the second rule of flight ("the bend is served
+first") still holds, and what changes is how much is left over once it has
+been. A ship off its line with thrusters fitted gets back sooner and has to
+slow less to do it, which is rule three paying out. They are the natural
+partner of a speed engine, and they are what makes the cheap engine a build.
+
+At level three they **brace**: a weapon's shove moves the ship `1 − brace` as
+far. Never against a black hole, which is not something to push back against,
+and never past `BRACE_MOST`.
+
+What they trade is the slot and the fit limit. They add no thrust, they do
+nothing for a ship that is already on its line, and a ship has one set.
+
+### Inertia dampeners
+
+`utility` · `dampening` 0.30 / 0.45 / 0.60 · 24 / 22 / 34 credits.
+
+A share off the gravity the crew takes, from every source, before endurance is
+asked. The crew flies for longer before the autopilot has the ship, which is
+worth most to the best pilots with the least endurance — mercenaries — and
+nothing at all to a ship with nobody aboard. They also take the same share off
+what an afterburner does to the drive (`DAMPENING_ON_SHIP`). The best set
+aboard is the one that works; two do nothing more.
+
+What they trade is that they are a slot that does nothing by itself: no
+thrust, no grip, no shield. They make another part better.
+
+### Deflector shields
+
+`shields` · shielding 14 / 30 / 50 · `deflect` 0.35 / 0.50 / 0.65 ·
+30 / 26 / 40 credits.
+
+Thin shielding with a seeded chance to **turn a hit away onto the nearest
+rival**. A missile, a gravity mine or a black hole's pull that would have
+landed is drawn against the chance; if it is turned, none of it lands, the
+turning costs `DEFLECT_COST` of its power in shielding, and `DEFLECT_KEEP` of
+it leaves as a `deflect` emission addressed to whoever is nearest along the
+road, either way, within `DEFLECT_RANGE`.
+
+- **It lands on the tick after**, through the same seam as every weapon.
+  Nothing lands on the tick it was fired, and a deflection is not an exception.
+- **Never on the ship that turned it.** The nearest rival may be the one who
+  fired it, which is the best use of one. With nobody in reach it is gone.
+- **Only while the shields are over half up** (`DEFLECT_NEEDS`), so a ship
+  being shot at steadily runs out of deflections, and a plain shield beside it
+  is what keeps it working.
+- **It arrives as a shove**, whatever it was: the ship it lands on is told "a
+  deflected mine" and whose shield sent it, and its own shields, collector or
+  deflector answer it like any other.
+- The draw is the ship's own, forked from its seed and the tick, and made only
+  when something actually arrives. A broken deflector does not deflect.
+
+What it trades is shielding: at every level it is a little over half the plain
+shield's pool for more credits, and it is worth nothing in a heat where nobody
+is armed.
+
+### The afterburner
+
+`utility` · `afterburn` 0.09 / 0.15 / 0.22 · 30 / 26 / 40 credits.
+
+The one part that is not a better version of something else. It is **thrust
+past the cap**: added after a stat has been held to `STAT_MAX`, to top speed
+and to acceleration both, so a ship with one is faster down a straight than
+any engine alone can be. It is lit whenever the ship is on the power, and for
+as long as it is carrying more speed than its own engine could.
+
+It is paid for in the two currencies a race has, every tick it burns:
+
+- **It cooks the drive.** The engine and the burner itself lose
+  `AFTERBURN_WEAR` of their remaining condition per tick fully lit, per point
+  of thrust it adds. Nothing else aboard is touched. A cooked engine gives less
+  thrust, so a burner on a ship with nobody to mend it hands back most of what
+  it adds before the lap is out.
+- **It presses the crew.** `AFTERBURN_GRAVITY` on top of the bend and the
+  engine, so they hand the ship to the autopilot sooner.
+
+Per-tick wear is the thing this codebase has learned three times not to do to
+a ship. This one is different in the ways that matter: it is a part the player
+chose to fit, it only ever cooks the thrust it was lit to add, and it limits
+itself — the loss is a share of what is left, so a crew that rebuilds as it
+flies holds the drive at some level rather than merely slowing its way down.
+
+So it is a different way to win and it wants a ship built round it: **nanites**
+to rebuild the engine in flight, and **dampeners** to keep both the crew and
+the drive in one piece. Measured over eight seeds behind a level two balanced
+engine, a level three burner alone is worth 75 ticks a lap over level-one
+engineers across the seven tracks — all of it on the long open ones, and it
+*costs* 30 to 50 on the Coil and the Proving Ground — and with level three
+nanites and dampeners the same ship laps in 2938 on average, quicker than
+androids at level three over a level three system (3029), on a build with no
+pilot better than 0.78. Behind a crew that cannot mend, on a ship that is all
+engine, it is a loss: the debrief's own heats show a level three burner
+costing a level three speed engine ten seconds over a heat of the Meridian.
+
+### A crew's discount is a thing that happens now
+
+Two crews carried a number the shop showed and nothing applied.
+
+- **Nanites** take `slotDiscount` off the price of progress toward a slot
+  (`progressPrice`): 25% / 35% / 50% of `PROGRESS_PRICE`, while they are
+  fitted.
+- **Scientists** make upgrades cost less. An upgrade is paid in copies, so the
+  only place "less" can land is the copy: breaking one down hands back
+  `upgradeDiscount` of its level-one price (`researchRefund`), 25% / 35% / 45%.
+
 ## The debrief: what a part was worth
 
 **The player does not drive, so the race has to say what the build did.** They
@@ -1357,24 +1600,26 @@ An excursion has one of five causes, and they want different parts, so they are
 told apart rather than added up.
 
 - **Pushed**: a weapon or a fixture landed on it within `DEBRIEF_PUSH_WINDOW`.
-- **Too fast**: over the bend's holding speed by more than `DEBRIEF_HOT_EXCESS`,
-  and it would have been with a fresh crew too. This one is the build.
-- **The crew**: over the holding speed only because the crew was worn. A fresh
-  one would have held it.
-- **The line**: inside the holding speed and off the path anyway. The ship had
-  the grip and misread the bend.
+- **Too fast**: over the bend's holding speed by more than `DEBRIEF_HOT_EXCESS`.
+  This one is the build.
+- **The crew**: inside the holding speed and off the path anyway, with the crew
+  doing less than `DEBRIEF_CREW_FLYING` of the flying. A worn crew does not cost
+  a ship its grip; it costs it the pilot, and the autopilot slid off a bend the
+  ship could hold.
+- **The line**: inside the holding speed and off the path anyway, with whoever
+  flies the ship still flying it. The ship had the grip and misread the bend.
 - **A straight**: nowhere near a bend.
 
 The holding speed is worked out the way the race works it out — the handling left
-after damage and after the crew, and the grip of the road underfoot — and
-followed through the bend, because a long one wears the crew as it goes. A bend
+after damage, and the grip of the road underfoot — and followed through the
+bend, with how much of the flying was still the crew's kept beside it. A bend
 goes on being the cause for `DEBRIEF_BEND_WINDOW` after the ship has left it:
 most excursions cross the edge on the way out.
 
 ### Held back
 
-**A ship can be slow without ever doing anything wrong.** A navigation system
-that misjudges its own pace believes the road slower than it is and flies to the
+**A ship can be slow without ever doing anything wrong.** A pilot that
+misjudges its own pace believes the road slower than it is and flies to the
 belief: on the path, crew fresh, nothing hit, and losing time on every stretch.
 On the clock that is indistinguishable from too little engine, and it wants a
 different part.
@@ -1384,9 +1629,12 @@ the bend underfoot, and what could still be braked for the next bend in sight �
 exactly as the race does for the pilot. A ship is **held back** on a tick where
 it is on the path and its pilot asked for less throttle than that allowed. What
 it gave away is the share of that speed it was not carrying, summed. This is the
-report's one estimate. A ship with the best navigation is never held back while
-the system is whole; one that is hit is, and is told to keep it whole rather than
-to buy what it already has.
+report's one estimate. Only a ship flown perfectly is never held back, and no
+crew in the catalogue flies perfectly, so every ship is held back a little and
+it is said once it adds up to `DEBRIEF_LOSS_TICKS`. What it is told to do
+about it depends on who was flying: hire a crew if nobody was; a tougher crew,
+dampeners or a better system underneath if the crew was spent and the autopilot
+had the ship for most of it; a better crew otherwise.
 
 ### Findings
 
@@ -1397,18 +1645,22 @@ anywhere says what to reach for in the shop. Every one is made of numbers
 measured off the heat it came from.
 
 - **Ran wide** is said once `DEBRIEF_WIDE_BENDS` excursions began at a bend, for
-  the commonest cause of them: too fast reaches for handling, a worn crew for a
-  crew, a misread line for navigation.
+  the commonest cause of them: too fast reaches for handling, and a worn crew
+  or a misread line for the crew — who is the pilot.
 - **Where the time went** is said against the ship that won. Time on the straights
   and time in the bends add up to the whole gap; each is put down to being held
   back when that explains `DEBRIEF_HELD_SHARE` of it, otherwise to the stat the
-  ship was short of, otherwise to the navigation the winner had and it did not.
+  ship was short of, otherwise to the pilot — how well the winner was flown over
+  the heat against how well this ship was.
   **A loss is never put down to an engine the ship already has.**
 - **Outflown, not outbuilt** is being held back while matching the winner for
   thrust and handling, with no more than `DEBRIEF_CLEAN_EXCURSIONS` off the path
   and a crew that was not spent.
 - **Shields** are praised for what they soaked and blamed for what got through;
-  a ship with none is told what went straight into its parts.
+  a ship with none is told what went straight into its parts. What an
+  afterburner cooks off its own drive is not a hit and is not counted as one:
+  the debrief works the burner's wear and the crew's patch forward and calls a
+  part hit only when it is below that.
 - **Charge** that sat full is a tip, with what the ability was waiting for — and,
   for a boost, the longest straight on the line flown when that is too short.
 - **A part's worth** is said for the few that mattered most. **The place wins
@@ -1425,7 +1677,8 @@ on, and until S7 it was the wrong way round.
 
 Only two categories add up at all. A crew, a navigation system and a weapon are
 each **the best one aboard** — a second crew does nothing, a second navigation
-system does nothing, and a second missile rack fires no extra missile. Engines
+system does nothing, and a second missile rack fires no extra missile. The
+same goes for dampeners, a deflector's chance and a burner. Engines
 and shields are the exception: their numbers sum. So those two are the only
 places where "buy another" competes with "buy deeper", and the arithmetic said
 buy another: 106 credits bought a level 3 balanced engine for +0.30, or three
@@ -1514,6 +1767,10 @@ _total_ shielding — so the falloff, not a limit, is what governs them.
 The engine is still a real choice, and more of one now: swapping it is the
 decision the cap exists to make interesting.
 
+**And one set of thrusters**, for the engine's reason. Vector thrusters add
+grip, and the cap exists so that grip and thrust cannot simply be bought
+twice; a second set would be a second handling engine by another name.
+
 ### A slot has a price
 
 **Finishing a heat buys progress toward the next slot, not the slot.** Slots are
@@ -1546,6 +1803,18 @@ toward — and reports how often each survives the cuts and wins. A heat-clock
 measurement cannot answer the question the shop asks, because the season pays by
 place and the cut is on points: a part that wins races while losing time is a
 good part, and ticks call it bad.
+
+**Every seat is a policy, and a win is a share.** The harness used to put one
+policy in the player's seat against eight bots, and that measured the seat:
+the player flies the pacing lap and is paid for it, the rivals are not, and
+ten different policies each "won" more than half their seasons from it. By
+default now (`--vs policies`) all nine seats open from the same empty garage,
+all nine are paid the pacing lap, all nine shop before every heat, and the
+policies are dealt round the seats so each races the same number of seasons.
+A fair share of the wins is one in nine. `--vs bots` is the game as it ships —
+one policy against eight rivals shopping as rivals do — and `--vs seat` is the
+old measurement, kept so its tables can be reproduced. The targets a tuning
+pass is held to are in `BACKLOG.md`.
 
 ## Tuning
 

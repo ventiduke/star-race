@@ -22,18 +22,37 @@ const fit = (componentId: string, level = 1, uid = componentId): Fitted => ({
   level,
 });
 
-/** The opening budget spent well: the engine and the eyes, 60 of 100 credits. */
-const REFERENCE: Fitted[] = [fit('balanced-engine'), fit('nav-system')];
+/**
+ * The opening budget spent well: the engine and somebody to fly it, 62 of 100
+ * credits. It was the engine and a navigation system while the system was the
+ * pilot; the crew is the pilot now.
+ */
+const REFERENCE: Fitted[] = [fit('balanced-engine'), fit('crew-engineers')];
 /** The opening budget not spent at all. */
 const BARE: Fitted[] = [];
-/** A ship nobody has at the pacing lap, which is the point of it. */
-const MAXED: Fitted[] = [fit('balanced-engine', 3), fit('nav-system', 3)];
+/**
+ * A ship nobody has at the pacing lap, which is the point of it: the engine
+ * maxed, flown by the best pilots there are, with the best system under them.
+ * It was the engine and a maxed navigation system when that was what flew a
+ * ship perfectly; this is what flies one best now.
+ */
+const MAXED: Fitted[] = [
+  fit('balanced-engine', 3),
+  fit('crew-androids', 3),
+  fit('nav-system', 3),
+];
 
 /** How far under par the whole pacing bonus needs — the number a par is built on. */
 const FULL_BONUS = Math.round(PACING_CAP / PACING_PER_TICK);
 
-/** Four seeds. A navigation system that is not maxed draws its own lap. */
-const SEEDS = ['par0', 'par1', 'par2', 'par3'];
+/**
+ * The eight seeds `npm run pars` measures with. A pilot that is not perfect
+ * draws its own lap, and a level one crew's laps are spread a tenth either
+ * side of their mean — so a par derived from eight laps is only true of those
+ * eight. It was four, a subset, and passed while the subset happened to
+ * average under the whole.
+ */
+const SEEDS = Array.from({ length: 8 }, (_, i) => `par${i}`);
 
 /**
  * One lap from a standing start, flown through the field rather than the bare
@@ -62,8 +81,8 @@ const laps = (track: Track, build: Fitted[]): number[] =>
 
 describe.each(TRACKS)('$name par', (track: Track) => {
   it('is beaten by an opening budget spent well, on most laps', () => {
-    // Most rather than all: at level one a navigation system misjudges its own
-    // pace, so a bad draw can cost the lap. Measured at 7 or 8 in 8.
+    // Most rather than all: a level one crew misjudges its own pace, so a bad
+    // draw can cost the lap. Measured at 7 or 8 in 8.
     const beat = laps(track, REFERENCE).filter((ticks) => ticks < track.par);
     expect(beat.length).toBeGreaterThanOrEqual(SEEDS.length - 1);
   });

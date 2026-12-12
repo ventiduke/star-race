@@ -18,10 +18,12 @@
  * and par sat at 1875, which is 399 ticks — the full bonus to the tick.
  *
  * The reference build is the two parts that decide a lap: an engine and a
- * navigation system, one level each, 60 of the 100 credits a season opens
- * with. Shields and a crew are the rest of a sensible opening spend and they
- * change a solo lap very little, so they are left out of the benchmark rather
- * than out of the advice.
+ * crew to fly it, one level each, 60 of the 100 credits a season opens with.
+ * It was an engine and a navigation system while the system was the pilot;
+ * the crew is the pilot now, and a navigation system is what the rest of the
+ * opening budget buys if the track has a split worth reading. Shields change
+ * a solo lap very little, so they are left out of the benchmark rather than
+ * out of the advice.
  *
  *   npm run pars
  */
@@ -43,8 +45,8 @@ const fit = (componentId: string, level = 1, uid = componentId): Fitted => ({
   level,
 });
 
-/** The opening budget spent well: the engine and the eyes. */
-const REFERENCE: Fitted[] = [fit('balanced-engine'), fit('nav-system')];
+/** The opening budget spent well: the engine and somebody to fly it. */
+const REFERENCE: Fitted[] = [fit('balanced-engine'), fit('crew-engineers')];
 
 /**
  * The other builds are context, not the benchmark. They are here so the table
@@ -53,23 +55,30 @@ const REFERENCE: Fitted[] = [fit('balanced-engine'), fit('nav-system')];
  */
 const BUILDS: ReadonlyArray<readonly [string, Fitted[]]> = [
   ['bare hull', []],
-  ['engine, no nav', [fit('balanced-engine')]],
+  ['engine, no crew', [fit('balanced-engine')]],
+  ['engine + nav', [fit('balanced-engine'), fit('nav-system')]],
   ['REFERENCE', REFERENCE],
-  ['two speed engines', [fit('speed-engine'), fit('speed-engine', 1, 'b')]],
-  ['maxed engine + nav', [fit('balanced-engine', 3), fit('nav-system', 3)]],
+  ['speed engine + crew', [fit('speed-engine'), fit('crew-engineers')]],
+  ['the same, maxed', [fit('balanced-engine', 3), fit('crew-engineers', 3)]],
+  [
+    'best flown there is',
+    [fit('balanced-engine', 3), fit('crew-androids', 3), fit('nav-system', 3)],
+  ],
 ];
 
 /** How far under par the full pacing bonus needs, which is what par is built on. */
 const FULL_BONUS = Math.round(PACING_CAP / PACING_PER_TICK);
 
 /**
- * Four seeds, because a navigation system that is not maxed draws its own lap —
- * and the *same* four `tests/sim/par.test.ts` flies. It was eight here and four
+ * Eight seeds, because a pilot that is not perfect draws its own lap — and the
+ * *same* eight `tests/sim/par.test.ts` flies. It was eight here and four
  * there, which only worked while the two means happened to agree: the test asks
  * that the mean reference lap takes the whole bonus, and a par built on a
- * different sample of laps can miss that by a handful of ticks.
+ * different sample of laps can miss that by a handful of ticks. Eight rather
+ * than four because a level one crew's laps are spread a tenth either side of
+ * their mean, and four of them is not enough to say what a par is.
  */
-const SEEDS = Array.from({ length: 4 }, (_, i) => `par${i}`);
+const SEEDS = Array.from({ length: 8 }, (_, i) => `par${i}`);
 
 /**
  * One lap from a standing start, flown through the field rather than the bare
@@ -106,7 +115,7 @@ console.log(
   `\n  A par is the reference lap plus ${FULL_BONUS} ticks — the whole pacing bonus.`,
 );
 console.log(
-  `  Reference: an engine and a navigation system, level one each, out of ${STARTING_CREDITS}.\n`,
+  `  Reference: an engine and a crew, level one each, out of ${STARTING_CREDITS}.\n`,
 );
 
 console.log(pad('build', 20) + TRACKS.map((t) => pad(t.name.slice(0, 12), 14)).join(''));

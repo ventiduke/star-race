@@ -37,6 +37,14 @@ export interface Frame {
   /** The average condition of what is fitted, 0 to 1. */
   readonly integrity: number;
   readonly worn: number;
+  /**
+   * How well the ship is being flown this tick, 0 to 1: the crew's grade,
+   * sliding toward the autopilot's as they wear. `whoFlies` in `race.ts` says
+   * how much of that is still the crew.
+   */
+  readonly flying: number;
+  /** How hard the afterburner is burning, 0 to 1. Nothing without one. */
+  readonly burning: number;
   readonly shields: number;
   /** What it has to spend, 0 to 1. */
   readonly charge: number;
@@ -47,6 +55,8 @@ export interface Frame {
   /** What reached it on this tick, and who sent it. */
   readonly hit: string | undefined;
   readonly hitBy: string | undefined;
+  /** Who its deflector turned a hit onto this tick, so that can be drawn going somewhere too. */
+  readonly deflectedAt: string | undefined;
 
   // What the screen needs to show a build *working*: none of it is new state,
   // it is the race state the film used to throw away.
@@ -111,6 +121,8 @@ const frameOf = (ship: FieldState['ships'][number], tick: number): Frame => ({
       : ship.state.condition.parts.reduce((sum, c) => sum + c, 0) /
         ship.state.condition.parts.length,
   worn: ship.state.worn,
+  flying: ship.state.flying,
+  burning: ship.state.burning,
   shields: ship.state.shields,
   charge: ship.state.charge,
   fired: ship.state.lastFiredTick === tick ? ship.state.lastFired : undefined,
@@ -118,6 +130,7 @@ const frameOf = (ship: FieldState['ships'][number], tick: number): Frame => ({
   // Only on the tick it happened: the screen marks a moment, not a state.
   hit: ship.state.lastHitTick === tick ? ship.state.lastHit : undefined,
   hitBy: ship.state.lastHitTick === tick ? ship.state.lastHitBy : undefined,
+  deflectedAt: turnedOnto(ship.state.emitted),
   sector: ship.state.sector,
   throttle: ship.state.throttle,
   steer: ship.state.steer,
@@ -131,6 +144,14 @@ const frameOf = (ship: FieldState['ships'][number], tick: number): Frame => ({
   darkMatter: ship.state.darkMatter,
   wanderPace: ship.state.wanderPace,
 });
+
+/** Who this tick's deflection was sent at, if a deflector turned anything away. */
+function turnedOnto(emitted: readonly Emission[]): string | undefined {
+  for (const emission of emitted) {
+    if (emission.kind === 'deflect') return emission.target;
+  }
+  return undefined;
+}
 
 /** Who this tick's emissions were aimed at, if anybody. */
 function aimedAt(emitted: readonly Emission[]): string | undefined {

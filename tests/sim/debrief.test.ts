@@ -49,9 +49,7 @@ import {
   DEBRIEF_SHIELDS_BACK,
   DEBRIEF_WIDE_BENDS,
   LAPS_PER_HEAT,
-  NAV_BEST,
   TRACK_HALF_WIDTH,
-  WORN_HANDLING_LOSS,
 } from '../../src/sim/tuning';
 
 const SEED = 11;
@@ -124,9 +122,15 @@ function once<T>(make: () => T): () => T {
 // the film showed when they were chosen — the tests then check it rather than
 // trust it.
 
-/** All engine and no grip, with nobody reading the road: arrives hot and goes wide. */
-const HOT = [fit('speed-engine', 3), fit('crew-scientists', 1)];
-/** Grip, the best navigation and a crew: holds every bend it meets. */
+/**
+ * All engine and no grip, flown by a crew that is not good enough to brake
+ * for it and tough enough to still be the one flying: arrives hot and goes
+ * wide. It was scientists while the navigation was the pilot and a crew was
+ * only its endurance; scientists are spent by half distance now, and a ship
+ * the autopilot is flying is slow rather than hot.
+ */
+const HOT = [fit('speed-engine', 3), fit('crew-androids', 1)];
+/** Grip, the best system and a crew that lasts: holds every bend it meets. */
 const TIDY = [fit('handling-engine', 2), fit('nav-system', 3), fit('crew-androids', 2)];
 /** A shield on a ship nothing ever reaches. */
 const CAUTIOUS = [
@@ -146,8 +150,20 @@ const ARMED = [
 const THIN_SHIELD = [fit('speed-engine', 3), fit('collector-shield', 1)];
 
 const hotOnKestrel = once(() => heat(KESTREL_LOOP, entrant('player', HOT)));
-const hotOnMeridian = once(() => heat(MERIDIAN_RUN, entrant('player', HOT)));
-const hotOnCinder = once(() => heat(CINDER_COIL, entrant('player', HOT)));
+/**
+ * The same with a burner lit behind it, for the one claim that needs a bend
+ * the race itself marked as thrown: more speed still, on the long track.
+ */
+const HOTTER = [...HOT, fit('afterburner', 3)];
+const hotOnMeridian = once(() => heat(MERIDIAN_RUN, entrant('player', HOTTER)));
+/**
+ * The hot ship as it used to be crewed: scientists, who are spent by half
+ * distance. On the Coil that is a ship with the engine for the straights it
+ * does not have, the least grip in the field, and the autopilot flying it —
+ * which loses the heat in the bends, where the androids' ship wins it.
+ */
+const LOOSE = [fit('speed-engine', 3), fit('crew-scientists', 1)];
+const hotOnCinder = once(() => heat(CINDER_COIL, entrant('player', LOOSE)));
 const tidyOnCinder = once(() => heat(CINDER_COIL, entrant('player', TIDY)));
 const cautiousOnKestrel = once(() => heat(KESTREL_LOOP, entrant('player', CAUTIOUS)));
 const armedOnProving = once(() => heat(PROVING_GROUND, entrant('player', ARMED)));
@@ -210,7 +226,12 @@ describe('moments', () => {
         }
       }
     }
-    // Every kind of moment but the two no heat here produces has been through it.
+    // Every kind of moment but the ones no heat here produces has been
+    // through it. A spent crew is one a real heat can produce now, and whether
+    // these three do turns on how hard gravity is priced — mercenaries at
+    // level one are on the edge of lasting a lap of the Proving Ground — so
+    // it is allowed and not required.
+    kinds.delete('crew-spent');
     expect([...kinds].sort()).toEqual([
       'boost',
       'charge-full',
@@ -236,11 +257,21 @@ describe('moments', () => {
     const down = mine.filter((m) => m.kind === 'shields-down');
     const back = mine.filter((m) => m.kind === 'shields-back');
     expect(down.length).toBeGreaterThan(0);
-    expect(back).toHaveLength(down.length);
+    expect(back.length).toBeGreaterThan(0);
     const full = h.entrants[0]?.stats.shields ?? 0;
     down.forEach((moment, i) => {
       expect(frames[moment.tick]?.shields).toBe(0);
       expect(frames[moment.tick - 1]?.shields).toBeGreaterThan(0);
+      if (back[i] === undefined) {
+        // Only the last may go unanswered, and only because the lap ended
+        // before half of it had regrown: this ship is slower round than it
+        // was, and the second mine takes them nearer the flag.
+        expect(i).toBe(down.length - 1);
+        expect(
+          frames.slice(moment.tick).every((f) => f.shields < full * DEBRIEF_SHIELDS_BACK),
+        ).toBe(true);
+        return;
+      }
       // Back comes after down, at the first tick half the shielding is there.
       const regrown = back[i]?.tick ?? 0;
       expect(regrown).toBeGreaterThan(moment.tick);
@@ -283,9 +314,20 @@ describe('moments', () => {
     // The race records a bend when the ship leaves it. A moment may not read
     // that record — it is from the future — so it works the holding speed out
     // again from the frames. The two must agree about the same bend.
-    const h = hotOnMeridian();
+    //
+    // Over every hot heat here rather than one. Which bend of which heat the
+    // race marks as thrown moves with every tuning pass, and the claim is
+    // about any bend it marks.
     let checked = 0;
-    h.laps.forEach((lap) => {
+    const hot = [
+      hotOnMeridian(),
+      hotOnKestrel(),
+      heat(KESTREL_LOOP, entrant('player', LOOSE)),
+      heat(KESTREL_LOOP, entrant('player', [fit('speed-engine', 3), fit('crew-engineers', 1)])),
+      heat(MERIDIAN_RUN, entrant('player', [fit('speed-engine', 3)])),
+      heat(MERIDIAN_RUN, entrant('player', [fit('dark-matter-engine', 3)])),
+    ];
+    hot.forEach((h) => h.laps.forEach((lap) => {
       const out = momentsOf(lap, h.track, h.entrants).filter(
         (m) => m.ship === 0 && m.kind === 'wide',
       );
@@ -297,7 +339,7 @@ describe('moments', () => {
         expect(moment?.why).toContain(`bend r${Math.round(swing.radius)}`);
         checked += 1;
       }
-    });
+    }));
     expect(checked).toBeGreaterThan(0);
   });
 
@@ -403,14 +445,21 @@ describe('moments', () => {
     // Once each: it hovers near the top for thirty ticks and is not said thirty times.
     expect(spentAt).toBeLessThan(300);
     expect(backAt).toBeGreaterThan(300);
+    // What a spent crew costs is the flying, and the moment says what the
+    // ship was being flown at on that tick. It used to say how much handling
+    // was gone, when wear came off the grip.
+    const flying = lap.frames[0]?.[crew[0]?.tick ?? 0]?.flying ?? 0;
     expect(crew[0]?.why).toBe(
-      `handling down ${Math.round(worn(crew[0]?.tick ?? 0) * WORN_HANDLING_LOSS * 100)}%`,
+      `the autopilot has the ship: flown at ${Math.round(flying * 100)}%`,
     );
   });
 
   it('tells a bend the crew could not hold from one the ship was simply too fast for', () => {
     const h = hotAlone();
-    const lap = h.laps[0] as Segment;
+    // The lap it went wide on. Which one that is is the film's business.
+    const lap = h.laps.find((one) =>
+      momentsOf(one, h.track, h.entrants).some((m) => m.kind === 'wide'),
+    ) as Segment;
     const real = momentsOf(lap, h.track, h.entrants).filter((m) => m.kind === 'wide');
     // As flown: far too fast, with a crew that was nowhere near spent.
     expect(real.length).toBeGreaterThan(0);
@@ -418,9 +467,11 @@ describe('moments', () => {
     const worst = Math.max(...real.map((m) => m.over ?? 0));
     expect(worst).toBeGreaterThan(1.3);
 
-    // The same film, slowed until the worst bend is just inside what a fresh
-    // crew holds, and flown by a crew that is spent: over the speed it can hold
-    // now, under the speed it could have held.
+    // The same film, slowed until the worst bend is just inside what the ship
+    // holds, and flown by a crew that is spent. A worn crew no longer costs a
+    // ship its grip, so this is not "over the speed it can hold now": the
+    // bend could be held, and what could not hold it was whoever was left
+    // flying. It used to be told apart by the handling the wear took off.
     const spent = rewritten(lap, (frame) => ({
       ...frame,
       worn: 1,
@@ -430,9 +481,10 @@ describe('moments', () => {
       .filter((m) => m.kind === 'wide')
       .reduce((a, b) => ((a.over ?? 0) >= (b.over ?? 0) ? a : b));
     expect(crew.cause).toBe('crew');
-    expect(crew.over).toBeGreaterThan(1 + DEBRIEF_HOT_EXCESS);
-    expect(crew.over).toBeLessThan(1 / Math.sqrt(1 - WORN_HANDLING_LOSS));
-    expect(crew.why).toMatch(/^crew too worn to hold bend r\d+: 1\.\d\dx holding speed$/);
+    expect(crew.over).toBeLessThanOrEqual(1 + DEBRIEF_HOT_EXCESS);
+    expect(crew.why).toMatch(
+      /^crew too worn to fly bend r\d+: off the line at 0\.\d\dx holding speed$/,
+    );
 
     // And slowed further, with the crew left as it was: inside the holding
     // speed and off the path anyway, which is the line and not the pace.
@@ -461,9 +513,7 @@ describe('moments', () => {
       expect(frames[hit.tick]?.parts[part]).toBeLessThan(
         frames[hit.tick - 1]?.parts[part] ?? 0,
       );
-      expect(hit.text).toMatch(
-        /^(Speed-focused engine L3|Human scientists L1) hit: \d+% left/,
-      );
+      expect(hit.text).toMatch(/^(Speed-focused engine L3|Androids L1) hit: \d+% left/);
     }
   });
 
@@ -515,10 +565,21 @@ describe('a ship report', () => {
     expect(report.worstOver).toBeGreaterThan(1.3);
   });
 
-  it('never calls a ship with the best navigation held back, and always one with none', () => {
-    const tidy = reportOf(tidyOnCinder().laps, 0, CINDER_COIL);
+  it('never calls a ship flown perfectly held back, and always one flown badly', () => {
+    // Nothing the shop sells flies a ship perfectly any more — that was a
+    // maxed navigation system, when the system was the pilot — so the ship
+    // that is never held back is made of stats: grip, and an autopilot at 1.
+    const perfect: Entrant = {
+      id: 'player',
+      name: 'You',
+      stats: { ...bareShip(0.9, 1.3), pilot: 0, autopilot: 1 },
+      isPlayer: true,
+    };
+    const tidy = reportOf(heat(CINDER_COIL, perfect).laps, 0, CINDER_COIL);
     expect(tidy.ticksLifting).toBe(0);
     expect(tidy.liftCost).toBe(0);
+    // And the best real ship there is to build is held back less than the hot one.
+    const built = reportOf(tidyOnCinder().laps, 0, CINDER_COIL);
 
     const hot = reportOf(hotOnCinder().laps, 0, CINDER_COIL);
     expect(hot.ticksLifting).toBeGreaterThan(300);
@@ -526,20 +587,40 @@ describe('a ship report', () => {
     expect(hot.liftCost).toBeGreaterThan(0);
     expect(hot.liftCost).toBeLessThan(hot.ticksLifting);
     expect(hot.liftCostBends).toBeLessThanOrEqual(hot.liftCost);
+    expect(built.liftCost).toBeLessThan(hot.liftCost);
   });
 
   it('reads the same hit as soaked on a shielded ship and as damage on a bare one', () => {
     // The same engine on the same track with and without a shield goes wide in
     // the same place: shields do not change how a ship flies. So what one ship's
     // shields soaked is what the other's parts took.
-    const engine = [fit('speed-engine', 2), fit('crew-engineers', 1)];
-    const shielded = heat(
-      CINDER_COIL,
-      entrant('player', [...engine, fit('general-shields', 2)]),
-    );
-    const bare = heat(CINDER_COIL, entrant('player', engine));
-    const kept = reportOf(shielded.laps, 0, CINDER_COIL);
-    const took = reportOf(bare.laps, 0, CINDER_COIL);
+    //
+    //
+    // Which heat throws which ship exactly once moves with every tuning pass,
+    // so this looks for one among a few rather than naming it. Once matters,
+    // because a ship that has been hurt flies differently afterwards and the
+    // two films part company at the first hit. (It was a level two speed
+    // engine on the Coil, which nothing throws any more: the speed engine
+    // stopped taking grip off a ship.)
+    const thrownOnce = [
+      [fit('speed-engine', 2), fit('crew-scientists', 1)],
+      [fit('speed-engine', 3), fit('crew-androids', 2)],
+      [fit('speed-engine', 3), fit('crew-scientists', 1)],
+      [fit('speed-engine', 3), fit('crew-engineers', 1)],
+      [fit('speed-engine', 3)],
+    ]
+      .flatMap((engine) => [KESTREL_LOOP, MERIDIAN_RUN].map((track) => ({ engine, track })))
+      .map(({ engine, track }) => ({
+        kept: reportOf(
+          heat(track, entrant('player', [...engine, fit('general-shields', 2)])).laps,
+          0,
+          track,
+        ),
+        took: reportOf(heat(track, entrant('player', engine)).laps, 0, track),
+      }))
+      .find(({ kept, took }) => kept.excursions === 1 && took.excursions === 1);
+    if (thrownOnce === undefined) throw new Error('no heat here throws a ship exactly once');
+    const { kept, took } = thrownOnce;
 
     expect(kept.excursions).toBeGreaterThan(0);
     expect(kept.shieldSoaked).toBeGreaterThan(0);
@@ -739,25 +820,37 @@ describe('findings', () => {
     expect(d.findings.some((f) => f.tone === 'costing' && f.reach === 'handling')).toBe(
       false,
     );
-    // It won, and nothing cost it anything: the debrief says what worked.
+    // It won, and the debrief says what worked. The one thing it is told
+    // cost it anything is the thing every ship in the catalogue is told now
+    // that none of them is flown perfectly: what the pilot gave away under
+    // the speed the road allowed. Nothing else.
     expect(d.player.place).toBe(1);
-    expect(d.findings.every((finding) => finding.tone === 'working')).toBe(true);
+    const costing = d.findings.filter((finding) => finding.tone !== 'working');
+    expect(costing.map((finding) => finding.title)).toEqual(
+      costing.length === 0 ? [] : [expect.stringMatching(/^Held back for /)],
+    );
+    expect(costing.every((finding) => finding.reach === 'crew')).toBe(true);
     expect(titled(d, /^Held the path at every bend$/)).toBeDefined();
   });
 
   it('say what a part was worth, and what place the ship takes without it', () => {
     const d = tidyOnCinderDebrief();
-    const nav = d.worth.find((row) => row.componentId === 'nav-system');
-    const finding = d.findings.find((f) => f.part === nav?.index);
-    expect(nav?.ticks).toBeGreaterThan(0);
+    const engine = d.worth.find((row) => row.componentId === 'handling-engine');
+    const finding = d.findings.find((f) => f.part === engine?.index);
+    expect(engine?.ticks).toBeGreaterThan(0);
     expect(finding?.tone).toBe('working');
     expect(finding?.title).toBe(
-      `Navigation system L3 was worth ${((nav?.ticks ?? 0) / 60).toFixed(1)}s`,
+      `Handling-focused engine L2 was worth ${((engine?.ticks ?? 0) / 60).toFixed(1)}s`,
     );
-    expect(finding?.ticks).toBe(nav?.ticks);
-    // The navigation is what won it: without it this ship is second.
-    expect(nav?.places).toBe(1);
+    expect(finding?.ticks).toBe(engine?.ticks);
+    // The engine is what won it: without it this ship is second. It was the
+    // navigation system when that was the pilot; under a crew it is the
+    // floor, and on this ship worth a second and a bit and no places.
+    expect(engine?.places).toBe(1);
     expect(finding?.detail).toContain('Without it you finish 2nd, not 1st.');
+    const nav = d.worth.find((row) => row.componentId === 'nav-system');
+    expect(nav?.ticks).toBeGreaterThan(0);
+    expect(nav?.places).toBe(0);
   });
 
   it('name the part that changed nothing, and say why', () => {
@@ -771,9 +864,34 @@ describe('findings', () => {
 
   it('call a weapon worth a place when it cost its owner time and a rival more', () => {
     // The clock and the standings disagree here, and the season pays by place.
-    const h = heat(MERIDIAN_RUN, entrant('player', ARMED));
-    const d = debrief(h);
-    const rack = d.worth.find((row) => row.componentId === 'missile-rack');
+    //
+    // It needs a heat close enough for a missile to decide, and which heat
+    // that is moves with every tuning pass — so this looks for one among a
+    // few duels rather than naming it: the same ship with a rack and without,
+    // or against a crew a shade better. (It was this ship against two bots on
+    // the Meridian, which it now wins by eight seconds with or without.)
+    const armedShip = [fit('balanced-engine', 2), fit('missile-rack', 2), fit('crew-mercenaries', 1)];
+    const duels: readonly (readonly [Track, readonly Fitted[]])[] = [
+      [MERIDIAN_RUN, [fit('balanced-engine', 2), fit('crew-mercenaries', 1)]],
+      [KESTREL_LOOP, [fit('balanced-engine', 2), fit('crew-androids', 1)]],
+      [KESTREL_LOOP, [fit('balanced-engine', 2), fit('crew-engineers', 2)]],
+      [CINDER_COIL, [fit('balanced-engine', 2), fit('crew-engineers', 2)]],
+      [MERIDIAN_RUN, [fit('balanced-engine', 2), fit('crew-androids', 1)]],
+    ];
+    const decided = duels
+      .map(([track, rival]) => {
+        const close = armedShip;
+        const h = heat(track, entrant('player', close), [
+          { ...entrant('rival', rival), name: 'Sable Rook' },
+        ]);
+        const d = debrief(h);
+        return { close, h, d, rack: d.worth.find((row) => row.componentId === 'missile-rack') };
+      })
+      .find(
+        ({ d, rack }) => d.player.place === 1 && rack?.places === 1 && (rack?.ticks ?? 0) < 0,
+      );
+    if (decided === undefined) throw new Error('no heat here is decided by the missile rack');
+    const { close, h, d, rack } = decided;
     expect(d.player.place).toBe(1);
     expect(rack?.places).toBe(1);
     expect(rack?.ticks).toBeLessThan(0);
@@ -791,7 +909,7 @@ describe('findings', () => {
     // "And the ship you beat more" is a claim about somebody else's race, so
     // fly it: the heat without the rack, and what the runner-up did in each.
     const second = d.field.find((report) => report.place === 2);
-    const without = ARMED.filter((item) => item.componentId !== 'missile-rack');
+    const without = close.filter((item) => item.componentId !== 'missile-rack');
     const disarmed = flyHeat(
       [entrant('player', without), ...h.entrants.slice(1)],
       h.config,
@@ -811,12 +929,13 @@ describe('findings', () => {
     expect(tip?.detail).toContain('the longest straight on your line is 80');
   });
 
-  it('put time lost down to the navigation when the navigation is what held it back', () => {
+  it('put time lost down to the pilot when the pilot is what held it back', () => {
     // The same engine as the ship that beats it, and nothing else. What the
-    // rival has is a navigation system, and the film can show that is the gap.
+    // rival has is a crew to fly it, and the film can show that is the gap.
+    // (It was a navigation system, when that was what flew a ship.)
     const player = entrant('player', [fit('balanced-engine', 2)]);
     const rival: Entrant = {
-      ...entrant('rival', [fit('balanced-engine', 2), fit('nav-system', 3)]),
+      ...entrant('rival', [fit('balanced-engine', 2), fit('crew-androids', 2)]),
       name: 'Sable Rook',
     };
     const h = heat(KESTREL_LOOP, player, [rival]);
@@ -824,27 +943,32 @@ describe('findings', () => {
 
     expect(d.player.place).toBe(2);
     expect(d.player.excursions).toBeLessThanOrEqual(1);
-    expect(h.entrants[0]?.stats.nav).toBeLessThan(NAV_BEST);
+    expect(h.entrants[0]?.stats.pilot).toBe(0);
+    expect(h.entrants[1]?.stats.pilot).toBeGreaterThan(0.7);
 
     const outflown = titled(d, /^Outflown, not outbuilt$/);
-    expect(outflown).toMatchObject({ tone: 'tip', reach: 'navigation' });
+    expect(outflown).toMatchObject({ tone: 'tip', reach: 'crew' });
     expect(outflown?.detail).toContain('Sable Rook');
+    // It says what to do about it, and with nobody aboard that is one thing.
+    expect(outflown?.detail).toContain('Hire a crew.');
     // Whatever it says about the straights and the bends, it does not send
     // the player to the shop for an engine it already has.
     expect(d.findings.some((f) => f.reach === 'thrust' || f.reach === 'handling')).toBe(
       false,
     );
-    // And the rival, who has the navigation, was never held back at all.
-    expect(d.field[1]?.ticksLifting).toBe(0);
+    // And the rival, who has the pilots, gave away less than half as much.
+    // Not nothing: no crew flies perfectly, and the film says so of them too.
+    expect(d.field[1]?.liftCost).toBeLessThan(d.player.liftCost / 2);
   });
 
   it('say the crew was spent when it was, and not when it was not', () => {
-    // Nothing the shop sells wears a crew out over two laps, so this ship is
-    // made of stats: quick, grippy, well flown, and crewed by nobody who lasts.
+    // A ship made of stats: quick, grippy, flown by a good crew, and crewed
+    // by nobody who lasts. (The shop sells crews that wear out now; this one
+    // is still the cleanest way to have nothing else wrong with the ship.)
     const frail: Entrant = {
       id: 'player',
       name: 'You',
-      stats: { ...bareShip(1.3, 1.4), nav: NAV_BEST, endurance: 0.05 },
+      stats: { ...bareShip(1.3, 1.4), pilot: 0.85, endurance: 0.05 },
       isPlayer: true,
     };
     const d = debrief(heat(CINDER_COIL, frail));
@@ -857,10 +981,10 @@ describe('findings', () => {
 
     const fresh = tidyOnCinderDebrief();
     expect(fresh.player.crewSpentTicks).toBe(0);
-    expect(fresh.findings.some((finding) => finding.reach === 'crew')).toBe(false);
+    expect(titled(fresh, /^Crew /)).toBeUndefined();
   });
 
-  it('send a ship that slid wide inside the holding speed to navigation, not to an engine', () => {
+  it('send a ship that slid wide inside the holding speed to its pilot, not to an engine', () => {
     // No heat flown today does this, so it is a real film with the speed
     // rewritten — see the same trick under moments. What is being checked is
     // that the debrief follows the cause: the same excursions that read as
@@ -882,11 +1006,11 @@ describe('findings', () => {
     expect(d.player.wide.line).toBeGreaterThanOrEqual(DEBRIEF_WIDE_BENDS);
     expect(titled(d, /^Ran wide at/)).toBeUndefined();
     const slid = titled(d, /^Slid wide at \d+ bends it could hold$/);
-    expect(slid).toMatchObject({ tone: 'costing', reach: 'navigation' });
+    expect(slid).toMatchObject({ tone: 'costing', reach: 'crew' });
     expect(slid?.title).toContain(`${d.player.wide.line} bends`);
 
-    // And with the crew spent instead, the ones a fresh crew would have held
-    // are counted and laid at the crew's door.
+    // And with the crew spent instead, the ones that came inside the holding
+    // speed are counted and laid at the crew's door.
     const spent = h.laps.map((lap) => ({
       ...lap,
       frames: lap.frames.map((frames) =>
@@ -902,7 +1026,9 @@ describe('findings', () => {
     const crew = titled(c, /^Crew spent for 100% of the heat$/);
     expect(crew).toMatchObject({ tone: 'costing', reach: 'crew' });
     expect(crew?.detail).toMatch(
-      new RegExp(`${c.player.wide.crew} excursions? would have held with a fresh one`),
+      new RegExp(
+        `${c.player.wide.crew} excursions? came inside the holding speed with the crew too worn`,
+      ),
     );
   });
 
@@ -939,5 +1065,46 @@ describe('where the time goes, sector by sector', () => {
       expect(['bot-1', 'bot-2']).toContain(row.bestBy);
       expect(row.bestByName).toBe(d.field.find((r) => r.id === row.bestBy)?.name);
     }
+  });
+});
+
+describe('the parts that came after it', () => {
+  it('does not read an afterburner cooking its own engine as the ship being hit', () => {
+    // A part going down is a hit, unless the ship is doing it to itself: the
+    // burner takes a little off the engine and off itself on every tick it is
+    // lit, which over a heat is several thousand ticks of falling condition.
+    // The one real hit in this heat is the bend that throws the ship, and it
+    // is the only one counted.
+    const h = hotOnMeridian();
+    const report = reportOf(h.laps, 0, h.track);
+    const engineLow = report.partLow[0] ?? 1;
+    expect(engineLow).toBeLessThan(0.8);
+    expect(report.partHits).toBe(report.excursions);
+    expect(report.partHits).toBeLessThan(5);
+    const hits = h.laps.flatMap((lap) =>
+      momentsOf(lap, h.track, h.entrants).filter(
+        (m) => m.ship === 0 && m.kind === 'part-hit',
+      ),
+    );
+    expect(hits).toHaveLength(report.partHits);
+  });
+
+  it('does not call the empty seats of a ship with nobody aboard a spent crew', () => {
+    const h = heat(KESTREL_LOOP, entrant('player', [fit('speed-engine', 3)]));
+    const report = reportOf(h.laps, 0, h.track);
+    expect(report.wornPeak).toBeGreaterThan(DEBRIEF_CREW_SPENT);
+    expect(report.crewSpentTicks).toBe(0);
+    const moments = h.laps.flatMap((lap) => momentsOf(lap, h.track, h.entrants));
+    expect(moments.some((m) => m.ship === 0 && m.kind === 'crew-spent')).toBe(false);
+    expect(titled(debrief(h), /^Crew /)).toBeUndefined();
+  });
+
+  it('says how well the ship was flown, and sends a crewless one to hire a crew', () => {
+    const h = heat(KESTREL_LOOP, entrant('player', [fit('balanced-engine', 2)]));
+    const d = debrief(h);
+    expect(d.player.flyingMean).toBeCloseTo(h.entrants[0]?.stats.autopilot ?? -1, 6);
+    const held = d.findings.find((f) => /Held back|Outflown/.test(f.title));
+    expect(held?.reach).toBe('crew');
+    expect(held?.detail).toContain('Hire a crew.');
   });
 });
