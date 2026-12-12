@@ -133,20 +133,27 @@ describe('Event Horizon, and the holes on it', () => {
     }
   });
 
-  it('is a faster lap with the holes than without them, for the ship built for them', () => {
-    // A hole read as a corner is a corner left faster than it was entered. So
-    // the engine that reads them laps the real track quicker than the same
-    // road with nothing on it — and every other ship laps it slower.
+  it('costs the ship built for them nothing, and every other ship a great deal', () => {
+    // A hole read as a corner is a corner left faster than it was entered, and
+    // the ship that cannot read it is bitten and slowed.
     //
-    // By very little, and only for a ship that is not already at the limit:
-    // 3 ticks in 4200 here, flown by the system alone. Flown by a good crew
-    // the same ship is taking those corners at what they hold, and the speed
-    // a hole hands it is speed it cannot use — measured over 24 seeds, 6
-    // ticks *slower* behind level three androids. Recorded in BACKLOG.md.
+    // **This used to claim the reader lapped the real track quicker than the
+    // empty one, and it does not, reliably.** Measured over 24 seeds the gain
+    // is between 6 ticks quicker and 6 slower in 4000, whoever is flying — the
+    // system alone, level one engineers or level three androids — and which
+    // side of nothing it lands on moved with every tuning pass this suite has
+    // been through. A ship that is flown well is already taking those corners
+    // at what they hold, and the speed a hole hands it is speed it cannot use.
+    // So what is pinned is what is true: the reader loses nothing to the
+    // holes, and the ship that cannot read them loses several seconds. If a
+    // hole is meant to be a *gain*, `BLACK_HOLE_CARRY` is the number, and it
+    // is recorded in BACKLOG.md as owed.
     const over = (track: Track, build: readonly Fitted[]): number =>
       mean(SEEDS.map((seed) => fly(track, build, mainLine(track), seed).ticks));
-    expect(over(EVENT_HORIZON, reads)).toBeLessThan(over(empty, reads));
-    expect(over(EVENT_HORIZON, plain)).toBeGreaterThan(over(empty, plain));
+    const reader = over(EVENT_HORIZON, reads) - over(empty, reads);
+    const bitten = over(EVENT_HORIZON, plain) - over(empty, plain);
+    expect(Math.abs(reader)).toBeLessThan(20);
+    expect(bitten).toBeGreaterThan(100);
   });
 
   it('can be skirted: neither split goes past a hole', () => {

@@ -668,7 +668,7 @@ and nothing at all for the flying except through the autopilot it now is.
 
 | Navigation system | none | level 1 | level 2 | level 3 |
 | ----------------- | ---- | ------- | ------- | ------- |
-| flies at          | 0.07 | 0.34    | 0.50    | 0.66    |
+| flies at          | 0.07 | 0.28    | 0.42    | 0.56    |
 
 The hand-over is `flyingOf` in `flight.ts`, and it is three sentences. A crew
 flies entirely by itself until it is `WORN_HOLDS` worn — without that grace a
@@ -679,14 +679,14 @@ sat beside leaves the system to it, so that being exhausted can never make a
 ship better. Wear is reset at every pit stop, so the slide happens once a lap.
 
 **The system has a lower ceiling than a crew, on purpose.** Level for level the
-best crew outflies it, and the best system there is flies worse than the best
-level-one crew does by less than a level — so "nobody flies it, the box does"
-is a real build (it is `autopilot` in the harness, and it is a specialist on
-the track with the most to read) and the wrong one for a ship that wants
-flying. What a system buys a crewed ship is the floor: measured on a level two
-balanced engine over eight seeds, androids at level three lap the four tracks
-in 2497 ticks on average alone and 2465 with a level three system under them,
-and the gap is all in the last third of the lap.
+best crew outflies it, and the best system there is flies worse than any
+level-one crew but the scientists — so "nobody flies it, the box does" is a
+real build (it is `autopilot` in the harness, and it is a specialist on the
+tracks with the most to read) and the wrong one for a ship that wants flying.
+What a system buys a crewed ship is the floor: measured on a level two
+balanced engine over eight seeds, androids at level three lap the seven tracks
+in 3082 ticks on average alone and 3029 with a level three system under them,
+and nearly all of the gap is on the three long tracks, where even they tire.
 
 Whatever the rating, the pilot is the same pilot. At 1 a ship flies the
 reference line exactly, with no randomness in it at all, and nothing in the
@@ -730,15 +730,19 @@ changed hands; only what feeds them did.
 Measured on the tracks that ship, with a level two balanced engine and one
 other part, eight seeds each, in ticks a lap:
 
-| flown by                         | Kestrel | Meridian | Coil | Proving Ground |
-| -------------------------------- | ------- | -------- | ---- | -------------- |
-| nobody                           | 3280    | 4726     | 2130 | 3039           |
-| scientists, level 1              | 3124    | 4459     | 2003 | 2811           |
-| engineers, level 1               | 3017    | 4244     | 1896 | 2706           |
-| a level 3 system and nobody      | 2756    | 3934     | 1767 | 2515           |
-| engineers, level 3               | 2728    | 3753     | 1726 | 2413           |
-| androids, level 3                | 2550    | 3509     | 1654 | 2274           |
-| androids, level 3, over a system | 2500    | 3493     | 1639 | 2229           |
+| flown by                         | Kestrel | Meridian | Coil | Proving | Halo | Event Horizon | Umbra |
+| -------------------------------- | ------- | -------- | ---- | ------- | ---- | ------------- | ----- |
+| nobody                           | 3280    | 4788     | 2129 | 3039    | 5026 | 5199          | 5055  |
+| scientists, level 1              | 3092    | 4455     | 1959 | 2770    | 4830 | 5036          | 4867  |
+| engineers, level 1               | 2957    | 4237     | 1870 | 2654    | 4614 | 4837          | 4701  |
+| a level 3 system and nobody      | 2857    | 4185     | 1835 | 2630    | 4348 | 4469          | 4261  |
+| engineers, level 3               | 2655    | 3712     | 1697 | 2335    | 4091 | 4365          | 4121  |
+| androids, level 3                | 2508    | 3554     | 1639 | 2253    | 3758 | 4039          | 3826  |
+| androids, level 3, over a system | 2493    | 3554     | 1635 | 2219    | 3685 | 3905          | 3711  |
+
+(The main line throughout, in the bare race: no splits taken and nothing on the
+road. On the three long tracks a level three system with nobody aboard is
+quicker than level-one engineers, who are spent before the lap is out.)
 
 A badly flown ship does not leave the golden path to be slow. Most of the
 misjudgement is pace, so it is untidy and late rather than wild — **going wide
@@ -930,23 +934,27 @@ a ship with nobody aboard paid it for a crew it did not have.
 
 **Gravity was repriced so that endurance is read at all.** Under flight a ship
 takes every bend at what it can hold, so the load in a bend is simply its grip,
-and at the old `GRAVITY_PER_CORNER` no crew in the game got past a fifth worn
-in a lap. It is 11 now, and it sheds a quarter as fast. How worn a crew is at
-the flag, behind a level two balanced engine:
+and at the old `GRAVITY_PER_CORNER` (0.95) no crew in the game got past a fifth
+worn in a lap. It is 8 now, and it sheds a quarter as fast. How worn a crew is
+at the flag, behind a level two balanced engine:
 
-| crew                              | Kestrel | Meridian | Coil | Proving Ground |
-| --------------------------------- | ------- | -------- | ---- | -------------- |
-| scientists, level 1               | 1.00    | 1.00     | 1.00 | 1.00           |
-| engineers, level 1                | 0.99    | 0.80     | 0.92 | 0.98           |
-| nanites, level 1                  | 0.80    | 0.56     | 0.68 | 0.75           |
-| androids, level 1                 | 0.63    | 0.43     | 0.54 | 0.63           |
-| engineers, level 3                | 0.75    | 0.52     | 0.62 | 0.73           |
-| androids, level 3                 | 0.46    | 0.31     | 0.37 | 0.43           |
-| engineers, level 1, dampeners 3   | 0.42    | 0.26     | 0.36 | 0.42           |
+| crew                            | Kestrel | Meridian | Coil | Proving | Halo | Event Horizon | Umbra |
+| ------------------------------- | ------- | -------- | ---- | ------- | ---- | ------------- | ----- |
+| scientists, level 1             | 1.00    | 0.87     | 0.95 | 0.99    | 1.00 | 1.00          | 0.99  |
+| engineers, level 1              | 0.85    | 0.61     | 0.72 | 0.82    | 0.98 | 1.00          | 0.98  |
+| mercenaries, level 1            | 0.78    | 0.57     | 0.66 | 0.77    | 0.93 | 1.00          | 0.98  |
+| nanites, level 1                | 0.61    | 0.42     | 0.52 | 0.59    | 0.72 | 0.87          | 0.79  |
+| androids, level 1               | 0.48    | 0.32     | 0.41 | 0.49    | 0.55 | 0.68          | 0.61  |
+| engineers, level 3              | 0.58    | 0.39     | 0.47 | 0.55    | 0.66 | 0.80          | 0.72  |
+| androids, level 3               | 0.34    | 0.22     | 0.28 | 0.32    | 0.39 | 0.48          | 0.42  |
+| engineers, level 1, dampeners 3 | 0.31    | 0.18     | 0.27 | 0.31    | 0.35 | 0.45          | 0.40  |
 
-That is heavy at level one, and it is meant to be the thing levels, androids
-and dampeners are bought against. Whether a level-one crew should be quite so
-spent by the flag is a tuning question recorded in `BACKLOG.md`.
+**Wear is charged by the tick, so a long track is a hard one.** The three
+tracks of 2300 units and more spend every level-one crew but the androids, and
+that is what levels, androids, dampeners and a system underneath are bought
+against. It was priced at 11 on the four shorter tracks and came down to 8
+when the long ones arrived, where at 11 the autopilot flew every lap that
+mattered.
 
 **Inertia dampeners** take a share off all of it — bend, engine and burner
 alike — before endurance is asked. See _The parts that widened the catalogue_.
@@ -1529,10 +1537,14 @@ flies holds the drive at some level rather than merely slowing its way down.
 So it is a different way to win and it wants a ship built round it: **nanites**
 to rebuild the engine in flight, and **dampeners** to keep both the crew and
 the drive in one piece. Measured over eight seeds behind a level two balanced
-engine, a level three burner alone is worth 20 ticks a lap over level-one
-engineers, and with level three nanites and dampeners the same ship laps in
-2416 on average — quicker than androids at level three over a level three
-system (2465), on a build with no pilot better than 0.78.
+engine, a level three burner alone is worth 75 ticks a lap over level-one
+engineers across the seven tracks — all of it on the long open ones, and it
+*costs* 30 to 50 on the Coil and the Proving Ground — and with level three
+nanites and dampeners the same ship laps in 2938 on average, quicker than
+androids at level three over a level three system (3029), on a build with no
+pilot better than 0.78. Behind a crew that cannot mend, on a ship that is all
+engine, it is a loss: the debrief's own heats show a level three burner
+costing a level three speed engine ten seconds over a heat of the Meridian.
 
 ### A crew's discount is a thing that happens now
 

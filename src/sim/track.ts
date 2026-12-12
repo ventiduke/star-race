@@ -587,7 +587,7 @@ export const KESTREL_LOOP = assemblePlan({
   // of it, and one that does not takes part of it or none. The reference is an
   // engine and a crew to fly it, one level each — 62 of the 100 a season
   // opens with.
-  par: 3620,
+  par: 3574,
   ring: KESTREL_RING,
   splits: [
     {
@@ -646,7 +646,7 @@ export const MERIDIAN_RUN = assemblePlan({
   // `npm run pars`, as above. The only track a ship with two speed engines and
   // no navigation system beats — which is the track doing its job rather than
   // the par being soft: it is the one that pays for top speed.
-  par: 5120,
+  par: 5047,
   ring: MERIDIAN_RING,
   splits: [
     {
@@ -721,7 +721,7 @@ export const CINDER_COIL = assemblePlan({
   name: 'Cinder Coil',
   shape: 'short · tight and busy',
   // `npm run pars`, as above.
-  par: 2416,
+  par: 2367,
   ring: CINDER_RING,
   splits: [
     {
@@ -827,7 +827,7 @@ export const PROVING_GROUND = assemblePlan({
   // model — a reference build flew it in 1476 and par sat at 1875, which is
   // the full bonus to the tick — and the rule is what carries across the
   // change of model, not the number.
-  par: 3336,
+  par: 3256,
   ring: PROVING_RING,
   splits: [
     {
@@ -879,7 +879,7 @@ export const HALO_RINGWAY = assemblePlan({
   name: 'Halo Ringway',
   shape: 'long · fast sweepers, debris and pockets',
   // `npm run pars`, as above.
-  par: 5559,
+  par: 5437,
   ring: HALO_RING,
   splits: [
     {
@@ -963,7 +963,7 @@ export const EVENT_HORIZON = assemblePlan({
   name: 'Event Horizon',
   shape: 'spiral · tightens to a hairpin, holes at the apex',
   // `npm run pars`, as above.
-  par: 5839,
+  par: 5713,
   ring: HORIZON_RING,
   splits: [
     {
@@ -1064,7 +1064,7 @@ export const UMBRA_CROSSING = assemblePlan({
   name: 'Umbra Crossing',
   shape: 'crossed twice · shadow at the bends, cloud on the way out',
   // `npm run pars`, as above.
-  par: 5655,
+  par: 5493,
   ring: UMBRA_RING,
   splits: [
     {

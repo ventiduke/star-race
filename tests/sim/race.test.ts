@@ -327,8 +327,8 @@ describe('hazards, shields and the crew', () => {
     // crew anywhere wore out: endurance was a stat nothing read. Gravity was
     // retuned until it is read (`GRAVITY_PER_CORNER`), so the claim is the
     // comparison it always meant — the same strong crew, the same number of
-    // ticks, and the open track takes far less out of them. Measured at 0.41
-    // on the Meridian against 0.69 on the Coil.
+    // ticks, and the open track takes far less out of them: about three
+    // fifths of what the Coil does.
     const wornOn = (track: Track, seed: string): number =>
       simulate(
         { track, stats: shipWith({ endurance: 0.95, pilot: 0.8 }), seed: seedFrom(seed) },

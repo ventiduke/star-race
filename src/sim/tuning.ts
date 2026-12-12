@@ -210,12 +210,17 @@ export const GRAVITY_PER_ACCEL = 4;
  * It was 0.95, set when a bend was charged at whatever speed a plan chose.
  * Under flight a ship takes every bend at what it can hold, so the load in a
  * bend is simply its grip, and at 0.95 no crew in the game got past a fifth
- * worn in a lap: endurance was a stat that nothing read. At 11 a regular crew
- * at level one is spent by the end of a lap of the Kestrel and four fifths
- * worn on the Meridian, androids at level one finish both a little over half
- * worn, and at level three they are still mostly the ones flying.
+ * worn in a lap: endurance was a stat that nothing read. At 8 a regular crew
+ * at level one comes off the Kestrel 0.85 worn and off the three long tracks
+ * spent, androids at level one finish every track still doing most of the
+ * flying, and at level three they are never past half worn.
+ *
+ * It was 11 for a day, tuned on four tracks of 1400 to 2100 units. The three
+ * that came after are 2300 to 2600, wear is charged by the tick, and at 11 no
+ * crew short of level three androids finished one of them still flying: the
+ * autopilot flew every long lap, and a navigation build won 44 seasons in 72.
  */
-export const GRAVITY_PER_CORNER = 11;
+export const GRAVITY_PER_CORNER = 8;
 
 /** Charging through a bend loads the crew harder than a straight does. */
 export const GRAVITY_CHARGE_MULTIPLIER = 2.4;
@@ -940,8 +945,13 @@ export const NAV_PACE_CURVE = 0.7;
  * sentence is "when the crew is out, Nav flies the ship alone, and a cheap one
  * drifts wide at every bend". It is the floor a tired or absent crew falls
  * back to, and the only pilot a ship with nobody aboard has.
+ *
+ * The top three were 0.34 / 0.5 / 0.66. That put the best system level with a
+ * level-one crew that never tires, and on a long track "nobody flies it" beat
+ * most ships that had somebody: 21 seasons in 72 for a build with scientists
+ * along for the prices.
  */
-export const AUTOPILOT_BY_NAV = [0.07, 0.34, 0.5, 0.66] as const;
+export const AUTOPILOT_BY_NAV = [0.07, 0.28, 0.42, 0.56] as const;
 
 /**
  * How worn a crew may be and still fly the ship entirely themselves. Past
