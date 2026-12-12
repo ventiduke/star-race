@@ -2341,3 +2341,80 @@ faction-builders fell to 3–8%. `DESIGN.md` open call 4. The first things to
 try, in order: faction bonuses up; the pace rivals banking through the pacing
 laps instead of spending; Speed and Grip a little less per point.
 
+
+## A7 — a route: three ways round each end, navigation, one view from above, and somewhere for it to be
+
+_Landed 2026-12-12, on the owner's seventh read:_ only one top-down view during
+a race, not the whole circuit but enough to see all ships, with a realistic
+space background round it; the follow camera is good for now; and _I do miss
+the positioning aspect — maybe before the race I can pick sections, arms of a
+track; navigation systems give more options, show more info about track
+sections; a separate screen we can open and close._
+
+- **The circuit has arms** (`sim/circuit.ts`). The ring is cut into four
+  sectors and each end has two more roads round the outside, built on the
+  classic track module's splits — which the 3D renderer already knew how to
+  draw. `Fork`, `Arm`, `Plan`, and `readingOf(layout, plan)`: the lap as one
+  plan flies it, per unit of the ring, with a `rate` that is how an arm is
+  longer.
+- **The race flies each ship on its own reading** (`sim/race.ts`): `plan` and
+  `nav` on an `Entrant`, `Race.plans`, `apart()` for two roads that cannot
+  reach each other, a storm that holds fire and a well that holds the turn.
+- **Navigation is bought, not fitted** (`nav`, `plan`, `buyNav`, `planArm` on
+  the garage; `NAV_COST`, `NAV_FOR`).
+- **`sim/route.ts`** is the sum the route screen shows and the rivals choose
+  by: `estimateLap`, `readArms`, `bestPlan`.
+- **The route screen** (`ui/route.ts`, `#route`): a map and six cards.
+- **Two cameras**, Top down and Follow; `PACK_CLOSEST` 0.5 → 0.3. `Stage.jump()`
+  so a skip cuts instead of flying.
+- **A sky** (`render3d/sky.ts`): the Tessaly venue has a planet under the
+  circuit and a galaxy (`band`) behind it.
+- `scripts/arena-balance.ts` prints which way each style went.
+
+### How the arms got to be what they are
+
+Measured at each step; the dead ends are worth keeping.
+
+1. **A road across the infield** was the first idea and is 40% shorter than
+   the lap it skips. Nothing prices that.
+2. **A way round the back-straight debris** needs four bends on a straight
+   that had none: a second a lap, to save twenty hull. Dropped; the back
+   straight keeps one road.
+3. **Outside the ends, everything is cheap**, because the ring there is slow.
+   A plain semicircle round an end was 0.9s a lap *quicker* than the Esses for
+   a bare hull. Each arm was then lengthened until it was about even for the
+   ship it is not for.
+4. **The well at ×2.4 grip** made the Sling 1.5 to 2 seconds a lap quicker for
+   anything with an engine. It is ×1.25 now.
+5. **A storm that let abilities fire** turned the Ion Lane into a gallery:
+   laser damage taken on it 59 against 25 on the ring, wrecks 1.12 a race
+   against 0.66. Nothing fires in a storm now.
+6. **A lonely road is a safe one.** The Sling, same ship, same race: missiles
+   taken 94 → 69, lasers 25 → 16, wrecks 0.66 → 0.38. Nobody designed that;
+   it is what "cannot reach across" comes to, and it is most of what the
+   route is worth to a ship that is being shot at.
+
+### What it did to the balance
+
+Before, with the pacing laps: Flat out 27%, Late braker 20%, and 3–9% for
+everybody else. After, 200 seasons: 17 / 17 / 16 / 12 / 10 / 9 / 9 / 5 / 5 / 3.
+The two pace rivals went from 47% of titles to 33%. The four ability styles
+did not move. `DESIGN.md` has the table, with which way each style went.
+
+### To look at
+
+- **Nothing here has been seen moving.** Headless, the ten-ship race draws at
+  one or two frames a second. Whether ships peeling off onto three roads reads
+  as a decision or as a mess is a question for a phone.
+- **The circuit is now three times as wide as it is tall** (about 1,100 by
+  350). The top-down camera does not show all of it unless the field is
+  spread all the way round; the results backdrop does, and it is small there.
+- **The planet is at a quarter of its light.** At half, the road's grid washed
+  out over cloud. It may still be too much, or now too little, on a real
+  screen.
+- **The map on the route screen is small** on a phone: about 300 by 110.
+  The cards are the buttons; the roads on the map can be tapped too, but
+  nobody should have to.
+- **Rivals overrate the Ion Lane mid-season** (`DESIGN.md` open call 12).
+- **Portrait** got a layout for the route screen and has not been looked at
+  beyond one screenshot.

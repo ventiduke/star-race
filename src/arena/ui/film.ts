@@ -8,6 +8,7 @@
 import type { FixtureNow, ShipNow } from '../../render3d/stage';
 import type { KitItem } from '../../render3d/ships';
 import { starsOf, type Owned } from '../sim/build';
+import type { Layout } from '../sim/circuit';
 import { partById } from '../sim/parts';
 import { FLAG, type Race, type RaceEvent, type ShipFrame } from '../sim/race';
 import { BASE_TOP_SPEED, MISSILE_FLIGHT, TICK_HZ } from '../sim/tuning';
@@ -63,6 +64,7 @@ export interface Standing {
 
 export interface Reel {
   readonly race: Race;
+  readonly layout: Layout;
   readonly length: number;
   /** Per ship, per tick: 1 on the tick something landed, falling to 0. */
   readonly struck: readonly Float32Array[];
@@ -70,7 +72,8 @@ export interface Reel {
   readonly shots: readonly (readonly { tick: number; until: number; target: number; kind: string }[])[];
 }
 
-export function reelOf(race: Race, length: number): Reel {
+export function reelOf(race: Race, layout: Layout): Reel {
+  const length = layout.length;
   const n = race.stats.length;
   const struck = Array.from({ length: n }, () => new Float32Array(race.ticks));
   const shots: { tick: number; until: number; target: number; kind: string }[][] = Array.from(
@@ -97,7 +100,18 @@ export function reelOf(race: Race, length: number): Reel {
       });
     }
   }
-  return { race, length, struck, shots };
+  return { race, layout, length, struck, shots };
+}
+
+/**
+ * Which road a ship is on at a distance: the one its plan takes through the
+ * sector it is in. Behind the line, on the grid, everybody is on the ring.
+ */
+function roadAt(reel: Reel, ship: number, d: number): number {
+  if (d < 0) return 0;
+  const unit = Math.floor(d) % reel.length;
+  const sector = (reel.layout.road[unit] as number) >> 3;
+  return reel.race.plans[ship]?.[sector] ?? 0;
 }
 
 const wrap = (d: number, length: number): number => ((d % length) + length) % length;
@@ -131,12 +145,14 @@ export function shipsAt(reel: Reel, cursor: number): ShipNow[] {
     const wake: { distance: number; offset: number; route: number }[] = [];
     for (let back = WAKE; back >= 1; back -= 1) {
       const was = race.frames[tick - back]?.[ship];
-      if (was !== undefined) wake.push({ distance: wrap(was.d, length), offset: was.off, route: 0 });
+      if (was !== undefined) {
+        wake.push({ distance: wrap(was.d, length), offset: was.off, route: roadAt(reel, ship, was.d) });
+      }
     }
     const shot = reel.shots[ship]?.find((s) => s.tick <= cursor && cursor < s.until);
     return {
       distance: wrap(now.d, length),
-      route: 0,
+      route: roadAt(reel, ship, now.d),
       offset: now.off,
       // The hull points where it is going until it is wrecked, and then it does not.
       yaw: now.spin,
@@ -169,7 +185,8 @@ export function minesAt(reel: Reel, cursor: number, player: number): FixtureNow[
     .map((mine) => ({
       kind: 'mine' as const,
       distance: mine.at,
-      route: 0,
+      // The low three bits of a road are the way through its sector.
+      route: mine.road & 7,
       offset: mine.off,
       mine: mine.owner === player,
     }));

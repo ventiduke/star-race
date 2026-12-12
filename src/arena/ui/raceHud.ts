@@ -27,12 +27,19 @@ export interface HudFrame {
   /** Where each ship is on screen, in CSS pixels of the view. */
   readonly screen: readonly { readonly x: number; readonly y: number; readonly visible: boolean }[];
   /** Labels that belong to the track rather than to a ship. */
-  readonly marks: readonly { readonly x: number; readonly y: number; readonly visible: boolean; readonly text: string }[];
+  readonly marks: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly visible: boolean;
+    readonly text: string;
+    /** What kind of stretch it names, for its colour. */
+    readonly kind?: string;
+  }[];
   readonly laps: number;
   readonly phase: 'hold' | 'racing' | 'done';
   readonly rate: number;
   readonly paused: boolean;
-  readonly camera: 'pack' | 'arena' | 'chase';
+  readonly camera: 'pack' | 'chase';
   /** 0 to 1 through the film. */
   readonly progress: number;
 }
@@ -151,7 +158,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         <div class="r-ctl">
           <button data-do="pause" class="pause">❚❚</button>
           <button data-do="rate" class="rate">×1</button>
-          <button data-do="cam" class="cam">Field</button>
+          <button data-do="cam" class="cam">Top down</button>
           <button data-do="skip">Skip</button>
         </div>
         <div class="r-tags">
@@ -285,6 +292,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         if ((mine.flags & FLAG.slowed) !== 0) states.push('<span class="bad">SLOWED</span>');
         if ((mine.flags & FLAG.wide) !== 0) states.push('<span class="warn">WIDE</span>');
         if ((mine.flags & FLAG.debris) !== 0) states.push('<span class="warn">DEBRIS</span>');
+        if ((mine.flags & FLAG.storm) !== 0) states.push('<span class="storm">CHARGING</span>');
         put('state', states.join(''), () => {
           q('.r-state').innerHTML = states.join('');
         });
@@ -292,7 +300,10 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
 
       const marks = frame.marks
         .filter((mark) => mark.visible)
-        .map((mark) => `<span style="left:${mark.x.toFixed(0)}px;top:${mark.y.toFixed(0)}px">${mark.text}</span>`)
+        .map(
+          (mark) =>
+            `<span class="${mark.kind ?? ''}" style="left:${mark.x.toFixed(0)}px;top:${mark.y.toFixed(0)}px">${mark.text}</span>`,
+        )
         .join('');
       put('marks', marks, () => {
         q('.r-marks').innerHTML = marks;
@@ -307,7 +318,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
       put('cam', frame.camera, () => {
         // Says what is showing, not what the next press would show.
         q('.cam').textContent =
-          frame.camera === 'pack' ? 'Field' : frame.camera === 'arena' ? 'Circuit' : 'Follow';
+          frame.camera === 'pack' ? 'Top down' : 'Follow';
       });
       (q('.r-film').firstElementChild as HTMLElement).style.width = `${(frame.progress * 100).toFixed(1)}%`;
       put('big', frame.phase, () => {

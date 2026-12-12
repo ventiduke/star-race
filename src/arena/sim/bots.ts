@@ -14,7 +14,9 @@ import { tally } from './build';
 import {
   addSlot,
   buy,
+  buyNav,
   costOf,
+  navPrice,
   reroll,
   slotPrice,
   whyNot,
@@ -47,6 +49,11 @@ export interface StyleDef {
   readonly loves?: readonly string[];
   /** A faction it builds toward on purpose, rather than only finishing by accident. */
   readonly house?: Faction;
+  /**
+   * The round (from 0) from which it will pay for the first navigation system,
+   * and the second. Left out, it never does: it flies what anybody can read.
+   */
+  readonly nav?: readonly [number, number];
 }
 
 /** Everybody banks a little early: a racer who never does is simply poorer by race four. */
@@ -59,6 +66,8 @@ export const STYLES: Record<Style, StyleDef> = {
     lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1 },
     bank: early,
     rerolls: 1,
+    // The Sling is a road for an engine, and this is the racer who has one.
+    nav: [3, 5],
   },
   cornerer: {
     label: 'Late braker',
@@ -79,6 +88,8 @@ export const STYLES: Record<Style, StyleDef> = {
     lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1 },
     bank: early,
     rerolls: 2,
+    // Guns that charge in the storm.
+    nav: [3, 99],
   },
   engineer: {
     label: 'Reactor build',
@@ -88,6 +99,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: (round) => (round < 1 ? 0 : round < 4 ? INTEREST_PER : 0),
     rerolls: 1,
     loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'],
+    nav: [2, 6],
   },
   allrounder: {
     label: 'A bit of everything',
@@ -103,6 +115,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'helix',
+    nav: [2, 99],
   },
   forge: {
     label: 'Forge works',
@@ -110,6 +123,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'forge',
+    nav: [3, 99],
   },
   aegis: {
     label: 'Aegis works',
@@ -124,6 +138,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'drift',
+    nav: [4, 6],
   },
 };
 
@@ -164,6 +179,13 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
   let rerolled = 0;
   // The last race is the last chance to spend: nothing is worth keeping.
   const keep = round >= ROUNDS - 1 ? 0 : style.bank(round);
+
+  // Navigation first, once it is time: it is bought once and flown every race after.
+  const wanted = style.nav?.[now.nav];
+  const system = navPrice(now);
+  if (wanted !== undefined && system !== undefined && round >= wanted && system <= now.credits - keep) {
+    now = buyNav(now);
+  }
 
   for (let step = 0; step < 40; step += 1) {
     const spare = now.credits - keep;

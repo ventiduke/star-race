@@ -20,8 +20,9 @@ import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, type Style } from './bots';
 import type { Layout } from './circuit';
-import { newGarage, payoutFor, reroll, takeAugment, type Garage, type Payout } from './garage';
+import { garageStats, newGarage, payoutFor, reroll, takeAugment, type Garage, type Payout } from './garage';
 import { runRace, type Entrant, type Race } from './race';
+import { bestPlan } from './route';
 import {
   AUGMENT_CHOICES,
   CUT_AFTER,
@@ -125,6 +126,22 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
 }
 
 /** The two ships a pacing lap is run against. Bare, and held back. */
+/**
+ * A racer as the race wants it. A rival flies the best way round it can read,
+ * worked out for the ship it has; a person flies the way they planned.
+ */
+function entrantOf(racer: Racer, layout: Layout): Entrant {
+  const { garage } = racer;
+  return {
+    id: racer.id,
+    name: racer.name,
+    parts: garage.parts,
+    augments: garage.augments,
+    nav: garage.nav,
+    plan: racer.style === undefined ? garage.plan : bestPlan(layout, garageStats(garage), garage.nav),
+  };
+}
+
 export const PACE_SHIPS: readonly Entrant[] = [
   { id: 'pace-1', name: 'Pace ship A', parts: [], handicap: PACE_HANDICAP },
   { id: 'pace-2', name: 'Pace ship B', parts: [], handicap: PACE_HANDICAP },
@@ -225,10 +242,7 @@ function playPacing(season: Season, layout: Layout): RoundResult {
     ),
   };
   const me = playerOf(ready);
-  const entrants: Entrant[] = [
-    { id: me.id, name: me.name, parts: me.garage.parts, augments: me.garage.augments },
-    ...PACE_SHIPS,
-  ];
+  const entrants: Entrant[] = [entrantOf(me, layout), ...PACE_SHIPS];
   // The player on pole: it is their lap.
   const race = runRace(
     layout,
@@ -277,12 +291,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
   };
 
   const active = activeRacers(ready);
-  const entrants: Entrant[] = active.map((racer) => ({
-    id: racer.id,
-    name: racer.name,
-    parts: racer.garage.parts,
-    augments: racer.garage.augments,
-  }));
+  const entrants: Entrant[] = active.map((racer) => entrantOf(racer, layout));
   const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), grid);
 

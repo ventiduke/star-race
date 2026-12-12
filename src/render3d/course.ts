@@ -54,6 +54,18 @@ export interface Pose {
 }
 
 /** What the player may see of each road: plainly, as a hint, or not at all. */
+/** How a circuit's road is drawn, where that is not the classic game's way. */
+export interface RoadOptions {
+  readonly halfWidth?: number;
+  readonly corridor?: boolean;
+  readonly glow?: number;
+  /**
+   * What the sign over a stretch says. A ruleset that means something else by
+   * a stretch than the classic game does says so here.
+   */
+  readonly signs?: (properties: Properties) => { text: string; colour: number } | undefined;
+}
+
 export interface RouteSight {
   readonly planned: readonly number[];
   readonly nav: number;
@@ -172,14 +184,17 @@ export class Course {
   /** How much brighter than usual the road is drawn: for a camera that stands a long way off. */
   private readonly glow: number;
 
+  private readonly wording: (properties: Properties) => { text: string; colour: number } | undefined;
+
   constructor(
     readonly track: Track,
     /**
      * How the road is drawn, where that is not the classic game's way: a
      * wider ribbon, and no corridor beside it for a ruleset that has none.
      */
-    options: { readonly halfWidth?: number; readonly corridor?: boolean; readonly glow?: number } = {},
+    options: RoadOptions = {},
   ) {
+    this.wording = options.signs ?? Course.wordsFor;
     this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
     this.corridor = options.corridor ?? true;
     this.glow = options.glow ?? 1;
@@ -540,7 +555,7 @@ export class Course {
     this.track.sectors.forEach((sector) => {
       sector.routes.forEach((route, index) => {
         for (const band of route.bands) {
-          const words = Course.wordsFor(band.properties);
+          const words = this.wording(band.properties);
           const canonical = (along: number): number =>
             sector.start +
             (route.length <= 0 ? 0 : (along / route.length) * (sector.end - sector.start));

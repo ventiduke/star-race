@@ -21,6 +21,7 @@ import {
   INTEREST_PER,
   BENCH_SIZE,
   MOST_SLOTS,
+  NAV_COST,
   PLACE_INCOME,
   REROLL_COST,
   SELL_LOSS,
@@ -47,6 +48,10 @@ export interface Garage {
   readonly augments: readonly string[];
   /** Rerolls left in this shop that cost nothing. */
   readonly freeRolls: number;
+  /** How good its navigation is: 0 with none, then one for each system bought. */
+  readonly nav: number;
+  /** Which way it means to go at each fork: a road for every sector, 0 for the ring. */
+  readonly plan: readonly number[];
 }
 
 /** The ship this garage adds up to: its parts, and its racer's augments. */
@@ -78,7 +83,29 @@ export function newGarage(seed: number): Garage {
     rolls: 1,
     augments: [],
     freeRolls: 0,
+    nav: 0,
+    plan: [],
   };
+}
+
+/** What the next navigation system costs, or undefined when there is none better. */
+export function navPrice(garage: Garage): number | undefined {
+  return NAV_COST[garage.nav];
+}
+
+/** Buy the next navigation system: more arms to plan, and more known about each. */
+export function buyNav(garage: Garage): Garage {
+  const price = navPrice(garage);
+  if (price === undefined || price > garage.credits) return garage;
+  return { ...garage, credits: garage.credits - price, nav: garage.nav + 1 };
+}
+
+/** Plan a way through one sector. Whether the ship can read it is the race's to say. */
+export function planArm(garage: Garage, sector: number, route: number): Garage {
+  const plan = Array.from({ length: Math.max(garage.plan.length, sector + 1) }, (_, i) =>
+    i === sector ? route : (garage.plan[i] ?? 0),
+  );
+  return { ...garage, plan };
 }
 
 /** What the next slot costs, or undefined when the ship is as big as it gets. */

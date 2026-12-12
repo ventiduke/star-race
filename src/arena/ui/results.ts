@@ -6,10 +6,12 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById } from '../sim/augments';
+import { ARENA } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
 import { PACING_LAPS, ROUNDS } from '../sim/tuning';
 import { CREDIT } from './icons';
+import { colourOf, shortName } from './route';
 
 export interface ResultsHooks {
   readonly onContinue: () => void;
@@ -59,6 +61,22 @@ export function mountResults(
       const winner = race.reports.find((report) => report.place === 1);
       const pay = result.payouts[me];
 
+      // Which way each ship went: a mark for each fork, in the colour of the road it took.
+      const wayOf = (ship: number): string =>
+        `<u class="way">${ARENA.forks
+          .map((fork) => {
+            const arm = fork.arms[race.plans[ship]?.[fork.sector] ?? 0] ?? fork.arms[0];
+            return arm === undefined ? '' : `<s style="--k:${colourOf(arm)}" title="${arm.name}"></s>`;
+          })
+          .join('')}</u>`;
+      const myWay = ARENA.forks
+        .map((fork) => {
+          const arm = fork.arms[race.plans[me]?.[fork.sector] ?? 0] ?? fork.arms[0];
+          const end = fork.id.charAt(0).toUpperCase() + fork.id.slice(1);
+          return arm === undefined ? '' : `${end} <b style="color:${colourOf(arm)}">${shortName(arm)}</b>`;
+        })
+        .join(' · ');
+
       const order = race.order
         .map((ship) => {
           const report = race.reports[ship];
@@ -71,7 +89,7 @@ export function mountResults(
               ? `${report.time.toFixed(1)}s`
               : `+${(report.time - (winner?.time ?? report.time)).toFixed(1)}`;
           return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-            <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}</span>
+            <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}${wayOf(ship)}</span>
             <em>${time}</em><b>${result.pacing === undefined ? `+${result.scored[ship] ?? 0}` : ''}</b>
           </li>`;
         })
@@ -114,6 +132,7 @@ export function mountResults(
         <div class="cols">
           <ol class="order">${order}</ol>
           <div class="why">
+            <div class="myway">Your way round: ${myWay}<em>the marks by each name are theirs</em></div>
             ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
             ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
             ${payLine}
