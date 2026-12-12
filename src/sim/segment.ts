@@ -69,6 +69,13 @@ export interface Frame {
   /** What it has banked so far this race. */
   readonly salvage: number;
   readonly darkMatter: number;
+  /**
+   * What the navigation is currently wrong about its own pace by: the slow
+   * wander the pilot scales its speed ceiling with. The debrief reads it to tell
+   * a ship held back by its navigation from one held back by its engine, which
+   * look the same on the clock and want different parts.
+   */
+  readonly wanderPace: number;
 }
 
 export interface Segment {
@@ -122,6 +129,7 @@ const frameOf = (ship: FieldState['ships'][number], tick: number): Frame => ({
   perfect: ship.state.perfectLeft,
   salvage: ship.state.salvage,
   darkMatter: ship.state.darkMatter,
+  wanderPace: ship.state.wanderPace,
 });
 
 /** Who this tick's emissions were aimed at, if anybody. */
