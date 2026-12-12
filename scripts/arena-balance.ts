@@ -43,11 +43,24 @@ const partSeen = new Map<string, number>();
 let raceTime = 0;
 let raceCount = 0;
 let spread = 0;
+// Snowballing: does an early lead decide the season, and how much richer is the front?
+let firstWinnerTitles = 0;
+let leaderAtThreeTitles = 0;
+const earnedByRank: number[] = [];
+const rankCount: number[] = [];
 
 for (let s = 0; s < seasons; s += 1) {
   let season: Season = newSeason(1000 + s * 7919, seat);
+  let firstWinner = '';
+  let leaderAtThree = '';
+  const earned = new Map<string, number>();
   while (!season.over) {
     const result = playRound(season, ARENA);
+    result.entrants.forEach((entrant, ship) => {
+      earned.set(entrant.id, (earned.get(entrant.id) ?? 0) + (result.payouts[ship]?.total ?? 0));
+      if (result.round === 0 && result.race.reports[ship]?.place === 1) firstWinner = entrant.id;
+    });
+    if (result.round === 2) leaderAtThree = standings(result.season)[0]?.id ?? '';
     const times = result.race.reports.map((r) => r.time);
     raceTime += Math.min(...times);
     spread += Math.max(...times) - Math.min(...times);
@@ -71,6 +84,13 @@ for (let s = 0; s < seasons; s += 1) {
     season = { ...result.season, over: result.season.round >= 8 };
   }
   const table = standings(season);
+  if (table[0]?.id === firstWinner) firstWinnerTitles += 1;
+  if (table[0]?.id === leaderAtThree) leaderAtThreeTitles += 1;
+  table.forEach((racer, i) => {
+    // Per race run, so a racer cut early is not simply poorer for having raced less.
+    earnedByRank[i] = (earnedByRank[i] ?? 0) + (earned.get(racer.id) ?? 0) / Math.max(1, racer.places.length);
+    rankCount[i] = (rankCount[i] ?? 0) + 1;
+  });
   table.forEach((racer, i) => {
     const key = racer.style ?? 'player';
     const row = tally.get(key);
@@ -98,6 +118,12 @@ for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
 }
 
 console.log(`\nraces: ${raceCount}, winner's time ${(raceTime / raceCount).toFixed(1)}s on average, first to last ${(spread / raceCount).toFixed(1)}s\n`);
+console.log(
+  `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader after race 3 ${pct(leaderAtThreeTitles, seasons)} (17% would be no memory at all)`,
+);
+console.log(
+  `credits a race, by where a racer finished the season: ${earnedByRank.map((sum, i) => (sum / Math.max(1, rankCount[i] ?? 1)).toFixed(1)).join(' / ')}\n`,
+);
 console.log('part              carried by   in a champion (share of the times it was carried)');
 for (const part of PARTS) {
   const seen = partSeen.get(part.id) ?? 0;

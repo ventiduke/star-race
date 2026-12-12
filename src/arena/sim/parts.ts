@@ -6,6 +6,7 @@
 // player is choosing between in the shop is a direction, not a number.
 
 export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech';
+export type Faction = 'helix' | 'forge' | 'aegis' | 'drift';
 export type StatKey = 'speed' | 'accel' | 'grip' | 'hull' | 'shield' | 'reactor';
 export type AbilityId = 'boost' | 'repair' | 'laser' | 'missile' | 'mine' | 'emp';
 export type PassiveId = 'brakes' | 'steady' | 'reflect' | 'scoop' | 'jam' | 'salvage';
@@ -27,6 +28,8 @@ export interface PartDef {
   readonly id: string;
   readonly name: string;
   readonly cls: PartClass;
+  /** Who built it. One part of each class per faction. */
+  readonly faction: Faction;
   readonly tier: 1 | 2 | 3;
   readonly stats?: Partial<Record<StatKey, ByStar>>;
   readonly ability?: Ability;
@@ -36,6 +39,23 @@ export interface PartDef {
 }
 
 export const CLASSES: readonly PartClass[] = ['drive', 'aero', 'bulwark', 'arms', 'tech'];
+
+export const FACTIONS: readonly Faction[] = ['helix', 'forge', 'aegis', 'drift'];
+
+export const FACTION_NAME: Record<Faction, string> = {
+  helix: 'Helix',
+  forge: 'Forge',
+  aegis: 'Aegis',
+  drift: 'Drift',
+};
+
+/** What each faction's parts do together, in a few words. */
+export const FACTION_ROLE: Record<Faction, string> = {
+  helix: 'Abilities feed speed',
+  forge: 'Hits that slow',
+  aegis: 'Shields that pay',
+  drift: 'Passing and the tow',
+};
 
 export const CLASS_NAME: Record<PartClass, string> = {
   drive: 'Drive',
@@ -79,22 +99,25 @@ export const PARTS: readonly PartDef[] = [
     id: 'ion-thruster',
     name: 'Ion Thruster',
     cls: 'drive',
+    faction: 'aegis',
     tier: 1,
-    stats: { speed: [14, 26, 48] },
+    stats: { speed: [15, 28, 50] },
     blurb: 'Top speed.',
   },
   {
     id: 'torque-coil',
     name: 'Torque Coil',
     cls: 'drive',
+    faction: 'drift',
     tier: 1,
-    stats: { accel: [14, 26, 48] },
+    stats: { accel: [15, 28, 50] },
     blurb: 'Punch out of every corner.',
   },
   {
     id: 'afterburner',
     name: 'Afterburner',
     cls: 'drive',
+    faction: 'helix',
     tier: 2,
     stats: { speed: [6, 11, 20] },
     ability: { id: 'boost', charge: 8, power: [1.2, 1.8, 2.8] },
@@ -104,6 +127,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'fusion-drive',
     name: 'Fusion Drive',
     cls: 'drive',
+    faction: 'forge',
     tier: 3,
     stats: { speed: [22, 40, 72], accel: [16, 28, 50] },
     blurb: 'A lot of speed and the shove to reach it.',
@@ -113,14 +137,16 @@ export const PARTS: readonly PartDef[] = [
     id: 'winglets',
     name: 'Winglets',
     cls: 'aero',
+    faction: 'aegis',
     tier: 1,
-    stats: { grip: [14, 26, 48] },
+    stats: { grip: [13, 24, 45] },
     blurb: 'Corner speed.',
   },
   {
     id: 'air-brake',
     name: 'Air Brake',
     cls: 'aero',
+    faction: 'forge',
     tier: 1,
     stats: { grip: [6, 11, 20] },
     passive: { id: 'brakes', value: [0.45, 0.8, 1.3] },
@@ -130,6 +156,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'gyro',
     name: 'Gyro',
     cls: 'aero',
+    faction: 'helix',
     tier: 2,
     stats: { grip: [10, 18, 34] },
     passive: { id: 'steady', value: [0.5, 0.25, 0] },
@@ -139,6 +166,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'ground-effect',
     name: 'Ground Effect',
     cls: 'aero',
+    faction: 'drift',
     tier: 3,
     stats: { grip: [20, 36, 66], speed: [8, 14, 26] },
     blurb: 'A lot of grip, and some speed with it.',
@@ -148,6 +176,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'hull-plating',
     name: 'Hull Plating',
     cls: 'bulwark',
+    faction: 'drift',
     tier: 1,
     stats: { hull: [55, 100, 180] },
     blurb: 'More hull to lose before a wreck.',
@@ -156,6 +185,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'shield-cell',
     name: 'Shield Cell',
     cls: 'bulwark',
+    faction: 'aegis',
     tier: 1,
     stats: { shield: [40, 72, 130] },
     blurb: 'A shield that soaks hits and grows back.',
@@ -164,6 +194,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'repair-drone',
     name: 'Repair Drone',
     cls: 'bulwark',
+    faction: 'helix',
     tier: 2,
     stats: { hull: [20, 36, 66] },
     ability: { id: 'repair', charge: 6, power: [28, 50, 90] },
@@ -173,6 +204,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'reactive-armor',
     name: 'Reactive Armor',
     cls: 'bulwark',
+    faction: 'forge',
     tier: 3,
     stats: { hull: [60, 110, 200] },
     passive: { id: 'reflect', value: [0.4, 0.6, 0.9] },
@@ -183,32 +215,36 @@ export const PARTS: readonly PartDef[] = [
     id: 'pulse-laser',
     name: 'Pulse Laser',
     cls: 'arms',
+    faction: 'helix',
     tier: 1,
-    ability: { id: 'laser', charge: 2.4, power: [10, 18, 32], range: 55 },
+    ability: { id: 'laser', charge: 2.4, power: [14, 25, 44], range: 88 },
     blurb: 'Quick, light shots at the ship just ahead.',
   },
   {
     id: 'mine-layer',
     name: 'Mine Layer',
     cls: 'arms',
+    faction: 'drift',
     tier: 2,
-    ability: { id: 'mine', charge: 6.5, power: [34, 60, 110] },
+    ability: { id: 'mine', charge: 6.5, power: [46, 82, 145] },
     blurb: 'Drops a mine when somebody is chasing. Good for a leader.',
   },
   {
     id: 'missile-rack',
     name: 'Missile Rack',
     cls: 'arms',
+    faction: 'forge',
     tier: 2,
-    ability: { id: 'missile', charge: 8, power: [42, 75, 135], range: 120 },
+    ability: { id: 'missile', charge: 8, power: [56, 100, 175], range: 190 },
     blurb: 'Slow to charge, long reach, one heavy hit on the ship ahead.',
   },
   {
     id: 'emp',
     name: 'EMP',
     cls: 'arms',
+    faction: 'aegis',
     tier: 3,
-    ability: { id: 'emp', charge: 9, power: [20, 36, 66], range: 50 },
+    ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 80 },
     blurb: 'Hits everyone nearby, strips their shields and drains their abilities.',
   },
   // --- Tech ----------------------------------------------------------------
@@ -216,6 +252,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'capacitor',
     name: 'Capacitor',
     cls: 'tech',
+    faction: 'helix',
     tier: 1,
     stats: { reactor: [25, 45, 80] },
     blurb: 'Every ability charges faster.',
@@ -224,6 +261,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'tow-scoop',
     name: 'Tow Scoop',
     cls: 'tech',
+    faction: 'drift',
     tier: 2,
     stats: { accel: [8, 14, 26] },
     passive: { id: 'scoop', value: [1, 1.6, 2.4] },
@@ -233,6 +271,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'jammer',
     name: 'Jammer',
     cls: 'tech',
+    faction: 'aegis',
     tier: 2,
     stats: { reactor: [12, 22, 40] },
     passive: { id: 'jam', value: [0.35, 0.5, 0.7] },
@@ -242,6 +281,7 @@ export const PARTS: readonly PartDef[] = [
     id: 'salvage-rig',
     name: 'Salvage Rig',
     cls: 'tech',
+    faction: 'forge',
     tier: 2,
     passive: { id: 'salvage', value: [1, 2, 3] },
     blurb: 'Pays credits after every race. Does nothing on the track.',

@@ -11,7 +11,8 @@
 // banks too long is cut before the interest pays.
 
 import { makeRng, type Rng } from '../../sim/rng';
-import { starsOf, statsOf, type Owned } from './build';
+import { augmentById, perksOf } from './augments';
+import { starsOf, statsOf, type Owned, type ShipStats } from './build';
 import { partById, partsOfTier } from './parts';
 import {
   BASE_INCOME,
@@ -38,7 +39,14 @@ export interface Garage {
   readonly shop: readonly (string | null)[];
   /** How many shops this garage has been dealt: what makes the next one different. */
   readonly rolls: number;
+  /** The augments taken so far this season. */
+  readonly augments: readonly string[];
+  /** Rerolls left in this shop that cost nothing. */
+  readonly freeRolls: number;
 }
+
+/** The ship this garage adds up to: its parts, and its racer's augments. */
+export const garageStats = (garage: Garage): ShipStats => statsOf(garage.parts, garage.augments);
 
 export const costOf = (id: string): number => TIER_COST[partById(id).tier - 1] as number;
 
@@ -63,6 +71,8 @@ export function newGarage(seed: number): Garage {
     parts: [],
     shop: rollShop(START_SLOTS, makeRng(seed)),
     rolls: 1,
+    augments: [],
+    freeRolls: 0,
   };
 }
 
@@ -117,36 +127,67 @@ export function addSlot(garage: Garage): Garage {
   return { ...garage, credits: garage.credits - price, slots: garage.slots + 1 };
 }
 
-/** A new window. `seed` is the racer's own, so two racers never share a shop. */
-export function reroll(garage: Garage, seed: number, free = false): Garage {
-  if (!free && garage.credits < REROLL_COST) return garage;
+/** What the next reroll costs: nothing, while there are free ones left. */
+export const rerollPrice = (garage: Garage): number => (garage.freeRolls > 0 ? 0 : REROLL_COST);
+
+/**
+ * A new window. `seed` is the racer's own, so two racers never share a shop.
+ * `fresh` is the shop every racer is dealt after a race: it costs nothing and
+ * resets the free rerolls an augment may have given.
+ */
+export function reroll(garage: Garage, seed: number, fresh = false): Garage {
+  const price = fresh ? 0 : rerollPrice(garage);
+  if (garage.credits < price) return garage;
   return {
     ...garage,
-    credits: garage.credits - (free ? 0 : REROLL_COST),
+    credits: garage.credits - price,
     shop: rollShop(garage.slots, makeRng(seed).fork(garage.rolls)),
     rolls: garage.rolls + 1,
+    freeRolls: fresh
+      ? perksOf(garage.augments).rerolls
+      : Math.max(0, garage.freeRolls - (price === 0 ? 1 : 0)),
   };
 }
 
-/** The interest the bank will pay on what is held right now. */
-export const interestOn = (credits: number): number =>
-  Math.min(INTEREST_MOST, Math.floor(Math.max(0, credits) / INTEREST_PER));
+/** Take an augment: it is kept for the season, and anything it hands over is handed over now. */
+export function takeAugment(garage: Garage, id: string): Garage {
+  if (garage.augments.includes(id)) return garage;
+  const augment = augmentById(id);
+  return {
+    ...garage,
+    augments: [...garage.augments, id],
+    credits: garage.credits + (augment.credits ?? 0),
+    slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
+    freeRolls: garage.freeRolls + (augment.rerolls ?? 0),
+  };
+}
+
+/** The interest the bank will pay on what is held right now. `more` raises the cap. */
+export const interestOn = (credits: number, more = 0): number =>
+  Math.min(INTEREST_MOST + more, Math.floor(Math.max(0, credits) / INTEREST_PER));
 
 export interface Payout {
   readonly base: number;
   readonly place: number;
   readonly interest: number;
+  /** From parts that pay, and from augments that do. */
   readonly salvage: number;
   readonly total: number;
 }
 
 /** What a race pays a racer who finished in `place` (from 1) holding this garage. */
 export function payoutFor(garage: Garage, place: number): Payout {
+  const perks = perksOf(garage.augments);
   const base = BASE_INCOME;
   const prize = PLACE_INCOME[place - 1] ?? 0;
-  const interest = interestOn(garage.credits);
-  const salvage = statsOf(garage.parts).salvage;
+  const interest = interestOn(garage.credits, perks.interest);
+  const salvage = garageStats(garage).salvage + perks.income;
   return { base, place: prize, interest, salvage, total: base + prize + interest + salvage };
+}
+
+/** What the next race pays before anybody has finished it: everything but the prize. */
+export function sureIncome(garage: Garage): number {
+  return payoutFor(garage, 99).total;
 }
 
 /** Everything the ship is worth if it were all sold: for comparing racers. */

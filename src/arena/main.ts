@@ -15,10 +15,10 @@ import './ui/arena.css';
 
 import { cssOf, lookOf } from '../render3d/livery';
 import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
-import { statsOf } from './sim/build';
 import { ARENA, TESSALY_RING } from './sim/circuit';
-import { addSlot, buy, reroll, sell } from './sim/garage';
+import { addSlot, buy, garageStats, reroll, sell, type Garage } from './sim/garage';
 import {
+  chooseAugment,
   newSeason,
   playerOf,
   playRound,
@@ -26,15 +26,22 @@ import {
   type RoundResult,
   type Season,
 } from './sim/season';
-import { START_HOLD, TICK_HZ } from './sim/tuning';
+import { ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 
-const SAVE = 'star-race.arena.v1';
-/** How much bigger than life a ship is drawn from the arena camera. */
-const ARENA_SCALE = 3.1;
+const SAVE = 'star-race.arena.v2';
+/**
+ * How much bigger than life a ship is drawn with the whole circuit in view,
+ * and the least it is ever drawn at. In between it follows the camera in, so
+ * a ship is about the same size on screen however much road is showing.
+ */
+const SCALE_FULL = 4.6;
+const SCALE_LEAST = 1.7;
+type View = 'pack' | 'arena' | 'chase';
+const VIEWS: readonly View[] = ['pack', 'arena', 'chase'];
 const RATES = [1, 2, 4] as const;
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -54,7 +61,7 @@ try {
   stage = undefined;
 }
 app.classList.toggle('flat', stage === undefined);
-stage?.setTrack(TESSALY_RING);
+stage?.setTrack(TESSALY_RING, { halfWidth: ROAD_HALF_WIDTH, corridor: false, glow: 2.4 });
 
 // ---------------------------------------------------------------------------
 // The season, and keeping it
@@ -71,7 +78,11 @@ function load(): Season {
     const saved = window.localStorage.getItem(SAVE);
     if (saved !== null) {
       const season = JSON.parse(saved) as Season;
-      if (Array.isArray(season.racers) && typeof season.round === 'number' && !season.over) return season;
+      const whole =
+        Array.isArray(season.racers) &&
+        typeof season.round === 'number' &&
+        season.racers.every((racer) => Array.isArray(racer.garage?.augments));
+      if (whole && !season.over) return season;
     }
   } catch {
     // A save that will not read is a save that is not there.
@@ -94,7 +105,7 @@ let reel: Reel | undefined;
 let cursor = 0;
 let rate: (typeof RATES)[number] = 1;
 let paused = false;
-let camera: 'arena' | 'chase' = 'arena';
+let camera: View = 'pack';
 
 // ---------------------------------------------------------------------------
 // The three screens
@@ -116,7 +127,7 @@ const hud = mountRaceHud($('hud'), {
     paused = !paused;
   },
   onCamera: () => {
-    camera = camera === 'arena' ? 'chase' : 'arena';
+    camera = VIEWS[(VIEWS.indexOf(camera) + 1) % VIEWS.length] ?? 'pack';
   },
   onSkip: () => {
     if (reel !== undefined) cursor = reel.race.ticks - 1;
@@ -152,6 +163,12 @@ const results = mountResults($('modal'), {
     results.hide();
     toGarage();
   },
+  onAugment: (id) => {
+    season = chooseAugment(season, id);
+    save();
+    results.hide();
+    toGarage();
+  },
 });
 
 function setScreen(screen: 'garage' | 'race'): void {
@@ -159,7 +176,7 @@ function setScreen(screen: 'garage' | 'race'): void {
   app.classList.toggle('race', screen === 'race');
 }
 
-function shop(change: (g: Season['racers'][number]['garage']) => Season['racers'][number]['garage']): void {
+function shop(change: (g: Garage) => Garage): void {
   season = withPlayerGarage(season, change(playerOf(season).garage));
   save();
   garage.render(season);
@@ -170,10 +187,12 @@ function toGarage(): void {
   hud.stop();
   setScreen('garage');
   garage.render(season);
+  // A cut has just fallen: the season is waiting on a choice before anything else.
+  if (season.offer !== undefined) results.augments(season.offer);
 }
 
-function specOf(id: string, parts: Parameters<typeof kitOf>[0]): ShipSpec {
-  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: statsOf(parts).shield };
+function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number): ShipSpec {
+  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield };
 }
 
 function beginFilm(result: RoundResult): void {
@@ -182,7 +201,9 @@ function beginFilm(result: RoundResult): void {
   paused = false;
   mode = 'race';
   setScreen('race');
-  stage?.setField(result.entrants.map((entrant) => specOf(entrant.id, entrant.parts)));
+  stage?.setField(
+    result.entrants.map((entrant, i) => specOf(entrant.id, entrant.parts, result.race.stats[i]?.shield ?? 0)),
+  );
   const ships: HudShip[] = result.entrants.map((entrant, i) => {
     const look = lookOf(entrant.id);
     const stats = result.race.stats[i];
@@ -200,7 +221,7 @@ function beginFilm(result: RoundResult): void {
 }
 
 function startRace(): void {
-  if (mode !== 'garage' || season.over) return;
+  if (mode !== 'garage' || season.over || season.offer !== undefined) return;
   // The whole race, now. What follows is only watching it.
   pending = playRound(season, ARENA);
   beginFilm(pending);
@@ -293,7 +314,10 @@ function frame(now: number): void {
       height: box.height,
       camera,
       studio: false,
-      shipScale: camera === 'arena' ? ARENA_SCALE : 1,
+      shipScale:
+        camera === 'chase'
+          ? 1
+          : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
       ownLanes: true,
       // What the screen's own furniture covers: the order along the top or
       // down the side, and the player's numbers along the bottom.
@@ -311,10 +335,10 @@ function frame(now: number): void {
         ships.map((_, i) =>
           stage === undefined ? { x: 0, y: 0, visible: false } : stage.screenOf(i, ABOVE),
         ),
-        camera === 'arena' ? 23 : 0,
+        camera === 'chase' ? 0 : 23,
       ),
       marks:
-        stage === undefined || camera !== 'arena'
+        stage === undefined || camera === 'chase'
           ? []
           : DEBRIS_AT.map((at) => ({ ...stage.screenAt(at, 0, 2), text: 'DEBRIS' })),
       laps: race.laps,
@@ -341,13 +365,13 @@ function frame(now: number): void {
       height: box.height,
       camera: 'arena',
       studio: false,
-      shipScale: ARENA_SCALE,
+      shipScale: SCALE_FULL,
       ownLanes: true,
     });
   } else if (stage !== undefined) {
     // The garage: the player's ship on the stand, with whatever is fitted.
-    const mine = playerOf(season).garage.parts;
-    stage.setStudio(specOf('player', mine));
+    const mine = playerOf(season).garage;
+    stage.setStudio(specOf('player', mine.parts, garageStats(mine).shield));
     stage.frame({
       ships: [],
       fixtures: [],
@@ -381,6 +405,8 @@ window.__arena = {
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
     quality: stage?.currentQuality,
+    camera,
+    zoom: stage?.zoom,
   }),
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>
@@ -396,7 +422,7 @@ window.__arena = {
   hold: (on: boolean) => {
     paused = on;
   },
-  camera: (next: 'arena' | 'chase') => {
+  camera: (next: View) => {
     camera = next;
   },
 };

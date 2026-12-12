@@ -5,6 +5,7 @@
 // and each bad one ends in the thing to buy.
 
 import { cssOf, lookOf } from '../../render3d/livery';
+import { augmentById } from '../sim/augments';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
 import { ROUNDS } from '../sim/tuning';
@@ -14,6 +15,7 @@ export interface ResultsHooks {
   readonly onContinue: () => void;
   readonly onReplay: () => void;
   readonly onNewSeason: () => void;
+  readonly onAugment: (id: string) => void;
 }
 
 const ordinal = (n: number): string =>
@@ -22,7 +24,12 @@ const ordinal = (n: number): string =>
 export function mountResults(
   root: HTMLElement,
   hooks: ResultsHooks,
-): { show: (result: RoundResult) => void; over: (season: Season) => void; hide: () => void } {
+): {
+  show: (result: RoundResult) => void;
+  over: (season: Season) => void;
+  augments: (offer: readonly string[]) => void;
+  hide: () => void;
+} {
   root.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-do]');
     switch (button?.dataset['do']) {
@@ -34,6 +41,9 @@ export function mountResults(
         break;
       case 'new':
         hooks.onNewSeason();
+        break;
+      case 'augment':
+        hooks.onAugment(button?.dataset['k'] ?? '');
         break;
       default:
         break;
@@ -139,6 +149,28 @@ export function mountResults(
           <div><span>Season over</span><em>${me.points} points</em></div></header>
         <ol class="order">${rows}</ol>
         <footer><button data-do="new">New season</button></footer>
+      </div>`;
+      root.classList.add('on');
+    },
+
+    augments(offer) {
+      const KIND: Record<string, string> = {
+        ship: 'The ship',
+        money: 'The money',
+        rule: 'A rule, bent',
+        emblem: 'An emblem',
+      };
+      const cards = offer
+        .map((id) => {
+          const augment = augmentById(id);
+          return `<button class="augment ${augment.kind}" data-do="augment" data-k="${id}">
+            <span>${KIND[augment.kind] ?? ''}</span><b>✦ ${augment.name}</b><em>${augment.blurb}</em>
+          </button>`;
+        })
+        .join('');
+      root.innerHTML = `<div class="sheet">
+        <header><b>The cut</b><div><span>You are through</span><em>Take one. It is yours for the rest of the season.</em></div></header>
+        <div class="augments">${cards}</div>
       </div>`;
       root.classList.add('on');
     },

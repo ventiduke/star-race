@@ -11,11 +11,20 @@
 // care why a racer is last.
 
 import { makeRng } from '../../sim/rng';
-import { shopAs, type Style } from './bots';
+import { dealAugments } from './augments';
+import { pickAugment, shopAs, type Style } from './bots';
 import type { Layout } from './circuit';
-import { newGarage, payoutFor, reroll, type Garage, type Payout } from './garage';
+import { newGarage, payoutFor, reroll, takeAugment, type Garage, type Payout } from './garage';
 import { runRace, type Entrant, type Race } from './race';
-import { CUT_AFTER, FIELD, FINAL_WEIGHT, POINTS, ROUNDS } from './tuning';
+import {
+  AUGMENT_CHOICES,
+  CUT_AFTER,
+  FIELD,
+  FINAL_WEIGHT,
+  MOST_SLOTS,
+  POINTS,
+  ROUNDS,
+} from './tuning';
 
 export interface Racer {
   readonly id: string;
@@ -36,6 +45,11 @@ export interface Season {
   readonly round: number;
   readonly racers: readonly Racer[];
   readonly over: boolean;
+  /**
+   * Augments the player has been offered and not yet chosen between. While
+   * this is here the season is waiting on `chooseAugment`, not on a race.
+   */
+  readonly offer?: readonly string[];
 }
 
 /** The rivals, in the order the liveries were drawn for them. */
@@ -52,6 +66,9 @@ const racerSeed = (seed: number, index: number): number =>
 
 const raceSeed = (seed: number, round: number): number =>
   (seed ^ Math.imul(round + 1, 0xc2b2ae35)) >>> 0;
+
+const augmentSeed = (seed: number, round: number, index: number): number =>
+  (seed ^ Math.imul(round * 31 + index + 7, 0x27d4eb2f)) >>> 0;
 
 /** Every rival still in visits the shop for the race about to be run. */
 function rivalsShop(season: Season): Season {
@@ -180,6 +197,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     id: racer.id,
     name: racer.name,
     parts: racer.garage.parts,
+    augments: racer.garage.augments,
   }));
   const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), grid);
@@ -222,7 +240,34 @@ export function playRound(season: Season, layout: Layout): RoundResult {
       : { ...racer, garage: reroll(racer.garage, racerSeed(season.seed, index), true) },
   );
 
-  const next: Season = { seed: season.seed, round, racers, over };
+  // After a cut, everyone still in is offered augments. A rival takes one on
+  // the spot; a person is shown theirs, and the season waits for the choice.
+  let offer: readonly string[] | undefined;
+  if (cut !== undefined && !over) {
+    racers = racers.map((racer, index) => {
+      if (racer.out) return racer;
+      const dealt = dealAugments(
+        racer.garage.augments,
+        racer.garage.slots < MOST_SLOTS,
+        makeRng(augmentSeed(season.seed, season.round, index)),
+        AUGMENT_CHOICES,
+      );
+      if (racer.style === undefined) {
+        offer = dealt;
+        return racer;
+      }
+      const taken = pickAugment(racer.garage, racer.style, dealt, round);
+      return taken === undefined ? racer : { ...racer, garage: takeAugment(racer.garage, taken) };
+    });
+  }
+
+  const next: Season = {
+    seed: season.seed,
+    round,
+    racers,
+    over,
+    ...(offer === undefined ? {} : { offer }),
+  };
   return {
     season: over ? next : rivalsShop(next),
     race,
@@ -232,6 +277,20 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     cut,
     round: season.round,
   };
+}
+
+/** The player takes one of the augments on offer, and the season moves on. */
+export function chooseAugment(season: Season, id: string): Season {
+  if (season.offer === undefined || !season.offer.includes(id)) return season;
+  // Rebuilt without the offer, rather than with it set to nothing: a season
+  // that is not waiting on a choice has no such field at all.
+  const rest: Season = {
+    seed: season.seed,
+    round: season.round,
+    racers: season.racers,
+    over: season.over,
+  };
+  return withPlayerGarage(rest, takeAugment(playerOf(season).garage, id));
 }
 
 /** Where the player ended up: 1 for the title. */

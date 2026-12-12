@@ -9,7 +9,8 @@
 // up with is its leaning applied to what it was offered: the gunner usually
 // has guns, and sometimes has to make do.
 
-import { classCounts } from './build';
+import { augmentById } from './augments';
+import { tally } from './build';
 import {
   addSlot,
   buy,
@@ -19,7 +20,7 @@ import {
   whyNot,
   type Garage,
 } from './garage';
-import { partById, type PartClass } from './parts';
+import { partById, type PartClass, type StatKey } from './parts';
 import { INTEREST_PER, REROLL_COST, ROUNDS, SET_SIZES } from './tuning';
 
 export type Style = 'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder';
@@ -36,37 +37,40 @@ export interface StyleDef {
   readonly loves?: readonly string[];
 }
 
+/** Everybody banks a little early: a racer who never does is simply poorer by race four. */
+const early = (round: number): number => (round < 3 ? INTEREST_PER : 0);
+
 export const STYLES: Record<Style, StyleDef> = {
   racer: {
     label: 'Flat out',
-    lean: { drive: 3, aero: 1.3, bulwark: 0.8, arms: 0.5, tech: 1 },
-    bank: () => 0,
+    lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1 },
+    bank: early,
     rerolls: 1,
   },
   cornerer: {
     label: 'Late braker',
-    lean: { drive: 1.3, aero: 3, bulwark: 0.9, arms: 0.5, tech: 1 },
-    bank: (round) => (round < 3 ? INTEREST_PER : 0),
+    lean: { drive: 1.7, aero: 2.5, bulwark: 0.9, arms: 0.6, tech: 1 },
+    bank: early,
     rerolls: 1,
   },
   tank: {
     label: 'Unbreakable',
     // Armour first, but it still has to get round: defence is what it adds to
     // a ship that goes, not what it has instead of one.
-    lean: { drive: 1.7, aero: 1.6, bulwark: 2, arms: 0.8, tech: 0.8 },
-    bank: () => 0,
+    lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 0.8 },
+    bank: early,
     rerolls: 1,
   },
   gunner: {
     label: 'Gunship',
-    lean: { drive: 1.5, aero: 1, bulwark: 0.9, arms: 2.8, tech: 1.1 },
-    bank: () => 0,
+    lean: { drive: 1.8, aero: 1.6, bulwark: 0.9, arms: 2.1, tech: 1.1 },
+    bank: early,
     rerolls: 2,
   },
   engineer: {
     label: 'Reactor build',
     // Abilities, and the reactor to fire them often: whatever charges, it wants.
-    lean: { drive: 1.6, aero: 1.4, bulwark: 1, arms: 1.5, tech: 1.7 },
+    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.5, tech: 1.25 },
     // And the one who plays for interest: thinner early, richer late, if it survives.
     bank: (round) => (round < 1 ? 0 : round < 4 ? INTEREST_PER : 0),
     rerolls: 1,
@@ -75,7 +79,7 @@ export const STYLES: Record<Style, StyleDef> = {
   allrounder: {
     label: 'A bit of everything',
     lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.1, tech: 1.1 },
-    bank: (round) => (round < 3 ? INTEREST_PER : 0),
+    bank: early,
     rerolls: 1,
   },
 };
@@ -96,9 +100,10 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
     return score * 1.7;
   }
   if (garage.parts.length >= garage.slots) return 0;
-  // One short of a set is worth reaching for.
-  const count = classCounts(garage.parts)[part.cls];
-  if (SET_SIZES.some((size) => count + 1 === size)) score *= 1.35;
+  // One short of a set is worth reaching for, whichever kind of set it is.
+  const counts = tally(garage.parts, garage.augments);
+  if (SET_SIZES.some((size) => counts.classes[part.cls] + 1 === size)) score *= 1.35;
+  if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= 1.25;
   return score;
 }
 
@@ -145,4 +150,54 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
     break;
   }
   return now;
+}
+
+/** Which class a stat belongs to, for a racer deciding what it wants more of. */
+const STAT_CLASS: Record<StatKey, PartClass> = {
+  speed: 'drive',
+  accel: 'drive',
+  grip: 'aero',
+  hull: 'bulwark',
+  shield: 'bulwark',
+  reactor: 'tech',
+};
+
+/**
+ * Which of an offer a rival takes. The same leaning that picks its parts:
+ * more of the stat it builds on, the emblem that finishes a set it is one
+ * short of, and money while there is season left to spend it in.
+ */
+export function pickAugment(
+  garage: Garage,
+  styleId: Style,
+  offer: readonly string[],
+  round: number,
+): string | undefined {
+  const style = STYLES[styleId];
+  const counts = tally(garage.parts, garage.augments);
+  const left = Math.max(0, ROUNDS - round) / ROUNDS;
+  let best: string | undefined;
+  let bestScore = -1;
+  for (const id of offer) {
+    const augment = augmentById(id);
+    let score = 1;
+    if (augment.bonus !== undefined) {
+      const stat = (Object.keys(STAT_CLASS) as StatKey[]).find((key) => augment.bonus?.[key] !== undefined);
+      score = stat === undefined ? 1.1 : style.lean[STAT_CLASS[stat]];
+    }
+    if (augment.emblem?.cls !== undefined) {
+      const count = counts.classes[augment.emblem.cls];
+      score = style.lean[augment.emblem.cls] * (SET_SIZES.some((size) => count + 1 === size) ? 1.3 : 0.5);
+    }
+    if (augment.emblem?.faction !== undefined) {
+      const count = counts.factions[augment.emblem.faction];
+      score = SET_SIZES.some((size) => count + 1 === size) ? 1.6 : 0.4;
+    }
+    if (augment.kind === 'money') score = 0.8 + 1.6 * left;
+    if (score > bestScore) {
+      bestScore = score;
+      best = id;
+    }
+  }
+  return best;
 }
