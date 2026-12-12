@@ -15,7 +15,14 @@ import {
   type Pose,
   type Section,
 } from './section';
-import { ENVIRONMENTS, HOLD_GRIP, NAV_FOR_DARK, NAV_FOR_DIM } from './tuning';
+import {
+  ENVIRONMENTS,
+  HOLD_GRIP,
+  NAV_FOR_DARK,
+  NAV_FOR_DIM,
+  TRACK_HOLE_POWER,
+  WIDE_LINE_POCKET,
+} from './tuning';
 import type { FixtureKind } from './world';
 
 export interface Vec {
@@ -580,53 +587,56 @@ export const KESTREL_LOOP = assemblePlan({
   // of it, and one that does not takes part of it or none. The reference is an
   // engine and a navigation system, one level each — 60 of the 100 a season
   // opens with.
-  par: 3796,
+  par: 3724,
   ring: KESTREL_RING,
   splits: [
     {
       from: 0,
       grade: 'clear',
-      sector: splitThrough(
-        KESTREL_RING,
-        0,
-        'kestrel-wide',
-        'The long way round',
-        [B(90, 60)],
-        85,
-      ),
+      // Longer, and it pays for the distance: the one fork on the Kestrel a
+      // ship takes for the credits rather than the place.
+      sector: {
+        ...splitThrough(KESTREL_RING, 0, 'kestrel-wide', 'The long way round', [B(90, 60)], 85),
+        properties: { pocket: WIDE_LINE_POCKET },
+      },
     },
     {
       from: 1,
       grade: 'dim',
-      sector: splitThrough(
-        KESTREL_RING,
-        1,
-        'kestrel-cut',
-        'The cut',
-        [B(26, -22), S(60)],
-        26,
-      ),
+      // Shorter and slower: two corners of 26 where the esses have one of 42.
+      // What it has instead is a pocket.
+      sector: {
+        ...splitThrough(KESTREL_RING, 1, 'kestrel-cut', 'The cut', [B(26, -22), S(60)], 26),
+        properties: { pocket: WIDE_LINE_POCKET * 2 },
+      },
     },
     {
       from: 3,
       grade: 'dark',
-      sector: splitThrough(
-        KESTREL_RING,
-        3,
-        'kestrel-needle',
-        'The needle',
-        [B(45, -46)],
-        26,
-      ),
+      // Straight on where the esses jink left, and round at 38 instead of 55.
+      // It used to turn in at 26 and was a hundred ticks a heat *slower* than
+      // the road it left — a dark split that was a trap. Re-searched: an eighth
+      // shorter and quicker for every ship measured.
+      sector: splitThrough(KESTREL_RING, 3, 'kestrel-needle', 'The needle', [S(30)], 38),
     },
   ],
 });
 
 const MERIDIAN_RING: readonly Section[] = [
   sector('meridian-drag', 'The drag', [S(420), B(85, -60), S(300)]),
-  sector('meridian-sweep', 'The sweep', [B(110, -55), S(200), B(62, -65)]),
+  // Cloud on the tight end of the first sweep, shadow over the second. The
+  // two are the same shape and ask different things: hold it, and see it.
+  sector('meridian-sweep', 'The sweep', [
+    B(110, -55),
+    S(200),
+    P(B(62, -65), { environment: 'nebula' }),
+  ]),
   sector('meridian-drag-2', 'The drag again', [S(420), B(85, -60), S(300)]),
-  sector('meridian-sweep-2', 'The sweep again', [B(110, -55), S(200), B(62, -65)]),
+  sector('meridian-sweep-2', 'The sweep again', [
+    B(110, -55),
+    P(S(200), { environment: 'shadow' }),
+    P(B(62, -65), { environment: 'shadow' }),
+  ]),
 ];
 
 /** Long straights and open sweepers: a track that pays for top speed. */
@@ -636,20 +646,18 @@ export const MERIDIAN_RUN = assemblePlan({
   // `npm run pars`, as above. The only track a ship with two speed engines and
   // no navigation system beats — which is the track doing its job rather than
   // the par being soft: it is the one that pays for top speed.
-  par: 5422,
+  par: 5370,
   ring: MERIDIAN_RING,
   splits: [
     {
       from: 0,
       grade: 'clear',
-      sector: splitThrough(
-        MERIDIAN_RING,
-        0,
-        'meridian-outer',
-        'The outer arc',
-        [B(90, 60), S(60)],
-        85,
-      ),
+      // The longest detour on any track, so it pays at half the rate: what
+      // matters is what a lap of it earns, and it is a long lap.
+      sector: {
+        ...splitThrough(MERIDIAN_RING, 0, 'meridian-outer', 'The outer arc', [B(90, 60), S(60)], 85),
+        properties: { pocket: WIDE_LINE_POCKET / 2 },
+      },
     },
     {
       from: 1,
@@ -666,33 +674,45 @@ export const MERIDIAN_RUN = assemblePlan({
     {
       from: 2,
       grade: 'clear',
-      sector: splitThrough(
-        MERIDIAN_RING,
-        2,
-        'meridian-inside',
-        'The inside line',
-        [B(120, -46), S(320)],
-        34,
-      ),
+      // The chord of the second drag, through the debris that lines it. It
+      // used to come back at 34 and lose to the road it cut; it comes back at 70
+      // now and is a ninth shorter, so what it costs is hull.
+      sector: {
+        ...splitThrough(
+          MERIDIAN_RING,
+          2,
+          'meridian-inside',
+          'The inside line',
+          [B(150, -30), S(400)],
+          70,
+        ),
+        properties: { environment: 'debris' },
+      },
     },
     {
       from: 3,
       grade: 'dark',
-      sector: splitThrough(
-        MERIDIAN_RING,
-        3,
-        'meridian-far',
-        'The far side',
-        [B(120, 14)],
-        160,
-      ),
+      // No shape of road through this sector beats the golden path — searched,
+      // and the sweep is already the short way. So the dark road here is worth
+      // finding for another reason: it is the richest pocket on any track.
+      sector: {
+        ...splitThrough(MERIDIAN_RING, 3, 'meridian-far', 'The far side', [B(120, 14)], 160),
+        properties: { pocket: WIDE_LINE_POCKET * 2 },
+      },
     },
   ],
 });
 
 const CINDER_RING: readonly Section[] = [
   sector('cinder-hook', 'The hook', [S(80), B(30, -90), S(50), B(26, 70)]),
-  sector('cinder-coil', 'The coil', [S(40), B(34, -160), S(80), B(30, -90)]),
+  // The hairpin the track is named for, in shadow: the corner that most needs
+  // reading is the one a ship cannot see.
+  sector('cinder-coil', 'The coil', [
+    P(S(40), { environment: 'shadow' }),
+    P(B(34, -160), { environment: 'shadow' }),
+    S(80),
+    B(30, -90),
+  ]),
   sector('cinder-whip', 'The whip', [S(50), B(26, 70), S(40), B(34, -160)]),
 ];
 
@@ -701,7 +721,7 @@ export const CINDER_COIL = assemblePlan({
   name: 'Cinder Coil',
   shape: 'short · tight and busy',
   // `npm run pars`, as above.
-  par: 2583,
+  par: 2529,
   ring: CINDER_RING,
   splits: [
     {
@@ -739,14 +759,12 @@ export const CINDER_COIL = assemblePlan({
     {
       from: 2,
       grade: 'clear',
-      sector: splitThrough(
-        CINDER_RING,
-        2,
-        'cinder-sling',
-        'The slingshot',
-        [B(55, 46), S(100)],
-        26,
-      ),
+      // No quicker than the road it leaves. It runs through the scrap, which
+      // scrapes and can be gathered: hull for credits, and the clock not in it.
+      sector: {
+        ...splitThrough(CINDER_RING, 2, 'cinder-sling', 'The slingshot', [B(55, 46), S(100)], 26),
+        properties: { environment: 'debris', pocket: WIDE_LINE_POCKET * 2 },
+      },
     },
   ],
 });
@@ -809,7 +827,7 @@ export const PROVING_GROUND = assemblePlan({
   // model — a reference build flew it in 1476 and par sat at 1875, which is
   // the full bonus to the tick — and the rule is what carries across the
   // change of model, not the number.
-  par: 3706,
+  par: 3633,
   ring: PROVING_RING,
   splits: [
     {
@@ -834,12 +852,253 @@ export const PROVING_GROUND = assemblePlan({
   ],
 });
 
+/**
+ * The rings of a gas giant: long, fast sweepers, and a question asked three
+ * times — thrust or greed?
+ *
+ * Every split here is a trade a navigation system cannot settle for you. The
+ * short lines run through the ring itself, which is debris and scrapes; the
+ * wide line runs outside it, where what the ring sheds can be gathered. None
+ * of the three is simply faster, which is the point of the track.
+ *
+ * Closed by solving two straights rather than with `closingSection`: a shipped
+ * ring has to be one the builder's shelf can describe, and the connector's
+ * closing bends are whatever radius the gap happened to need.
+ */
+const HALO_RING: readonly Section[] = [
+  sector('halo-launch', 'The launch', [S(126), B(180, -60), S(60)]),
+  sector('halo-gap', 'The Cassini gap', [B(110, 55), S(80), B(90, -95), S(60)]),
+  sector('halo-plane', 'The ring plane', [S(109.12), B(200, -80), S(246.04)]),
+  sector('halo-far', 'The far side', [S(230), B(190, -60), S(80)]),
+  sector('halo-shepherd', 'The shepherd', [B(100, -75), S(100), B(160, 35)]),
+  sector('halo-home', 'The home sweep', [S(60), B(170, -80), S(40)]),
+];
+
+/** Long sweepers round a ringed planet: debris on the short lines, salvage on the wide one. */
+export const HALO_RINGWAY = assemblePlan({
+  name: 'Halo Ringway',
+  shape: 'long · fast sweepers, debris and pockets',
+  // `npm run pars`, as above.
+  par: 5618,
+  ring: HALO_RING,
+  splits: [
+    {
+      from: 1,
+      grade: 'dark',
+      // Straight across the gap instead of round it. Shorter and no tighter
+      // than the road it leaves, which is what a dark split is for: a road
+      // worth the navigation system that shows it.
+      sector: sector('halo-thread', 'The thread', [
+        B(160, 38),
+        S(105.18),
+        B(100, -78),
+        S(8.22),
+      ]),
+    },
+    {
+      from: 2,
+      grade: 'dim',
+      // The chord of the big sweeper, through the ring. The clock likes it and
+      // the hull does not.
+      sector: sector(
+        'halo-debris',
+        'The debris lane',
+        [B(150, -52), S(316.91), B(150, -28), S(34.41)],
+        { environment: 'debris' },
+      ),
+    },
+    {
+      from: 2,
+      grade: 'clear',
+      // Outside the ring, where what it sheds drifts. Longer, and it pays for
+      // every unit of the arc — the pocket is on the sweep and the run out of
+      // it, not on the swing out to reach them.
+      sector: sector('halo-outer', 'The outer ring', [
+        B(100, 30),
+        S(20),
+        B(100, -30),
+        S(12.52),
+        P(B(230, -95), { pocket: WIDE_LINE_POCKET }),
+        P(S(142.7), { pocket: WIDE_LINE_POCKET }),
+        B(200, 15),
+      ]),
+    },
+  ],
+});
+
+/**
+ * Round a black hole and back out: a spiral that tightens to the horizon.
+ *
+ * The golden path winds in — 200, 150, 110, 95, 60, 64 and a hairpin of 32 —
+ * crosses under its own way out, and is flung back round the outside. It turns
+ * through two whole circles on the way, which no other track does: the inner
+ * loop is a second lap of the hole, and a curve that crosses itself once cannot
+ * sweep one turn however it is drawn.
+ *
+ * The two tightest corners each have a hole at the exit, authored rather than
+ * laid. A ship with a dark matter engine reads them as corners and leaves
+ * faster than it arrived; every other ship is bitten. The two splits are the
+ * ways round: a dim line inside the photon ring, tight and slow and safe, and
+ * a dark one that cuts the hairpin off altogether.
+ *
+ * Its crossing is under the sector before the photon ring and over the one
+ * after the horizon, both of them without a split, so there is one bridge
+ * whichever roads are flown.
+ */
+const HORIZON_RING: readonly Section[] = [
+  sector('horizon-approach', 'The approach', [S(120), B(200, -74), S(110)]),
+  sector('horizon-disc', 'The accretion disc', [B(150, -80), S(40), B(110, -80), S(170)]),
+  sector('horizon-ring', 'The photon ring', [B(95, -85), B(60, -85), S(110)]),
+  // The hairpin is two corners, 64 into 32. As one bend of 32 off the end of a
+  // 230-unit plunge it threw a blind ship into the wall, which nothing else on
+  // any track does; a corner that tightens bleeds the speed off first, and is
+  // the shape the whole track is making anyway.
+  sector('horizon-eye', 'The horizon', [S(120), B(64, -50), B(32, -90), S(85)]),
+  sector('horizon-sling', 'The slingshot', [S(240), B(150, -88)]),
+  sector('horizon-escape', 'The escape', [S(84.16), B(130, -88), S(93.49)]),
+];
+
+/** A tightening spiral round a black hole, with holes of its own at the tightest corners. */
+export const EVENT_HORIZON = assemblePlan({
+  name: 'Event Horizon',
+  shape: 'spiral · tightens to a hairpin, holes at the apex',
+  // `npm run pars`, as above.
+  par: 6094,
+  ring: HORIZON_RING,
+  splits: [
+    {
+      from: 2,
+      grade: 'dim',
+      // Inside the ring: two corners of 44 and 40 against a sweep of 95 into
+      // 60. A quarter shorter and nothing on it bites, but it is the slower
+      // way round for anything that could have held the ring.
+      sector: sector('horizon-inner', 'The inner orbit', [
+        B(44, -85),
+        S(40.54),
+        B(40, -63),
+        S(82.99),
+        B(60, -22),
+      ]),
+    },
+    {
+      from: 3,
+      grade: 'dark',
+      // The best road on the track and the hardest to find: the hairpin cut
+      // off at the root, a quarter shorter, half again as wide, and clear of the
+      // hole. It has to leave the plunge early to do it, which is why the
+      // sector runs 85 units past the hairpin before it ends.
+      sector: sector('horizon-skirt', 'The skirt', [
+        B(50, -15),
+        S(87.14),
+        B(46, -110),
+        S(17.91),
+        B(50, -15),
+        S(5),
+      ]),
+    },
+  ],
+  fixtures: [
+    // At the exit of each of the two tightest corners, on the line a ship
+    // holding the corner is on.
+    {
+      id: 'ring-hole',
+      kind: 'black-hole',
+      sector: 2,
+      route: 0,
+      at: 0.66,
+      offset: 0,
+      power: TRACK_HOLE_POWER,
+    },
+    {
+      id: 'eye-hole',
+      kind: 'black-hole',
+      sector: 3,
+      route: 0,
+      at: 0.7,
+      offset: 0,
+      power: TRACK_HOLE_POWER,
+    },
+  ],
+});
+
+/**
+ * A crossing in a planet's shadow: can you see what is coming?
+ *
+ * Two lobes and a tongue. The lap runs round the sunlit limb, turns north in
+ * the dark, passes under the long straight, hairpins, comes back under it
+ * again, and leaves through cloud round the far limb to the bridge it has just
+ * been under twice. Every bend near the crossing is in shadow, so a ship
+ * without the sensors for it finds each of them late.
+ *
+ * It is not a figure of eight, and cannot be. A lap that crosses itself once
+ * turns through nothing or through two whole circles — never one — and every
+ * track here sweeps one turn clockwise because the handedness tests and the
+ * chase camera stand on it. Two crossings is the fewest that keeps a single
+ * turn, so the bridge is one long viaduct with the road under it twice.
+ *
+ * The bridge is the last sector so that it is the one that climbs: a crossing
+ * lifts the later road, and a start line on top of a viaduct is worth more
+ * than one underneath it.
+ */
+const UMBRA_SHADOW: Properties = { environment: 'shadow' };
+const UMBRA_CLOUD: Properties = { environment: 'nebula' };
+const UMBRA_RING: readonly Section[] = [
+  sector('umbra-limb', 'The sunlit limb', [S(60), B(150, -55), B(110, -70), B(150, -55)]),
+  sector('umbra-dusk', 'The terminator', [
+    S(90),
+    P(B(60, -85), UMBRA_SHADOW),
+    P(S(293), UMBRA_SHADOW),
+  ]),
+  sector('umbra-night', 'The umbra', [S(60), B(46, 170), S(60)], UMBRA_SHADOW),
+  sector('umbra-veil', 'The veil', [
+    P(S(244.29), UMBRA_SHADOW),
+    P(B(60, -85), UMBRA_CLOUD),
+    P(S(71.52), UMBRA_CLOUD),
+  ]),
+  sector('umbra-dawn', 'The far limb', [P(B(120, -55), UMBRA_CLOUD), B(90, -70), B(120, -55)]),
+  sector('umbra-bridge', 'The crossing', [S(370)]),
+];
+
+/** Two lobes and a tongue under a bridge, most of it in a planet's shadow. */
+export const UMBRA_CROSSING = assemblePlan({
+  name: 'Umbra Crossing',
+  shape: 'crossed twice · shadow at the bends, cloud on the way out',
+  // `npm run pars`, as above.
+  par: 5600,
+  ring: UMBRA_RING,
+  splits: [
+    {
+      from: 0,
+      grade: 'dim',
+      // The chord of the limb, a sixth shorter — and in the planet's shadow,
+      // so the one long bend on it arrives unannounced.
+      sector: sector(
+        'umbra-penumbra',
+        'The penumbra',
+        [B(80, -40), S(115.44), B(80, -105), S(34.71), B(80, -35)],
+        UMBRA_SHADOW,
+      ),
+    },
+    {
+      from: 2,
+      grade: 'dark',
+      // Across the root of the tongue, in the light. Tighter than the hairpin
+      // it replaces and much shorter, and the only way through this sector
+      // where a ship can see the corner it is turning into.
+      sector: sector('umbra-cut', 'The sunward cut', [B(44, 80), S(22.39), B(36, 90), S(9.26)]),
+    },
+  ],
+});
+
 /** Every track, in the order the player sees them. */
 export const TRACKS: readonly Track[] = [
   KESTREL_LOOP,
   MERIDIAN_RUN,
   CINDER_COIL,
   PROVING_GROUND,
+  HALO_RINGWAY,
+  EVENT_HORIZON,
+  UMBRA_CROSSING,
 ];
 
 // ---------------------------------------------------------------------------

@@ -32,8 +32,14 @@ import { heightAt, reliefOf } from '../../src/render/height';
 import { lensFor, toEye, toScreen } from '../../src/render/camera';
 import type { RouteView, ShipView } from '../../src/render/view';
 
-/** The tracks whose golden path never leaves the ground. Not the Proving Ground. */
-const LEVEL_TRACKS = TRACKS.filter((track) => track !== PROVING_GROUND);
+/**
+ * The tracks whose golden path never leaves the ground: every one where no
+ * crossing lifts the main line. Asked of the relief rather than listed by name,
+ * so a new track that goes over a bridge takes itself out of this.
+ */
+const LEVEL_TRACKS = TRACKS.filter(
+  (track) => !reliefOf(track).crossings.some((crossing) => crossing.over.route === 0),
+);
 
 const WIDE = 1200;
 const TALL = 700;

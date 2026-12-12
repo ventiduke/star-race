@@ -155,11 +155,20 @@ describe('the simulation is untouched by any of it', () => {
     // They moved again when the misjudgement was rebalanced: most of it is now
     // spent on the pace rather than on the line, so an unguided ship saws at
     // the steering far less, stays inside the path, and is quicker for it.
+    //
+    // And once more on 2026-12-12, for the only reason level data should move
+    // them: the roads changed. The Meridian's first sweep ends in cloud now
+    // (+99) and the Cinder's coil is in shadow (+1, which is what shadow is
+    // worth to a ship this slow); the Kestrel's main line is untouched, and
+    // the last three are tracks that did not exist.
     const expected: Record<string, number> = {
       'Kestrel Loop': 3675,
-      'Meridian Run': 5129,
-      'Cinder Coil': 2479,
+      'Meridian Run': 5228,
+      'Cinder Coil': 2480,
       'The Proving Ground': 3354,
+      'Halo Ringway': 5681,
+      'Event Horizon': 5736,
+      'Umbra Crossing': 5673,
     };
     for (const track of TRACKS) {
       const config = { track, stats: bareShip(1, 1), seed: seedFrom('kestrel') };

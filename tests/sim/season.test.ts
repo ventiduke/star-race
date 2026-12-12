@@ -43,7 +43,7 @@ import {
   ROSTER,
   SHOP_OFFERS,
 } from '../../src/sim/tuning';
-import { PROVING_GROUND } from '../../src/sim/track';
+import { PROVING_GROUND, TRACKS } from '../../src/sim/track';
 import { seedFrom } from '../../src/sim/rng';
 
 /**
@@ -108,6 +108,50 @@ describe('a season is a value the seed decides', () => {
     }
     // A season that raced one track nine times would be a worse season.
     expect(names.size).toBeGreaterThan(1);
+  });
+
+  /** The nine heats of a season, in the order they are raced. */
+  const calendar = (seed: number): readonly string[] => {
+    const names: string[] = [];
+    for (let phase = 0; phase < PHASES; phase += 1) {
+      for (let heat = 0; heat < HEATS_PER_PHASE; heat += 1) {
+        names.push(trackAt(seed, phase, heat).name);
+      }
+    }
+    return names;
+  };
+
+  it('never races the same track twice running', () => {
+    // Drawn independently per heat, seven tracks repeat back to back in about
+    // seven seasons of ten. Dealt from a deck they cannot — checked over more
+    // seasons than anybody will play, and across the join between phases,
+    // which is where a per-phase rule would have missed it.
+    for (let seed = 0; seed < 500; seed += 1) {
+      const names = calendar(seed);
+      names.forEach((name, i) => {
+        if (i > 0) expect(name, `seed ${seed}, heat ${i + 1}`).not.toBe(names[i - 1]);
+      });
+    }
+  });
+
+  it('visits every track there is before it visits any of them twice', () => {
+    for (let seed = 0; seed < 200; seed += 1) {
+      const names = calendar(seed);
+      expect(new Set(names.slice(0, TRACKS.length)).size, `seed ${seed}`).toBe(TRACKS.length);
+    }
+  });
+
+  it('deals a different season to a different seed, and uses every track late as well as early', () => {
+    const orders = new Set<string>();
+    const late = new Set<string>();
+    for (let seed = 0; seed < 200; seed += 1) {
+      const names = calendar(seed);
+      orders.add(names.join('|'));
+      for (const name of names.slice(TRACKS.length)) late.add(name);
+    }
+    expect(orders.size).toBeGreaterThan(150);
+    // The Proving Ground opens every season and is not kept out of the rest.
+    expect(late.size).toBe(TRACKS.length);
   });
 
   it('always opens on the Proving Ground, whatever the seed', () => {
