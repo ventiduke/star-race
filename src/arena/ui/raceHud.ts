@@ -1,0 +1,367 @@
+// What is drawn over the race.
+//
+// The rule for this layer is that it says few things and says them where they
+// happen. A running order that reshuffles itself when somebody is passed. A
+// number and a health bar riding on every ship. The player's own hull, shield
+// and abilities along the bottom. And a word at the ship when something big
+// happens to it — WRECKED, a damage number, BOOST — and nowhere else.
+
+import type { PartClass } from '../sim/parts';
+import { FLAG, type RaceEvent, type ShipFrame } from '../sim/race';
+import type { Standing } from './film';
+import { CLASS_ICON } from './icons';
+
+export interface HudShip {
+  readonly name: string;
+  readonly tag: string;
+  readonly colour: string;
+  readonly isPlayer: boolean;
+  readonly hull: number;
+  readonly shield: number;
+  readonly abilities: readonly { readonly name: string; readonly cls: PartClass }[];
+}
+
+export interface HudFrame {
+  readonly standings: readonly Standing[];
+  readonly frames: readonly ShipFrame[];
+  /** Where each ship is on screen, in CSS pixels of the view. */
+  readonly screen: readonly { readonly x: number; readonly y: number; readonly visible: boolean }[];
+  /** Labels that belong to the track rather than to a ship. */
+  readonly marks: readonly { readonly x: number; readonly y: number; readonly visible: boolean; readonly text: string }[];
+  readonly laps: number;
+  readonly phase: 'hold' | 'racing' | 'done';
+  readonly rate: number;
+  readonly paused: boolean;
+  readonly camera: 'arena' | 'chase';
+  /** 0 to 1 through the film. */
+  readonly progress: number;
+}
+
+export interface HudHooks {
+  readonly onRate: () => void;
+  readonly onPause: () => void;
+  readonly onCamera: () => void;
+  readonly onSkip: () => void;
+}
+
+export interface RaceHud {
+  start(ships: readonly HudShip[]): void;
+  update(frame: HudFrame): void;
+  /** Something happened; `names` are ship names for the ticker. */
+  event(event: RaceEvent): void;
+  stop(): void;
+}
+
+const gapText = (gap: number): string => (gap <= 0.005 ? 'LEADER' : `+${gap.toFixed(1)}`);
+
+export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
+  let ships: readonly HudShip[] = [];
+  let me = 0;
+  let rows: HTMLElement[] = [];
+  let tags: HTMLElement[] = [];
+  let last: HudFrame | undefined;
+  let tickerTimer = 0;
+  const cache = new Map<string, string>();
+
+  /** Write only what changed: most of this screen is the same from frame to frame. */
+  const put = (key: string, value: string, write: () => void): void => {
+    if (cache.get(key) === value) return;
+    cache.set(key, value);
+    write();
+  };
+
+  root.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-do]');
+    switch (button?.dataset['do']) {
+      case 'rate':
+        hooks.onRate();
+        break;
+      case 'pause':
+        hooks.onPause();
+        break;
+      case 'cam':
+        hooks.onCamera();
+        break;
+      case 'skip':
+        hooks.onSkip();
+        break;
+      default:
+        break;
+    }
+  });
+
+  const q = <T extends HTMLElement>(selector: string): T => root.querySelector<T>(selector) as T;
+
+  const pop = (ship: number, text: string, tone: string, big = false): void => {
+    const at = last?.screen[ship];
+    if (at === undefined || !at.visible) return;
+    const el = document.createElement('div');
+    el.className = `r-pop ${tone} ${big ? 'big' : ''}`;
+    el.textContent = text;
+    // A little scatter, so two numbers on one ship in one moment are two numbers.
+    const dx = (Math.random() - 0.5) * 26;
+    el.style.left = `${at.x + dx}px`;
+    el.style.top = `${at.y - 26}px`;
+    q('.r-pops').appendChild(el);
+    window.setTimeout(() => el.remove(), 1100);
+  };
+
+  const ticker = (html: string): void => {
+    const el = q('.r-ticker');
+    el.innerHTML = html;
+    el.classList.add('on');
+    window.clearTimeout(tickerTimer);
+    tickerTimer = window.setTimeout(() => el.classList.remove('on'), 2600);
+  };
+
+  const who = (ship: number): string => {
+    const s = ships[ship];
+    if (s === undefined) return '';
+    return `<b style="color:${s.colour}">${s.isPlayer ? 'You' : s.name}</b>`;
+  };
+
+  const WEAPON: Record<string, string> = {
+    laser: 'laser',
+    missile: 'missile',
+    mine: 'mine',
+    emp: 'EMP',
+    debris: 'debris',
+    reflect: 'armour',
+  };
+
+  return {
+    start(next) {
+      ships = next;
+      me = Math.max(0, ships.findIndex((ship) => ship.isPlayer));
+      cache.clear();
+      last = undefined;
+      const mine = ships[me];
+      root.innerHTML = `
+        <div class="r-tower" style="--n:${ships.length}">
+          <div class="r-lap"></div>
+          ${ships
+            .map(
+              (ship, i) => `<div class="r-row ${ship.isPlayer ? 'me' : ''}" data-ship="${i}" style="--c:${ship.colour}">
+                <i></i><span>${ship.isPlayer ? 'YOU' : ship.tag}</span><em></em><u><s></s></u>
+              </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="r-ctl">
+          <button data-do="pause" class="pause">❚❚</button>
+          <button data-do="rate" class="rate">×1</button>
+          <button data-do="cam" class="cam">Follow</button>
+          <button data-do="skip">Skip</button>
+        </div>
+        <div class="r-tags">
+          ${ships
+            .map(
+              (ship) => `<div class="r-tag ${ship.isPlayer ? 'me' : ''}" style="--c:${ship.colour}">
+                <b></b><u><s class="h"></s><s class="s"></s></u>
+              </div>`,
+            )
+            .join('')}
+        </div>
+        <div class="r-marks"></div>
+        <div class="r-pops"></div>
+        <div class="r-big"></div>
+        <div class="r-ticker"></div>
+        <div class="r-me">
+          <div class="r-state"></div>
+          <div class="r-bars">
+            <div class="r-bar hull"><span>Hull</span><u><s></s></u><b></b></div>
+            ${(mine?.shield ?? 0) > 0 ? '<div class="r-bar shield"><span>Shield</span><u><s></s></u><b></b></div>' : ''}
+          </div>
+          <div class="r-abil">
+            ${(mine?.abilities ?? [])
+              .map(
+                (ability) => `<div class="r-ab" style="--k:var(--${ability.cls})">
+                  <span class="ico">${CLASS_ICON[ability.cls]}</span><span class="nm">${ability.name}</span><u><s></s></u>
+                </div>`,
+              )
+              .join('')}
+          </div>
+          <div class="r-film"><s></s></div>
+        </div>`;
+      rows = [...root.querySelectorAll<HTMLElement>('.r-row')];
+      tags = [...root.querySelectorAll<HTMLElement>('.r-tag')];
+    },
+
+    update(frame) {
+      last = frame;
+      const lead = frame.standings[0];
+      put('lap', `${lead?.lap ?? 1}/${frame.laps}/${frame.phase}`, () => {
+        q('.r-lap').textContent =
+          frame.phase === 'done' ? 'FINISH' : `LAP ${lead?.lap ?? 1}/${frame.laps}`;
+      });
+
+      for (const standing of frame.standings) {
+        const row = rows[standing.ship];
+        const tag = tags[standing.ship];
+        const ship = ships[standing.ship];
+        const now = frame.frames[standing.ship];
+        if (row === undefined || tag === undefined || ship === undefined || now === undefined) continue;
+        const down = (now.flags & FLAG.wrecked) !== 0;
+
+        put(`row${standing.ship}`, String(standing.place), () => {
+          // The stylesheet decides which way the order runs: down the side
+          // on a wide screen, along the top on a tall one.
+          row.style.setProperty('--p', String(standing.place - 1));
+          (row.querySelector('i') as HTMLElement).textContent = String(standing.place);
+        });
+        put(`gap${standing.ship}`, `${down ? 'x' : ''}${standing.gap.toFixed(1)}${standing.done}`, () => {
+          (row.querySelector('em') as HTMLElement).textContent = down
+            ? 'WRECKED'
+            : standing.done && standing.place > 1
+              ? `+${standing.gap.toFixed(1)}`
+              : gapText(standing.gap);
+          row.classList.toggle('down', down);
+        });
+        const hull = Math.max(0, now.hull / ship.hull);
+        put(`rh${standing.ship}`, hull.toFixed(2), () => {
+          (row.querySelector('s') as HTMLElement).style.width = `${hull * 100}%`;
+          (row.querySelector('s') as HTMLElement).className = hull < 0.34 ? 'low' : '';
+        });
+
+        // The tag that rides on the ship.
+        const at = frame.screen[standing.ship];
+        if (at === undefined || !at.visible) {
+          put(`tv${standing.ship}`, '0', () => {
+            tag.style.display = 'none';
+          });
+          continue;
+        }
+        put(`tv${standing.ship}`, '1', () => {
+          tag.style.display = '';
+        });
+        tag.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+        put(`tp${standing.ship}`, `${standing.place}${down}`, () => {
+          (tag.querySelector('b') as HTMLElement).textContent = down ? '✕' : String(standing.place);
+          tag.classList.toggle('down', down);
+        });
+        put(`th${standing.ship}`, hull.toFixed(2), () => {
+          const bar = tag.querySelector('.h') as HTMLElement;
+          bar.style.width = `${hull * 100}%`;
+          bar.classList.toggle('low', hull < 0.34);
+        });
+        const shield = ship.shield <= 0 ? 0 : Math.max(0, now.shield / ship.shield);
+        put(`ts${standing.ship}`, shield.toFixed(2), () => {
+          (tag.querySelector('.s') as HTMLElement).style.width = `${shield * 100}%`;
+        });
+      }
+
+      // The player's own numbers.
+      const mine = frame.frames[me];
+      const ship = ships[me];
+      if (mine !== undefined && ship !== undefined) {
+        put('mh', mine.hull.toFixed(0), () => {
+          const bar = q('.r-bar.hull');
+          (bar.querySelector('s') as HTMLElement).style.width = `${Math.max(0, mine.hull / ship.hull) * 100}%`;
+          (bar.querySelector('b') as HTMLElement).textContent = `${Math.ceil(Math.max(0, mine.hull))}`;
+          bar.classList.toggle('low', mine.hull / ship.hull < 0.34);
+        });
+        if (ship.shield > 0) {
+          put('ms', mine.shield.toFixed(0), () => {
+            const bar = q('.r-bar.shield');
+            (bar.querySelector('s') as HTMLElement).style.width = `${Math.max(0, mine.shield / ship.shield) * 100}%`;
+            (bar.querySelector('b') as HTMLElement).textContent = `${Math.round(mine.shield)}`;
+          });
+        }
+        root.querySelectorAll<HTMLElement>('.r-ab').forEach((el, i) => {
+          const charge = mine.charge[i] ?? 0;
+          put(`ab${i}`, charge.toFixed(2), () => {
+            (el.querySelector('s') as HTMLElement).style.width = `${charge * 100}%`;
+            el.classList.toggle('ready', charge >= 1);
+          });
+        });
+        const states: string[] = [];
+        if ((mine.flags & FLAG.wrecked) !== 0) states.push('<span class="bad">WRECKED</span>');
+        if ((mine.flags & FLAG.boost) !== 0) states.push('<span class="good">BOOST</span>');
+        if ((mine.flags & FLAG.tow) !== 0) states.push('<span class="good">TOW</span>');
+        if ((mine.flags & FLAG.wide) !== 0) states.push('<span class="warn">WIDE</span>');
+        if ((mine.flags & FLAG.debris) !== 0) states.push('<span class="warn">DEBRIS</span>');
+        put('state', states.join(''), () => {
+          q('.r-state').innerHTML = states.join('');
+        });
+      }
+
+      const marks = frame.marks
+        .filter((mark) => mark.visible)
+        .map((mark) => `<span style="left:${mark.x.toFixed(0)}px;top:${mark.y.toFixed(0)}px">${mark.text}</span>`)
+        .join('');
+      put('marks', marks, () => {
+        q('.r-marks').innerHTML = marks;
+      });
+
+      put('rate', `${frame.rate}`, () => {
+        q('.rate').textContent = `×${frame.rate}`;
+      });
+      put('pause', `${frame.paused}`, () => {
+        q('.pause').textContent = frame.paused ? '▶' : '❚❚';
+      });
+      put('cam', frame.camera, () => {
+        q('.cam').textContent = frame.camera === 'arena' ? 'Follow' : 'Arena';
+      });
+      (q('.r-film').firstElementChild as HTMLElement).style.width = `${(frame.progress * 100).toFixed(1)}%`;
+      put('big', frame.phase, () => {
+        const big = q('.r-big');
+        big.textContent = frame.phase === 'hold' ? 'READY' : frame.phase === 'racing' ? 'GO' : '';
+        big.className = `r-big ${frame.phase}`;
+      });
+    },
+
+    event(event) {
+      switch (event.kind) {
+        case 'wreck': {
+          pop(event.ship, 'WRECKED', 'bad', true);
+          const by =
+            event.other >= 0
+              ? `${who(event.other)}'s ${WEAPON[event.what] ?? 'shot'} wrecked ${who(event.ship)}`
+              : `${who(event.ship)} wrecked in the ${WEAPON[event.what] ?? 'debris'}`;
+          ticker(by);
+          break;
+        }
+        case 'hit':
+          // Every real hit is shown where it lands; the debris only on the player.
+          if (event.what === 'debris') {
+            if (event.ship === me) pop(event.ship, `−${Math.round(event.amount)}`, 'warn');
+          } else if (event.ship === me || event.other === me || event.amount >= 30) {
+            pop(event.ship, `−${Math.round(event.amount)}`, 'bad');
+          }
+          break;
+        case 'miss':
+          if (event.ship === me || event.other === me) pop(event.ship, 'MISS', 'note');
+          break;
+        case 'boost':
+          if (event.ship === me) pop(event.ship, 'BOOST', 'good');
+          break;
+        case 'repair':
+          if (event.ship === me) pop(event.ship, `+${Math.round(event.amount)}`, 'good');
+          break;
+        case 'wide':
+          if (event.ship === me) pop(event.ship, 'WIDE', 'warn');
+          break;
+        case 'pass':
+          if (event.ship === me) ticker(`${who(me)} passed ${who(event.other)}`);
+          else if (event.other === me) ticker(`${who(event.ship)} got past ${who(me)}`);
+          break;
+        case 'lap':
+          if (event.ship === me) ticker(`Your lap: <b>${event.amount.toFixed(2)}s</b>`);
+          break;
+        case 'finish':
+          if (event.ship === me) ticker(`${who(me)} finished <b>P${event.amount}</b>`);
+          break;
+        default:
+          break;
+      }
+    },
+
+    stop() {
+      window.clearTimeout(tickerTimer);
+      root.innerHTML = '';
+      rows = [];
+      tags = [];
+      cache.clear();
+    },
+  };
+}

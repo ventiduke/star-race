@@ -4,12 +4,24 @@ Read this first. `DESIGN.md` is the source of truth for the game's rules.
 `BACKLOG.md` holds the next tasks, one per agent session. `PLAN.md` is the
 original project plan and is background only.
 
+**There are two games in this repository, and only one is being worked on.**
+The **arena game** (`src/arena`, served at `/star-race/`) is the game.
+`DESIGN.md` describes it. The **classic game** (`src/sim`, `src/ui`,
+`src/main.ts`, served at `classic.html`) is what it replaced on 2026-12-12; it
+still builds, still passes its tests and is kept so the two can be compared,
+and its rules are in `DESIGN-classic.md`. Do not add to the classic game
+unless the owner asks. The arena game borrows three things from it and nothing
+else: the track geometry (`src/sim/track.ts`), the seeded RNG (`src/sim/rng.ts`)
+and the 3D renderer (`src/render3d`).
+
 ## What this is
 
-Auto-chess meets racing. The player builds a ship between heats; the ship flies
-the loop on its own. The bet the game rests on is one sentence: **the faster a
-ship goes into a bend, the wider and less predictably it swings off the golden
-path.**
+Auto-chess meets racing. The player builds a ship between races; the ship flies
+the circuit on its own, the whole field at once, and the whole circuit is on
+screen the whole time. Parts instead of units, classes instead of traits, a
+shop with rerolls and interest, and a cut that makes saving a risk. The bar it
+has to clear is the owner's: **can you see what happened, and can you tell
+what to change?**
 
 The 2026 vertical slice is finished and is **not** what is being built now. Its
 code sits in `legacy/` (last commit `543ac1e`) and carries nothing forward but
@@ -29,7 +41,15 @@ is `design/catalogue/framework.md`.
 ## Layout
 
 ```
-src/sim/       PURE. No DOM, no Date, no Math.random, no imports from render/ or ui/.
+src/arena/     THE GAME.
+  sim/         PURE, by the same lint rule as src/sim. tuning.ts and parts.ts hold
+               every number; race.ts is a race; garage.ts the shop; season.ts the
+               season; bots.ts the rivals; debrief.ts what a race said.
+  ui/          The one-screen garage, the race HUD, the results, arena.css.
+  main.ts      Garage → race → results, and a cursor through a film.
+tests/arena/   The arena game's tests.
+src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
+               no imports from render/ or ui/.
 src/render/    2D canvas drawing: the corner map, and the flat fallback view (?view=2d).
 src/render3d/  The race in three dimensions (three.js): ships, circuit, sky, cameras.
                Reads the film, never writes it. `Stage` in stage.ts is the whole API.
@@ -43,14 +63,16 @@ design/        The design rounds, the catalogue, and the framework.
 
 ## Conventions (these are enforced or reviewed, not optional)
 
-- `src/sim` imports nothing from `render`, `ui` or `main.ts`, and nothing
-  nondeterministic. ESLint enforces this (`eslint.config.js`, the
-  `src/sim/**` block). A violation is a lint error, not a review comment.
+- `src/sim` and `src/arena/sim` import nothing from `render`, `render3d`, `ui`
+  or `main.ts`, and nothing nondeterministic. ESLint enforces this
+  (`eslint.config.js`, the simulation-boundary block). A violation is a lint
+  error, not a review comment.
 - The visual stages (S1, S2) are judged by eye, so they carry determinism
   tests and little else. The suite grows when the economy does, where the
   answers are numbers rather than feel.
-- Balance numbers live in one file, `src/sim/tuning.ts`. Never inline a
-  tuning constant. Tuning PRs should be one-file diffs.
+- Balance numbers live in one place: `src/arena/sim/tuning.ts` and the part
+  table in `src/arena/sim/parts.ts` (the classic game's are in
+  `src/sim/tuning.ts`). Never inline a tuning constant.
 - Commit messages describe the player-visible change first, the code change
   second. Example: `Shields now absorb gamma bursts fully; add shieldAbsorb to hazards.ts`.
 - Update `DESIGN.md` in the same PR as any rule change. The doc is the source
@@ -68,7 +90,9 @@ npm run lint         # eslint .
 npm test             # vitest run
 npm run build        # vite build → dist/ (base path /star-race/)
 npm run mechanics-page   # design/catalogue/ → public/design/mechanics.html
-npm run balance          # whole seasons, policy against policy
+npm run arena:balance    # the arena game: whole seasons, style against style
+npm run arena:parts      # the arena game: what each part is worth alone, in seconds
+npm run balance          # the classic game: whole seasons, policy against policy
 ```
 
 **Previews.** Every open pull request is built to
@@ -99,9 +123,11 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 
 **Looking at it without a GPU.** The stage draws under headless Chromium with
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
-correctly. `window.__race` is there for a script: `state()`, `setCamera(mode)`,
-`seek(share)` and `hold(bool)` put a particular moment on screen so a
-screenshot is of something. `?track=halo` flies the pacing lap on any circuit
+correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
+`hold(bool)`, `camera('arena' | 'chase')`, and `ticksOf(kind)` with
+`seekTick(tick)` to go and look at a particular wreck or shot; `?seed=7` starts
+a known season. The classic page has `window.__race` with `state()`,
+`setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
 

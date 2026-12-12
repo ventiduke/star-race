@@ -2118,3 +2118,63 @@ a time.
 - The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
   could be split so the garage paints before the stage loads.
 
+## A1 — the arena game: started again from what the owner could not see
+
+_Landed 2026-12-12._ `DESIGN.md` is the rules and the reasons. This is what was
+measured getting there, and what is next.
+
+The owner played the classic game in its new 3D view and said the visuals were
+better and the game was not: the conclusion is visible and what happened is
+not; a ship that gets ahead is never seen again; there is too much going on;
+the garage is overwhelming; there are no clear basics. The arena game is the
+answer to that, built beside the classic one rather than out of it —
+`classic.html` still serves the old game.
+
+### What was measured on the way, and what it changed
+
+- **Speed was worth nothing, then less than nothing.** The first circuit's
+  straights were 130 units and a ship spent most of each one accelerating, so
+  a point of top speed bought almost no time. Running wide was then tied to
+  Speed-over-Grip, and an Ion Thruster alone measured **−0.10s a race**. The
+  straights went to 190, base acceleration from 43 to 58 so top speed is
+  reached, and running wide stopped depending on any stat. It now measures
+  +0.78s. `npm run arena:parts` is the instrument.
+- **A debris field tuned to wreck a bare hull exactly once is a cliff.** At 48
+  damage a second every defensive part measured the same 1.97s — the price of
+  one wreck — and an Afterburner measured 2.5s for getting through the field
+  quicker. At 30 a bare hull survives the debris alone and is left with a
+  third of its hull, which is what makes the first laser hit count.
+- **Corners first beat everything**, 66% of titles, until Grip per point came
+  down and Speed and Accel per point went up.
+- **The rival who saves was cut in round three, 46 seasons in 120.** Banking
+  ten credits before buying anything is a rule for losing. It banks five,
+  after the first race.
+- **Armour is a counter.** One gunship in six: the armoured rival wins 10% of
+  titles. Two: 49%.
+
+### Not checked, and it needs a person
+
+Everything was looked at in headless Chromium on software GL, as stills.
+**Nobody has watched a race in motion.** Whether forty seconds of it is fun to
+watch is the entire question and it has not been asked yet. Frame rate on a
+real phone is unknown; the arena view draws less than the chase camera did,
+and `?q=low` is there.
+
+### Next, in the order the owner's answer will probably put them
+
+1. **Whatever the owner says after playing it.** The open calls at the end of
+   `DESIGN.md` are the ones that are theirs.
+2. **Weapons are hard to see from the arena camera.** The beam and the missile
+   are drawn at a ship's true scale; a hit reads from the number and the flash,
+   not from the shot. Draw them for the camera they are seen from.
+3. **Tech and Bulwark as builds.** Under 5% of champions carry a Capacitor, a
+   Jammer or a Salvage Rig.
+4. **The first race is a coin toss.** Everyone has two or three one-star parts
+   and the grid is drawn from the seed.
+5. **A second circuit**, when one is wanted: something short and twisty that
+   asks for Grip and Accel where the Ring asks for Speed.
+6. **Something to do during a race.** One tap, at most.
+7. **The classic game.** Delete it, or keep it, when the arena game has been
+   judged. Until then nothing imports from the arena into it or relies on it
+   changing.
+

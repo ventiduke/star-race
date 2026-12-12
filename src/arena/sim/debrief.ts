@@ -1,0 +1,213 @@
+// What a race said about a build, in a few lines a player can act on.
+//
+// The race already kept the numbers — seconds lost to wrecks, seconds lost
+// running wide, time on the straights and in the corners, what every ability
+// did. This turns them into sentences, biggest cost first, each ending in the
+// thing to reach for. Nothing here is estimated: every figure is counted off
+// the race that was just run.
+
+import type { ShipStats } from './build';
+import { CLASS_NAME } from './parts';
+import type { Cause, Race, ShipReport } from './race';
+
+export interface Finding {
+  readonly tone: 'bad' | 'good' | 'note';
+  readonly title: string;
+  readonly detail: string;
+  /** Seconds this cost, for the bad ones: what they are sorted by. */
+  readonly cost: number;
+}
+
+/** What one ability did, for the line under its part. */
+export interface PartLine {
+  readonly slot: number;
+  readonly name: string;
+  readonly text: string;
+  /** True when it never fired or did nothing: worth saying, not worth hiding. */
+  readonly idle: boolean;
+}
+
+export interface Debrief {
+  readonly place: number;
+  readonly of: number;
+  /** "+1.8s behind Vex Ardo", or how far the winner won by. */
+  readonly gap: string;
+  readonly findings: readonly Finding[];
+  readonly parts: readonly PartLine[];
+}
+
+const CAUSE_NAME: Record<Cause, string> = {
+  laser: 'laser fire',
+  missile: 'missiles',
+  mine: 'mines',
+  emp: 'an EMP',
+  debris: 'the debris field',
+  reflect: 'your own shots thrown back',
+};
+
+/** A tenth is enough to say, except when the gap is smaller than that. */
+const secs = (n: number): string => `${n.toFixed(Math.abs(n) < 0.1 ? 2 : 1)}s`;
+
+/** Who or what did the most damage to this ship: "missiles from Vex Ardo". */
+function worstSource(race: Race, ship: number, names: readonly string[]): string | undefined {
+  const by = new Map<string, number>();
+  for (const event of race.events) {
+    if (event.kind !== 'hit' || event.ship !== ship) continue;
+    const who = event.other >= 0 ? names[event.other] : undefined;
+    const label =
+      event.what === 'debris' || event.what === 'reflect' || who === undefined
+        ? CAUSE_NAME[event.what]
+        : `${CAUSE_NAME[event.what]} from ${who}`;
+    by.set(label, (by.get(label) ?? 0) + event.amount);
+  }
+  let best: string | undefined;
+  let most = 0;
+  for (const [label, amount] of by) {
+    if (amount > most) {
+      most = amount;
+      best = label;
+    }
+  }
+  return best;
+}
+
+function partLines(report: ShipReport, stats: ShipStats): PartLine[] {
+  return stats.abilities.map((fitted, i) => {
+    const uses = report.uses[i] ?? 0;
+    const worth = Math.round(report.worth[i] ?? 0);
+    const name = fitted.part.name;
+    if (uses === 0) {
+      const why =
+        fitted.ability.id === 'laser' || fitted.ability.id === 'missile'
+          ? 'nobody was in range ahead'
+          : fitted.ability.id === 'mine'
+            ? 'nobody was chasing'
+            : fitted.ability.id === 'repair'
+              ? 'the hull never needed it'
+              : fitted.ability.id === 'emp'
+                ? 'nobody came close'
+                : 'it never had the room';
+      return { slot: fitted.slot, name, text: `Never fired — ${why}.`, idle: true };
+    }
+    switch (fitted.ability.id) {
+      case 'boost':
+        return { slot: fitted.slot, name, text: `Burned ${uses}× for ${secs(report.boostTime)}.`, idle: false };
+      case 'repair':
+        return { slot: fitted.slot, name, text: `Patched ${worth} hull over ${uses} repairs.`, idle: false };
+      default:
+        return {
+          slot: fitted.slot,
+          name,
+          text: worth > 0 ? `Fired ${uses}×, ${worth} damage.` : `Fired ${uses}× and hit nothing.`,
+          idle: worth === 0,
+        };
+    }
+  });
+}
+
+export function debriefOf(race: Race, ship: number, names: readonly string[]): Debrief {
+  const report = race.reports[ship] as ShipReport;
+  const stats = race.stats[ship] as ShipStats;
+  const field = race.reports;
+  const findings: Finding[] = [];
+
+  // --- What it cost ---------------------------------------------------------
+  if (report.wrecks > 0) {
+    const source = worstSource(race, ship, names);
+    findings.push({
+      tone: 'bad',
+      title: `Wrecked ${report.wrecks === 1 ? 'once' : `${report.wrecks}×`} — ${secs(report.wreckLost)} lost`,
+      detail: `${source === undefined ? 'Damage' : `Mostly ${source}`}. More Hull or a Shield would have kept it running.`,
+      cost: report.wreckLost,
+    });
+  }
+  if (report.wide > 0 && report.wideLost >= 0.3) {
+    findings.push({
+      tone: 'bad',
+      title: `Ran wide ${report.wide}× — ${secs(report.wideLost)} lost`,
+      detail: 'A Gyro halves how often that happens.',
+      cost: report.wideLost,
+    });
+  }
+
+  // --- Where the pace was -----------------------------------------------------
+  const others = field.filter((r) => r.ship !== ship && r.finished);
+  if (others.length > 0 && report.finished) {
+    const bestStraight = others.reduce((a, b) => (b.straightTime < a.straightTime ? b : a));
+    const bestCorner = others.reduce((a, b) => (b.cornerTime < a.cornerTime ? b : a));
+    const straightGap = report.straightTime - bestStraight.straightTime;
+    const cornerGap = report.cornerTime - bestCorner.cornerTime;
+    if (straightGap > 0.4 && straightGap >= cornerGap) {
+      findings.push({
+        tone: 'bad',
+        title: `Slow on the straights — ${secs(straightGap)} behind ${names[bestStraight.ship] ?? 'the best'}`,
+        detail: `Speed for the long ones, Accel for the short ones. ${CLASS_NAME.drive} parts.`,
+        cost: straightGap,
+      });
+    } else if (cornerGap > 0.4) {
+      findings.push({
+        tone: 'bad',
+        title: `Slow in the corners — ${secs(cornerGap)} behind ${names[bestCorner.ship] ?? 'the best'}`,
+        detail: `Grip. ${CLASS_NAME.aero} parts.`,
+        cost: cornerGap,
+      });
+    }
+    if (straightGap <= 0) {
+      findings.push({ tone: 'good', title: 'Quickest on the straights', detail: '', cost: 0 });
+    }
+    if (cornerGap <= 0) {
+      findings.push({ tone: 'good', title: 'Quickest through the corners', detail: '', cost: 0 });
+    }
+  }
+
+  // --- What worked ------------------------------------------------------------
+  if (report.wrecksCaused > 0) {
+    findings.push({
+      tone: 'good',
+      title: `Your weapons wrecked ${report.wrecksCaused === 1 ? 'a rival' : `${report.wrecksCaused} rivals`}`,
+      detail: `${Math.round(report.dealt)} damage dealt.`,
+      cost: 0,
+    });
+  }
+  if (report.absorbed >= 20 && report.wrecks === 0) {
+    findings.push({
+      tone: 'good',
+      title: `Shields soaked ${Math.round(report.absorbed)} damage`,
+      detail: 'And the hull held.',
+      cost: 0,
+    });
+  }
+  const hit = Object.values(report.taken).reduce((sum, n) => sum + n, 0);
+  const armoured = stats.sets.find((set) => set.cls === 'bulwark')?.count ?? 0;
+  if (armoured >= 2 && hit < 40) {
+    findings.push({
+      tone: 'note',
+      title: 'Hardly touched',
+      detail: 'Your armour had nothing to do this race. Look at what the field is carrying before buying more.',
+      cost: 0,
+    });
+  }
+
+  const order: Record<Finding['tone'], number> = { bad: 0, note: 1, good: 2 };
+  findings.sort((a, b) => order[a.tone] - order[b.tone] || b.cost - a.cost);
+
+  // --- The gap ----------------------------------------------------------------
+  const winner = field.find((r) => r.place === 1);
+  const second = field.find((r) => r.place === 2);
+  let gap: string;
+  if (report.place === 1 && second !== undefined) {
+    gap = second.finished ? `Won by ${secs(second.time - report.time)}` : 'Won';
+  } else if (winner !== undefined && report.finished) {
+    gap = `${secs(report.time - winner.time)} behind ${names[winner.ship] ?? 'the winner'}`;
+  } else {
+    gap = 'Did not finish';
+  }
+
+  return {
+    place: report.place,
+    of: field.length,
+    gap,
+    findings: findings.slice(0, 4),
+    parts: partLines(report, stats),
+  };
+}

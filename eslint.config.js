@@ -62,7 +62,7 @@ export default tseslint.config(
     // reaches out to render/, ui/, main.ts, the DOM, timers, Date or
     // Math.random is a lint error, not a review comment.
     // ---------------------------------------------------------------------
-    files: ['src/sim/**/*.ts'],
+    files: ['src/sim/**/*.ts', 'src/arena/sim/**/*.ts'],
     languageOptions: {
       // Only ES globals are declared here; browser globals are undefined, so
       // `no-undef` also fires if anything slips past the restricted list.
@@ -75,7 +75,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/render', '**/render/**', '**/ui', '**/ui/**', '**/main'],
+              group: ['**/render', '**/render/**', '**/render3d', '**/render3d/**', '**/ui', '**/ui/**', '**/main'],
               message:
                 'src/sim is pure: it must not import from render/, ui/ or main.ts.',
             },

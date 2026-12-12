@@ -1,0 +1,151 @@
+// After the race: where you finished, why, and what it paid.
+//
+// In that order, because that is the order the questions arrive in. The
+// findings are the middle of it — the few lines that say what the build did —
+// and each bad one ends in the thing to buy.
+
+import { cssOf, lookOf } from '../../render3d/livery';
+import { debriefOf } from '../sim/debrief';
+import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
+import { ROUNDS } from '../sim/tuning';
+import { CREDIT } from './icons';
+
+export interface ResultsHooks {
+  readonly onContinue: () => void;
+  readonly onReplay: () => void;
+  readonly onNewSeason: () => void;
+}
+
+const ordinal = (n: number): string =>
+  `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+export function mountResults(
+  root: HTMLElement,
+  hooks: ResultsHooks,
+): { show: (result: RoundResult) => void; over: (season: Season) => void; hide: () => void } {
+  root.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-do]');
+    switch (button?.dataset['do']) {
+      case 'continue':
+        hooks.onContinue();
+        break;
+      case 'replay':
+        hooks.onReplay();
+        break;
+      case 'new':
+        hooks.onNewSeason();
+        break;
+      default:
+        break;
+    }
+  });
+
+  return {
+    show(result) {
+      const { race, entrants } = result;
+      const me = Math.max(0, entrants.findIndex((entrant) => entrant.id === 'player'));
+      const names = entrants.map((entrant) => (entrant.id === 'player' ? 'you' : entrant.name));
+      const debrief = debriefOf(race, me, names);
+      const winner = race.reports.find((report) => report.place === 1);
+      const pay = result.payouts[me];
+
+      const order = race.order
+        .map((ship) => {
+          const report = race.reports[ship];
+          const entrant = entrants[ship];
+          if (report === undefined || entrant === undefined) return '';
+          const look = lookOf(entrant.id);
+          const time = !report.finished
+            ? 'DNF'
+            : report.place === 1
+              ? `${report.time.toFixed(1)}s`
+              : `+${(report.time - (winner?.time ?? report.time)).toFixed(1)}`;
+          return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
+            <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}</span>
+            <em>${time}</em><b>+${result.scored[ship] ?? 0}</b>
+          </li>`;
+        })
+        .join('');
+
+      const findings = debrief.findings
+        .map(
+          (finding) => `<div class="find ${finding.tone}">
+            <b>${finding.title}</b>${finding.detail === '' ? '' : `<span>${finding.detail}</span>`}
+          </div>`,
+        )
+        .join('');
+
+      const parts = debrief.parts
+        .map((line) => `<div class="pline ${line.idle ? 'idle' : ''}"><b>${line.name}</b><span>${line.text}</span></div>`)
+        .join('');
+
+      const cutName =
+        result.cut === undefined
+          ? ''
+          : result.cut === 'player'
+            ? 'You are'
+            : `${entrants.find((entrant) => entrant.id === result.cut)?.name ?? 'Someone'} is`;
+
+      const payLine =
+        pay === undefined
+          ? ''
+          : `<div class="pay"><b>+${CREDIT} ${pay.total}</b><span>${[
+              `${pay.base} race`,
+              pay.place > 0 ? `${pay.place} for ${ordinal(debrief.place)}` : '',
+              pay.interest > 0 ? `${pay.interest} interest` : '',
+              pay.salvage > 0 ? `${pay.salvage} salvage` : '',
+            ]
+              .filter((s) => s !== '')
+              .join(' · ')}</span></div>`;
+
+      root.innerHTML = `<div class="sheet">
+        <header class="${debrief.place === 1 ? 'won' : ''}">
+          <b>${ordinal(debrief.place)}</b>
+          <div><span>Race ${result.round + 1} of ${ROUNDS}</span><em>${debrief.gap}</em></div>
+        </header>
+        <ol class="order">${order}</ol>
+        ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
+        ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
+        ${payLine}
+        ${result.cut === undefined ? '' : `<div class="cut ${result.cut === 'player' ? 'me' : ''}">The cut: ${cutName} out.</div>`}
+        <footer>
+          <button data-do="replay" class="quiet">Watch again</button>
+          <button data-do="continue">Continue</button>
+        </footer>
+      </div>`;
+      root.classList.add('on');
+    },
+
+    over(season) {
+      const me = playerOf(season);
+      const table = standings(season);
+      const rank = table.findIndex((racer) => racer.isPlayer) + 1;
+      const title = me.out
+        ? `Cut — ${ordinal(rank)}`
+        : rank === 1
+          ? 'Champion'
+          : `${ordinal(rank)} in the championship`;
+      const rows = table
+        .map((racer, i) => {
+          const look = lookOf(racer.id);
+          return `<li class="${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''}" style="--c:${cssOf(look.primary)}">
+            <i>${i + 1}</i><span>${racer.isPlayer ? 'You' : racer.name}</span>
+            <em>${racer.out ? 'cut' : ''}</em><b>${racer.points}</b>
+          </li>`;
+        })
+        .join('');
+      root.innerHTML = `<div class="sheet">
+        <header class="${rank === 1 && !me.out ? 'won' : ''}"><b>${title}</b>
+          <div><span>Season over</span><em>${me.points} points</em></div></header>
+        <ol class="order">${rows}</ol>
+        <footer><button data-do="new">New season</button></footer>
+      </div>`;
+      root.classList.add('on');
+    },
+
+    hide() {
+      root.classList.remove('on');
+      root.innerHTML = '';
+    },
+  };
+}

@@ -4,21 +4,23 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <meta name="theme-color" content="#06090f" />
     <title>Star Race</title>
-    <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
-    <div id="app">
+    <div id="app" class="garage">
+      <div id="top"></div>
       <div id="view">
         <canvas id="stage" aria-label="Star Race"></canvas>
-        <canvas id="game" aria-label="Circuit map"></canvas>
+        <div id="over"></div>
         <div id="hud"></div>
       </div>
-      <div id="panel"></div>
+      <div id="deck"></div>
+      <div id="modal"></div>
+      <a id="classic" href="classic.html">classic</a>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/arena/main.ts"></script>
   </body>
 </html>

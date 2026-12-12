@@ -12,7 +12,20 @@
 // boxy twin-hull. A ship has to be told from its rivals at forty pixels.
 
 import * as THREE from 'three';
-import { componentById, type Fitted } from '../sim/ship';
+import { componentById } from '../sim/ship';
+
+/**
+ * One thing bolted to a ship, as the model needs to know it. A `Fitted` from
+ * the simulation is one of these; so is anything else that can say what family
+ * of part it is, which is how a second ruleset gets its ships built by the same
+ * hands without pretending its parts are the first one's.
+ */
+export interface KitItem {
+  readonly componentId: string;
+  readonly level: number;
+  /** The family, when it is not a part `componentById` knows. */
+  readonly category?: string;
+}
 import {
   Kit,
   box,
@@ -698,7 +711,7 @@ function mountUtility(kit: Kit, id: string, level: number, at: V3): void {
 // ---------------------------------------------------------------------------
 
 /** Build a ship: who it is, and everything fitted to it. */
-export function buildShip(look: ShipLook, build: readonly Fitted[]): ShipModel {
+export function buildShip(look: ShipLook, build: readonly KitItem[]): ShipModel {
   const materials = shipMaterials(look.primary, look.accent);
   const kit = new Kit();
   const nozzles: Nozzle[] = [];
@@ -716,8 +729,8 @@ export function buildShip(look: ShipLook, build: readonly Fitted[]): ShipModel {
   const used: Record<string, number> = {};
   let engines = 0;
   build.forEach((item, index) => {
-    const component = componentById(item.componentId);
-    const category: string = component?.category ?? 'utility';
+    const category: string =
+      item.category ?? componentById(item.componentId)?.category ?? 'utility';
     const nth = used[category] ?? 0;
     used[category] = nth + 1;
     const pick = (list: readonly V3[]): V3 =>
