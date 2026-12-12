@@ -60,6 +60,7 @@ import {
   SETS,
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
+import { navName, planNames, routeHtml } from './route';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -70,6 +71,10 @@ export interface GarageHooks {
   readonly onFit: (bench: number, slot?: number) => void;
   readonly onSlot: () => void;
   readonly onReroll: () => void;
+  /** Plan a way through one fork. */
+  readonly onArm: (sector: number, route: number) => void;
+  /** Buy the next navigation system. */
+  readonly onNav: () => void;
   readonly onRace: () => void;
   /** Fill the screen and, where the device lets a page ask, turn it on its side. */
   readonly onFull: () => void;
@@ -87,6 +92,8 @@ export interface GarageRoots {
   /** Bottom: the bench, Shop and Race. */
   readonly deck: HTMLElement;
   readonly shop: HTMLElement;
+  /** The route screen: over everything, like the shop. */
+  readonly route: HTMLElement;
 }
 
 type Pick =
@@ -292,12 +299,13 @@ export function mountGarage(
   roots: GarageRoots,
   hooks: GarageHooks,
 ): { render: (season: Season) => void; clear: () => void } {
-  const { top, side, over, rail, deck, shop } = roots;
-  const all = [top, side, over, rail, deck, shop];
+  const { top, side, over, rail, deck, shop, route } = roots;
+  const all = [top, side, over, rail, deck, shop, route];
   let season: Season | undefined;
   let pick: Pick | undefined;
   let tab: 'stats' | 'sets' = 'stats';
   let shopOpen = false;
+  let routeOpen = false;
   /** The shop the player last looked at, by its deal number: a newer one is news. */
   let seenShop = -1;
   /** The card in the shop that has been tapped once. Tapped again, it is bought. */
@@ -377,6 +385,22 @@ export function mountGarage(
           draw();
         }
         break;
+      // --- The route ---------------------------------------------------------
+      case 'openroute':
+        routeOpen = true;
+        pick = undefined;
+        draw();
+        break;
+      case 'closeroute':
+        routeOpen = false;
+        draw();
+        break;
+      case 'arm':
+        hooks.onArm(Number(target.dataset['s']), Number(target.dataset['r']));
+        break;
+      case 'buynav':
+        hooks.onNav();
+        break;
       case 'reroll':
         offerPick = undefined;
         hooks.onReroll();
@@ -417,6 +441,7 @@ export function mountGarage(
       case 'race':
         pick = undefined;
         shopOpen = false;
+        routeOpen = false;
         hooks.onRace();
         break;
       case 'full':
@@ -546,6 +571,7 @@ export function mountGarage(
       </div>
       <div class="acts">
         <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
+        <button class="shopbtn routebtn" data-do="openroute">Route<em>${planNames(ARENA, garage).join(' · ')}</em></button>
         <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
@@ -666,7 +692,7 @@ export function mountGarage(
     if (pick === undefined) {
       const m = ARENA.makeup;
       return `<div class="info"><b>${ARENA.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. ${
+        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field, and three ways round each end (${navName(garage.nav)}). ${
           now.pacing > 0
             ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
             : 'Three laps, all ten at once.'
@@ -809,6 +835,8 @@ export function mountGarage(
     deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats) : '';
+    route.classList.toggle('on', routeOpen);
+    route.innerHTML = routeOpen ? routeHtml(ARENA, season, garage, stats) : '';
   }
 
   return {
@@ -824,8 +852,10 @@ export function mountGarage(
     clear() {
       pick = undefined;
       shopOpen = false;
+      routeOpen = false;
       for (const root of all) root.innerHTML = '';
       shop.classList.remove('on');
+      route.classList.remove('on');
     },
   };
 }

@@ -19,7 +19,9 @@ import { ARENA, TESSALY_RING } from './sim/circuit';
 import {
   addSlot,
   buy,
+  buyNav,
   fit,
+  planArm,
   reroll,
   sell,
   sellBench,
@@ -41,7 +43,7 @@ import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 
-const SAVE = 'star-race.arena.v5';
+const SAVE = 'star-race.arena.v6';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -49,8 +51,9 @@ const SAVE = 'star-race.arena.v5';
  */
 const SCALE_FULL = 5.4;
 const SCALE_LEAST = 2;
-type View = 'pack' | 'arena' | 'chase';
-const VIEWS: readonly View[] = ['pack', 'arena', 'chase'];
+/** The two ways to watch: from above, close enough to see every ship, and from behind your own. */
+type View = 'pack' | 'chase';
+const VIEWS: readonly View[] = ['pack', 'chase'];
 const RATES = [1, 2, 4] as const;
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -70,7 +73,20 @@ try {
   stage = undefined;
 }
 app.classList.toggle('flat', stage === undefined);
-stage?.setTrack(TESSALY_RING, { halfWidth: ROAD_HALF_WIDTH, corridor: false, glow: 2.4 });
+stage?.setTrack(TESSALY_RING, {
+  halfWidth: ROAD_HALF_WIDTH,
+  corridor: false,
+  glow: 2.4,
+  // What a stretch of this circuit is, in this game's words.
+  signs: (properties) =>
+    properties.environment === 'debris'
+      ? { text: 'DEBRIS · HULL DAMAGE', colour: 0xff965a }
+      : properties.environment === 'nebula'
+        ? { text: 'ION STORM · CHARGE', colour: 0xb48cff }
+        : (properties.pocket ?? 0) > 0
+          ? { text: 'GRAVITY WELL', colour: 0x5fe08f }
+          : undefined,
+});
 
 // ---------------------------------------------------------------------------
 // The season, and keeping it
@@ -93,7 +109,11 @@ function load(): Season {
         typeof season.round === 'number' &&
         typeof season.pacing === 'number' &&
         season.racers.every(
-          (racer) => Array.isArray(racer.garage?.augments) && Array.isArray(racer.garage?.bench),
+          (racer) =>
+            Array.isArray(racer.garage?.augments) &&
+            Array.isArray(racer.garage?.bench) &&
+            Array.isArray(racer.garage?.plan) &&
+            typeof racer.garage?.nav === 'number',
         );
       if (whole && !season.over) return season;
     }
@@ -125,7 +145,15 @@ let camera: View = 'pack';
 // ---------------------------------------------------------------------------
 
 const garage = mountGarage(
-  { top: $('top'), side: $('side'), over: $('over'), rail: $('rail'), deck: $('deck'), shop: $('shop') },
+  {
+    top: $('top'),
+    side: $('side'),
+    over: $('over'),
+    rail: $('rail'),
+    deck: $('deck'),
+    shop: $('shop'),
+    route: $('route'),
+  },
   {
   onBuy: (offer) => shop((g) => buy(g, offer)),
   onSell: (where, index) => shop((g) => (where === 'bench' ? sellBench(g, index) : sell(g, index))),
@@ -133,6 +161,8 @@ const garage = mountGarage(
   onFit: (bench, slot) => shop((g) => fit(g, bench, slot)),
   onSlot: () => shop(addSlot),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
+  onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
+  onNav: () => shop(buyNav),
   onRace: startRace,
   onFull: () => {
     // Full screen first: a page may only ask for an orientation once it has
@@ -162,6 +192,7 @@ const hud = mountRaceHud($('hud'), {
   },
   onSkip: () => {
     if (reel !== undefined) cursor = reel.race.ticks - 1;
+    stage?.jump();
   },
 });
 
@@ -227,7 +258,7 @@ function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number):
 }
 
 function beginFilm(result: RoundResult): void {
-  reel = reelOf(result.race, ARENA.length);
+  reel = reelOf(result.race, ARENA);
   cursor = 0;
   paused = false;
   mode = 'race';
@@ -265,20 +296,38 @@ function startRace(): void {
 const ABOVE = new THREE.Vector3(0, 2.6, 0);
 let previous = performance.now();
 
-/** The middle of each debris field, in units from the line: where its label goes. */
-const DEBRIS_AT: readonly number[] = (() => {
-  const spots: number[] = [];
-  let start = -1;
-  for (let i = 0; i <= ARENA.length; i += 1) {
-    const rough = i < ARENA.length && ARENA.debris[i] === 1;
-    if (rough && start < 0) start = i;
-    if (!rough && start >= 0) {
-      spots.push((start + i) / 2);
-      start = -1;
-    }
-  }
-  return spots;
-})();
+/**
+ * Every stretch of every road that is something — rock, storm, a well — and
+ * where its label goes: the middle of it, on the road it is on.
+ */
+const STRETCHES: readonly { at: number; route: number; text: string; kind: string }[] =
+  TESSALY_RING.sectors.flatMap((sector) =>
+    sector.routes.flatMap((route, index) => {
+      // A road in several pieces of the same thing is labelled once, in the middle of all of it.
+      const spans = new Map<string, { from: number; to: number; text: string }>();
+      for (const band of route.bands) {
+        const kind =
+          band.properties.environment === 'debris'
+            ? 'debris'
+            : band.properties.environment === 'nebula'
+              ? 'storm'
+              : (band.properties.pocket ?? 0) > 0
+                ? 'well'
+                : undefined;
+        if (kind === undefined) continue;
+        const text = kind === 'debris' ? 'DEBRIS' : kind === 'storm' ? 'ION STORM' : 'GRAVITY WELL';
+        const span = spans.get(kind);
+        if (span === undefined) spans.set(kind, { from: band.start, to: band.end, text });
+        else spans.set(kind, { from: Math.min(span.from, band.start), to: Math.max(span.to, band.end), text });
+      }
+      return [...spans].map(([kind, span]) => ({
+        at: sector.start + ((span.from + span.to) / 2 / route.length) * (sector.end - sector.start),
+        route: index,
+        text: span.text,
+        kind,
+      }));
+    }),
+  );
 
 type Spot = { x: number; y: number; visible: boolean };
 
@@ -338,7 +387,8 @@ function frame(now: number): void {
     stage?.frame({
       ships,
       fixtures: minesAt(reel, cursor, me),
-      sight: { planned: TESSALY_RING.sectors.map(() => 0), nav: 3 },
+      // Every road is drawn; the ones the player is flying run with light.
+      sight: { planned: race.plans[me] ?? TESSALY_RING.sectors.map(() => 0), nav: 3 },
       filmSeconds: paused ? 0 : elapsed * rate,
       seconds: elapsed,
       width: box.width,
@@ -371,7 +421,12 @@ function frame(now: number): void {
       marks:
         stage === undefined || camera === 'chase'
           ? []
-          : DEBRIS_AT.map((at) => ({ ...stage.screenAt(at, 0, 2), text: 'DEBRIS' })),
+          : STRETCHES.map((s) => {
+              const spot = stage.screenAt(s.at, 0, 2, s.route);
+              // Not under the running order: a label there names nothing anybody can see.
+              const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
+              return { ...spot, visible: spot.visible && clear, text: s.text, kind: s.kind };
+            }),
       laps: race.laps,
       phase: cursor < START_HOLD * TICK_HZ ? 'hold' : done ? 'done' : 'racing',
       rate,
@@ -426,6 +481,9 @@ window.__arena = {
     ticks: reel?.race.ticks,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
+    nav: playerOf(season).garage.nav,
+    plan: playerOf(season).garage.plan,
+    flown: reel?.race.plans,
     quality: stage?.currentQuality,
     camera,
     zoom: stage?.zoom,
@@ -437,9 +495,11 @@ window.__arena = {
       .map((event) => event.tick),
   seekTick: (tick: number) => {
     if (reel !== undefined) cursor = Math.max(0, Math.min(reel.race.ticks - 2, tick));
+    stage?.jump();
   },
   seek: (share: number) => {
     if (reel !== undefined) cursor = Math.max(0, Math.min(reel.race.ticks - 2, share * reel.race.ticks));
+    stage?.jump();
   },
   hold: (on: boolean) => {
     paused = on;

@@ -17,7 +17,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { shortestTurn, type Track } from '../sim/track';
 import { PATH_HALF_WIDTH, SPEED_PER_THRUST } from '../sim/tuning';
-import { Course, puffTexture, type Pose, type RouteSight } from './course';
+import { Course, puffTexture, type Pose, type RoadOptions, type RouteSight } from './course';
 import { Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
 import { INK } from './kit';
 import { lookOf, type ShipLook } from './livery';
@@ -99,7 +99,7 @@ const ARENA_FOV = 24;
 const PACK_MARGIN = 55;
 const PACK_EASE = 0.9;
 /** It never comes closer than this share of all the way out, however bunched the ships are. */
-const PACK_CLOSEST = 0.5;
+const PACK_CLOSEST = 0.3;
 /** How steeply it looks down: more on a tall screen, where depth is the long way. */
 const ARENA_PITCH_WIDE = (54 * Math.PI) / 180;
 const ARENA_PITCH_TALL = (70 * Math.PI) / 180;
@@ -351,10 +351,7 @@ export class Stage {
   // Setting the scene
   // -------------------------------------------------------------------------
 
-  setTrack(
-    track: Track,
-    road: { readonly halfWidth?: number; readonly corridor?: boolean; readonly glow?: number } = {},
-  ): void {
+  setTrack(track: Track, road: RoadOptions = {}): void {
     if (this.course?.track === track) return;
     this.course?.dispose();
     if (this.sky?.rocks !== undefined) this.sky.rocks.removeFromParent();
@@ -888,6 +885,15 @@ export class Stage {
       .addScaledVector(forward, mid - distance);
   }
 
+  /**
+   * The film has been moved, not played: the next frame is somewhere else, and
+   * the camera should simply be there rather than fly across to it.
+   */
+  jump(): void {
+    this.packEye = undefined;
+    this.settled = false;
+  }
+
   private arena: { key: string; eye: THREE.Vector3; look: THREE.Vector3 } | undefined;
 
   /**
@@ -1004,9 +1010,14 @@ export class Stage {
   }
 
   /** Where a point on the road is on screen: for a label that belongs to the track. */
-  screenAt(distance: number, offset = 0, hover = 0): { x: number; y: number; visible: boolean } {
+  screenAt(
+    distance: number,
+    offset = 0,
+    hover = 0,
+    route = 0,
+  ): { x: number; y: number; visible: boolean } {
     if (this.course === undefined) return { x: 0, y: 0, visible: false };
-    const p = this.course.pose(distance, 0, offset, hover).position.project(this.camera);
+    const p = this.course.pose(distance, route, offset, hover).position.project(this.camera);
     return {
       x: (p.x * 0.5 + 0.5) * this.size.width,
       y: (-p.y * 0.5 + 0.5) * this.size.height,

@@ -44,6 +44,11 @@ export interface Venue {
   readonly bodies: readonly BodySpec[];
   readonly blackHole?: { azimuth: number; elevation: number; size: number };
   readonly station?: { azimuth: number; elevation: number };
+  /**
+   * The galaxy, edge on: a band of dust and far stars right round the sky. It
+   * goes through the direction given, leaning that many radians off level there.
+   */
+  readonly band?: { azimuth: number; elevation: number; lean: number };
   /** Loose rock near the circuit: none, a scattering, or a belt. */
   readonly rocks: number;
   /** The colour space is lit with from below, off the track. */
@@ -94,14 +99,19 @@ const VENUES: Record<string, Venue> = {
     bounce: 0xff7a3a,
   },
   'Tessaly Ring': {
-    // Seen from above, mostly: nothing below the horizon, so the circuit is
-    // drawn on plain space and a ship is never lost against a planet.
+    // Seen from above, mostly, so what is below the circuit is what is behind
+    // it: Tessaly itself, turned down far enough that a road made of light
+    // still reads across it, with its edge through the frame and the galaxy
+    // over the rest. A ship is never lost against it; it is not lit enough to hide one.
     caption: 'Tessaly shipyards · the arena',
     sun: { azimuth: 2.3, elevation: 0.62, colour: 0xfff1dc, size: 0.9 },
     bodies: [
+      { kind: 'terra', azimuth: 0.55, elevation: -1.16, size: 0.6, tilt: 0.35, seed: 31, shade: 0.24 },
       { kind: 'ice', azimuth: -1.2, elevation: 0.34, size: 0.2, rings: true, tilt: 0.3, seed: 21 },
       { kind: 'moon', azimuth: 0.9, elevation: 0.5, size: 0.04, seed: 22 },
+      { kind: 'moon', azimuth: 2.25, elevation: -0.72, size: 0.022, seed: 27 },
     ],
+    band: { azimuth: 1.75, elevation: -0.78, lean: -0.42 },
     rocks: 0,
     bounce: 0x2f6fb0,
   },
@@ -383,6 +393,7 @@ export class Sky {
     this.scene.add(this.root);
 
     this.buildStars(hashOf(trackName));
+    if (venue.band !== undefined) this.buildBand(venue.band, hashOf(trackName));
     if (venue.sun.size > 0) this.buildSun();
     for (const body of venue.bodies) this.buildBody(body);
     if (venue.blackHole !== undefined) this.buildHole(venue.blackHole);
@@ -453,6 +464,101 @@ export class Sky {
   }
 
   private starMaterial: THREE.ShaderMaterial | undefined;
+
+  /**
+   * The galaxy seen from inside it: a great circle of soft light with dark
+   * lanes in it, a bulge where its middle is, and the far stars that are too
+   * many to be points. Sprites, not a shader over the whole sky — forty quads
+   * cost a phone nothing, and a noise function on every pixel does.
+   */
+  private buildBand(spec: { azimuth: number; elevation: number; lean: number }, seed: number): void {
+    const random = scatter(seed ^ 0x9a1a);
+    const through = direction(spec.azimuth, spec.elevation);
+    const east = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), through).normalize();
+    const north = new THREE.Vector3().crossVectors(through, east).normalize();
+    const along = east.clone().multiplyScalar(Math.cos(spec.lean)).addScaledVector(north, Math.sin(spec.lean));
+    const pole = new THREE.Vector3().crossVectors(through, along).normalize();
+    /** A point on the band: an angle round it from `through`, and an angle off its plane. */
+    const on = (round: number, off: number): THREE.Vector3 =>
+      through
+        .clone()
+        .multiplyScalar(Math.cos(round))
+        .addScaledVector(along, Math.sin(round))
+        .multiplyScalar(Math.cos(off))
+        .addScaledVector(pole, Math.sin(off));
+
+    const puff = puffTexture();
+    this.disposables.push(puff);
+    const glow = (colour: number, opacity: number): THREE.SpriteMaterial => {
+      const material = new THREE.SpriteMaterial({
+        map: puff,
+        color: colour,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        // Tested, so a planet hides the galaxy behind it.
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      });
+      this.disposables.push(material);
+      return material;
+    };
+    const far = FAR * 1.3;
+    const cloud = (material: THREE.SpriteMaterial, round: number, off: number, size: number): void => {
+      const sprite = new THREE.Sprite(material);
+      sprite.position.copy(on(round, off)).multiplyScalar(far);
+      sprite.scale.setScalar(size);
+      sprite.renderOrder = -9;
+      this.root.add(sprite);
+    };
+
+    // The disc: blue-white, all the way round, thicker and warmer toward the middle.
+    const blue = glow(0x4a6fd0, 0.075);
+    const violet = glow(0x7a55c8, 0.06);
+    const warm = glow(0xd09a6a, 0.07);
+    const core = glow(0xffe2b8, 0.1);
+    for (let i = 0; i < 54; i += 1) {
+      const round = (i / 54) * Math.PI * 2 + (random() - 0.5) * 0.1;
+      // How near the middle of the galaxy this is: 1 at it, 0 on the far side.
+      const middle = Math.max(0, Math.cos(round - 0.35));
+      const off = (random() - 0.5) * (0.1 + 0.16 * middle);
+      cloud(random() < 0.6 ? blue : violet, round, off, 300 + random() * 260 + 220 * middle);
+      if (middle > 0.55 && random() < 0.8) cloud(warm, round, off * 0.6, 240 + random() * 200);
+    }
+    for (let i = 0; i < 5; i += 1) cloud(core, 0.35 + (random() - 0.5) * 0.3, (random() - 0.5) * 0.06, 260 + random() * 180);
+
+    // The stars of it: far more than the sky's own, small, and all near its plane.
+    const count = 3600;
+    const positions = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const colours = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const round = random() * Math.PI * 2;
+      const middle = Math.max(0, Math.cos(round - 0.35));
+      // Two randoms multiplied: most of them close in, a few well out.
+      const off = (random() - 0.5) * random() * (0.5 + 0.5 * middle);
+      const p = on(round, off).multiplyScalar(FAR * 1.4);
+      positions[i * 3] = p.x;
+      positions[i * 3 + 1] = p.y;
+      positions[i * 3 + 2] = p.z;
+      sizes[i] = 0.6 + random() * random() * 1.6;
+      const tint = random();
+      colours[i * 3] = 0.62 + tint * 0.3;
+      colours[i * 3 + 1] = 0.66 + random() * 0.2;
+      colours[i * 3 + 2] = 0.9 - tint * 0.25;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute('aColour', new THREE.BufferAttribute(colours, 3));
+    if (this.starMaterial !== undefined) {
+      const stars = new THREE.Points(geometry, this.starMaterial);
+      stars.frustumCulled = false;
+      stars.renderOrder = -10;
+      this.root.add(stars);
+    }
+    this.disposables.push(geometry);
+  }
 
   private buildSun(): void {
     const sun = this.venue.sun;

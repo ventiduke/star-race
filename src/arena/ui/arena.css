@@ -136,6 +136,7 @@ svg {
 #app.race #rail,
 #app.race #deck,
 #app.race #shop,
+#app.race #route,
 #app.race #over,
 #app.garage #hud {
   display: none;
@@ -921,7 +922,10 @@ svg {
   flex: none;
   display: flex;
   gap: 6px;
-  width: clamp(220px, 34vw, 420px);
+  width: clamp(290px, 44vw, 520px);
+}
+.acts .shopbtn {
+  min-width: 0;
 }
 .shopbtn {
   flex: 1;
@@ -941,6 +945,17 @@ svg {
   font-style: normal;
   letter-spacing: 0.16em;
   color: var(--soft);
+}
+.routebtn {
+  border-color: var(--green);
+  color: var(--green);
+}
+.routebtn em {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  letter-spacing: 0.08em;
 }
 .shopbtn.fresh {
   background: var(--amber);
@@ -1194,9 +1209,21 @@ svg {
   padding: 1px 6px;
   font: 700 10px var(--display);
   letter-spacing: 0.2em;
+  white-space: nowrap;
   color: var(--amber);
   background: rgba(6, 9, 15, 0.7);
   border: 1px solid rgba(245, 166, 35, 0.5);
+}
+.r-marks span.storm {
+  color: var(--tech);
+  border-color: rgba(180, 140, 255, 0.5);
+}
+.r-marks span.well {
+  color: var(--green);
+  border-color: rgba(91, 211, 140, 0.5);
+}
+.r-state span.storm {
+  color: var(--tech);
 }
 .r-pops {
   position: absolute;
@@ -1551,6 +1578,35 @@ svg {
   color: var(--cyan);
   text-align: right;
   padding-right: 8px;
+}
+.order li .way {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 7px;
+  vertical-align: 1px;
+  text-decoration: none;
+}
+.order li .way s {
+  width: 7px;
+  height: 7px;
+  background: var(--k);
+  text-decoration: none;
+}
+.myway {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--soft);
+}
+.myway b {
+  font: 700 12px var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.myway em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 10px;
+  color: var(--dim);
 }
 .order li.me {
   background: #14283a;
@@ -2159,3 +2215,372 @@ svg {
   }
 }
 
+
+/* ---------------------------------------------------------------------------
+   The route: over everything, the circuit from above between its two ends
+   ------------------------------------------------------------------------ */
+
+#route {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: rgba(6, 9, 15, 0.95);
+  backdrop-filter: blur(4px);
+  z-index: 8;
+}
+#route.on {
+  display: block;
+}
+.routesheet {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.4vh, 10px);
+  height: 100%;
+  padding: clamp(6px, 2vh, 16px) 12px;
+}
+.routesheet header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.routesheet header > b {
+  font: 700 clamp(18px, 5.6vh, 26px) / 1 var(--display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+.routesheet .navlvl {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--green);
+  font: 700 clamp(11px, 3.4vh, 14px) / 1.2 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--green);
+  white-space: nowrap;
+}
+.routesheet .say {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(10px, 3vh, 12px);
+  line-height: 1.25;
+  color: var(--soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.routesheet .cr {
+  font: 700 clamp(16px, 5vh, 22px) / 1 var(--display);
+  color: var(--amber);
+  white-space: nowrap;
+}
+.routesheet .x {
+  flex: none;
+  height: clamp(34px, 10vh, 46px);
+  padding: 0 22px;
+  background: var(--cyan);
+  color: #04202a;
+  font: 700 clamp(14px, 4.4vh, 18px) var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.routebody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.forks,
+.fork {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.fork {
+  flex: 1;
+  gap: clamp(3px, 1vh, 6px);
+}
+.fork h3 {
+  flex: none;
+  margin: 0;
+  font: 700 clamp(10px, 3vh, 12px) / 1 var(--display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.arm {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: clamp(3px, 1.2vh, 7px) 8px;
+  text-align: left;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--k);
+  color: var(--ink);
+  overflow: hidden;
+}
+.arm.chosen {
+  background: color-mix(in srgb, var(--k) 16%, var(--plate));
+  border-color: var(--k);
+  box-shadow: inset 0 0 0 1px var(--k);
+}
+.arm.shut,
+.arm.dark {
+  opacity: 0.62;
+  border-style: dashed;
+  border-left-style: solid;
+}
+.arm .ah {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.arm .ah b {
+  font: 700 clamp(12px, 3.9vh, 16px) / 1.1 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--k);
+  white-space: nowrap;
+}
+.arm.dark .ah b {
+  color: var(--soft);
+}
+.arm .ah .sw {
+  display: none;
+}
+.arm .ah em {
+  margin-left: auto;
+  font: 700 clamp(8px, 2.5vh, 10px) / 1.3 var(--display);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.arm .flying {
+  padding: 0 5px;
+  background: var(--k);
+  color: #06090f;
+}
+.arm .lock {
+  color: var(--amber);
+}
+.arm .what {
+  font-size: clamp(9px, 2.75vh, 11.5px);
+  line-height: 1.22;
+  color: var(--soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.arm .nums,
+.arm .going {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: auto;
+  font: 600 clamp(9px, 2.8vh, 11.5px) / 1.25 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.arm .going {
+  margin-top: 0;
+  gap: 2px 3px;
+}
+.arm .n {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.arm .n.good {
+  color: var(--green);
+}
+.arm .n.bad {
+  color: var(--amber);
+}
+.arm .n.even {
+  color: var(--soft);
+}
+.arm .n.hull {
+  color: #ff9a52;
+}
+.arm .n.storm {
+  color: var(--tech);
+}
+.arm .going i {
+  padding: 0 3px;
+  font-style: normal;
+  font-size: clamp(8px, 2.4vh, 10px);
+  color: #06090f;
+  background: var(--g);
+}
+.arm .going i.none {
+  background: none;
+  color: var(--dim);
+  padding: 0;
+}
+.mid {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1vh, 6px);
+  min-height: 0;
+  min-width: 0;
+}
+.mid .map {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.mid .map svg {
+  width: 100%;
+  height: 100%;
+}
+.map .road {
+  fill: none;
+  stroke: var(--k);
+  stroke-linejoin: round;
+  stroke-linecap: butt;
+}
+.map .road.on {
+  stroke-width: 24;
+}
+.map .road.open {
+  stroke-width: 9;
+  opacity: 0.5;
+}
+.map .road.shut {
+  stroke-width: 6;
+  stroke-dasharray: 14 16;
+  opacity: 0.4;
+}
+.map .band {
+  fill: none;
+  stroke-width: 44;
+  stroke-linecap: butt;
+  opacity: 0.38;
+}
+.map .band.debris {
+  stroke: #ff9a52;
+  stroke-dasharray: 5 9;
+  opacity: 0.8;
+}
+.map .band.storm {
+  stroke: #b48cff;
+}
+.map .band.well {
+  stroke: #5fe08f;
+  opacity: 0.24;
+}
+.map .hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 80;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.map .startline {
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+.map .arrow {
+  fill: var(--ink);
+}
+.mid .key {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  font: 600 clamp(8px, 2.5vh, 10px) / 1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.mid .key .k::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: var(--kk);
+}
+.mid .key .debris {
+  --kk: #ff9a52;
+}
+.mid .key .storm {
+  --kk: #b48cff;
+}
+.mid .key .well {
+  --kk: #5fe08f;
+}
+.navbox {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: clamp(3px, 1.2vh, 7px) 8px;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+}
+.navbox p {
+  flex: 1;
+  margin: 0;
+  align-self: center;
+  font-size: clamp(9px, 2.8vh, 11.5px);
+  line-height: 1.25;
+  color: var(--soft);
+}
+.navbuy {
+  flex: 1.3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 10px;
+  text-align: left;
+  background: var(--plate-2);
+  border: 1px solid var(--green);
+  color: var(--green);
+}
+.navbuy b {
+  font: 700 clamp(12px, 3.8vh, 15px) / 1.1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.navbuy em {
+  font: 500 clamp(9px, 2.6vh, 11px) / 1.2 var(--body);
+  font-style: normal;
+  color: var(--soft);
+}
+.navbuy:disabled {
+  opacity: 0.45;
+}
+
+/* Upright: the map on top, the two ends under it side by side. */
+@media (orientation: portrait) {
+  .routesheet .say {
+    display: none;
+  }
+  .routebody {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  }
+  .routebody .mid {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .arm .what {
+    -webkit-line-clamp: 4;
+  }
+}

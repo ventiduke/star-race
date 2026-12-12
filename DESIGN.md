@@ -112,7 +112,8 @@ build to exist and for one bad race not to be the whole story.
 
 **One circuit: the Tessaly Ring.** Two straights, two sweeps, two chicanes, two
 hairpins and one debris field — about 1660 units round, 64% straight by length,
-on a road 56 wide. Three laps, about forty seconds. (It was 830 round on a road
+on a road 56 wide — **and two more ways round each end of it** (see _The
+route_). Three laps, about forty seconds. (It was 830 round on a road
 18 wide, then 1330 on 34, and the owner asked for wider both times. Everything
 is made bigger together — the circuit, every speed, every reach — so a lap
 takes exactly as long as it always did and there is simply more room in it.) One circuit on purpose: a build is easier to
@@ -132,7 +133,8 @@ A ship flies itself. Everything it does is one of these:
   and 20% more acceleration. This is what keeps a field together and makes the
   end of a straight the place a pass happens.
 - **In the debris field it takes damage** for as long as it is inside: 30 a
-  second, about 20 a pass.
+  second, about 20 a pass. The one on the back straight is on the only road
+  there is; nobody avoids it.
 
 **The grid is the championship in reverse** — the leader starts at the back —
 so the quick ships have to come through the field, and the racers behind are
@@ -141,6 +143,93 @@ handed a little of what they need. The first race is drawn from the seed.
 Ships do not touch. They pass through one another; each is drawn in a lane of
 its own — ten lanes, by grid slot — so ten ships are ten ships. The grid is
 two abreast.
+
+## The route
+
+**Each end of the circuit can be flown three ways, and which way is chosen in
+the garage.** The owner asked for it: _I do miss the positioning aspect — maybe
+before the race I can pick sections, arms of a track; navigation systems give
+more options, show more info about track sections._
+
+The ring is cut into four at the gates: the front straight, the east end, the
+back straight, the west end. The two straights are one road each. At each end
+a ship may stay on the ring or take one of two **arms** — roads that leave at
+the gate where the straight ends and are back at the gate where the next one
+starts. A plan is one choice for each end. It is made before the race and
+**flown every lap**; the grid stands on the ring whatever the plan.
+
+| End  | Road             | Needs  | What it is                                                                                           |
+| ---- | ---------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| both | **The Esses**    | —      | The ring: a sweep, a chicane and a hairpin. Short and slow, and three tight corners to run wide in.   |
+| East | **The Long Bow** | —      | Round the outside on one wide curve. Three-quarters longer, never tightens: nobody runs wide on it.   |
+| East | **The Sling**    | Nav II | The long way, round a **gravity well** that holds the ship in the turn: as fast as the engine goes.   |
+| West | **The Breakers** | —      | The quick way round, through a **debris field**: about 40 hull a lap on top of the back straight's 20. |
+| West | **The Ion Lane** | Nav I  | The slow way, through an **ion storm**: nothing fires inside it, and every ability charges 4× as fast. |
+
+**Every arm goes round the outside, and only the ends have them.** The infield
+is right there, and a road across it is forty per cent shorter than the lap it
+skips; no price makes that a choice instead of the answer. And a way round a
+straight is four bends where there were none — measured at a second a lap
+dearer than the twenty hull it would be dodging — so the back straight keeps
+its one road and its debris.
+
+**Distance is always the ring's.** A ship on an arm that is twice as long as
+the stretch of ring it replaces covers the ring's distance at half its speed,
+and that is the whole of how an arm is longer: laps, gaps, the running order
+and the finish never have to know which way anybody went. An arm is longer
+*and faster* — the ring through an end averages about 90 units a second, an
+arm 150 — which is why they come out close to even and why each can be for
+something.
+
+**Ships on different roads through the same end cannot reach each other.** No
+tow, no laser, no EMP, and a mine on one road is flown straight past on
+another. **A missile is the exception**: it finds its own way. This is the
+positioning: an arm is not only a time, it is who you are with. Measured, a
+ship alone on the Sling takes a third less damage in a race than the same ship
+on the ring (missiles 94 → 69, lasers 25 → 16, mines 23 → 18).
+
+Three things an arm can be made of, and a road sign over each:
+
+- **Debris** — what it has always been: 30 hull a second.
+- **An ion storm** — abilities charge four times as fast, and **none fires
+  until the ship is out of it**. It is where a ship reloads. (The first version
+  let them fire, and the lane became a gallery: a laser every half second at
+  whoever was ahead on it. Ships that took it were wrecked twice as often.)
+- **A gravity well** — a corner inside one is taken as if the ship had a
+  quarter more grip, so on the Sling's one long turn a bare hull is flat out
+  and a fast ship is limited by its engine, not its wings.
+
+### Navigation
+
+**A navigation system is bought, not fitted**: it takes no slot. The first
+costs 3 credits and the second 5. What one does is the two things the owner
+named — more options, and more known about each:
+
+| System     | Roads it can plan                 | What the route screen shows                                                              |
+| ---------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| none       | The Esses, the Bow, the Breakers  | What each road is, in words. The Ion Lane as a road it cannot read; the Sling not at all. |
+| **Nav I**  | and the Ion Lane                  | Every road **measured for the ship in the garage**: seconds a lap against the ring, hull a lap, tight corners, seconds of charge. |
+| **Nav II** | and the Sling                     | And **which way every rival is going**.                                                   |
+
+The measurement is a sum, not a simulation: the lap flown alone, flat out, on
+that plan, with running wide averaged in. It knows nothing about the tow or
+about who is shooting at whom — that part is the player's to judge, and Nav II
+is what lets them.
+
+**The rule lives in the simulation, not in the screen.** A plan is cut down to
+what the ship's system can read before the race runs; an arm it cannot read is
+flown as the ring.
+
+### The rivals choose too
+
+A rival flies, at each end, the road it can read that costs it least: the same
+sum, plus the debris as a share of the wreck it would add up to, less what a
+storm's charge is worth to a ship with abilities to charge. Some buy systems
+and some never do — the Reactor build and Helix early, the gunners a race
+later, Flat out both (the Sling is a road for an engine), and the Late braker,
+the Unbreakable and Aegis none at all. Over 200 seasons a rival is on the
+Esses about three races in four at the east end and a little over half at the
+west; the Unbreakable and Aegis take the Breakers every other race.
 
 ## The six stats
 
@@ -348,7 +437,8 @@ anything. Tapping a racer in the standings shows what they carry.
 
 Every rival banks five credits for interest from the second race to the
 fourth, and nothing before the first: six credits banked is a bare hull on the
-grid.
+grid. Which of them buy a navigation system, and which way they then go, is
+under _The route_.
 
 ## What the player sees
 
@@ -366,8 +456,8 @@ grid.
 - **Down the right, the field**: ten lines in championship order. Tap one and
   the diagram in the middle becomes _that_ racer's ship, in their colour;
   the player's own line is the way back.
-- **Along the bottom, the bench**, and the two things there are to do: Shop
-  and Race.
+- **Along the bottom, the bench**, and the three things there are to do: Shop,
+  Route and Race. The Route button says which way the ship is going.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
   buttons that go with it.
 
@@ -388,6 +478,18 @@ with a lot to say about itself pushed the button off the bottom of the card.)
 Reroll and Add a slot are there too. The shop's button says how many offers
 are left and turns amber when the shop is new.
 
+**The route is a button too, and opens the same way.** The circuit from above
+in the middle, drawn from the same geometry the race is flown on; the west
+end's three roads as three cards down the left and the east end's down the
+right, where they are on the map. Each card is the colour of its road. Tap a
+card, or the road itself, and that is the way the ship goes: the road
+thickens on the map and the card says _Your way_. A road the ship's system
+cannot read is there as a card that says which system would open it; one two
+systems away is _Uncharted_. With Nav I every card carries the road measured
+for this ship — _−0.3s a lap · −41 hull · no tight corners_; with Nav II, the
+tags of the rivals going that way. Under the map, what the system the ship has
+can do, and a button for the next one with what it would add.
+
 This is the fourth arrangement, and each was the owner's read of the one
 before. First a row of small cards beside everything else, tap to look and
 tap again to buy; on a phone held sideways that squeezed every row until the
@@ -407,9 +509,24 @@ close when they are bunched, back as they string out, the whole circuit when
 they are spread right round it. **Every ship is always in the picture.** It
 moves slowly and never turns, so there is nothing to make it wobble. Ships are
 drawn bigger than life and smaller as the camera comes in, so one is about the
-same size on screen wherever the camera is. A button steps through the three
-views: **Field** (this one), **Circuit** (the whole loop, fixed) and **Follow**
-(behind the player's ship). Every
+same size on screen wherever the camera is. A button swaps between the two
+views there are: **Top down** (this one) and **Follow** (behind the player's
+ship). There was a third, the whole circuit held still; the owner asked for
+one view from above, and the one that shows the ships rather than the
+circuit. It comes in closer than it did — to three-tenths of all the way out,
+where it used to stop at half — because the circuit with its arms is twice as
+wide as it was and half of it is no longer a close view of anything.
+
+**Behind the circuit is where it is.** The owner asked for a real space
+backdrop round the track, where there was black and a few stars. From above,
+what is behind the road is what is below it: Tessaly itself, cloud and ocean,
+its edge curving through the frame, turned down to a quarter of its light so
+a road made of light still reads across it; beyond the edge, the galaxy edge
+on — a band of dust and far stars right round the sky — and a small moon.
+From the Follow camera the same planet is the horizon under the ship.
+
+Every road is drawn, and the ones the player planned run with light. Each
+debris field, storm and well has its name over it. Every
 ship carries a tag: its place, in its colour, and a bar for hull with a line
 for shield. The running order is a strip that reshuffles when somebody is
 passed. The player's own hull, shield and abilities are along the bottom. A
@@ -422,7 +539,10 @@ place and the gap. Why: up to four findings, each counted off the race just
 run and the costly ones ending in what to buy — _Wrecked twice, 6.1s lost,
 mostly missiles from Vex Ardo. More Hull or a Shield would have kept it
 running._ Then a line per ability: how often it fired and what it did, or that
-it never fired and why. Then the credits, itemised.
+it never fired and why. Then the credits, itemised. **Which way everybody
+went** is there too: the player's two roads by name, and two marks beside
+every name in the order, in the colours of the roads that ship took — so the
+winner's way round can be read off the same list as the winner's time.
 
 ## What has been measured
 
@@ -445,25 +565,56 @@ Armour, weapons, the reactor and the jammer read zero there by construction:
 they need company. They are judged by seasons.
 
 `npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
-player's seat, pacing laps and all. A fair share of titles is 10%:
+player's seat, pacing laps, routes and all. A fair share of titles is 10%:
 
-| Style         | Titles | Cut |
-| ------------- | ------ | --- |
-| Flat out      | 27%    | 35% |
-| Late braker   | 20%    | 35% |
-| All-rounder   | 9%     | 50% |
-| Unbreakable   | 9%     | 51% |
-| Drift works   | 8%     | 62% |
-| Aegis works   | 7%     | 69% |
-| Forge works   | 7%     | 67% |
-| Gunship       | 6%     | 75% |
-| Reactor build | 5%     | 79% |
-| Helix works   | 3%     | 80% |
+| Style         | Titles | Cut | Nav  | East: Esses / Bow / Sling | West: Esses / Breakers / Ion |
+| ------------- | ------ | --- | ---- | ------------------------- | ---------------------------- |
+| Late braker   | 17%    | 41% | 0    | 81 / 19 / —               | 84 / 16 / —                  |
+| Unbreakable   | 17%    | 46% | 0    | 70 / 30 / —               | 54 / 46 / —                  |
+| Flat out      | 16%    | 41% | 1.03 | 65 / 14 / 21              | 52 / 6 / 42                  |
+| All-rounder   | 12%    | 45% | 0    | 74 / 26 / —               | 73 / 27 / —                  |
+| Aegis works   | 10%    | 58% | 0    | 77 / 23 / —               | 46 / 54 / —                  |
+| Drift works   | 9%     | 64% | 0.60 | 81 / 12 / 7               | 58 / 23 / 19                 |
+| Gunship       | 9%     | 70% | 0.58 | 73 / 27 / —               | 49 / 4 / 47                  |
+| Reactor build | 5%     | 84% | 0.80 | 78 / 14 / 8               | 48 / 3 / 49                  |
+| Forge works   | 5%     | 73% | 0.57 | 75 / 25 / —               | 56 / 6 / 38                  |
+| Helix works   | 3%     | 81% | 0.68 | 69 / 31 / —               | 40 / 4 / 56                  |
 
-Everybody wins titles, and the spread is wider than it should be: **pace
-still beats everything**, and more so with the pacing laps in — three more
-visits to the shop is three more parts, and the two rivals who spend all of
-them on going faster take nearly half the titles between them.
+Nav is the system a style carried, averaged over its races; the last two
+columns are the share of its races on each road. **It is the flattest this
+table has been**: the two rivals who only want to go faster took 47% of titles
+between them before there was a route and take 33% now, and six styles are
+within five points of each other. The four that build round abilities are
+still at the bottom, where they were.
+
+**What a road is really worth** — the same race run again with one ship sent a
+different way, everything else as it was, seconds a race against staying on
+the ring. Negative is quicker.
+
+| Style       | Race | Long Bow | Sling | Breakers | Ion Lane |
+| ----------- | ---- | -------- | ----- | -------- | -------- |
+| Flat out    | 5    | −0.25    | −0.68 | +0.68    | +0.37    |
+|             | 9    | −0.82    | −0.96 | −0.53    | −0.50    |
+| Late braker | 5    | +0.17    | −0.13 | +1.05    | +0.64    |
+|             | 9    | −0.17    | −0.62 | −0.28    | −0.12    |
+| Unbreakable | 5    | +0.27    | +0.20 | +0.29    | +0.76    |
+|             | 9    | −0.26    | −0.46 | −0.89    | −0.36    |
+| Aegis works | 5    | +0.07    | −0.01 | −0.36    | +0.43    |
+|             | 9    | −0.36    | −0.65 | −0.81    | −0.05    |
+| All-rounder | 5    | −0.16    | −0.47 | +0.49    | +0.36    |
+|             | 9    | −0.46    | −0.75 | −0.43    | −0.15    |
+| Gunship     | 5    | +0.06    | −0.02 | +0.98    | +0.52    |
+
+(100 seasons at race five, 80 at race nine; every ship given both systems for
+the test. The Gunship is rarely still in at race nine.)
+
+Read down, it is the shape that was wanted. **Mid-season the ring is the
+right answer for most ships** and an arm is a small gain for the ship it suits
+— the Sling for Flat out, the Breakers for Aegis — and a loss for the one it
+does not: the Breakers costs the Late braker a second, and two more wrecks
+in every three races. **Late, with ten races of parts on every ship, every
+arm is quicker than the ring for nearly everybody**, by up to a second a race
+— about what a tier-3 part is worth, for the price of knowing which way to go.
 
 **Snowballing**, same run, by credits a race against where a racer finished
 the season: 8.1 for the champion, about 7.1 for anybody from fifth down.
@@ -477,10 +628,12 @@ the season: 8.1 for the champion, about 7.1 for anybody from fifth down.
    what gives Hull and Shield a job.
 3. **Are these the right four factions?** The names, the rules and which part
    sits in which square are all first guesses.
-4. **Pace beats everything**, and the pacing laps made it worse. A ship of
-   Drive and Aero wins more than a ship built round a faction or round guns.
-   Either the faction sets are worth more than they are now, or pace is worth
-   less. This is the next thing to tune.
+4. **Pace still wins most, though less than it did.** The route flattened the
+   top of the table; the four styles built round abilities are still at the
+   bottom of it (2–9% of titles where 10% is fair). Splitting the field across
+   three roads takes targets away from a laser, which does not help them.
+   Either the faction sets are worth more than they are now, or weapons are.
+   This is the next thing to tune.
 5. **Is ten too many to read?** Ten tags in a pack is a lot of numbers. The
    order strip and the lanes carry it; whether they carry it well enough
    needs eyes on a race in motion.
@@ -492,13 +645,29 @@ the season: 8.1 for the champion, about 7.1 for anybody from fifth down.
    That is generous; a cost, or a limit, is one number away.
 8. **Nothing for the player to do during a race.**
 9. **One circuit.**
+10. **The route is flown every lap.** One choice for each end, made in the
+    garage. A third system that lets a ship change its mind between laps was
+    the classic game's top rung and is not here.
+11. **Late in a season the ring is rarely the best way round.** Every arm is
+    long and fast, every ship gets faster, and by race nine the Esses are the
+    slow way for nearly everybody. Whether that is the route coming alive or
+    the ring going dead needs a person to say. Longer arms move the crossover
+    later; they also make the arms nothing at all for the first half.
+12. **The Ion Lane does not pay for itself until late.** Mid-season it costs
+    every style time; from about race eight it is about even. It is the road
+    for a ship with three abilities and a Helix surge, and no rival builds
+    quite that. The storm's ×4, or the length of the lane, is the number.
+13. **Nav II shows the rivals' plans exactly**, because they are worked out
+    from ships that are already built. That is a lot of knowledge for 5
+    credits; it could as easily show where they went last race.
 
 ## Later
 
 Kept out until the above is judged: damage types and resistance; a bench;
 shared and contested shops; streaks, and anything else that pays the back of
 the field to catch up; a map in the corner for when the camera is close in;
-more circuits; real opponents; sound.
+more circuits; real opponents; sound; a road changed between laps; an arm
+with something on it to collect.
 
 ## Tuning
 

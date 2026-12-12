@@ -101,6 +101,36 @@ export const WRECK_GRACE = 1.5;
 export const DEBRIS_DAMAGE = 30;
 
 // ---------------------------------------------------------------------------
+// THE ROUTE
+//
+// Three stretches of the lap can be flown more than one way. Which way is
+// chosen in the garage and flown all race.
+// ---------------------------------------------------------------------------
+
+/** The navigation an arm needs before a ship may plan it: a dim one, and a dark one. */
+export const NAV_FOR = [1, 2] as const;
+/** What the first and second navigation systems cost. */
+export const NAV_COST = [3, 5] as const;
+/**
+ * An ion storm: abilities charge this many times as fast inside one, and none
+ * of them fires until the ship is out of it. It is where a ship reloads.
+ */
+export const STORM_CHARGE = 4;
+/** A gravity well: a corner inside one is taken as if the ship had this many times its grip. */
+export const WELL_GRIP = 1.25;
+/**
+ * How much of the debris a rival counts when it chooses a way round, as a share
+ * of the wreck it would add up to. Under one, because it mostly does not add up
+ * to one: shields grow back between laps, and a hull that is not emptied costs nothing.
+ */
+export const DEBRIS_DREAD = 0.5;
+/**
+ * What a rival reckons one more firing of an ability is worth, in seconds, when
+ * it chooses a way round. A Helix ship adds its surge to that.
+ */
+export const FIRING_WORTH = 0.1;
+
+// ---------------------------------------------------------------------------
 // ABILITIES
 // ---------------------------------------------------------------------------
 

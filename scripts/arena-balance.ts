@@ -39,6 +39,8 @@ interface Tally {
   stars: number;
 }
 const tally = new Map<string, Tally>();
+/** Which way each style went: per style, per fork, how many races on each arm, and the navigation it had. */
+const ways = new Map<string, { arms: number[][]; nav: number; races: number }>();
 const partWins = new Map<string, number>();
 const partSeen = new Map<string, number>();
 let raceTime = 0;
@@ -88,6 +90,14 @@ for (let s = 0; s < seasons; s += 1) {
       row.wide += report?.wide ?? 0;
       tally.set(key, row);
       if (result.cuts.includes(entrant.id)) row.cut.push(result.round + 1);
+      const way = ways.get(key) ?? { arms: ARENA.forks.map((fork) => fork.arms.map(() => 0)), nav: 0, races: 0 };
+      ARENA.forks.forEach((fork, f) => {
+        const route = result.race.plans[ship]?.[fork.sector] ?? 0;
+        (way.arms[f] as number[])[route] = ((way.arms[f] as number[])[route] ?? 0) + 1;
+      });
+      way.nav += racer?.garage.nav ?? 0;
+      way.races += 1;
+      ways.set(key, way);
     });
     // A bot in the player's seat is never "out" in the sense that ends a season
     // for a person; here the season runs on regardless so every style is measured.
@@ -124,6 +134,20 @@ for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
   const when = CUT_AFTER.map((r) => row.cut.filter((c) => c === r).length).join('/');
   console.log(
     `${key.padEnd(12)} ${pct(row.titles, seasons)}     ${(row.rank / seasons).toFixed(2)}      ${(row.place / row.races).toFixed(2)}     ${pct(row.cut.length, seasons)}  ${when.padEnd(12)}  ${(row.wrecks / row.races).toFixed(2)}         ${(row.wide / row.races).toFixed(2)}       ${(row.slots / seasons).toFixed(1)}    ${(row.stars / seasons).toFixed(1)}`,
+  );
+}
+
+console.log('\nthe way each style went (share of its races), and the navigation it carried on average');
+console.log(
+  `style        nav   ${ARENA.forks
+    .map((fork) => fork.arms.map((arm) => arm.name.replace('The ', '').slice(0, 8).padEnd(8)).join(' '))
+    .join(' | ')}`,
+);
+for (const [key, way] of ways) {
+  console.log(
+    `${key.padEnd(12)} ${(way.nav / way.races).toFixed(2)}  ${way.arms
+      .map((arms) => arms.map((n) => pct(n, way.races).padEnd(8)).join(' '))
+      .join(' | ')}`,
   );
 }
 
