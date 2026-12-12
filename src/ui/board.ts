@@ -50,16 +50,45 @@ const catOf = (id: string): string => componentById(id)?.category ?? 'utility';
 
 const slotWord = (n: number): string => `${n} slot${n === 1 ? '' : 's'}`;
 
-/** The stats that are worth a line in the shop, and how to say each one. */
+/**
+ * The stats that are worth a line in the shop, and how to say each one.
+ *
+ * `scale` is for the stats that are a share or a grade out of one: a pilot of
+ * 0.64 is said as 64 and a dampener's 0.3 as 30%, because "+0.30 dampening"
+ * reads as a third of a unit of something and "+30%" reads as what it is.
+ */
 const READOUT: readonly {
-  key: 'thrust' | 'handling' | 'shields' | 'endurance' | 'repair' | 'nav' | 'weaponPower';
+  key:
+    | 'thrust'
+    | 'handling'
+    | 'shields'
+    | 'pilot'
+    | 'autopilot'
+    | 'endurance'
+    | 'dampening'
+    | 'recover'
+    | 'brace'
+    | 'deflect'
+    | 'afterburn'
+    | 'repair'
+    | 'nav'
+    | 'weaponPower';
   name: string;
   places: number;
+  scale?: number;
+  unit?: string;
 }[] = [
   { key: 'thrust', name: 'thrust', places: 2 },
   { key: 'handling', name: 'handling', places: 2 },
   { key: 'shields', name: 'shields', places: 0 },
-  { key: 'endurance', name: 'crew', places: 2 },
+  { key: 'pilot', name: 'pilot', places: 0, scale: 100 },
+  { key: 'autopilot', name: 'autopilot', places: 0, scale: 100 },
+  { key: 'endurance', name: 'endurance', places: 2 },
+  { key: 'dampening', name: 'gravity damped', places: 0, scale: 100, unit: '%' },
+  { key: 'recover', name: 'quicker back on the line', places: 0, scale: 100, unit: '%' },
+  { key: 'brace', name: 'of a shove braced', places: 0, scale: 100, unit: '%' },
+  { key: 'deflect', name: 'chance to deflect a hit', places: 0, scale: 100, unit: '%' },
+  { key: 'afterburn', name: 'afterburner thrust', places: 2 },
   { key: 'repair', name: 'repair', places: 1 },
   { key: 'nav', name: 'nav', places: 0 },
   { key: 'weaponPower', name: 'weapons', places: 2 },
@@ -82,10 +111,11 @@ export function differenceOf(
   const before = resolveBuild(base);
   const after = resolveBuild([...base, ...extra]);
   const parts: string[] = [];
-  for (const { key, name, places } of READOUT) {
+  for (const { key, name, places, scale, unit } of READOUT) {
     const delta = after[key] - before[key];
     if (Math.abs(delta) < 0.005) continue;
-    parts.push(`${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(places)} ${name}`);
+    const size = (Math.abs(delta) * (scale ?? 1)).toFixed(places);
+    parts.push(`${delta > 0 ? '+' : '−'}${size}${unit ?? ''} ${name}`);
   }
   // An ability is a thing a part grants rather than a number it moves, so it
   // has to be named separately or a weapon reads as doing nothing.
@@ -286,7 +316,10 @@ export function mountBoard(
           <span><b>${stats.thrust.toFixed(2)}</b>Thrust</span>
           <span><b>${stats.handling.toFixed(2)}</b>Handling</span>
           <span><b>${stats.shields}</b>Shields</span>
-          <span><b>${stats.endurance.toFixed(2)}</b>Crew</span>
+          <span><b>${Math.round(stats.pilot * 100)}</b>Pilot</span>
+          <span><b>${Math.round(stats.autopilot * 100)}</b>Autopilot</span>
+          <span><b>${stats.endurance.toFixed(2)}</b>Endurance</span>
+          <span><b>${Math.round(stats.dampening * 100)}%</b>Dampening</span>
           <span><b>${stats.repair.toFixed(1)}</b>Repair</span>
           <span><b>${stats.nav}</b>Nav</span>
         </div>
