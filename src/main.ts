@@ -70,6 +70,7 @@ import {
   type Finish,
   type Season,
 } from './sim/season';
+import { TRACKS } from './sim/track';
 import { carryCondition, componentById, resolveBuild, slotsOf, type Fitted } from './sim/ship';
 import { TICK_HZ } from './sim/tuning';
 import '@fontsource/barlow-condensed/500.css';
@@ -109,6 +110,11 @@ const panel = document.getElementById('panel') as HTMLElement;
  * guessed wrong.
  */
 const query = new URLSearchParams(window.location.search);
+const wantedTrack = query.get('track')?.toLowerCase();
+const previewTrack =
+  wantedTrack === undefined
+    ? undefined
+    : TRACKS.find((track) => track.name.toLowerCase().includes(wantedTrack));
 const stage = openStage();
 app.classList.add(stage === undefined ? 'flat' : 'three');
 
@@ -331,13 +337,16 @@ function startNext(): void {
   // One heat's races all share a seed, so every group meets the same bends.
   const seed = season.seed + season.phase * 9973 + season.heat * 131;
   pacing = up.kind === 'pacing';
-  config = pacing ? { track: up.track, laps: 1, seed } : heatConfig(up.track, seed);
+  // `?track=halo` flies the pacing lap on a circuit of your choosing. It is for
+  // looking at one, not for playing a season: the heats still go where they go.
+  const track = pacing && previewTrack !== undefined ? previewTrack : up.track;
+  config = pacing ? { track, laps: 1, seed } : heatConfig(track, seed);
   entrants =
     up.kind === 'heat'
       ? (up.groups[0] ?? []).map((id) => entrantOfId(id))
       : [playerEntrant()];
 
-  controls.setTrack(up.track);
+  controls.setTrack(track);
   controls.setNav(resolveBuild(garageOf().fitted).nav);
   controls.setMines(rackLevel(garageOf().fitted));
   controls.setAbilities(grantsOf(garageOf().fitted).map((g) => g.id));

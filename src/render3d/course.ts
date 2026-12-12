@@ -34,6 +34,11 @@ const BANK_MOST = 0.42;
 /** How many samples either side the lean is smoothed over, so it eases in. */
 const BANK_SMOOTH = 9;
 
+/** How solid hung lettering is at reading distance. */
+const SIGN_OPACITY = 0.9;
+/** How many of its own widths away a sign is fully there; under half that it is gone. */
+const SIGN_FADE = 2.6;
+
 /** How big a gate is: comfortably wider than the corridor a ship can be thrown across. */
 const GATE_RADIUS = 30;
 
@@ -158,7 +163,7 @@ export class Course {
   private readonly roads: Road[] = [];
   private readonly banks = new Map<string, readonly number[]>();
   private readonly mainBank: number[];
-  private readonly spinners: THREE.Object3D[] = [];
+  private readonly signs: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly disposables: { dispose(): void }[] = [];
 
   constructor(readonly track: Track) {
@@ -449,13 +454,17 @@ export class Course {
   }
 
   /** Holographic lettering hung in space. */
-  private sign(text: string, width: number, colour: number): THREE.Mesh {
+  private sign(
+    text: string,
+    width: number,
+    colour: number,
+  ): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     const texture = textTexture(text, { width: 1024, height: 128, italic: false });
     const material = new THREE.MeshBasicMaterial({
       map: texture,
       color: colour,
       transparent: true,
-      opacity: 0.9,
+      opacity: SIGN_OPACITY,
       depthWrite: false,
       // One-sided: lettering read from behind is lettering read backwards.
       side: THREE.FrontSide,
@@ -466,6 +475,7 @@ export class Course {
     this.disposables.push(texture, material, geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = 3;
+    this.signs.push(mesh);
     return mesh;
   }
 
@@ -604,13 +614,22 @@ export class Course {
       mesh.frustumCulled = false;
       this.disposables.push(geometry, material);
       this.group.add(mesh);
-      this.spinners.push(mesh);
     }
   }
 
-  update(time: number): void {
+  update(time: number, eye?: THREE.Vector3): void {
     for (const road of this.roads) {
       (road.material.uniforms.uTime as { value: number }).value = time;
+    }
+    if (eye === undefined) return;
+    // A sign is for reading on the way in. One the camera is about to fly
+    // through is a wall of glowing letters across the whole picture, so it
+    // thins out as the eye closes on it and is gone before it arrives.
+    for (const sign of this.signs) {
+      const reach = sign.geometry.parameters.width * SIGN_FADE;
+      const near = THREE.MathUtils.smoothstep(sign.position.distanceTo(eye), reach * 0.45, reach);
+      sign.material.opacity = SIGN_OPACITY * near;
+      sign.visible = near > 0.01;
     }
   }
 

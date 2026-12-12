@@ -122,7 +122,7 @@ refitting it does not launder the damage off it.
 **S1 — the swing**, **S2 — the heat**, **S3 — the ship and the shop**,
 **S4 — the route**, **S5 — the season**, **S6 — interaction**, and the
 measurement half of **S7 — the shop**.
-Three ships fly one of three authored loops for two laps, with a pit stop
+Three ships fly one of seven authored loops for two laps, with a pit stop
 between them. The player fits components into slots in the garage between laps,
 sets the route, and races; the rivals are bots that read the
 track and choose for themselves. The stats are no longer sliders — they are what
@@ -939,6 +939,8 @@ build or that it adds nothing here. Buying a part puts it on the model.
 or a player who adds `?view=2d` — gets the chase camera and map drawn on a 2D
 canvas as before, with the panel below carrying the race. `?q=low` and
 `?q=high` pick the stage's detail by hand; otherwise it follows the device.
+`?track=` and part of a circuit's name flies the pacing lap there instead: a
+way to look at a circuit, not a way to play a season.
 
 Everything here is drawing. The same film, the same ticks, the same nine lap
 times; the stage and the layer over it read the film and write nothing.

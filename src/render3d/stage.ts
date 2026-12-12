@@ -81,6 +81,13 @@ export interface FrameInput {
 }
 
 /** How far above the ribbon a ship floats. */
+/**
+ * The glow. Enough that an engine and a gate edge read as light; little enough
+ * that a gate filling the frame as the ship goes through it does not wash the
+ * whole picture its colour, which at strength 0.55 and radius 0.6 it did.
+ */
+const BLOOM = { strength: 0.34, radius: 0.32, threshold: 0.88 } as const;
+
 const HOVER = 2.1;
 /** Ships fly one line; each is drawn in its own lane so three are three. */
 const LANE = PATH_HALF_WIDTH * 0.5;
@@ -438,7 +445,7 @@ export class Stage {
     const world = new RenderPass(this.scene, this.camera);
     world.clear = false;
     world.clearDepth = true;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.55, 0.6, 0.85);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
     composer.addPass(this.skyPass);
     composer.addPass(world);
     composer.addPass(this.bloom);
@@ -465,7 +472,7 @@ export class Stage {
       this.frameStudio(seconds);
     } else if (course !== undefined) {
       course.setSight(input.sight);
-      course.update(this.time);
+      course.update(this.time, this.camera.position);
       this.frameRace(course, input, seconds);
     }
 

@@ -1909,8 +1909,10 @@ a time.
 
 - **Wall scrub is never charged for sliding into the wall.** DESIGN.md says it
   is.
-- **Collection resets at the pit stop**, so salvage and dark matter are paid
-  for the last lap only. DESIGN.md says "paid at the end of the heat".
+- ~~**Collection resets at the pit stop**, so salvage and dark matter are paid
+  for the last lap only.~~ _Fixed with the track content (`leavePit` carries
+  the hold through), and it doubles collector income on a two-lap heat. The
+  collector's numbers were set with the bug in and have not been re-balanced._
 - **A swing mark carries the wrong sector** when its bend ends on a checkpoint.
 - **Crew is never spent with shop parts fitted and never recovers.** DESIGN.md's
   "Coasting sheds it" describes something that does not happen.
@@ -1922,7 +1924,6 @@ a time.
 
 ### Left over in the renderer
 
-- `course.ts` fills a `spinners` array nothing reads.
 - The pure halves of the HUD (`placeLabels`, `raceReadout`) have no tests.
 - The main bundle is 800 kB (218 kB gzipped), nearly all of it three.js. It
   could be split so the garage paints before the stage loads.
