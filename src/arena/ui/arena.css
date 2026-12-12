@@ -1427,7 +1427,7 @@ svg {
   opacity: 0.45;
 }
 .set.moved {
-  box-shadow: inset 0 0 0 1px var(--green);
+  box-shadow: inset 0 0 0 1px var(--ink);
   color: var(--ink);
 }
 .set b.up {
@@ -1456,139 +1456,552 @@ svg {
 }
 
 /* ---------------------------------------------------------------------------
-   Landscape. This is the way the game is meant to be held: the ship and the
-   standings on the left, everything to decide with on the right, and all of it
-   sized off the height of the screen, because on a phone held sideways height
-   is the thing there is least of.
+   The page, with a rail for the field and the shop taken out of it
+   ------------------------------------------------------------------------ */
+
+#app {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#app.race {
+  grid-template-rows: minmax(0, 1fr);
+}
+#app.race #rail,
+#app.race #shop {
+  display: none;
+}
+#rail {
+  padding: 4px 8px 0;
+  background: var(--carbon);
+  z-index: 2;
+}
+#top {
+  background: var(--carbon);
+}
+
+/* Shop and Race, side by side: the two things there are to do. */
+.acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.acts .go {
+  flex: 1.5;
+  margin-top: 0;
+}
+.shopbtn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  background: var(--plate-2);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font: 700 17px/1 var(--display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.shopbtn em {
+  font: 600 10px/1.3 var(--display);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  color: var(--soft);
+}
+.shopbtn.fresh {
+  background: var(--amber);
+  color: #241600;
+}
+.shopbtn.fresh em {
+  color: #4a2e00;
+}
+
+/* ---------------------------------------------------------------------------
+   Landscape: the field down the left edge, the ship in the middle, and the
+   panel to decide with on the right — the widest, because it is the point.
+   Sized off the height of the screen, which is what a phone on its side has
+   least of.
    ------------------------------------------------------------------------ */
 
 @media (min-aspect-ratio: 1/1) {
   #app.garage {
-    grid-template-columns: minmax(0, 1fr) minmax(330px, min(47%, 560px));
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: clamp(78px, 10.5vw, 112px) minmax(0, 0.72fr) minmax(0, 1.28fr);
+    grid-template-rows: minmax(0, 1fr);
   }
-  #app.garage #top {
+  #app.garage #rail {
     grid-column: 1;
     grid-row: 1;
-    padding: clamp(4px, 1.4vh, 12px) 10px 0;
-  }
-  #app.garage #view {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  #app.garage #deck {
-    grid-column: 2;
-    grid-row: 1 / 3;
     display: flex;
     flex-direction: column;
-    gap: clamp(2px, 0.9vh, 8px);
-    padding: clamp(5px, 1.6vh, 14px) 10px clamp(5px, 1.6vh, 14px);
+    min-height: 0;
+    padding: clamp(4px, 1.4vh, 10px) 0 clamp(4px, 1.4vh, 10px) 6px;
+    border-right: 1px solid var(--rule);
+  }
+  #app.garage #view {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #app.garage #top {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    padding: clamp(5px, 1.6vh, 12px) 12px 0;
+    border-left: 1px solid var(--rule);
+    z-index: 3;
+    background: none;
+  }
+  #app.garage #deck {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px, 1.2vh, 10px);
+    /* The bar sits over the top of it, so leave it the room. */
+    padding: clamp(44px, 12.5vh, 62px) 12px clamp(6px, 1.8vh, 14px);
     border-left: 1px solid var(--rule);
   }
-  .setsbox {
-    padding-top: 0;
+
+  /* The field: ten lines, sharing the height there is. */
+  #rail .table {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    min-height: 0;
   }
-  .setsbox .set {
-    height: clamp(20px, 5.6vh, 28px);
-  }
-  .rowhead {
-    height: clamp(14px, 4.4vh, 22px);
-    flex: none;
-  }
-  .tile {
-    height: clamp(40px, 12.5vh, 76px);
-  }
-  .card {
-    height: clamp(48px, 15.5vh, 94px);
-  }
-  .inspect {
+  #rail .racer {
     flex: 1 1 0;
+    min-height: 0;
+    grid-template-columns: 18px 1fr auto;
+    grid-template-rows: 1fr;
+    padding: 0 6px 0 3px;
+  }
+  #rail .racer i {
+    grid-row: 1;
+    font-size: clamp(12px, 3.6vh, 16px);
+    text-align: center;
+  }
+  #rail .racer span {
+    font-size: clamp(10px, 3vh, 12px);
+  }
+  #rail .racer b {
+    font-size: clamp(11px, 3.4vh, 14px);
+  }
+  #rail .note {
     height: auto;
-    min-height: clamp(58px, 16vh, 96px);
-    max-height: 170px;
-    margin-top: 0;
+    padding: 3px 0 0;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
   }
-  .go {
-    flex: none;
-    height: clamp(34px, 10.5vh, 52px);
-    margin-top: 0;
-  }
-  .note {
-    height: 14px;
-  }
-  .racer {
-    padding: clamp(1px, 0.6vh, 4px) 5px;
-  }
+
+  /* The ship: smaller, with its six numbers under it in two columns. */
   #over {
-    padding: 0 10px clamp(4px, 1.4vh, 12px);
+    padding: 0 8px clamp(5px, 1.6vh, 12px);
+  }
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
   }
   .stat {
-    padding: clamp(2px, 0.9vh, 5px) 7px clamp(3px, 1.1vh, 6px);
+    padding: clamp(2px, 0.9vh, 6px) 8px clamp(3px, 1.1vh, 7px);
+  }
+
+  /* The panel. Everything in it is bigger than it was when the shop was here too. */
+  .bar {
+    gap: 8px;
   }
   .brand {
     font-size: 15px;
   }
-  .bank {
-    padding: 1px 8px;
+  .setsbox {
+    padding-top: 0;
+    gap: 4px;
   }
-  .bank b {
-    font-size: 16px;
+  .setsbox .sets {
+    gap: 4px;
   }
-}
-
-/* A wide desk, not a phone: room for the standings in one row. */
-@media (min-aspect-ratio: 1/1) and (min-width: 1150px) {
-  .table {
-    grid-template-columns: repeat(10, 1fr);
+  .setsbox .set {
+    height: clamp(24px, 7.2vh, 34px);
+    font-size: clamp(10px, 3.1vh, 13px);
+    gap: 5px;
   }
-  #over {
-    max-width: 640px;
+  .setsbox .set .ico {
+    font-size: clamp(12px, 3.6vh, 15px);
   }
-}
-
-/* A phone on its side is short. Small type, and nothing wasted. */
-@media (min-aspect-ratio: 1/1) and (max-height: 460px) {
-  .stat b {
-    font-size: 14px;
+  .setsbox .set.league .ico {
+    font-size: clamp(9px, 2.6vh, 11px);
   }
-  .stat .lb {
-    font-size: 9px;
+  .rowhead {
+    height: clamp(16px, 4.8vh, 24px);
+    flex: none;
+    font-size: clamp(10px, 3vh, 12px);
   }
-  .track {
-    margin-top: 1px;
-    height: 2px;
+  .tile {
+    height: clamp(52px, 17vh, 92px);
   }
   .tile .ico {
-    font-size: 15px;
+    font-size: clamp(17px, 5.6vh, 26px);
   }
-  .card .ico {
-    font-size: 17px;
-  }
-  .nm {
-    font-size: 9px;
-  }
-  .info b {
-    font-size: 13px;
-  }
-  .info p {
-    font-size: 11px;
-    line-height: 1.2;
-    margin-top: 1px;
+  .tile .nm {
+    font-size: clamp(9px, 2.9vh, 12px);
   }
   .inspect {
-    padding: 4px 7px;
+    flex: 1 1 0;
+    height: auto;
+    min-height: clamp(70px, 20vh, 120px);
+    margin-top: 0;
+    padding: clamp(6px, 1.8vh, 12px) 12px;
+  }
+  .info b {
+    font-size: clamp(14px, 4.4vh, 18px);
+  }
+  .info .cls {
+    font-size: clamp(10px, 3vh, 12px);
+  }
+  .info p {
+    font-size: clamp(12px, 3.7vh, 15px);
+    line-height: 1.3;
+    margin-top: clamp(2px, 0.8vh, 5px);
   }
   .act {
-    width: 76px;
+    width: clamp(84px, 11vw, 120px);
+    font-size: clamp(14px, 4.2vh, 17px);
   }
-  .racer i {
+  .acts {
+    flex: none;
+    margin-top: 0;
+  }
+  .acts .go,
+  .shopbtn {
+    height: clamp(40px, 12vh, 56px);
+  }
+}
+
+/* A wide desk rather than a phone: let the ship have more of it. */
+@media (min-aspect-ratio: 1/1) and (min-width: 1150px) {
+  #app.garage {
+    grid-template-columns: 120px minmax(0, 1fr) minmax(520px, 0.9fr);
+  }
+  .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #over {
+    max-width: 620px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The shop: over everything, five cards with nothing left out
+   ------------------------------------------------------------------------ */
+
+#shop {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: rgba(6, 9, 15, 0.94);
+  backdrop-filter: blur(4px);
+  z-index: 8;
+}
+#shop.on {
+  display: block;
+}
+.shopsheet {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1.6vh, 12px);
+  height: 100%;
+  padding: clamp(6px, 2vh, 16px) 12px;
+}
+.shopsheet header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.shopsheet header > b {
+  font: 700 clamp(18px, 5.6vh, 26px) / 1 var(--display);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.shopsheet .cr {
+  font: 700 clamp(16px, 5vh, 22px) / 1 var(--display);
+  color: var(--amber);
+  white-space: nowrap;
+}
+.shopsheet .have {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  max-height: 2.9em;
+  overflow: hidden;
+  font-size: 12px;
+}
+.shopsheet .have > em {
+  font: 600 10px var(--display);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.shopsheet .x {
+  flex: none;
+  height: clamp(34px, 10vh, 46px);
+  padding: 0 22px;
+  background: var(--cyan);
+  color: #04202a;
+  font: 700 clamp(14px, 4.4vh, 18px) var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.offers {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 1vh, 6px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(6px, 1.8vh, 12px) 9px;
+  background: var(--plate);
+  border-top: 3px solid var(--k, var(--rule));
+  overflow: hidden;
+}
+.offer.sold {
+  align-items: center;
+  justify-content: center;
+  border-top-color: var(--rule);
+  background: rgba(18, 24, 33, 0.5);
+  font: 600 12px var(--display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.oh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.oh .ico {
+  flex: none;
+  color: var(--k);
+  font-size: clamp(18px, 5.6vh, 26px);
+}
+.oh b {
+  flex: 1;
+  min-width: 0;
+  font: 700 clamp(13px, 4.2vh, 17px) / 1.05 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.oh .cost {
+  flex: none;
+  font: 700 clamp(13px, 4.2vh, 17px) var(--display);
+  color: var(--amber);
+}
+.offer p {
+  margin: 0;
+  font-size: clamp(11px, 3.5vh, 14px);
+  line-height: 1.25;
+}
+.offer .blurb {
+  color: var(--soft);
+}
+.offer .facts {
+  font-weight: 600;
+}
+.offer .copy {
+  color: var(--amber);
+  font-weight: 600;
+}
+.offer .copy.up {
+  color: var(--green);
+}
+.ties {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: auto;
+}
+.tie {
+  display: block;
+  padding: 2px 6px;
+  font: 600 clamp(10px, 3vh, 12px) var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+  background: var(--plate-2);
+  border-left: 2px solid var(--k, var(--soft));
+}
+.tie .ti {
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 4px;
+  color: var(--k, var(--ink));
+  vertical-align: -1px;
+}
+.tie .ti svg {
+  width: 100%;
+  height: 100%;
+}
+.tie b {
+  color: var(--ink);
+}
+.tie em {
+  display: block;
+  font: 500 clamp(10px, 3vh, 12px) / 1.2 var(--body);
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+/* It would finish a set: that is the thing worth seeing from across the room. */
+.tie.hit {
+  color: var(--green);
+  background: rgba(91, 211, 140, 0.14);
+  border-left-color: var(--green);
+}
+.tie.hit b {
+  color: var(--green);
+}
+.offer .buy {
+  flex: none;
+  min-height: clamp(34px, 10vh, 46px);
+  padding: 2px 4px;
+  background: var(--cyan);
+  color: #04202a;
+  font: 700 clamp(13px, 4.2vh, 17px) / 1.1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.offer .buy:disabled {
+  background: var(--plate-2);
+  color: var(--soft);
+  font-size: clamp(9px, 2.8vh, 11px);
+  letter-spacing: 0.06em;
+}
+.offer.no .oh,
+.offer.no p {
+  opacity: 0.6;
+}
+.shopsheet footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shopsheet footer button {
+  height: clamp(34px, 10vh, 46px);
+  padding: 0 16px;
+  background: var(--plate-2);
+  border: 1px solid var(--rule);
+  font: 600 clamp(12px, 3.8vh, 15px) var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.shopsheet footer button:disabled {
+  opacity: 0.4;
+}
+.shopsheet .tip {
+  flex: 1;
+  text-align: right;
+  font-size: clamp(10px, 3vh, 12px);
+  color: var(--dim);
+}
+
+/* A chip says its name in full where there is room, and in short where there is not. */
+.sn .sh {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sn .lg {
+    display: none;
+  }
+  .sn .sh {
+    display: inline;
+  }
+}
+
+/* On a tall screen a card need not be as tall as the screen. */
+@media (min-aspect-ratio: 1/1) and (min-height: 560px) {
+  .offers {
+    align-content: center;
+    grid-auto-rows: minmax(0, 460px);
+  }
+}
+
+/* Upright: the same cards, one under another, and here the page may scroll. */
+@media (max-aspect-ratio: 1/1) {
+  .offers {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .offer {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding: 8px 10px;
+  }
+  .offer .oh {
+    flex: 1 1 100%;
+  }
+  .offer p {
+    flex: 1 1 100%;
     font-size: 13px;
   }
-  .racer b {
+  .ties {
+    flex: 1 1 0;
+    margin-top: 0;
+  }
+  .tie,
+  .tie em {
     font-size: 11px;
   }
-  .racer span {
-    font-size: 9px;
+  .offer .buy {
+    flex: 0 0 108px;
+    min-height: 42px;
+    font-size: 15px;
+  }
+  .offer.sold {
+    min-height: 44px;
+  }
+  .shopsheet .tip {
+    display: none;
+  }
+  .shopsheet footer button {
+    flex: 1;
+    height: 42px;
+    font-size: 13px;
+  }
+  .shopsheet .x {
+    height: 38px;
+    font-size: 15px;
+  }
+  .shopsheet header > b {
+    font-size: 20px;
+  }
+  .shopsheet .cr {
+    font-size: 18px;
+  }
+  .shopbtn,
+  .acts .go {
+    height: 46px;
   }
 }
 

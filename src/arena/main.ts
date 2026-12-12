@@ -112,7 +112,7 @@ let camera: View = 'pack';
 // The three screens
 // ---------------------------------------------------------------------------
 
-const garage = mountGarage($('top'), $('over'), $('deck'), {
+const garage = mountGarage($('top'), $('rail'), $('over'), $('deck'), $('shop'), {
   onBuy: (offer) => shop((g) => buy(g, offer)),
   onSell: (slot) => shop((g) => sell(g, slot)),
   onSlot: () => shop(addSlot),
@@ -265,6 +265,13 @@ const DEBRIS_AT: readonly number[] = (() => {
 
 type Spot = { x: number; y: number; visible: boolean };
 
+/** How much of the bottom of the ship's view its numbers cover, as a share of its height. */
+function statsShare(viewHeight: number): number {
+  const stats = document.querySelector('#over .stats');
+  if (stats === null || viewHeight <= 0) return 0;
+  return stats.getBoundingClientRect().height / viewHeight;
+}
+
 /**
  * Tags that would sit on top of each other are nudged apart. On the grid and
  * in a pack six ships are within a few pixels, and six numbers in one place
@@ -396,6 +403,13 @@ function frame(now: number): void {
       height: box.height,
       camera: 'arena',
       studio: true,
+      // The ship's numbers are drawn over the bottom of this view: keep the ship above them.
+      inset: {
+        top: 0,
+        right: 0,
+        left: 0,
+        bottom: Math.min(0.6, $('over').getBoundingClientRect().height > 0 ? statsShare(box.height) : 0),
+      },
     });
   }
   requestAnimationFrame(frame);

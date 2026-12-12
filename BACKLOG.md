@@ -2255,3 +2255,20 @@ by default.
 - **Under software GL ten ships is one or two frames a second**, so nothing
   about how it moves has been seen. A real phone has not been tried.
 
+## A4 — the landscape garage, arranged again: a rail, a panel, and the shop as an overlay
+
+_Landed 2026-12-12, on the owner's fourth read:_ on its side the right-hand
+panel was squished and the text could not all be read; the ship could be
+smaller, the opponents a vertical list down one side, and the shop a toggle
+that overlays the screen.
+
+All four as asked. `garage.ts` now draws into five places — bar, rail, the
+ship's numbers, the panel, and the shop sheet — and the shop's cards carry a
+Buy each, so tap-to-look-then-tap-to-buy is gone. The ship is lifted clear of
+its numbers by telling the studio camera how much of its view is covered
+(`inset.bottom`, the same field the race cameras use).
+
+Checked at 844×390, 390×780 and 1280×800, with real presses. Not checked on
+a phone. The one thing to watch: at 667×375 and smaller the panel's strip is
+the row that gives, and a long faction bonus may still clip.
+

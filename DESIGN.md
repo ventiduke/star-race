@@ -63,288 +63,32 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 9. **Every set is always on screen**, whether the ship has any of it or not,
    and anything that names a class or a faction is a way to its page.
 10. **Ten on the grid.** Nobody is cut before race four.
-11. **It is held on its side.** The layout is made for landscape; upright
-    still works.
+11. **It is held on its side, in three columns.** Down the left edge, narrow, the
+**field**: ten lines in championship order — place, colour, name, points —
+with the cut marked where it falls; tap one to see what that racer carries. In
+the middle, the **ship**, small, with its six numbers under it. On the right,
+widest because it is where the deciding is done, the **panel**: the credits
+and what the next race will pay, all five classes and all four factions as
+chips, the ship's slots, and a strip that explains whatever was last tapped —
+a part, a stat, a set, a rival, the bank, an augment. Nothing scrolls.
 
-## The two rules that did not change
+**The shop is not on that screen. It is a button, and it opens over all of
+it.** Five cards, each big enough to carry everything about its part: what it
+does, what it costs, the sets it counts toward and where buying it would leave
+them — lit when it would complete one, with what that pays written out — and
+its own Buy. Reroll and Add a slot are there too. The button says how many
+offers are left and turns amber when the shop is new.
 
-1. **The simulation is pure and deterministic.** `runRace(layout, entrants,
-   seed)` and `playRound(season, layout)` are functions of their arguments. No
-   DOM, no clock, no `Math.random`. ESLint enforces it for `src/arena/sim`
-   exactly as it does for `src/sim`.
-2. **The race advances on a fixed tick** of a sixtieth of a second, and is
-   **computed whole before any of it is shown**. What the player watches is a
-   film, so it can be paused, sped up, skipped and watched again, and the
-   result could as easily have been computed somewhere else.
+This is the third arrangement. The first had the shop as a row of small cards
+beside everything else, tap-to-look and tap-again-to-buy; on a phone held
+sideways that squeezed every row until the owner could not read the text. A
+card that says everything needs no second tap, and a shop that is not always
+on screen leaves the rest room to be read.
 
-## The loop
-
-```
-garage  →  race  →  results  →  garage  →  …  eight races, three cuts
-```
-
-A season is **ten racers and ten races**. Everybody races everybody, every
-round: one grid, one race. Between races each racer visits the shop. After
-races **four, six and eight** the **two** racers with the fewest points are
-out — ten, eight, six, and a final four — and the last race counts double. A
-race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
-title is the most points at the end. **After each cut, everyone still in is
-offered three augments and takes one.**
-
-It was six racers, eight races and one cut at a time from race three. The
-owner asked for ten and a later first cut: four races is long enough for a
-build to exist and for one bad race not to be the whole story.
-
-## The race
-
-**One circuit: the Tessaly Ring.** Two straights, two sweeps, two chicanes, two
-hairpins and one debris field — about 1660 units round, 64% straight by length,
-on a road 56 wide. Three laps, about forty seconds. (It was 830 round on a road
-18 wide, then 1330 on 34, and the owner asked for wider both times. Everything
-is made bigger together — the circuit, every speed, every reach — so a lap
-takes exactly as long as it always did and there is simply more room in it.) One circuit on purpose: a build is easier to
-judge when the question does not change every race. More come back when the
-rules they would vary are known to be fun.
-
-A ship flies itself. Everything it does is one of these:
-
-- **On a straight it accelerates to its top speed.** Top speed is **Speed**;
-  how quickly it gets there is **Accel**.
-- **Through a corner it goes as fast as its Grip allows** — a corner of radius
-  _r_ is taken at √(grip × _r_) — and it brakes in time to do so.
-- **At a tight corner it may run wide**: a 12% chance at each, whatever its
-  stats. Wide, it keeps 72% of its corner speed until the corner ends. A Gyro
-  is what stops this.
-- **Close behind another ship on a straight it is towed**: 7% more top speed
-  and 20% more acceleration. This is what keeps a field together and makes the
-  end of a straight the place a pass happens.
-- **In the debris field it takes damage** for as long as it is inside: 30 a
-  second, about 20 a pass.
-
-**The grid is the championship in reverse** — the leader starts at the back —
-so the quick ships have to come through the field, and the racers behind are
-handed a little of what they need. The first race is drawn from the seed.
-
-Ships do not touch. They pass through one another; each is drawn in a lane of
-its own — ten lanes, by grid slot — so ten ships are ten ships. The grid is
-two abreast.
-
-## The six stats
-
-| Stat        | What it does, and nothing else                                            |
-| ----------- | ------------------------------------------------------------------------- |
-| **Speed**   | Top speed on the straights. +0.8% a point.                                |
-| **Accel**   | How fast it gets back up to speed — out of corners, and after a wreck. +2.2% a point. |
-| **Grip**    | Speed through corners. +0.5% sideways hold a point.                       |
-| **Hull**    | Damage it takes before it is wrecked. Starts at 100.                      |
-| **Shield**  | Soaks damage before the hull, and grows back when left alone.             |
-| **Reactor** | How fast abilities charge. 100 points is twice as fast.                   |
-
-Each stat does one thing on purpose. An earlier version tied running wide to
-Speed-over-Grip, which made a first Speed part a net loss and nobody could have
-guessed why. Measured, then removed.
-
-## Damage is time
-
-This is the auto-battler's health bar, turned into a race.
-
-**Damage takes the shield first, then the hull. Hull gone, the ship is
-wrecked**: dead in space for 2.6 seconds, crawling, then it restarts with its
-hull whole. Nothing can hurt it while it is down or for a second and a half
-after. A shield comes back at 14% of itself a second once nothing has landed
-for two and a half seconds.
-
-So a hull is a buffer against losing three or four seconds, a shield is a
-buffer that refills, and a weapon is a way of taking three or four seconds off
-somebody else. Nobody is ever out of a race.
-
-## Abilities
-
-An ability **charges, then fires by itself the moment it has something to do**.
-The charge is a bar; the player watches it fill.
-
-| Ability      | Charges in | Fires when                         | Does                                              |
-| ------------ | ---------- | ---------------------------------- | ------------------------------------------------- |
-| Afterburner  | 8s         | on a straight with room to run     | +20% top speed, +60% acceleration for 1.2 / 1.8 / 2.8s |
-| Repair Drone | 6s         | the hull is down by half a repair  | restores 28 / 50 / 90 hull                        |
-| Pulse Laser  | 2.2s       | a ship is within 110 ahead         | 14 / 25 / 44 damage                               |
-| Missile Rack | 8s         | a ship is within 238 ahead         | 56 / 100 / 175 damage, half a second later        |
-| Mine Layer   | 6.5s       | a ship is within 160 behind        | drops a mine: 46 / 82 / 145 to the first ship over it |
-| EMP          | 9s         | a ship is within 100, either way   | 28 / 50 / 88 to all of them, shields gone, 60% of their charge gone |
-
-Weapons shoot **forwards**, mines catch what is **behind**. A gunship has to
-be near somebody to matter; a leader with mines punishes whoever is chasing.
-
-## Parts: a class, a faction, stars and sets
-
-A ship is a row of **slots** — three to start, seven at most — and a part in
-each. Twenty parts. **Every part is two things**: a **class**, which says what
-it does and gives it its colour, and a **faction**, which says who built it
-and gives it its shape. Five classes by four factions is twenty: one part in
-every square.
-
-|             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       |
-| ----------- | ------------ | -------------- | ------------ | ------------- |
-| **Drive**   | Afterburner  | Fusion Drive   | Ion Thruster | Torque Coil   |
-| **Aero**    | Gyro         | Air Brake      | Winglets     | Ground Effect |
-| **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  |
-| **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    |
-| **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     |
-
-Both pay at **two** and at **four**, a set counts each part once whatever its
-stars, and the four-piece bonus replaces the two-piece one.
-
-**A class set is more of what the class does.**
-
-| Class       | What it is for            | Two of them            | Four of them                                |
-| ----------- | ------------------------- | ---------------------- | ------------------------------------------- |
-| **Drive**   | straight-line pace        | +10 Speed              | +24 Speed, +12 Accel                        |
-| **Aero**    | corner pace               | +10 Grip               | +24 Grip, brakes 30% later                  |
-| **Bulwark** | staying in one piece      | +40 Hull               | +100 Hull, wrecks last half as long         |
-| **Arms**    | hurting the ship ahead    | weapons hit 30% harder | weapons hit 50% harder, reach 30% further   |
-| **Tech**    | faster abilities, tricks  | +20 Reactor            | +50 Reactor, abilities start charged        |
-
-**A faction set is a rule that ties different kinds of part together.** This
-is where one mod is a reason to want another:
-
-| Faction   | Ties together        | Two of them                                              | Four of them                                                    |
-| --------- | -------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| **Helix** | abilities and speed  | firing _any_ ability: +10% top speed for 2s              | the surge is +20% for 2.5s, and abilities charge 25% faster     |
-| **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s            | 40% for 2.5s, and weapons hit 25% harder                        |
-| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield, and +8% pace while any shield is up |
-| **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger  | the slingshot is +24% for 3s, and the tow is twice as strong    |
-
-So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
-a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
-defence — and in an Aegis ship it is what makes the ship quick. That crossing
-is the point of the second axis.
-
-**Stars.** A second copy of a part already aboard goes onto that part instead
-of into a new slot. Three copies is two stars; nine is three. A star is roughly
-1.8× the part.
-
-| Part            | Class   | Faction | Cost | One star                                        |
-| --------------- | ------- | ------- | ---- | ----------------------------------------------- |
-| Ion Thruster    | Drive   | Aegis   | 2    | +15 Speed                                       |
-| Torque Coil     | Drive   | Drift   | 2    | +15 Accel                                       |
-| Afterburner     | Drive   | Helix   | 3    | +6 Speed, the afterburner                       |
-| Fusion Drive    | Drive   | Forge   | 5    | +22 Speed, +16 Accel                            |
-| Winglets        | Aero    | Aegis   | 2    | +13 Grip                                        |
-| Air Brake       | Aero    | Forge   | 2    | +6 Grip, brakes 45% harder                      |
-| Gyro            | Aero    | Helix   | 3    | +6 Grip, runs wide half as often (never at ★★★)  |
-| Ground Effect   | Aero    | Drift   | 5    | +20 Grip, +8 Speed                              |
-| Hull Plating    | Bulwark | Drift   | 2    | +55 Hull                                        |
-| Shield Cell     | Bulwark | Aegis   | 2    | +40 Shield                                      |
-| Repair Drone    | Bulwark | Helix   | 3    | +20 Hull, the repair                            |
-| Reactive Armor  | Bulwark | Forge   | 5    | +60 Hull, throws back 40% of weapon damage      |
-| Pulse Laser     | Arms    | Helix   | 2    | the laser                                       |
-| Mine Layer      | Arms    | Drift   | 3    | the mines                                       |
-| Missile Rack    | Arms    | Forge   | 3    | the missiles                                    |
-| EMP             | Arms    | Aegis   | 5    | the EMP                                         |
-| Capacitor       | Tech    | Helix   | 2    | +25 Reactor                                     |
-| Tow Scoop       | Tech    | Drift   | 3    | +8 Accel, tow twice as strong from further back |
-| Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
-| Salvage Rig     | Tech    | Forge   | 3    | +1 credit after every race; nothing on track    |
-
-## Augments
-
-**After each cut, everyone still in is offered three augments and takes one.**
-It is kept for the rest of the season. Three cuts — after races four, six and
-eight — so at most three augments.
-A part is something bought and sold; an augment is something that happens to a
-racer, and it is where a build gets its odd corner.
-
-| Kind        | Augments                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| The ship    | Overtuned +18 Speed · Launch Control +22 Accel · Downforce +18 Grip · Reinforced +70 Hull · Deflectors +50 Shield · Overclock +35 Reactor |
-| The money   | Sponsor +2 credits a race · Windfall +10 now · Extra Bay a free slot now · Banker interest up to 3 more · Dealer the first reroll of every shop is free |
-| A rule bent | Clean Air the debris does nothing · Second Wind wrecks last half as long · Steady Hands never run wide · Slipstreamer tow twice as strong |
-| An emblem   | one for each class and each faction: counts as one more part of it, toward its set             |
-
-The offer is three different augments, none already held, drawn from the
-season's seed. A ship already at seven slots is not offered Extra Bay. Rivals
-take one too, by the same leaning that picks their parts, and theirs show when
-they are tapped in the standings.
-
-## The money
-
-| What                         | How much                                             |
-| ---------------------------- | ---------------------------------------------------- |
-| Start                        | 6 credits, 3 slots                                   |
-| A part                       | 2, 3 or 5 by tier                                    |
-| A reroll                     | 1. A fresh shop is free after every race.            |
-| The 4th, 5th, 6th, 7th slot  | 5, 7, 9, 12                                          |
-| Selling a part               | what was paid for it, less 1                         |
-| Every race                   | 6                                                    |
-| Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
-| Interest                     | +1 for every 5 held when the race starts, up to +3   |
-
-The shop shows five offers. A bigger ship sees better ones: with three slots
-28% of offers are a three-credit part and none a five; with seven, 40% and 32%.
-
-Three things pull on every credit, and that is the game between races: **spend
-it now** on a part that makes the next race better, **bank it** for interest,
-or **buy a slot** so the ship is bigger for the rest of the season. A season
-earns about eighty credits; seven slots and a ship of two-star parts costs
-well over a hundred. Nobody gets everything.
-
-**The cut is the risk that makes saving a decision.** It does not care why a
-racer is last.
-
-**Winning is for points, not money.** The prize was 4 / 3 / 2 / 1 on a base of
-5, which sent the winner home with eighty per cent more to spend than the back
-of the field, and the owner felt it as winning buying winning. It is 2 / 1 / 1
-on a base of 6: a third more at most. Measured over 400 seasons, the champion
-earned 31% more credits a race than the racer who came last under the old
-prizes and **14%** under these. The garage shows what the next race will pay
-whatever happens in it, next to the credits, so a plan can be made in advance.
-
-## The rivals
-
-Nine, each with a style, so that the field can be read. Five lean on a
-**class** and four build a **faction** on purpose — between them the grid
-shows a player what every set in the game looks like when somebody goes for
-it. They shop by the rules the player does, from shops of their own, and
-**they shop first**: their ships can be looked at before the player buys
-anything. Tapping a racer in the standings shows what they carry.
-
-| Rival       | Style         | Goes for            |
-| ----------- | ------------- | ------------------- |
-| Vex Ardo    | Gunship       | Arms                |
-| Sable Rook  | Unbreakable   | Bulwark, then pace  |
-| Juno Kest   | Flat out      | Drive               |
-| Ilsa Crane  | Late braker   | Aero                |
-| Mott Rell   | Reactor build | abilities           |
-| Cass Delune | Helix works   | the Helix set       |
-| Orrin Vale  | Drift works   | the Drift set       |
-| Thessa Kyre | Aegis works   | the Aegis set       |
-| Nyx Tarrow  | Forge works   | the Forge set       |
-
-Every rival banks five credits for interest from the second race to the
-fourth, and nothing before the first: six credits banked is a bare hull on the
-grid.
-
-## What the player sees
-
-**It is held on its side.** The ship and the standings on the left, everything
-to decide with on the right, sized off the height of the screen because on a
-phone held sideways height is what there is least of. Upright still works —
-the same pieces, stacked — and says once that sideways is better. A button
-takes the whole screen and, where a phone allows a page to ask, turns it.
-
-**The garage is one screen and it does not scroll.** Always in front of the
-player: the credits and what they are earning, the standings with the cut
-marked, the ship and its six numbers, **all five classes and all four
-factions** — a row of chips each, in their colours and their shapes, dim until
-the ship has one — its augments, its slots, and the shop. One
-strip at the bottom explains whatever was last tapped — a card, a part, a
-stat, a set, a rival, the bank. Tapping a card once shows what the ship would
-be with it (the numbers that would change show the change, and the class and
-the faction it would count toward light up with the count they would reach);
-tapping it again, or the button in the strip, buys it. A part's class and
-faction are named in the strip as buttons, and each opens what that set pays.
-The faction chips were once shown only for factions the ship already had,
-which is the same as hiding them from anybody planning.
+Upright still works — the same pieces, stacked, with the field in two rows of
+five and the shop's cards one under another — and says once that sideways is
+better. A button takes the whole screen and, where a phone allows a page to
+ask, turns it.
 
 **The race is the arena, and the camera frames the field.** It stands high and
 looks down the same way all race, turned so the long side of the circuit lies
