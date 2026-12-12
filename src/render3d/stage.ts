@@ -730,7 +730,10 @@ export class Stage {
         const pack = this.packView(dir, inset, reach);
         if (pack !== undefined) want = pack;
       }
-      if (this.packEye === undefined || mode === 'arena' || this.lastMode !== mode) {
+      const jumped = this.packEye !== undefined && this.packEye.distanceTo(want) > reach * 0.45;
+      if (this.packEye === undefined || mode === 'arena' || this.lastMode !== mode || jumped) {
+        // Nowhere to ease from — or the film was skipped, and easing across
+        // half a circuit would show a second of nothing.
         this.packEye = want.clone();
       } else {
         // Eased, and slowly: a camera that follows six ships exactly twitches

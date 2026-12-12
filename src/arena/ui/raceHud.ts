@@ -52,7 +52,8 @@ export interface RaceHud {
   stop(): void;
 }
 
-const gapText = (gap: number): string => (gap <= 0.005 ? 'LEADER' : `+${gap.toFixed(1)}`);
+const gapText = (gap: number, place: number): string =>
+  place === 1 ? 'LEADER' : `+${Math.max(0, gap).toFixed(1)}`;
 
 export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
   let ships: readonly HudShip[] = [];
@@ -209,12 +210,13 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           row.style.setProperty('--p', String(standing.place - 1));
           (row.querySelector('i') as HTMLElement).textContent = String(standing.place);
         });
-        put(`gap${standing.ship}`, `${down ? 'x' : ''}${standing.gap.toFixed(1)}${standing.done}`, () => {
+        // The place is part of what is written: second by nothing is not the leader.
+        put(`gap${standing.ship}`, `${down ? 'x' : ''}${standing.place === 1}${standing.gap.toFixed(1)}${standing.done}`, () => {
           (row.querySelector('em') as HTMLElement).textContent = down
             ? 'WRECKED'
             : standing.done && standing.place > 1
               ? `+${standing.gap.toFixed(1)}`
-              : gapText(standing.gap);
+              : gapText(standing.gap, standing.place);
           row.classList.toggle('down', down);
         });
         const hull = Math.max(0, now.hull / ship.hull);

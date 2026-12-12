@@ -17,22 +17,22 @@ import { TIGHT_RADIUS } from './tuning';
 // things a build can be good at, in order: a straight to be fast on, a sweep to
 // carry speed through, a chicane and a hairpin to have grip for — and the run
 // out of the hairpin to have acceleration for.
-const SWEEP = [B(67, 90), S(58)];
-const CHICANE = [B(38, -60), S(19), B(38, 60), S(48)];
-const HAIRPIN = [B(32, 90)];
+const SWEEP = [B(84, 90), S(72)];
+const CHICANE = [B(48, -60), S(24), B(48, 60), S(60)];
+const HAIRPIN = [B(40, 90)];
 
 export const TESSALY_RING: Track = assemblePlan({
   name: 'Tessaly Ring',
   shape: 'short · two straights, two chicanes, two hairpins',
   par: 0,
   ring: [
-    sector('front', 'The front straight', [S(304), ...SWEEP, ...CHICANE, ...HAIRPIN]),
+    sector('front', 'The front straight', [S(380), ...SWEEP, ...CHICANE, ...HAIRPIN]),
     sector('back', 'The back straight', [
-      S(105),
+      S(131),
       // The one stretch that hurts. On the fast line, so nobody avoids it:
       // what a ship brings to it is hull and shields.
-      P(S(94), { environment: 'debris' }),
-      S(105),
+      P(S(118), { environment: 'debris' }),
+      S(131),
       ...SWEEP,
       ...CHICANE,
       ...HAIRPIN,

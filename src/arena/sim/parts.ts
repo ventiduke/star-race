@@ -158,7 +158,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'helix',
     tier: 2,
-    stats: { grip: [10, 18, 34] },
+    stats: { grip: [6, 12, 24] },
     passive: { id: 'steady', value: [0.5, 0.25, 0] },
     blurb: 'Halves how often it runs wide. Never, at three stars.',
   },
@@ -217,7 +217,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'helix',
     tier: 1,
-    ability: { id: 'laser', charge: 2.4, power: [14, 25, 44], range: 88 },
+    ability: { id: 'laser', charge: 2.2, power: [14, 25, 44], range: 110 },
     blurb: 'Quick, light shots at the ship just ahead.',
   },
   {
@@ -235,7 +235,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'forge',
     tier: 2,
-    ability: { id: 'missile', charge: 8, power: [56, 100, 175], range: 190 },
+    ability: { id: 'missile', charge: 8, power: [56, 100, 175], range: 238 },
     blurb: 'Slow to charge, long reach, one heavy hit on the ship ahead.',
   },
   {
@@ -244,7 +244,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'aegis',
     tier: 3,
-    ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 80 },
+    ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 100 },
     blurb: 'Hits everyone nearby, strips their shields and drains their abilities.',
   },
   // --- Tech ----------------------------------------------------------------

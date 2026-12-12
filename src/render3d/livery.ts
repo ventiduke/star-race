@@ -93,6 +93,14 @@ const LOOKS: Record<string, ShipLook> = {
     team: 'Solaris Works',
     tag: 'KYR',
   },
+  'rival-9': {
+    chassis: 'apex',
+    primary: 0x9be22d,
+    accent: 0x1c2026,
+    number: '27',
+    team: 'Tarrow Voidworks',
+    tag: 'TAR',
+  },
 };
 
 const FALLBACK: readonly ShipLook[] = Object.values(LOOKS);

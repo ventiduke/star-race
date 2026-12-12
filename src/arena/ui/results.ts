@@ -89,12 +89,10 @@ export function mountResults(
         .map((line) => `<div class="pline ${line.idle ? 'idle' : ''}"><b>${line.name}</b><span>${line.text}</span></div>`)
         .join('');
 
-      const cutName =
-        result.cut === undefined
-          ? ''
-          : result.cut === 'player'
-            ? 'You are'
-            : `${entrants.find((entrant) => entrant.id === result.cut)?.name ?? 'Someone'} is`;
+      const cutNames = result.cuts.map((id) =>
+        id === 'player' ? 'You' : (entrants.find((entrant) => entrant.id === id)?.name ?? 'Someone'),
+      );
+      const playerCut = result.cuts.includes('player');
 
       const payLine =
         pay === undefined
@@ -113,11 +111,15 @@ export function mountResults(
           <b>${ordinal(debrief.place)}</b>
           <div><span>Race ${result.round + 1} of ${ROUNDS}</span><em>${debrief.gap}</em></div>
         </header>
-        <ol class="order">${order}</ol>
-        ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
-        ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
-        ${payLine}
-        ${result.cut === undefined ? '' : `<div class="cut ${result.cut === 'player' ? 'me' : ''}">The cut: ${cutName} out.</div>`}
+        <div class="cols">
+          <ol class="order">${order}</ol>
+          <div class="why">
+            ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
+            ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
+            ${payLine}
+            ${result.cuts.length === 0 ? '' : `<div class="cut ${playerCut ? 'me' : ''}">The cut: ${cutNames.join(' and ')} ${cutNames.length === 1 && !playerCut ? 'is' : 'are'} out.</div>`}
+          </div>
+        </div>
         <footer>
           <button data-do="replay" class="quiet">Watch again</button>
           <button data-do="continue">Continue</button>
@@ -168,7 +170,7 @@ export function mountResults(
           </button>`;
         })
         .join('');
-      root.innerHTML = `<div class="sheet">
+      root.innerHTML = `<div class="sheet one">
         <header><b>The cut</b><div><span>You are through</span><em>Take one. It is yours for the rest of the season.</em></div></header>
         <div class="augments">${cards}</div>
       </div>`;

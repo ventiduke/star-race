@@ -301,7 +301,8 @@ export function runRace(
       wideOdds: wideChance(stats),
       // A lane of its own, from its grid slot, and the same one all race.
       lane: LANES[slot % LANES.length] ?? 0,
-      d: -GRID_GAP * (slot + 1),
+      // Two abreast: pole and second share the front row, and so on back.
+      d: -GRID_GAP * (Math.floor(slot / 2) + 1) - (slot % 2) * GRID_GAP * 0.4,
       v: 0,
       off: 0,
       spin: 0,

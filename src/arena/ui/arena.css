@@ -704,69 +704,6 @@ svg {
   filter: brightness(1.15);
 }
 
-/* A wide screen: the ship on the left, everything to decide with on the right. */
-@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
-  #app.garage {
-    grid-template-columns: minmax(0, 1fr) 460px;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  #app.garage #top {
-    grid-column: 2;
-    grid-row: 1;
-    background: var(--carbon);
-    padding: 12px 14px 0;
-  }
-  #app.garage #view {
-    grid-column: 1;
-    grid-row: 1 / 3;
-  }
-  #app.garage #deck {
-    grid-column: 2;
-    grid-row: 2;
-    padding: 6px 14px 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-  }
-  #over {
-    padding: 0 18px 18px;
-    max-width: 620px;
-  }
-  .tile {
-    height: 70px;
-  }
-  .card {
-    height: 86px;
-  }
-  .inspect {
-    height: 104px;
-    margin-top: auto;
-  }
-  .info p {
-    font-size: 13px;
-  }
-  #app.garage #deck {
-    justify-content: flex-start;
-  }
-}
-
-
-/* A short phone: give the ship less and keep every row. */
-@media (max-height: 700px) {
-  .tile {
-    height: 50px;
-  }
-  .card {
-    height: 62px;
-  }
-  .inspect {
-    height: 76px;
-  }
-  .go {
-    height: 40px;
-  }
-}
-
 /* ---------------------------------------------------------------------------
    The race
    ------------------------------------------------------------------------ */
@@ -1444,3 +1381,333 @@ svg {
   color: var(--ink);
   border: 1px solid var(--rule);
 }
+
+/* ---------------------------------------------------------------------------
+   Sets: every class and every faction, always there
+   ------------------------------------------------------------------------ */
+
+.setsbox {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+}
+.setsbox .sets {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  min-height: 0;
+  overflow: visible;
+}
+.sets.classes {
+  grid-template-columns: repeat(5, 1fr);
+}
+.sets.factions {
+  grid-template-columns: repeat(4, 1fr);
+}
+.setsbox .set {
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 3px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  background: var(--plate);
+}
+.set .sn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.set.none {
+  color: var(--dim);
+}
+.set.none .ico,
+.set.none b {
+  opacity: 0.45;
+}
+.set.moved {
+  box-shadow: inset 0 0 0 1px var(--green);
+  color: var(--ink);
+}
+.set b.up {
+  color: var(--green);
+}
+.set b.down {
+  color: var(--red);
+}
+/* A class or a faction named in the strip is a way to its page. */
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font: 600 10px var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k, var(--ink));
+  border: 1px solid var(--rule);
+  background: var(--plate-2);
+}
+
+/* Ten in the standings: two rows of five. */
+.table {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* ---------------------------------------------------------------------------
+   Landscape. This is the way the game is meant to be held: the ship and the
+   standings on the left, everything to decide with on the right, and all of it
+   sized off the height of the screen, because on a phone held sideways height
+   is the thing there is least of.
+   ------------------------------------------------------------------------ */
+
+@media (min-aspect-ratio: 1/1) {
+  #app.garage {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, min(47%, 560px));
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app.garage #top {
+    grid-column: 1;
+    grid-row: 1;
+    padding: clamp(4px, 1.4vh, 12px) 10px 0;
+  }
+  #app.garage #view {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #app.garage #deck {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2px, 0.9vh, 8px);
+    padding: clamp(5px, 1.6vh, 14px) 10px clamp(5px, 1.6vh, 14px);
+    border-left: 1px solid var(--rule);
+  }
+  .setsbox {
+    padding-top: 0;
+  }
+  .setsbox .set {
+    height: clamp(20px, 5.6vh, 28px);
+  }
+  .rowhead {
+    height: clamp(14px, 4.4vh, 22px);
+    flex: none;
+  }
+  .tile {
+    height: clamp(40px, 12.5vh, 76px);
+  }
+  .card {
+    height: clamp(48px, 15.5vh, 94px);
+  }
+  .inspect {
+    flex: 1 1 0;
+    height: auto;
+    min-height: clamp(58px, 16vh, 96px);
+    max-height: 170px;
+    margin-top: 0;
+  }
+  .go {
+    flex: none;
+    height: clamp(34px, 10.5vh, 52px);
+    margin-top: 0;
+  }
+  .note {
+    height: 14px;
+  }
+  .racer {
+    padding: clamp(1px, 0.6vh, 4px) 5px;
+  }
+  #over {
+    padding: 0 10px clamp(4px, 1.4vh, 12px);
+  }
+  .stat {
+    padding: clamp(2px, 0.9vh, 5px) 7px clamp(3px, 1.1vh, 6px);
+  }
+  .brand {
+    font-size: 15px;
+  }
+  .bank {
+    padding: 1px 8px;
+  }
+  .bank b {
+    font-size: 16px;
+  }
+}
+
+/* A wide desk, not a phone: room for the standings in one row. */
+@media (min-aspect-ratio: 1/1) and (min-width: 1150px) {
+  .table {
+    grid-template-columns: repeat(10, 1fr);
+  }
+  #over {
+    max-width: 640px;
+  }
+}
+
+/* A phone on its side is short. Small type, and nothing wasted. */
+@media (min-aspect-ratio: 1/1) and (max-height: 460px) {
+  .stat b {
+    font-size: 14px;
+  }
+  .stat .lb {
+    font-size: 9px;
+  }
+  .track {
+    margin-top: 1px;
+    height: 2px;
+  }
+  .tile .ico {
+    font-size: 15px;
+  }
+  .card .ico {
+    font-size: 17px;
+  }
+  .nm {
+    font-size: 9px;
+  }
+  .info b {
+    font-size: 13px;
+  }
+  .info p {
+    font-size: 11px;
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+  .inspect {
+    padding: 4px 7px;
+  }
+  .act {
+    width: 76px;
+  }
+  .racer i {
+    font-size: 13px;
+  }
+  .racer b {
+    font-size: 11px;
+  }
+  .racer span {
+    font-size: 9px;
+  }
+}
+
+/* A phone held upright: it works, but say which way is better, once. */
+#turn {
+  display: none;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  #turn {
+    display: block;
+    position: fixed;
+    left: 50%;
+    top: 27%;
+    transform: translateX(-50%);
+    padding: 7px 14px;
+    background: rgba(12, 16, 22, 0.94);
+    border: 1px solid var(--cyan);
+    font: 600 13px var(--display);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 20;
+    animation: turn 6s ease-in forwards;
+  }
+}
+@keyframes turn {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.full {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--rule);
+  background: var(--plate);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--soft);
+}
+
+/* ---------------------------------------------------------------------------
+   The race, with ten in it
+   ------------------------------------------------------------------------ */
+
+.r-tower {
+  height: calc(22px + var(--n) * 21px);
+}
+.r-row {
+  height: 20px;
+  transform: translateY(calc(22px + var(--p, 0) * 21px));
+  font-size: 11px;
+}
+.r-row i {
+  line-height: 20px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .r-tower {
+    height: 46px;
+  }
+  .r-row {
+    height: 44px;
+    transform: translateX(calc(var(--p, 0) * 100%));
+    font-size: 9px;
+    letter-spacing: 0.02em;
+  }
+  .r-row em {
+    font-size: 8px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Results and the augment choice, on their side
+   ------------------------------------------------------------------------ */
+
+@media (min-aspect-ratio: 1/1) {
+  .sheet {
+    width: min(880px, 100%);
+    padding: 10px 14px 12px;
+  }
+  /* The order on the left, what it meant on the right. */
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+  }
+  .sheet header > b {
+    font-size: 30px;
+  }
+  .why > h3:first-child {
+    margin-top: 8px;
+  }
+  .order li {
+    height: clamp(18px, 5.2vh, 25px);
+  }
+  .order li i {
+    line-height: clamp(18px, 5.2vh, 25px);
+  }
+  .sheet h3:first-of-type {
+    margin-top: 0;
+  }
+  .sheet footer {
+    margin-top: 8px;
+  }
+  .sheet footer button {
+    height: clamp(36px, 10vh, 46px);
+  }
+  .augments {
+    flex-direction: row;
+  }
+  .augment {
+    flex: 1;
+  }
+}
+

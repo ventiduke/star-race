@@ -130,10 +130,13 @@ describe('the road', () => {
     for (const lane of LANES) expect(Math.abs(lane)).toBeLessThan(ROAD_HALF_WIDTH);
   });
 
-  it('keeps six ships in six different lanes off the grid', () => {
-    const six = Array.from({ length: 6 }, (_, i) => ship(`s${i}`, []));
-    const race = runRace(ARENA, six, 4);
-    const offs = (race.frames[0] ?? []).map((frame) => frame.off);
-    expect(new Set(offs).size).toBe(6);
+  it('keeps ten ships in ten different lanes off the grid, two to a row', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => ship(`s${i}`, []));
+    const race = runRace(ARENA, ten, 4);
+    const grid = race.frames[0] ?? [];
+    expect(new Set(grid.map((frame) => frame.off)).size).toBe(10);
+    // Nobody starts on top of anybody else.
+    expect(new Set(grid.map((frame) => frame.d.toFixed(2))).size).toBe(10);
+    expect(LANES).toHaveLength(10);
   });
 });
