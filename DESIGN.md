@@ -62,13 +62,16 @@ do. The result exists before the playback does, so the playback can be skipped,
 paused or replayed. And a heat could as easily be resolved somewhere else and
 watched here, which is the shape a networked race has to have.
 
-**A race takes 30 seconds to watch, however long it took to fly.** Because the
+**A race takes 45 seconds to watch, however long it took to fly.** Because the
 film exists before the first frame of it is drawn, its length is known, so the
 cursor is moved at whatever rate fits the whole race into that: a heat of two
-laps gives each lap fifteen seconds of wall clock, and the pacing lap gets the
-thirty to itself. Nothing is ever played _slower_ than it was flown, so a race
-already shorter than its share keeps its own speed — thirty seconds is a
-ceiling as well as the usual answer.
+laps gives each lap twenty-two and a half seconds of wall clock, and the pacing
+lap gets the forty-five to itself. Nothing is ever played _slower_ than it was
+flown, so a race already shorter than its share keeps its own speed — forty-five
+seconds is a ceiling as well as the usual answer. It was thirty until the race
+became something to look at; thirty was the length of a readout, and a bend
+watched in the round wants longer. The player holds the projector too: the film
+can be **paused**, **scrubbed** along its strip, and run at **×2** or **×4**.
 
 This is the projector and not the film. Every lap time, gap, par and standing
 is still counted in ticks, and the readouts still report the seconds the ship
@@ -130,6 +133,11 @@ racers run a season of phases, a cut at the end of each, and what a heat pays is
 what you take into the next one. And the ships can now reach each other: weapons
 push a rival off their line, mines wait on the road, and an engine's boost can
 leave a black hole behind it.
+
+The race is drawn in three dimensions and dressed as a broadcast, and when a
+heat ends the game **says what the build did**: every part flown without, so its
+worth is a measurement, and the heat's own events turned into findings. See
+"What the player sees" and "The debrief".
 
 ## How a track is built
 
@@ -809,24 +817,60 @@ case, which is one special case fewer than there was.
 
 ## What the player sees
 
-**Two views of one race, and the player says which is big.**
+**The race is a broadcast: one big picture, a map in the corner, and the
+numbers a director would put over it.**
 
-The **chase camera** is the race as it is flown: the eye sits above and behind
-the ship, looking along the track. The golden path runs away ahead and
-dissolves into the void — there is no ground under it and no sky over it, only
-a ribbon of track hung in space. Rivals are where they actually are, so one
-alongside is alongside and one ahead is a shape up the road. Tapping the small
-view swaps the two.
+The **stage** is the race in three dimensions (`src/render3d`, drawn with
+three.js over WebGL). There is still no ground and no sky: the road is a
+translucent ribbon of light hung in space with its edges lit, the golden path
+down the middle of it, hexagonal gates at the sector lines, and one grounded
+piece of astronomy behind each circuit — a planet, a ring, an accretion disc —
+so a track is somewhere. The ships are built, not drawn: a hull in its team's
+livery, and **every fitted part is a piece of the model**, mounted where the
+part would be. An engine bell is on the ship because an engine is in the build.
+
+Four cameras, and the player picks: **Director** cuts between the others on
+what is happening, **Chase** sits behind the player's ship, **Trackside** is a
+long lens from the outside of the bend ahead, **Orbit** is the whole circuit
+turning slowly. The camera only reads the film; nothing in the sim knows it is
+being watched.
 
 The **map** is the race as a standings sheet: the whole loop at once, every
-ship's place on it, every split. It was the game's only view and is now the
-small one, because the two answer different questions — the camera answers
-"what is happening to me", the map answers "where am I in the race", and
-neither is any use for the other.
+ship's place on it, every split. It sits in the corner and a tap makes it big.
+The two answer different questions — the stage answers "what is happening to
+me", the map answers "where am I in the race".
 
-Both draw the same world from the same numbers. The chase camera is a pinhole
-over a flat plane, so a position is projected rather than modelled, and nothing
-in the sim knows either view exists.
+Over the stage sits the **broadcast layer**, and it is where a build explains
+itself while the race is still running:
+
+- **The timing tower**, top left: place, team colour, tag and the gap to the
+  ship ahead, counted from the film as it stands at the cursor and never from
+  its end.
+- **The telemetry block**, bottom left: speed, throttle, steer, shield, crew,
+  hull and charge for the player's ship, and whether it is on the line.
+- **Labels tethered to parts.** As a lap opens every fitted part is named on
+  the ship with a leader line to where it is mounted; after that a label comes
+  back only when its part is doing something — firing, holding, struck, idle —
+  and says what in a few words. This is the answer to "what is that part for"
+  given at the moment it is for something.
+- **Race radio**, bottom centre: one line at a time, the loudest thing that just
+  happened, in words — who hit whom with what, which bend threw the ship and
+  why, a sector time. The lines are the same moments the debrief counts.
+- **The film strip**, along the bottom: the cursor, a mark at every event so far
+  (never one that has not happened yet), pause and speed.
+- **Rival tags** over the ships near enough to matter: place, tag, gap.
+
+In the **garage** the same stage is a studio: the ship on a stand, turning, with
+every part labelled and rated, and each label says what that part adds to this
+build or that it adds nothing here. Buying a part puts it on the model.
+
+**The flat view is still there.** A device that cannot open a WebGL context —
+or a player who adds `?view=2d` — gets the chase camera and map drawn on a 2D
+canvas as before, with the panel below carrying the race. `?q=low` and
+`?q=high` pick the stage's detail by hand; otherwise it follows the device.
+
+Everything here is drawing. The same film, the same ticks, the same nine lap
+times; the stage and the layer over it read the film and write nothing.
 
 **A view interpolates where the simulation snaps.** The track is sampled every 3
 units and a ship covers 0.85 of one in a tick, so the position the tick loop

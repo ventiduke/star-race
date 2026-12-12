@@ -806,6 +806,8 @@ function frame(now: number): void {
 
   if (stage === undefined) {
     drawField(ctx, config.track, views(), sight, fixtureViews(), scene, filmSeconds, rect.width, rect.height);
+    // No broadcast layer without a stage to hang it on: the panel below carries the race.
+    hud.update(hudFrame(false, rect.width, rect.height, perTick, atRest));
   } else {
     const studio = controls.screen === 'garage';
     const box = viewBox.getBoundingClientRect();
