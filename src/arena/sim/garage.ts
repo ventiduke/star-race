@@ -1,14 +1,14 @@
 // The shop and the money: the decisions between races.
 //
 // The numbers are small on purpose. A part costs two, three or five; a reroll
-// costs one; a race pays five and a win four more. Small numbers can be held
+// costs one; a race pays six and a win two more. Small numbers can be held
 // in the head, which is the whole point of an economy a player is meant to
 // plan with: "two short of the slot" is a thought, "37 short" is a lookup.
 //
 // Three things pull on every credit, and they are the game between races:
 // **spend it now** on a part that makes the next race better, **bank it** for
-// the interest, or **buy a slot** so the ship can be bigger later. A racer who
-// banks too long is cut before the interest pays.
+// the interest, or **buy experience** so the ship is bigger sooner. A racer
+// who banks too long is cut before the interest pays.
 
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
@@ -19,7 +19,9 @@ import {
   COPIES_FOR,
   INTEREST_MOST,
   INTEREST_PER,
-  BENCH_SIZE,
+  BENCH_COST,
+  BENCH_MOST,
+  BENCH_START,
   MOST_SLOTS,
   NAV_COST,
   PLACE_INCOME,
@@ -27,10 +29,12 @@ import {
   SELL_LOSS,
   SHOP_ODDS,
   SHOP_SIZE,
-  SLOT_COST,
   START_CREDITS,
   START_SLOTS,
   TIER_COST,
+  XP_BUY,
+  XP_COST,
+  XP_FOR,
 } from './tuning';
 
 export interface Garage {
@@ -48,8 +52,14 @@ export interface Garage {
   readonly augments: readonly string[];
   /** Rerolls left in this shop that cost nothing. */
   readonly freeRolls: number;
-  /** How good its navigation is: 0 with none, then one for each system bought. */
+  /** How good its navigation is: 0 with none, then one for each step bought, to three. */
   readonly nav: number;
+  /** How many parts the bench holds. */
+  readonly benchSlots: number;
+  /** Experience toward the next level, how many levels have been reached, and how many are not yet spent. */
+  readonly xp: number;
+  readonly level: number;
+  readonly unlocks: number;
   /** Which way it means to go at each fork: a road for every sector, 0 for the ring. */
   readonly plan: readonly number[];
 }
@@ -85,7 +95,68 @@ export function newGarage(seed: number): Garage {
     freeRolls: 0,
     nav: 0,
     plan: [],
+    benchSlots: BENCH_START,
+    xp: 0,
+    level: 0,
+    unlocks: 0,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Experience: what makes the ship, and the bench, bigger
+// ---------------------------------------------------------------------------
+
+/** How many more things this garage could still unlock: slots and bench places, less what is waiting to be spent. */
+const stillLocked = (garage: Garage): number =>
+  MOST_SLOTS - garage.slots + (BENCH_MOST - garage.benchSlots) - garage.unlocks;
+
+/** What the next level takes, or undefined when there is nothing left for a level to unlock. */
+export function xpNeeded(garage: Garage): number | undefined {
+  if (stillLocked(garage) <= 0) return undefined;
+  return XP_FOR[Math.min(garage.level, XP_FOR.length - 1)];
+}
+
+/** Add experience. Enough of it is a level, and a level is something to unlock. */
+export function gainXp(garage: Garage, amount: number): Garage {
+  let now = garage;
+  let left = amount;
+  for (;;) {
+    const need = xpNeeded(now);
+    if (need === undefined) return { ...now, xp: 0 };
+    if (now.xp + left < need) return { ...now, xp: now.xp + left };
+    left -= need - now.xp;
+    now = { ...now, xp: 0, level: now.level + 1, unlocks: now.unlocks + 1 };
+  }
+}
+
+/** Buy experience, if there is anything left for it to unlock. */
+export function buyXp(garage: Garage): Garage {
+  if (xpNeeded(garage) === undefined || garage.credits < XP_COST) return garage;
+  return gainXp({ ...garage, credits: garage.credits - XP_COST }, XP_BUY);
+}
+
+/** Spend a level on another slot for the ship. */
+export function unlockSlot(garage: Garage): Garage {
+  if (garage.unlocks <= 0 || garage.slots >= MOST_SLOTS) return garage;
+  return { ...garage, unlocks: garage.unlocks - 1, slots: garage.slots + 1 };
+}
+
+/** Spend a level on another place on the bench. */
+export function unlockBench(garage: Garage): Garage {
+  if (garage.unlocks <= 0 || garage.benchSlots >= BENCH_MOST) return garage;
+  return { ...garage, unlocks: garage.unlocks - 1, benchSlots: garage.benchSlots + 1 };
+}
+
+/** What another place on the bench costs outright, or undefined when it is as long as it gets. */
+export function benchPrice(garage: Garage): number | undefined {
+  return garage.benchSlots >= BENCH_MOST ? undefined : BENCH_COST[garage.benchSlots - BENCH_START];
+}
+
+/** Buy a place on the bench with credits rather than with a level. */
+export function buyBench(garage: Garage): Garage {
+  const price = benchPrice(garage);
+  if (price === undefined || price > garage.credits) return garage;
+  return { ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 };
 }
 
 /** What the next navigation system costs, or undefined when there is none better. */
@@ -93,7 +164,7 @@ export function navPrice(garage: Garage): number | undefined {
   return NAV_COST[garage.nav];
 }
 
-/** Buy the next navigation system: more arms to plan, and more known about each. */
+/** Buy the next step of navigation: the first lets a racer choose their roads at all. */
 export function buyNav(garage: Garage): Garage {
   const price = navPrice(garage);
   if (price === undefined || price > garage.credits) return garage;
@@ -108,11 +179,6 @@ export function planArm(garage: Garage, sector: number, route: number): Garage {
   return { ...garage, plan };
 }
 
-/** What the next slot costs, or undefined when the ship is as big as it gets. */
-export function slotPrice(garage: Garage): number | undefined {
-  return garage.slots >= MOST_SLOTS ? undefined : SLOT_COST[garage.slots - START_SLOTS];
-}
-
 /** Where a part the racer owns is: on the ship, on the bench, or nowhere. */
 export function whereIs(garage: Garage, id: string): 'ship' | 'bench' | undefined {
   if (garage.parts.some((part) => part.id === id)) return 'ship';
@@ -124,7 +190,7 @@ export function whereIs(garage: Garage, id: string): 'ship' | 'bench' | undefine
 export function landsOn(garage: Garage, id: string): 'copy' | 'ship' | 'bench' | undefined {
   if (whereIs(garage, id) !== undefined) return 'copy';
   if (garage.parts.length < garage.slots) return 'ship';
-  if (garage.bench.length < BENCH_SIZE) return 'bench';
+  if (garage.bench.length < garage.benchSlots) return 'bench';
   return undefined;
 }
 
@@ -200,7 +266,7 @@ export function sellBench(garage: Garage, index: number): Garage {
 /** Take a fitted part off the ship and put it on the bench, if the bench has room. */
 export function stow(garage: Garage, slot: number): Garage {
   const owned = garage.parts[slot];
-  if (owned === undefined || garage.bench.length >= BENCH_SIZE) return garage;
+  if (owned === undefined || garage.bench.length >= garage.benchSlots) return garage;
   return {
     ...garage,
     parts: garage.parts.filter((_, i) => i !== slot),
@@ -230,12 +296,6 @@ export function fit(garage: Garage, index: number, slot?: number): Garage {
     parts: [...garage.parts, owned],
     bench: garage.bench.filter((_, i) => i !== index),
   };
-}
-
-export function addSlot(garage: Garage): Garage {
-  const price = slotPrice(garage);
-  if (price === undefined || price > garage.credits) return garage;
-  return { ...garage, credits: garage.credits - price, slots: garage.slots + 1 };
 }
 
 /** What the next reroll costs: nothing, while there are free ones left. */

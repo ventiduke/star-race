@@ -12,18 +12,20 @@
 import { augmentById } from './augments';
 import { tally } from './build';
 import {
-  addSlot,
   buy,
   buyNav,
+  buyXp,
   costOf,
   navPrice,
   reroll,
-  slotPrice,
+  unlockBench,
+  unlockSlot,
   whyNot,
+  xpNeeded,
   type Garage,
 } from './garage';
 import { partById, type Faction, type PartClass, type StatKey } from './parts';
-import { INTEREST_PER, REROLL_COST, ROUNDS, SET_SIZES } from './tuning';
+import { CUT_AFTER, INTEREST_PER, MOST_SLOTS, REROLL_COST, ROUNDS, SET_SIZES, XP_COST } from './tuning';
 
 export type Style =
   | 'racer'
@@ -50,10 +52,11 @@ export interface StyleDef {
   /** A faction it builds toward on purpose, rather than only finishing by accident. */
   readonly house?: Faction;
   /**
-   * The round (from 0) from which it will pay for the first navigation system,
-   * and the second. Left out, it never does: it flies what anybody can read.
+   * The round (from 0) from which it will pay for each of the three steps of
+   * navigation. Left out, it buys the first when the circuit first forks and
+   * no more.
    */
-  readonly nav?: readonly [number, number];
+  readonly nav?: readonly [number, number, number];
   /**
    * How much it will give up on the track for money: 1 is the ordinary amount.
    * It is what sends one rival down the Salvage Lane and another past it.
@@ -72,7 +75,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 1,
     // The Sling is a road for an engine, and this is the racer who has one.
-    nav: [3, 5],
+    nav: [3, 5, 7],
     greed: 0.5,
   },
   cornerer: {
@@ -95,7 +98,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     // Guns that charge in the storm.
-    nav: [3, 99],
+    nav: [3, 5, 99],
   },
   engineer: {
     label: 'Reactor build',
@@ -105,7 +108,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: (round) => (round < 1 ? 0 : round < 4 ? INTEREST_PER : 0),
     rerolls: 1,
     loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'],
-    nav: [2, 6],
+    nav: [2, 4, 6],
     greed: 1.5,
   },
   allrounder: {
@@ -122,7 +125,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'helix',
-    nav: [2, 99],
+    nav: [2, 5, 99],
   },
   forge: {
     label: 'Forge works',
@@ -130,7 +133,7 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'forge',
-    nav: [3, 99],
+    nav: [3, 6, 99],
   },
   aegis: {
     label: 'Aegis works',
@@ -145,9 +148,27 @@ export const STYLES: Record<Style, StyleDef> = {
     bank: early,
     rerolls: 2,
     house: 'drift',
-    nav: [4, 6],
+    nav: [4, 6, 99],
   },
 };
+
+/**
+ * When a rival that says nothing about navigation buys the first step: for
+ * the race the circuit first has a fork in it. Without it, it would take
+ * whatever road it came to. It never buys more.
+ */
+const NAV_BY_DEFAULT: readonly number[] = [CUT_AFTER[0], 99, 99];
+
+/** A rival spends a level on a slot while there is one to unlock, and on the bench after that. */
+function spend(garage: Garage): Garage {
+  let now = garage;
+  while (now.unlocks > 0) {
+    const next = now.slots < MOST_SLOTS ? unlockSlot(now) : unlockBench(now);
+    if (next === now) break;
+    now = next;
+  }
+  return now;
+}
 
 /** How much more a racer wants a part of its own faction. */
 const HOUSE_PULL = 1.35;
@@ -186,8 +207,12 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
   // The last race is the last chance to spend: nothing is worth keeping.
   const keep = round >= ROUNDS - 1 ? 0 : style.bank(round);
 
-  // Navigation first, once it is time: it is bought once and flown every race after.
-  const wanted = style.nav?.[now.nav];
+  // A level waiting to be spent is spent before anything is bought.
+  now = spend(now);
+
+  // Navigation, once it is time: it is bought once and flown every race after.
+  // One step a visit, so a rival does not empty itself on it.
+  const wanted = (style.nav ?? NAV_BY_DEFAULT)[now.nav];
   const system = navPrice(now);
   if (wanted !== undefined && system !== undefined && round >= wanted && system <= now.credits - keep) {
     now = buyNav(now);
@@ -211,9 +236,9 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
       continue;
     }
 
-    const price = slotPrice(now);
-    if (now.parts.length >= now.slots && price !== undefined && price <= spare) {
-      now = addSlot(now);
+    // A full ship with money left over buys the experience that makes it bigger.
+    if (now.parts.length >= now.slots && now.slots < MOST_SLOTS && xpNeeded(now) !== undefined && XP_COST <= spare) {
+      now = spend(buyXp(now));
       continue;
     }
 

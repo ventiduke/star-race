@@ -2486,3 +2486,61 @@ outing is worth in a race.
 - **`pocket: 2` is a dock** and `environment: 'shadow'` is a well, because the
   track module has no word for either. If the track module ever grows more
   kinds of stretch, those two should move to real ones.
+
+## A9 — forks in the middle of each side, experience, a three-place bench, and navigation that has to be bought to steer
+
+_Landed 2026-12-13, on the owner's ninth read._ Four things:
+
+1. _The routes that split the track should fall in the middle of each side,
+   not take up the whole edge. The third can split off later, not all at the
+   same point._ → the ring is cut into nine (`RING` in `sim/circuit.ts`): a
+   fork in the middle of each side and plain ring between. A straight's fork
+   is its middle 260; an end's is the chicane, with the sweep and the hairpin
+   left as shared road. The Sling splits off the Long Bow and the Ion Lane off
+   the Breakers (`TRUNK`): on the shared stretch a ship on one is on the
+   other's road. Every outing is banked (`HOLD`, and `LANE_HOLD`, `BOW_HOLD`,
+   `BREAKERS_HOLD`, `ION_HOLD`, `WELL_GRIP` in `tuning.ts`).
+2. _We should slowly gain xp that unlocks either a new ship slot or a new
+   bench slot._ → `xp`, `level`, `unlocks` on the garage; `gainXp`, `buyXp`,
+   `unlockSlot`, `unlockBench`. Two a race for nothing, four for four credits.
+   **`addSlot` and `SLOT_COST` are gone**: a ship slot is only ever unlocked.
+3. _Start with 3 bench slots, option to purchase extra._ → `benchSlots`,
+   `BENCH_START`, `BENCH_MOST`, `BENCH_COST`, `buyBench`.
+4. _No navigation mod should lead to random pathing. Level 1 lets you pick,
+   level 2 unlocks options, level 3 enhances._ → `NAV_COST` has three steps;
+   `wander` and `keen` on a race `Entrant`; `wanders`, `keenOf`, `reachOf` in
+   `sim/season.ts`. A wandering ship's road comes from the race's own seeded
+   dice, one fork at a time.
+
+### What the geometry would and would not do
+
+- **A loop that leaves mid-side and is back before the corner is short**: 430
+  units against the old loops' 760 to 980. There is no room in it for a road
+  that is about top speed, which is what the Sling was. The well now pulls a
+  ship through (`WELL_WHIP`) and slings it out for seven seconds; measured,
+  that is worth most to a ship with no engine.
+- **A road that splits off another cannot be quicker than it**: it is the
+  same road plus 120 units. The Ion Lane pays in charge. The Sling pays in
+  the sling, and comes out about even.
+- **Unbanked, none of it works.** A loop of four corners at open-road grip
+  was 1.2 to 2.2 seconds a lap slower than the chicane.
+- **The pace ships did not need slowing again**: the test flies all 36 plans.
+
+### Balance
+
+200 seasons: 14 / 14 / 13 / 12 / 12 / 12 / 9 / 8 / 5 / 3. Eight styles between
+8% and 14%. Ships are bigger — 6.5 to 6.8 slots at the end of a season, from
+5.5 to 6 — because three of the four slots now come for nothing.
+
+### To look at
+
+- **The Long Bow is worth half a place to nearly everybody at race six**, and
+  the rivals' sum says it is even. `BOW_HOLD` down a little.
+- **The Ion Lane costs every style time and places**, still.
+- **Three slots for nothing by race six** may be too quick. `XP_PER_RACE` or
+  `XP_FOR`.
+- **Wandering is per race, not per lap.** Per lap would need a reading for
+  each lap of a ship's race; the race keeps one.
+- **Two gates stand sixty units apart** at the line and the south fork. From
+  above they read as one thing with two frames.
+- **Nobody has seen any of it move, or heard it.**

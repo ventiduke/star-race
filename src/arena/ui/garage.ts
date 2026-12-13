@@ -22,11 +22,12 @@ import {
   costOf,
   garageStats,
   landsOn,
+  benchPrice,
   rerollPrice,
   sellValue,
-  slotPrice,
   sureIncome,
   whyNot,
+  xpNeeded,
   type Garage,
 } from '../sim/garage';
 import {
@@ -47,7 +48,7 @@ import {
 import { cutAfter, isFinal, playerOf, standings, type Racer, type Season } from '../sim/season';
 import {
   BASE_INCOME,
-  BENCH_SIZE,
+  BENCH_MOST,
   COPIES_FOR,
   CUT_AFTER,
   CUT_COUNT,
@@ -59,6 +60,9 @@ import {
   PLACE_INCOME,
   ROUNDS,
   SET_SIZES,
+  XP_BUY,
+  XP_COST,
+  XP_PER_RACE,
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 import { routeHtml, routeLine } from './route';
@@ -70,7 +74,12 @@ export interface GarageHooks {
   readonly onStow: (slot: number) => void;
   /** Fit a part from the bench: into a named slot, swapping, or the next free one. */
   readonly onFit: (bench: number, slot?: number) => void;
-  readonly onSlot: () => void;
+  /** Buy experience. */
+  readonly onXp: () => void;
+  /** Spend a level: on a slot for the ship, or a place on the bench. */
+  readonly onUnlock: (what: 'slot' | 'bench') => void;
+  /** Buy a place on the bench outright. */
+  readonly onBench: () => void;
   readonly onReroll: () => void;
   /** Plan a way through one fork. */
   readonly onArm: (sector: number, route: number) => void;
@@ -230,7 +239,7 @@ function hullOf(slots: number): [number, number][] {
 function shipHtml(
   parts: readonly Owned[],
   slots: number,
-  nextPrice: number | undefined,
+  next: { readonly ready: boolean; readonly text: string } | undefined,
   tall: boolean,
   picked: (slot: number) => string,
   mine: boolean,
@@ -278,9 +287,13 @@ function shipHtml(
           ? `<button class="mod empty ${picked(i)}" data-do="slot" data-i="${i}" ${box}"><span>empty</span></button>`
           : `<div class="mod empty" ${box}"><span>empty</span></div>`,
       );
-    } else if (i === slots && mine && nextPrice !== undefined) {
+    } else if (i === slots && mine && next !== undefined) {
+      // The next slot, drawn where it would go: free to take when a level is
+      // waiting, and otherwise how far off the level is.
       modules.push(
-        `<button class="mod add ${picked(-1)}" data-do="addslot" ${box}"><span class="plus">+</span><span class="nm">slot</span><b>${CREDIT} ${nextPrice}</b></button>`,
+        next.ready
+          ? `<button class="mod add ready" data-do="unlock" data-k="slot" ${box}"><span class="plus">+</span><span class="nm">slot</span><b>Level up</b></button>`
+          : `<button class="mod add ${picked(-1)}" data-do="addslot" ${box}"><span class="plus">+</span><span class="nm">slot</span><b>${next.text}</b></button>`,
       );
     }
   }
@@ -296,6 +309,22 @@ function shipHtml(
 }
 
 // ---------------------------------------------------------------------------
+
+/** The button that buys experience, wherever it stands. */
+function xpButton(garage: Garage, cls: string): string {
+  if (xpNeeded(garage) === undefined) return '';
+  return `<button class="${cls}" data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP<b>${CREDIT} ${XP_COST}</b></button>`;
+}
+
+/** The level, how far along the next one is, and a way to buy toward it. */
+function xpHtml(garage: Garage): string {
+  const need = xpNeeded(garage);
+  if (need === undefined) return `<span class="xp done">Level ${garage.level}</span>`;
+  return `<span class="xp ${garage.unlocks > 0 ? 'ready' : ''}">
+    <em>Lv ${garage.level + 1}</em><u><s style="width:${((garage.xp / need) * 100).toFixed(0)}%"></s></u><i>${garage.xp}/${need}</i>
+    ${xpButton(garage, 'xpbuy')}
+  </span>`;
+}
 
 export function mountGarage(
   roots: GarageRoots,
@@ -360,8 +389,15 @@ export function mountGarage(
       case 'addslot':
         look({ kind: 'addslot' });
         break;
-      case 'buyslot':
-        hooks.onSlot();
+      case 'buyxp':
+        hooks.onXp();
+        break;
+      case 'unlock':
+        pick = undefined;
+        hooks.onUnlock(target.dataset['k'] === 'bench' ? 'bench' : 'slot');
+        break;
+      case 'buybench':
+        hooks.onBench();
         break;
       // --- The shop ---------------------------------------------------------
       case 'openshop':
@@ -561,7 +597,7 @@ export function mountGarage(
   /** The bottom: the bench, and the two things there are to do. */
   function deckHtml(now: Season, garage: Garage): string {
     const cells: string[] = [];
-    for (let i = 0; i < BENCH_SIZE; i += 1) {
+    for (let i = 0; i < garage.benchSlots; i += 1) {
       const owned = garage.bench[i];
       const picked = pick?.kind === 'bench' && pick.index === i ? 'picked' : '';
       cells.push(
@@ -570,6 +606,16 @@ export function mountGarage(
           : `<button class="cell part ${picked}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned)}</button>`,
       );
     }
+    // One more place, where the next would go: free with a level, or for credits.
+    const place = benchPrice(garage);
+    if (place !== undefined) {
+      cells.push(
+        garage.unlocks > 0
+          ? '<button class="cell more ready" data-do="unlock" data-k="bench"><span>+</span><b>Level up</b></button>'
+          : `<button class="cell more" data-do="buybench" ${place > garage.credits ? 'disabled' : ''}><span>+</span><b>${CREDIT} ${place}</b></button>`,
+      );
+    }
+    for (let i = cells.length; i < BENCH_MOST; i += 1) cells.push('<span class="cell locked"></span>');
     const offers = garage.shop.filter((id) => id !== null).length;
     const fresh = garage.rolls !== seenShop && offers > 0;
     return `
@@ -653,7 +699,6 @@ export function mountGarage(
   }
 
   function shopHtml(garage: Garage, stats: ShipStats): string {
-    const price = slotPrice(garage);
     const mini = (owned: Owned): string => {
       const part = partById(owned.id);
       return `<span class="mini" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
@@ -670,7 +715,7 @@ export function mountGarage(
       <div class="offers">${garage.shop.map((id, i) => offerHtml(garage, stats, id, i)).join('')}</div>
       <footer>
         <button data-do="reroll" ${garage.credits < rerollPrice(garage) ? 'disabled' : ''}>Reroll · ${rerollPrice(garage) === 0 ? 'free' : `${CREDIT} ${rerollPrice(garage)}`}</button>
-        ${price === undefined ? '' : `<button data-do="buyslot" ${price > garage.credits ? 'disabled' : ''}>Add a slot · ${CREDIT} ${price}</button>`}
+        ${xpNeeded(garage) === undefined ? '' : `<button data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP · ${CREDIT} ${XP_COST}<em>${garage.xp}/${xpNeeded(garage)} to level ${garage.level + 1}</em></button>`}
         <span class="tip">Tap a card to choose it, and again to buy it. A full ship sends a new part to the bench.</span>
       </footer>
     </div>`;
@@ -689,7 +734,7 @@ export function mountGarage(
     const room = garage.parts.length < garage.slots;
     const move =
       where === 'ship'
-        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${garage.bench.length >= BENCH_SIZE ? 'disabled' : ''}>To bench</button>`
+        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${garage.bench.length >= garage.benchSlots ? 'disabled' : ''}>To bench</button>`
         : `<button class="act" data-do="fit" data-i="${index}" ${room ? '' : 'disabled'}>${room ? 'Fit' : '<small>Tap a slot to swap</small>'}</button>`;
     return `<div class="info" ${classStyle(part.cls)}>
         <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}${where === 'bench' ? '<i class="off">on the bench — not racing</i>' : ''}</span>
@@ -701,6 +746,15 @@ export function mountGarage(
 
   function inspectHtml(now: Season, me: Racer): string {
     const garage = me.garage;
+    // A level waiting to be spent is the first thing to say, whatever else is going on.
+    if (garage.unlocks > 0 && pick === undefined) {
+      const slot = garage.slots < MOST_SLOTS;
+      const bench = garage.benchSlots < BENCH_MOST;
+      return `<div class="info levelup"><b>Level ${garage.level} — unlock one</b>
+          <p>${slot && bench ? 'Another slot on the ship, or another place on the bench.' : slot ? 'Another slot on the ship.' : 'Another place on the bench.'}${garage.unlocks > 1 ? ` ${garage.unlocks} to spend.` : ''}</p></div>
+        ${slot ? '<button class="act" data-do="unlock" data-k="slot">Ship slot</button>' : ''}
+        ${bench ? '<button class="act quiet" data-do="unlock" data-k="bench">Bench place</button>' : ''}`;
+    }
     if (pick === undefined) {
       const m = ARENA.makeup;
       return `<div class="info"><b>${ARENA.track.name}</b>
@@ -721,11 +775,12 @@ export function mountGarage(
         return owned === undefined ? '' : partInfo(owned, 'bench', pick.index, garage);
       }
       case 'addslot': {
-        const price = slotPrice(garage);
-        if (price === undefined) return '';
-        return `<div class="info"><b>Another slot</b>
-            <p>One more part on the ship, for the rest of the season. A bigger ship also sees better parts in the shop.</p></div>
-          <button class="act" data-do="buyslot" ${price > garage.credits ? 'disabled' : ''}>Add<b>${CREDIT} ${price}</b></button>`;
+        const need = xpNeeded(garage);
+        if (need === undefined) return '';
+        return `<div class="info"><b>Level ${garage.level + 1} · ${garage.xp}/${need} XP</b>
+            <p>Every race and pacing lap is worth ${XP_PER_RACE} XP. A level unlocks one thing — another slot on the ship, or another place on the bench: your choice.</p>
+            <p class="dim">A bigger ship also sees better parts in the shop.</p></div>
+          ${xpButton(garage, 'act')}`;
       }
       case 'stat':
         return `<div class="info"><b>${STAT_NAME[pick.key]}</b><p>${STAT_HELP[pick.key]}</p></div>`;
@@ -809,7 +864,9 @@ export function mountGarage(
     const diagram = shipHtml(
       shown.garage.parts,
       shown.garage.slots,
-      mine ? slotPrice(garage) : undefined,
+      mine && garage.slots < MOST_SLOTS
+        ? { ready: garage.unlocks > 0, text: `${garage.xp}/${xpNeeded(garage) ?? 0} XP` }
+        : undefined,
       tall,
       (slot) =>
         mine && ((slot >= 0 && pick?.kind === 'slot' && pick.index === slot) || (slot < 0 && pick?.kind === 'addslot'))
@@ -828,6 +885,7 @@ export function mountGarage(
       <div class="shiphead" style="--c:${cssOf(livery.primary)}">
         <b>${mine ? 'Your ship' : shown.name}</b>
         <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
+        ${mine ? xpHtml(garage) : ''}
         <span class="augs">${augments}</span>
       </div>
       <div class="shipbox">${diagram}</div>
@@ -846,7 +904,7 @@ export function mountGarage(
       const garage = playerOf(next).garage;
       if (pick?.kind === 'slot' && garage.parts[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'bench' && garage.bench[pick.index] === undefined) pick = undefined;
-      if (pick?.kind === 'addslot' && slotPrice(garage) === undefined) pick = undefined;
+      if (pick?.kind === 'addslot' && (xpNeeded(garage) === undefined || garage.unlocks > 0)) pick = undefined;
       draw();
     },
     clear() {

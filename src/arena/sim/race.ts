@@ -19,7 +19,16 @@
 
 import { makeRng } from '../../sim/rng';
 import { statsOf, type Owned, type ShipStats } from './build';
-import { apart, legalPlan, readingOf, ringPlan, type Layout, type Plan, type Reading } from './circuit';
+import {
+  apart,
+  legalPlan,
+  readingOf,
+  ringPlan,
+  withArm,
+  type Layout,
+  type Plan,
+  type Reading,
+} from './circuit';
 import {
   ACCEL_PER_POINT,
   BASE_ACCEL,
@@ -33,6 +42,8 @@ import {
   DOCK_MEND,
   DT,
   EMP_DRAIN,
+  KEEN,
+  KEEN_PAY,
   GRID_GAP,
   GRID_RUN,
   GRIP_PER_POINT,
@@ -57,6 +68,8 @@ import {
   TOW_NEAREST,
   TOW_RANGE,
   TOW_SPEED,
+  WELL_WHIP,
+  WELL_WHIP_TIME,
   WIDE_CHANCE,
   WIDE_REACH,
   WIDE_SPEED,
@@ -76,11 +89,20 @@ export interface Entrant {
    */
   readonly handicap?: number;
   /**
-   * Which way it goes on each side, and how many stages of outing are open to
-   * it: one for every cut there has been, and one for each system it carries.
+   * Which way it means to go at each fork, and how many stages of outing are
+   * open to it: one for every cut there has been, and one more for a ship
+   * whose navigation opens them early.
    */
   readonly plan?: Plan;
   readonly reach?: number;
+  /**
+   * No navigation at all: at each fork it takes a road at random from the ones
+   * open to it — the same one every lap, a different one every race — and
+   * whatever plan it was given is not looked at.
+   */
+  readonly wander?: boolean;
+  /** The best navigation there is: every outing gives it more. */
+  readonly keen?: boolean;
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -251,6 +273,8 @@ interface Ship {
   readonly index: number;
   readonly stats: ShipStats;
   readonly pace: Pace;
+  /** What an outing's gifts are multiplied by for this ship: 1, or more with the best navigation. */
+  readonly keen: number;
   /** The lap as this ship's plan flies it, and how fast it may be going at each unit of it. */
   readonly reading: Reading;
   readonly limit: Float32Array;
@@ -273,6 +297,9 @@ interface Ship {
   slingUntil: number;
   slowUntil: number;
   slowBy: number;
+  /** Slung out of a gravity well until this tick, and whether it was in one last tick. */
+  whipUntil: number;
+  inWell: boolean;
   wideIn: number;
   corner: number;
   lap: number;
@@ -326,10 +353,22 @@ export function runRace(
   const order = grid ?? entrants.map((_, i) => i);
   const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
 
-  // What each ship asked for, cut down to what its navigation can read.
-  const plans: Plan[] = entrants.map((entrant) =>
-    entrant.plan === undefined ? ringPlan(layout) : legalPlan(layout, entrant.plan, entrant.reach ?? 0),
-  );
+  // The way each ship goes: what it asked for, cut down to what is open to it
+  // — or, with no navigation, whichever road it happens on at each fork.
+  const plans: Plan[] = entrants.map((entrant, index) => {
+    const reach = entrant.reach ?? 0;
+    if (entrant.wander === true) {
+      const dice = rng.fork(307 + index);
+      let plan = ringPlan(layout);
+      for (const fork of layout.forks) {
+        const open = fork.arms.filter((arm) => arm.stage <= reach);
+        const pick = open[Math.floor(dice.unitInterval() * open.length)];
+        if (pick !== undefined) plan = withArm(plan, fork.sector, pick.route);
+      }
+      return plan;
+    }
+    return entrant.plan === undefined ? ringPlan(layout) : legalPlan(layout, entrant.plan, reach);
+  });
 
   const ships: Ship[] = entrants.map((entrant, index) => {
     const stats = statsOf(entrant.parts, entrant.augments ?? []);
@@ -348,6 +387,7 @@ export function runRace(
       index,
       stats,
       pace,
+      keen: entrant.keen === true ? KEEN : 1,
       reading,
       limit: reading === layout ? gridLimit : speedLimit(reading, pace),
       gridLimit,
@@ -370,6 +410,8 @@ export function runRace(
       slingUntil: -1,
       slowUntil: -1,
       slowBy: 0,
+      whipUntil: -1,
+      inWell: false,
       wideIn: -1,
       corner: -1,
       lap: 0,
@@ -612,7 +654,7 @@ export function runRace(
       let flags = 0;
       if (tick < ship.boostUntil) flags |= FLAG.boost;
       if (tick < ship.surgeUntil) flags |= FLAG.surge;
-      if (tick < ship.slingUntil) flags |= FLAG.sling;
+      if (tick < ship.slingUntil || tick < ship.whipUntil || ship.inWell) flags |= FLAG.sling;
       if (tick < ship.slowUntil) flags |= FLAG.slowed;
       if (ship.wideIn >= 0) flags |= FLAG.wide;
       if (wrecked(ship)) flags |= FLAG.wrecked;
@@ -706,11 +748,19 @@ export function runRace(
       const surge = tick < ship.surgeUntil ? ship.stats.surge : 0;
       const sling = tick < ship.slingUntil ? ship.stats.sling : 0;
       const drag = tick < ship.slowUntil ? 1 - ship.slowBy : 1;
+      // A gravity well pulls a ship through it faster than its engine could, and
+      // slings it out the other side: the moment it leaves, the clock starts.
+      const wellNow = lap.well[i] === 1 && ship.d > 0;
+      if (ship.inWell && !wellNow && !down) {
+        ship.whipUntil = tick + Math.round(WELL_WHIP_TIME * ship.keen * TICK_HZ);
+      }
+      ship.inWell = wellNow;
+      const whip = (wellNow && !down) || tick < ship.whipUntil ? WELL_WHIP : 0;
       const top =
         ship.pace.top *
-        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean) *
+        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean + whip) *
         drag;
-      const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean);
+      const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean + whip);
       const open = Math.min(top, limit[i] as number);
       let cap = open;
       if (ship.wideIn >= 0) {
@@ -757,7 +807,7 @@ export function runRace(
 
       // A dock mends the hull for as long as the ship is in it and not already whole.
       if (lap.dock[i] === 1 && !down && ship.hull < ship.stats.hull) {
-        const put = Math.min(ship.stats.hull - ship.hull, DOCK_MEND * DT);
+        const put = Math.min(ship.stats.hull - ship.hull, DOCK_MEND * ship.keen * DT);
         ship.hull += put;
         ship.healed += put;
         ship.mended += put;
@@ -766,8 +816,9 @@ export function runRace(
       // Salvage pays once for each stretch of it flown, on the way in.
       const onSalvage = lap.salvage[i] === 1 && ship.d > 0;
       if (onSalvage && !ship.inSalvage && !down) {
-        ship.salvaged += SALVAGE_PAY;
-        events.push({ tick, kind: 'salvage', ship: ship.index, amount: SALVAGE_PAY });
+        const pay = SALVAGE_PAY * (ship.keen > 1 ? KEEN_PAY : 1);
+        ship.salvaged += pay;
+        events.push({ tick, kind: 'salvage', ship: ship.index, amount: pay });
       }
       ship.inSalvage = onSalvage;
 
@@ -842,7 +893,7 @@ export function runRace(
         const rate =
           (1 + REACTOR_PER_POINT * ship.stats.reactor) *
           (1 + ship.stats.hasten) *
-          (inStorm ? STORM_CHARGE : 1);
+          (inStorm ? STORM_CHARGE * ship.keen : 1);
         ship.stats.abilities.forEach((fitted, slot) => {
           const charge = Math.min(1, (ship.charge[slot] ?? 0) + (rate * DT) / fitted.ability.charge);
           ship.charge[slot] = charge;

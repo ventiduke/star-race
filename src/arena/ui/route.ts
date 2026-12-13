@@ -5,10 +5,12 @@
 // way round is chosen: the map in the middle, and each side's roads on the
 // side of the map they are on.
 //
-// What is shown depends on the navigation system, because that is what one is
-// for. With none: the roads that are open, in words. With the first: every
-// road measured for the ship in the garage. With the second: where each rival
-// means to go. And each system opens the outings a cut early.
+// What can be done here depends on the ship's navigation, because that is
+// what navigation is for. With none, nothing: the ship takes a road at random
+// at every fork, and this screen can only say so. The first step lets the
+// racer choose, and measures every road for the ship in the garage. The
+// second opens the outings a cut early. The third makes every outing give
+// more, and shows where each rival means to go.
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import type { Route, Sector } from '../../sim/track';
@@ -16,8 +18,8 @@ import type { ShipStats } from '../sim/build';
 import { legalPlan, stretchOf, type Arm, type Fork, type Layout, type Stretch } from '../sim/circuit';
 import { navPrice, type Garage } from '../sim/garage';
 import { readArms, type ArmReading } from '../sim/route';
-import { reachOf, rivalPlan, stagesOpen, type Season } from '../sim/season';
-import { CUT_AFTER } from '../sim/tuning';
+import { keenOf, reachOf, rivalPlan, stagesOpen, wanders, type Season } from '../sim/season';
+import { CUT_AFTER, NAV_KEEN, NAV_OPENS } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 /** A road's colour on the map and on its card. The ring is plain; an outing is its own. */
@@ -71,6 +73,7 @@ export function outingsOf(layout: Layout, plan: readonly number[] | undefined, r
 export function routeLine(layout: Layout, garage: Garage, round: number): string {
   const reach = reachOf(garage, round);
   if (reach <= 0) return `opens after race ${CUT_AFTER[0]}`;
+  if (wanders(garage)) return 'no nav · at random';
   const taken = outingsOf(layout, garage.plan, reach);
   return taken.length === 0 ? 'the ring' : taken.map(shortName).join(' · ');
 }
@@ -101,7 +104,7 @@ function bands(route: Route): string {
     .join('');
 }
 
-function mapHtml(layout: Layout, plan: readonly number[], reach: number): string {
+function mapHtml(layout: Layout, plan: readonly number[], reach: number, lost: boolean): string {
   const { min, max } = layout.track.bounds;
   const pad = 46;
   const view = `${(min.x - pad).toFixed(0)} ${(-max.y - pad).toFixed(0)} ${(max.x - min.x + pad * 2).toFixed(0)} ${(max.y - min.y + pad * 2).toFixed(0)}`;
@@ -118,12 +121,13 @@ function mapHtml(layout: Layout, plan: readonly number[], reach: number): string
         over.push(`<polyline class="road on" style="--k:${RING_COLOUR}" points="${points(route)}"/>${bands(route)}`);
         return;
       }
-      const chosen = (plan[sector.index] ?? 0) === index;
+      // A ship with no navigation has chosen nothing: every open road is as likely as another.
+      const chosen = !lost && (plan[sector.index] ?? 0) === index;
       const open = arm.stage <= reach;
-      const state = !open ? 'shut' : chosen ? 'on' : 'open';
+      const state = !open ? 'shut' : chosen ? 'on' : lost ? 'maybe' : 'open';
       const line = `<polyline class="road ${state}" style="--k:${colourOf(arm)}" points="${points(route)}"/>${open ? bands(route) : ''}`;
       (chosen ? over : under).push(line);
-      if (open) {
+      if (open && !lost) {
         hits.push(
           `<polyline class="hit" data-do="arm" data-s="${sector.index}" data-r="${index}" points="${points(route)}"/>`,
         );
@@ -179,21 +183,25 @@ function armCard(
   going: readonly { id: string; tag: string; colour: string }[],
 ): string {
   const colour = colourOf(arm);
-  const open = arm.stage <= opened + nav;
-  // When it opens for this ship: a system is a cut's head start.
-  const cut = Math.max(1, arm.stage - nav);
+  const early = nav >= NAV_OPENS ? 1 : 0;
+  const open = arm.stage <= opened + early;
+  const lost = nav <= 0 && opened > 0;
+  // When it opens for this ship: the second step of navigation is a cut's head start.
+  const cut = Math.max(1, arm.stage - early);
   const state = !open
     ? `<em class="lock">After cut ${cut}</em>`
-    : chosen
-      ? '<em class="flying">Your way</em>'
-      : '';
+    : lost
+      ? '<em class="maybe">At random</em>'
+      : chosen
+        ? '<em class="flying">Your way</em>'
+        : '';
   const sooner =
-    !open && arm.stage <= opened + nav + 1 && nav < 2
-      ? `<span class="sooner">${navName(nav + 1)} opens it now</span>`
+    !open && early === 0 && arm.stage <= opened + 1
+      ? `<span class="sooner">${navName(NAV_OPENS)} opens it now</span>`
       : '';
   const read = open && reading !== undefined && nav >= 1 ? `<span class="nums">${numbers(reading, arm.route === 0)}</span>` : '';
   const rivals =
-    nav >= 2 && open
+    nav >= NAV_KEEN && open
       ? `<span class="going">${
           going.length === 0
             ? '<i class="none">no rivals</i>'
@@ -202,17 +210,20 @@ function armCard(
       : '';
   const body = `<span class="ah"><b>${shortName(arm)}</b>${state}</span>
       <span class="what">${arm.what}</span>${sooner}${read}${rivals}`;
-  return open
-    ? `<button class="arm ${chosen ? 'chosen' : ''}" style="--k:${colour}" data-do="arm" data-s="${fork.sector}" data-r="${arm.route}">${body}</button>`
-    : `<div class="arm shut" style="--k:${colour}">${body}</div>`;
+  if (!open) return `<div class="arm shut" style="--k:${colour}">${body}</div>`;
+  // Without navigation there is nothing to tap: the road is there, and it is not a choice.
+  if (lost) return `<div class="arm maybe" style="--k:${colour}">${body}</div>`;
+  return `<button class="arm ${chosen ? 'chosen' : ''}" style="--k:${colour}" data-do="arm" data-s="${fork.sector}" data-r="${arm.route}">${body}</button>`;
 }
 
 export function routeHtml(layout: Layout, season: Season, garage: Garage, stats: ShipStats): string {
   const nav = garage.nav;
   const opened = stagesOpen(season.round);
   const reach = reachOf(garage, season.round);
+  // Lost only once there is somewhere to be lost: on the ring alone there is one road.
+  const lost = wanders(garage) && reach > 0;
   const plan = legalPlan(layout, garage.plan, reach);
-  const readings = readArms(layout, stats, plan, reach);
+  const readings = readArms(layout, stats, plan, reach, keenOf(garage));
   const price = navPrice(garage);
 
   // Where everybody else is going, for a system good enough to know.
@@ -242,7 +253,7 @@ export function routeHtml(layout: Layout, season: Season, garage: Garage, stats:
             (plan[fork.sector] ?? 0) === arm.route,
             nav,
             opened,
-            rivals.filter((rival) => (rival.plan[fork.sector] ?? 0) === arm.route),
+            rivals.filter((rival) => rival.plan !== undefined && (rival.plan[fork.sector] ?? 0) === arm.route),
           ),
         )
         .join('')}</div>
@@ -258,26 +269,39 @@ export function routeHtml(layout: Layout, season: Season, garage: Garage, stats:
       : opened === 0
         ? `Only the ring until race ${nextCut} is run. Then the circuit grows after every cut.`
         : `The circuit grew at the ${ORDINAL[opened] ?? ''} cut, and grows again after race ${nextCut}.`;
+  const says = lost
+    ? `<b class="lost">No navigation: at every fork your ship takes a road at random — a different way each race.</b> ${navName(1)} lets you choose.`
+    : wanders(garage)
+      ? `${grows} Without navigation a ship takes a road at random when it does.`
+      : `${grows} Tap a road to fly it.`;
 
+  // What the next step would do, in the order the steps do it: choose, open, enhance.
+  const early = nav >= NAV_OPENS ? 1 : 0;
   const opens = layout.forks
     .flatMap((fork) => fork.arms)
-    .filter((arm) => arm.stage === opened + nav + 1)
+    .filter((arm) => arm.stage === opened + early + 1)
     .map(shortName);
+  const wandering = rivals.filter((rival) => rival.plan === undefined).length;
+  const NEXT = [
+    'Choose your roads, and see each measured for your ship',
+    `Opens the outings a cut early${opens.length === 0 ? '' : `: ${opens.join(', ')} now`}`,
+    'Every outing gives more — double salvage, half again the repairs and charge — and shows where rivals go',
+  ];
   const upgrade =
     price === undefined
-      ? ''
-      : `<button class="navbuy" data-do="buynav" ${price > garage.credits ? 'disabled' : ''}>
+      ? nav >= NAV_KEEN && wandering > 0
+        ? `<span class="navnote">${wandering} ${wandering === 1 ? 'rival has' : 'rivals have'} no navigation: nobody knows where they will go.</span>`
+        : ''
+      : `<button class="navbuy ${lost ? 'urge' : ''}" data-do="buynav" ${price > garage.credits ? 'disabled' : ''}>
           <b>${navName(nav + 1)} · ${CREDIT} ${price}</b>
-          <em>${nav === 0 ? 'Measures every road for your ship' : 'Shows where every rival is going'}${
-            opens.length === 0 ? '' : ` · opens ${opens.join(', ')} now`
-          }</em>
+          <em>${NEXT[Math.min(nav, NEXT.length - 1)]}</em>
         </button>`;
 
   return `<div class="routesheet">
     <header>
       <b>Route</b>
       <span class="navlvl">${navName(nav)}</span>
-      <span class="say">${grows} Tap a road to fly it.</span>
+      <span class="say">${says}</span>
       ${upgrade}
       <span class="cr">${CREDIT} ${garage.credits}</span>
       <button class="x" data-do="closeroute">Done</button>
@@ -286,7 +310,7 @@ export function routeHtml(layout: Layout, season: Season, garage: Garage, stats:
       ${side('west')}
       <div class="mid">
         ${side('north')}
-        <div class="map">${mapHtml(layout, plan, reach)}</div>
+        <div class="map">${mapHtml(layout, plan, reach, lost)}</div>
         ${side('south')}
       </div>
       ${side('east')}

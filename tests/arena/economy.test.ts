@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { copiesToNext, setsOf, starsOf, statsOf } from '../../src/arena/sim/build';
 import {
-  addSlot,
+  benchPrice,
   buy,
+  buyBench,
+  buyXp,
+  gainXp,
   costOf,
   fit,
   garageStats,
@@ -14,16 +17,20 @@ import {
   sell,
   sellBench,
   sellValue,
-  slotPrice,
   stow,
+  unlockBench,
+  unlockSlot,
   whyNot,
+  xpNeeded,
   type Garage,
 } from '../../src/arena/sim/garage';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import {
   BASE_HULL,
   BASE_INCOME,
-  BENCH_SIZE,
+  BENCH_COST,
+  BENCH_MOST,
+  BENCH_START,
   INTEREST_MOST,
   INTEREST_PER,
   MOST_SLOTS,
@@ -33,7 +40,9 @@ import {
   FACTION_SETS,
   SHOP_ODDS,
   SHOP_SIZE,
-  SLOT_COST,
+  XP_BUY,
+  XP_COST,
+  XP_FOR,
   START_CREDITS,
   START_SLOTS,
   TIER_COST,
@@ -168,7 +177,7 @@ describe('the bench', () => {
   it('fits into a free slot when there is one, and stays put when there is not', () => {
     const garage = full();
     expect(fit(garage, 0)).toBe(garage);
-    const roomy = fit(addSlot(garage), 0);
+    const roomy = fit({ ...garage, slots: garage.slots + 1 }, 0);
     expect(roomy.parts.map((p) => p.id)).toContain('gyro');
     expect(roomy.bench).toHaveLength(0);
   });
@@ -180,21 +189,23 @@ describe('the bench', () => {
     expect(stowed.bench.map((p) => p.id)).toEqual(['gyro', 'winglets']);
     const crowded: Garage = {
       ...garage,
-      bench: Array.from({ length: BENCH_SIZE }, () => ({ id: 'gyro', copies: 1 })),
+      bench: Array.from({ length: BENCH_START }, () => ({ id: 'gyro', copies: 1 })),
     };
     expect(stow(crowded, 0)).toBe(crowded);
+    // A longer bench has room again.
+    expect(stow({ ...crowded, benchSlots: BENCH_START + 1 }, 0).bench).toHaveLength(BENCH_START + 1);
   });
 
   it('refuses a new part only when the ship and the bench are both full', () => {
     const crowded: Garage = offering(
       {
         ...full(),
-        bench: ['gyro', 'air-brake', 'capacitor', 'jammer', 'emp', 'mine-layer'].map((id) => ({ id, copies: 1 })),
+        bench: ['gyro', 'air-brake', 'capacitor'].map((id) => ({ id, copies: 1 })),
       },
       'tow-scoop',
       'gyro',
     );
-    expect(crowded.bench).toHaveLength(BENCH_SIZE);
+    expect(crowded.bench).toHaveLength(crowded.benchSlots);
     expect(whyNot(crowded, 0)).toMatch(/full/i);
     // A copy of something already owned always has somewhere to go.
     expect(whyNot(crowded, 1)).toBeUndefined();
@@ -259,17 +270,74 @@ describe('the garage', () => {
     expect(sold.credits).toBe(garage.credits + 2 * costOf('gyro') - SELL_LOSS);
   });
 
-  it('sells slots at a rising price up to seven, and no further', () => {
+  it('turns experience into levels, and a level into one thing unlocked', () => {
+    let garage = newGarage(1);
+    expect([garage.xp, garage.level, garage.unlocks]).toEqual([0, 0, 0]);
+    expect(xpNeeded(garage)).toBe(XP_FOR[0]);
+    garage = gainXp(garage, XP_FOR[0] - 1);
+    expect([garage.xp, garage.level, garage.unlocks]).toEqual([XP_FOR[0] - 1, 0, 0]);
+    // One more is the level, and what was over carries on toward the next.
+    garage = gainXp(garage, 2);
+    expect([garage.xp, garage.level, garage.unlocks]).toEqual([1, 1, 1]);
+    expect(xpNeeded(garage)).toBe(XP_FOR[1]);
+    // A level is a slot or a bench place, and it is spent on one of them.
+    const bigger = unlockSlot(garage);
+    expect([bigger.slots, bigger.benchSlots, bigger.unlocks]).toEqual([START_SLOTS + 1, BENCH_START, 0]);
+    const longer = unlockBench(garage);
+    expect([longer.slots, longer.benchSlots, longer.unlocks]).toEqual([START_SLOTS, BENCH_START + 1, 0]);
+    // With nothing to spend, nothing is unlocked.
+    expect(unlockSlot(bigger)).toBe(bigger);
+    expect(unlockBench(bigger)).toBe(bigger);
+    // Enough at once is more than one level.
+    const leap = gainXp(newGarage(1), XP_FOR[0] + XP_FOR[1]);
+    expect([leap.level, leap.unlocks, leap.xp]).toEqual([2, 2, 0]);
+  });
+
+  it('sells experience, and never a ship slot', () => {
+    const garage = rich(newGarage(1));
+    const bought = buyXp(garage);
+    expect(bought.credits).toBe(garage.credits - XP_COST);
+    expect(bought.xp + bought.level * XP_FOR[0]).toBe(XP_BUY);
+    expect(bought.slots).toBe(START_SLOTS);
+    expect(buyXp({ ...garage, credits: XP_COST - 1 })).toEqual({ ...garage, credits: XP_COST - 1 });
+  });
+
+  it('stops counting when there is nothing left to unlock', () => {
+    // Every slot and every bench place there is.
     let garage = rich(newGarage(1));
-    for (const price of SLOT_COST) {
-      expect(slotPrice(garage)).toBe(price);
-      const before = garage.credits;
-      garage = addSlot(garage);
-      expect(garage.credits).toBe(before - price);
+    const all = MOST_SLOTS - START_SLOTS + (BENCH_MOST - BENCH_START);
+    for (let i = 0; i < all; i += 1) {
+      garage = gainXp(garage, 999);
+      garage = unlockSlot(garage);
+      garage = unlockBench(garage);
     }
     expect(garage.slots).toBe(MOST_SLOTS);
-    expect(slotPrice(garage)).toBeUndefined();
-    expect(addSlot(garage)).toBe(garage);
+    expect(garage.benchSlots).toBe(BENCH_MOST);
+    expect(garage.unlocks).toBe(0);
+    expect(xpNeeded(garage)).toBeUndefined();
+    expect(buyXp(garage)).toBe(garage);
+    expect(gainXp(garage, 50).level).toBe(garage.level);
+    // One level from the end, a level waiting to be spent is the end: no more can be earned.
+    const waiting = gainXp({ ...garage, slots: MOST_SLOTS - 1 }, 999);
+    expect(waiting.unlocks).toBe(1);
+    expect(xpNeeded(waiting)).toBeUndefined();
+  });
+
+  it('starts the bench at three places, and sells more at a rising price up to six', () => {
+    let garage = rich(newGarage(1));
+    expect(garage.benchSlots).toBe(BENCH_START);
+    expect(BENCH_START).toBe(3);
+    for (const price of BENCH_COST) {
+      expect(benchPrice(garage)).toBe(price);
+      const before = garage.credits;
+      garage = buyBench(garage);
+      expect(garage.credits).toBe(before - price);
+    }
+    expect(garage.benchSlots).toBe(BENCH_MOST);
+    expect(benchPrice(garage)).toBeUndefined();
+    expect(buyBench(garage)).toBe(garage);
+    // A bought place is one a level can no longer unlock.
+    expect(unlockBench({ ...garage, unlocks: 1 })).toEqual({ ...garage, unlocks: 1 });
   });
 
   it('deals a different shop on every reroll, for a credit, and a free one when told', () => {

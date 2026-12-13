@@ -70,6 +70,13 @@ export interface RoadOptions {
    * road there.
    */
   readonly debrisSpread?: number;
+  /**
+   * Which sectors get a gate standing over where they start. All of them, if
+   * not said: a circuit cut into many small sectors says which cuts matter.
+   */
+  readonly gates?: readonly number[];
+  /** What a gate other than the line's is called. `SECTOR n`, if not said. */
+  readonly gateText?: (sector: number) => string | undefined;
 }
 
 export interface RouteSight {
@@ -192,6 +199,8 @@ export class Course {
 
   private readonly wording: (properties: Properties) => { text: string; colour: number } | undefined;
   private readonly debrisSpread: number;
+  private readonly gated: readonly number[] | undefined;
+  private readonly gateText: ((sector: number) => string | undefined) | undefined;
 
   constructor(
     readonly track: Track,
@@ -203,6 +212,8 @@ export class Course {
   ) {
     this.wording = options.signs ?? Course.wordsFor;
     this.debrisSpread = options.debrisSpread ?? 46;
+    this.gated = options.gates;
+    this.gateText = options.gateText;
     this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
     this.corridor = options.corridor ?? true;
     this.glow = options.glow ?? 1;
@@ -451,6 +462,7 @@ export class Course {
     const sectors = this.track.sectors;
 
     sectors.forEach((sector, i) => {
+      if (this.gated !== undefined && !this.gated.includes(i)) return;
       const at = this.pose(sector.start + 0.01, 0);
       const first = i === 0;
       const kit = new Kit();
@@ -489,7 +501,7 @@ export class Course {
       this.group.add(gate);
 
       // What the gate is called, facing whoever is arriving.
-      const text = first ? 'START / FINISH' : `SECTOR ${i + 1}`;
+      const text = first ? 'START / FINISH' : (this.gateText?.(i) ?? `SECTOR ${i + 1}`);
       const sign = this.sign(text, first ? 30 : 20, first ? INK.amber : INK.cyan);
       sign.position.copy(at.position).add(new THREE.Vector3(0, radius * 0.62, 0));
       sign.rotation.set(0, at.heading - Math.PI / 2, 0);

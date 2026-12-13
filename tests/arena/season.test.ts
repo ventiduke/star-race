@@ -28,8 +28,11 @@ import {
   PLACE_INCOME,
   POINTS,
   ROUNDS,
-  SLOT_COST,
-  START_SLOTS,
+  NAV_COST,
+  XP_BUY,
+  XP_COST,
+  XP_FOR,
+  XP_PER_RACE,
 } from '../../src/arena/sim/tuning';
 
 /**
@@ -223,15 +226,20 @@ describe('the pacing laps', () => {
     expect(playerOf(result.season).garage.credits).toBe(
       playerOf(season).garage.credits + (result.payouts[0]?.total ?? 0),
     );
-    // A rival's credits are spent again at once — on parts, and on slots — so
-    // look at everything it has paid for instead.
+    // A rival's credits are spent again at once — on parts, on experience, on
+    // navigation — so look at everything it has paid for instead. Experience
+    // costs a credit a point, and the lap itself gave some for nothing.
+    const xpHeld = (garage: Garage): number =>
+      XP_FOR.slice(0, garage.level).reduce((sum: number, need: number) => sum + need, 0) + garage.xp;
     const holding = (garage: Garage): number =>
       worthOf(garage) +
-      SLOT_COST.slice(0, garage.slots - START_SLOTS).reduce((sum, cost) => sum + cost, 0);
+      (xpHeld(garage) * XP_COST) / XP_BUY +
+      NAV_COST.slice(0, garage.nav).reduce((sum: number, cost: number) => sum + cost, 0);
     for (const racer of result.season.racers) {
       if (racer.isPlayer) continue;
       const was = season.racers.find((r) => r.id === racer.id);
-      const gained = holding(racer.garage) - holding(was?.garage ?? racer.garage);
+      const gained =
+        holding(racer.garage) - holding(was?.garage ?? racer.garage) - (XP_PER_RACE * XP_COST) / XP_BUY;
       // Rerolls cost and selling loses, so a little less than the pay is fine; more is not.
       expect(gained).toBeLessThanOrEqual(win + INTEREST_MOST);
       expect(gained).toBeGreaterThanOrEqual(win - 4);
