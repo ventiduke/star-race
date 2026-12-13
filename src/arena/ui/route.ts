@@ -15,12 +15,13 @@
 import { cssOf, lookOf } from '../../render3d/livery';
 import type { Route, Sector } from '../../sim/track';
 import type { ShipStats } from '../sim/build';
-import { legalPlan, stageOf, stretchOf, type Arm, type Fork, type Layout, type Stretch } from '../sim/circuit';
+import { growthOf, legalPlan, stageOf, stretchOf, type Arm, type Fork, type Layout, type Stretch } from '../sim/circuit';
 import type { Garage } from '../sim/garage';
 import { partById } from '../sim/parts';
 import { readArms, type ArmReading } from '../sim/route';
-import { rivalPlan, type Season } from '../sim/season';
-import { CUT_AFTER } from '../sim/tuning';
+import { rivalPlan, type Rehearsal, type Season } from '../sim/season';
+import { OBSTACLE_ASKS, OBSTACLE_NAME, type Strip } from '../sim/strip';
+import { CUT_AFTER, SIM_COST, SIM_RACES, SOLO_PRIZE } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 const RING_COLOUR = '#9fd4e8';
@@ -191,7 +192,79 @@ function armCard(
   return `<button class="arm ${chosen ? 'chosen' : ''}" style="--k:${colour}" data-do="arm" data-s="${fork.sector}" data-r="${arm.route}">${body}</button>`;
 }
 
-export function routeHtml(layout: Layout, season: Season, garage: Garage, stats: ShipStats): string {
+/** What the simulator has to say, and whether it is still about the ship and the route as they are. */
+export interface SimState {
+  readonly said: Rehearsal | undefined;
+  readonly stale: boolean;
+}
+
+const nth = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+/** A rehearsal, in a line: where it finished each time, and what it cost. */
+function simLine(sim: SimState): string {
+  const said = sim.said;
+  if (said === undefined) return '';
+  const tally = new Map<number, number>();
+  for (const place of said.places) tally.set(place, (tally.get(place) ?? 0) + 1);
+  const spread = [...tally]
+    .sort((a, b) => a[0] - b[0])
+    .map(([place, times]) => `<i class="${place <= 3 ? 'top' : ''}">${nth(place)}<s>×${times}</s></i>`)
+    .join('');
+  const first = said.winners[0];
+  const who = (id: string): string => (id === 'player' ? 'you' : lookOf(id).tag);
+  const wins = said.winners.slice(0, 3).map((w) => `${who(w.id)} ${w.wins}`).join(' · ');
+  return `<div class="simsaid ${sim.stale ? 'stale' : ''}">
+      <b>${said.races} races</b>
+      <span class="spread">${spread}</span>
+      <span>average <b>${said.place.toFixed(1)}</b></span>
+      <span>${said.behind < 0.05 ? 'level with the winner' : `${said.behind.toFixed(1)}s behind the winner`}</span>
+      <span>${said.wrecks.toFixed(1)} wrecks · ${said.wide.toFixed(1)} wide a race</span>
+      <span>${said.points.toFixed(1)} points${said.road > 0 ? ` · ${said.road.toFixed(1)} ${CREDIT} off the road` : ''}</span>
+      ${first === undefined ? '' : `<span>wins: ${wins}</span>`}
+      ${sim.stale ? '<em>your ship or route has changed since</em>' : ''}
+    </div>`;
+}
+
+const SIDE_SAYS: Record<string, string> = { south: 'south straight', north: 'north straight', east: 'east end', west: 'west end' };
+const GROWN_SAYS: Record<string, string> = { plain: 'longer', debris: 'a debris field', storm: 'an ion storm', well: 'a gravity well' };
+
+/** What has been added to the ring so far, in a sentence. Nothing, before the first cut. */
+export function grownLine(layout: Layout): string {
+  if (layout.grown.length === 0) return '';
+  const bits = layout.grown.map(
+    (g) => `${SIDE_SAYS[g.side] ?? g.side} +${growthOf(g.side)}${g.effect === 'plain' ? '' : `, ${GROWN_SAYS[g.effect] ?? g.effect}`}`,
+  );
+  return `The ring has grown: ${bits.join('; ')}.`;
+}
+
+/** The route screen before a solo run: there is nothing to choose, so it says what is in the way. */
+function soloHtml(strip: Strip, garage: Garage): string {
+  const cards = strip.obstacles
+    .map(
+      (obstacle, i) => `<div class="arm maybe" style="--k:${obstacle === 'slalom' ? RING_COLOUR : STRETCH_COLOUR[obstacle]}">
+        <span class="ah"><b>${i + 1} · ${OBSTACLE_NAME[obstacle]}</b></span><span class="what">${OBSTACLE_ASKS[obstacle]}</span></div>`,
+    )
+    .join('');
+  return `<div class="routesheet">
+    <header>
+      <b>Solo run</b>
+      <span class="say">Everybody flies the strip alone, against the clock: no tow, nobody to shoot and nobody shooting. No points — it pays ${SOLO_PRIZE.join(' / ')} ${CREDIT} to the fastest ${SOLO_PRIZE.length}. Nothing to choose: fit the ship for what is in the way.</span>
+      <span class="cr">${CREDIT} ${garage.credits}</span>
+      <button class="x" data-do="closeroute">Done</button>
+    </header>
+    <div class="solostrip">${cards}</div>
+  </div>`;
+}
+
+export function routeHtml(
+  layout: Layout,
+  season: Season,
+  garage: Garage,
+  stats: ShipStats,
+  sim: SimState = { said: undefined, stale: false },
+  solo?: Strip,
+): string {
+  if (solo !== undefined) return soloHtml(solo, garage);
   const forked = layout.forks.length > 0;
   const fitted = garage.parts.map((owned) => partById(owned.id)).filter((part) => part.cls === 'nav');
   const benched = garage.bench.map((owned) => partById(owned.id)).filter((part) => part.cls === 'nav');
@@ -254,12 +327,19 @@ export function routeHtml(layout: Layout, season: Season, garage: Garage, stats:
       }`
     : !forked
       ? `${grows} ${steers ? 'Your Nav part will let you choose your roads when it is.' : 'A ship with no Nav part fitted will take each fork at random.'}`
-      : `Tap a road to fly it. ${grows}`;
+      : 'Tap a road to fly it.';
+  // What the season has done to the circuit: said on the map, where it can be seen.
+  const mapSays = `${forked ? grows : ''} ${grownLine(layout)}`.trim();
 
   const wandering = rivals.filter((rival) => rival.plan === undefined).length;
   const note =
     shown && forked && wandering > 0
       ? `<span class="navnote">${wandering} ${wandering === 1 ? 'rival has' : 'rivals have'} no Nav part: nobody knows where they will go.</span>`
+      : '';
+  // The simulator: the Race Uplink's other half. A race only — a pacing lap is won anyway.
+  const simulate =
+    stats.scout && season.pacing === 0
+      ? `<button class="simbtn" data-do="simulate" ${garage.credits < SIM_COST ? 'disabled' : ''}><b>Simulate</b><em>${SIM_RACES} races · ${CREDIT} ${SIM_COST}</em></button>`
       : '';
 
   return `<div class="routesheet">
@@ -268,14 +348,16 @@ export function routeHtml(layout: Layout, season: Season, garage: Garage, stats:
       <span class="navlvl ${steers ? '' : 'none'}">${fitted.length === 0 ? 'No Nav part' : fitted.map((part) => part.name).join(' · ')}</span>
       <span class="say">${says}</span>
       ${note}
+      ${simulate}
       <span class="cr">${CREDIT} ${garage.credits}</span>
       <button class="x" data-do="closeroute">Done</button>
     </header>
+    ${simLine(sim)}
     <div class="routebody">
       ${side('west')}
       <div class="mid">
         ${side('north')}
-        <div class="map">${mapHtml(layout, plan, lost)}</div>
+        <div class="map">${mapHtml(layout, plan, lost)}${mapSays === '' ? '' : `<span class="mapsay">${mapSays}</span>`}</div>
         ${side('south')}
       </div>
       ${side('east')}

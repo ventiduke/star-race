@@ -349,6 +349,8 @@ export function runRace(
   seed: number,
   grid?: readonly number[],
   laps: number = LAPS,
+  /** How far the race is, when it is not a whole number of laps: a solo run ends at a gate part-way round. */
+  distance?: number,
 ): Race {
   const n = entrants.length;
   const length = layout.length;
@@ -473,7 +475,7 @@ export function runRace(
 
   const goTick = Math.round(START_HOLD * TICK_HZ);
   const lastTick = Math.round(RACE_LIMIT * TICK_HZ);
-  const finishLine = laps * length;
+  const finishLine = distance ?? laps * length;
   let tick = 0;
   let endAt = lastTick;
   let placed = 0;

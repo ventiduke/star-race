@@ -21,6 +21,7 @@ import {
   buyBench,
   buyXp,
   fit,
+  paySim,
   planArm,
   reroll,
   sell,
@@ -37,6 +38,7 @@ import {
   newSeason,
   playerOf,
   playRound,
+  soloDue,
   withPlayerGarage,
   type RoundResult,
   type Season,
@@ -49,7 +51,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v9';
+const SAVE = 'star-race.arena.v10';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -121,7 +123,7 @@ const labelsOf = (layout: Layout): Label[] =>
 /** The circuit on the stage, and the labels that go with it. It changes after every cut. */
 let labels: Label[] = [];
 let staged: Layout | undefined;
-function showCircuit(layout: Layout): void {
+function showCircuit(layout: Layout, solo = false): void {
   if (staged === layout) return;
   staged = layout;
   labels = labelsOf(layout);
@@ -136,9 +138,11 @@ function showCircuit(layout: Layout): void {
     },
     // Rock kept close to the road it is on: there may be another road beside it.
     debrisSpread: 12,
-    // A gate at the line, and one where each fork begins: the cuts that are choices.
-    gates: [0, ...layout.forks.map((fork) => fork.sector)],
+    // A gate at the line, and one where each fork begins: the cuts that are
+    // choices. On the strip, one at the line and one where the run ends.
+    gates: solo ? [0, 1] : [0, ...layout.forks.map((fork) => fork.sector)],
     gateText: (sector) => {
+      if (solo) return sector === 1 ? 'FINISH' : undefined;
       const fork = layout.forks.find((f) => f.sector === sector);
       return fork === undefined ? undefined : `${fork.name.toUpperCase()} FORK`;
     },
@@ -165,12 +169,14 @@ function load(): Season {
         season.racers.length === FIELD &&
         typeof season.round === 'number' &&
         typeof season.pacing === 'number' &&
+        typeof season.solos === 'number' &&
         season.racers.every(
           (racer) =>
             Array.isArray(racer.garage?.augments) &&
             Array.isArray(racer.garage?.bench) &&
             Array.isArray(racer.garage?.plan) &&
             typeof racer.garage?.benchSlots === 'number' &&
+            typeof racer.garage?.sims === 'number' &&
             typeof racer.garage?.xp === 'number',
         );
       if (whole && !season.over) return season;
@@ -263,6 +269,7 @@ const garage = mountGarage(
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
   onRace: startRace,
+  onSimulate: () => shop(paySim),
   onFull: () => {
     // Full screen first: a page may only ask for an orientation once it has
     // the whole screen, and some phones will not let it ask at all.
@@ -367,7 +374,7 @@ function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number):
 }
 
 function beginFilm(result: RoundResult): void {
-  showCircuit(result.layout);
+  showCircuit(result.layout, result.solo !== undefined);
   reel = reelOf(result.race, result.layout);
   cursor = 0;
   paused = false;
@@ -569,6 +576,7 @@ window.__arena = {
   state: () => ({
     mode,
     round: season.round,
+    solo: soloDue(season),
     cursor,
     ticks: reel?.race.ticks,
     credits: playerOf(season).garage.credits,

@@ -54,6 +54,8 @@ let firstWinnerTitles = 0;
 let leaderAtThreeTitles = 0;
 const earnedByRank: number[] = [];
 const rankCount: number[] = [];
+/** The solo runs, per style: where it finished as a share of the field, what it was paid, wrecks and seconds a run. */
+const solos = new Map<string, { runs: number; place: number; pay: number; wrecks: number; time: number }>();
 
 for (let s = 0; s < seasons; s += 1) {
   let season: Season = newSeason(1000 + s * 7919, seat);
@@ -66,6 +68,22 @@ for (let s = 0; s < seasons; s += 1) {
     if (result.pacing !== undefined) {
       pacingWins += result.race.reports[0]?.place === 1 ? 1 : 0;
       pacingLaps += 1;
+      season = result.season;
+      continue;
+    }
+    // A solo run is not a race either: it pays, and is counted on its own.
+    if (result.solo !== undefined) {
+      result.entrants.forEach((entrant, ship) => {
+        earned.set(entrant.id, (earned.get(entrant.id) ?? 0) + (result.payouts[ship]?.total ?? 0));
+        const key = season.racers.find((r) => r.id === entrant.id)?.style ?? 'player';
+        const row = solos.get(key) ?? { runs: 0, place: 0, pay: 0, wrecks: 0, time: 0 };
+        row.runs += 1;
+        row.place += (result.race.reports[ship]?.place ?? 0) / result.entrants.length;
+        row.pay += result.payouts[ship]?.total ?? 0;
+        row.wrecks += result.race.reports[ship]?.wrecks ?? 0;
+        row.time += result.race.reports[ship]?.time ?? 0;
+        solos.set(key, row);
+      });
       season = result.season;
       continue;
     }
@@ -172,6 +190,13 @@ console.log('road               dealt   chosen   at random   place on it   place
 for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) {
   console.log(
     `${name.padEnd(18)} ${String(road.chosenOf + road.lostOf).padEnd(7)} ${pct(road.chosen, road.chosenOf).padEnd(8)} ${pct(road.lost, road.lostOf).padEnd(11)} ${(road.chosen === 0 ? '—' : (road.place / road.chosen).toFixed(2)).padEnd(13)} ${road.ringOf === 0 ? '—' : (road.ringPlace / road.ringOf).toFixed(2)}`,
+  );
+}
+
+console.log('\nthe solo runs: place as a share of the field (lower is better), credits a run, wrecks a run, seconds a run');
+for (const [key, row] of solos) {
+  console.log(
+    `${key.padEnd(12)} ${(row.place / row.runs).toFixed(2)}   ${(row.pay / row.runs).toFixed(2)}   ${(row.wrecks / row.runs).toFixed(2)}   ${(row.time / row.runs).toFixed(1)}`,
   );
 }
 

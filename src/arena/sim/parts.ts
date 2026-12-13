@@ -27,7 +27,7 @@ export type PassiveId =
   | 'dodge'
   /** Navigation: what an outing gives it is multiplied by this. */
   | 'survey'
-  /** Navigation: its racer is shown where every rival means to go. */
+  /** Navigation: its racer is shown where every rival means to go, and may pay to have the race simulated. */
   | 'scout';
 
 /** A value at one, two and three stars. */
@@ -324,10 +324,11 @@ export const PARTS: readonly PartDef[] = [
     name: 'Race Uplink',
     cls: 'nav',
     faction: 'helix',
-    tier: 1,
-    stats: { reactor: [12, 22, 40] },
+    // The dear one: it is the only navigation that knows anything about anybody else.
+    tier: 3,
+    stats: { reactor: [20, 36, 64] },
     passive: { id: 'scout', value: [1, 1, 1] },
-    blurb: 'Listens in on where every rival is going.',
+    blurb: 'Listens in on every rival, and can run the race before it is run.',
   },
   {
     id: 'evasion-plotter',

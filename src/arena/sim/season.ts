@@ -5,6 +5,10 @@
 // eight the two racers with the fewest points are out, so the field goes ten,
 // eight, six and a final four, and the last race counts double.
 //
+// In the middle of each of those four stretches, a solo run: everybody flies a
+// straight strip of obstacles, one at a time, against the clock, for money
+// and no points.
+//
 // Before any of that, three pacing laps: the player alone against two pace
 // ships, slower than a bare hull, for a winner's pay and no points. Every
 // rival is paid the same and shops the same, off the track, so when the first
@@ -19,7 +23,7 @@
 import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, STYLES, type Style } from './bots';
-import { circuitFor, type Layout, type Plan } from './circuit';
+import { circuitFor, stageOf, type Layout, type Plan } from './circuit';
 import {
   gainXp,
   garageStats,
@@ -30,22 +34,28 @@ import {
   type Garage,
   type Payout,
 } from './garage';
-import { runRace, type Entrant, type Race } from './race';
+import { runRace, type Entrant, type Race, type RaceEvent, type ShipFrame } from './race';
+import { stripFor, type Strip } from './strip';
 import { bestPlan } from './route';
 import {
   AUGMENT_CHOICES,
+  CREDIT_HORIZON,
   CREDIT_WORTH,
   CUT_AFTER,
   CUT_COUNT,
   CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
+  LANES,
   MOST_SLOTS,
   PACE_HANDICAP,
   PACING_LAPS,
   PACING_LENGTH,
   POINTS,
   ROUNDS,
+  SIM_RACES,
+  SOLO_AFTER,
+  SOLO_PRIZE,
   XP_PER_RACE,
 } from './tuning';
 
@@ -70,6 +80,8 @@ export interface Season {
   readonly over: boolean;
   /** Pacing laps still to be run before the first race. */
   readonly pacing: number;
+  /** Solo runs flown so far: one in the middle of each stage. */
+  readonly solos: number;
   /**
    * Augments the player has been offered and not yet chosen between. While
    * this is here the season is waiting on `chooseAugment`, not on a race.
@@ -134,7 +146,7 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
     places: [],
   }));
   // The rivals shop first, so their ships can be looked at before the player buys.
-  return rivalsShop({ seed, round: 0, racers, over: false, pacing });
+  return rivalsShop({ seed, round: 0, racers, over: false, pacing, solos: 0 });
 }
 
 /**
@@ -143,6 +155,22 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
  * dealt afresh.
  */
 export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round);
+
+/** The race a stage of the season begins with, from 0. */
+const stageStart = (stage: number): number => (stage <= 0 ? 0 : (CUT_AFTER[stage - 1] ?? ROUNDS));
+
+/**
+ * Whether the next thing the season does is a solo run and not a race: once
+ * in each stage, when this many of its races have been run.
+ */
+export const soloDue = (season: Season): boolean =>
+  season.pacing === 0 &&
+  !season.over &&
+  season.round - stageStart(stageOf(season.round)) === SOLO_AFTER &&
+  season.solos === stageOf(season.round);
+
+/** The strip the stage the season is in flies its solo run on. */
+export const stripOf = (season: Season): Strip => stripFor(season.seed, stageOf(season.round));
 
 /** With no navigation part fitted a ship takes whatever road it comes to. */
 export const wanders = (garage: Garage): boolean => garageStats(garage).nav <= 0;
@@ -164,7 +192,7 @@ export function rivalPlan(season: Season, racer: Racer, layout: Layout = circuit
   if (wanders(garage)) return undefined;
   const { round } = season;
   const greed = racer.style === undefined ? 1 : (STYLES[racer.style].greed ?? 1);
-  const left = Math.max(0, ROUNDS - 1 - round);
+  const left = Math.min(CREDIT_HORIZON, Math.max(0, ROUNDS - 1 - round));
   const cutsToCome = CUT_AFTER.some((cut) => cut > round);
   const table = standings(season).filter((r) => !r.out);
   const rank = table.findIndex((r) => r.id === racer.id);
@@ -256,6 +284,9 @@ export interface RoundResult {
   readonly layout: Layout;
   /** Which pacing lap this was, from 1 — and so that it was not a race. */
   readonly pacing?: number;
+  /** Which solo run this was, from 1, and what was in the way — and so that it was not a race either. */
+  readonly solo?: number;
+  readonly strip?: Strip;
 }
 
 /** Swap the player's garage for a new one: every shop action goes through here. */
@@ -329,8 +360,178 @@ function playPacing(season: Season, layout: Layout): RoundResult {
   };
 }
 
+/**
+ * Separate runs, shown as one: every ship's own film laid beside the others',
+ * so that ten runs flown one at a time can be watched as ten ships on a strip.
+ * Nothing in it is anything two ships did to each other, because nothing was.
+ */
+function together(runs: readonly Race[]): Race {
+  const ticks = Math.max(0, ...runs.map((run) => run.ticks));
+  const frames: ShipFrame[][] = [];
+  for (let tick = 0; tick < ticks; tick += 1) {
+    frames.push(
+      runs.map((run, ship) => {
+        // A ship that has finished its own film stays where its film left it.
+        const frame = run.frames[Math.min(tick, run.ticks - 1)]?.[0] as ShipFrame;
+        // Each flew down the middle of an empty road; shown together, each has a lane of its own.
+        return { ...frame, off: frame.off - (LANES[0] ?? 0) + (LANES[ship % LANES.length] ?? 0) };
+      }),
+    );
+  }
+  const events: RaceEvent[] = runs
+    .flatMap((run, ship) =>
+      // One "go" for all of them, and no ship was ever passed: the rest is each ship's own.
+      run.events
+        .filter((event) => event.kind !== 'go' && event.kind !== 'pass')
+        .map((event): RaceEvent => ({ ...event, ship } as RaceEvent)),
+    )
+    .concat(runs[0]?.events.filter((event) => event.kind === 'go') ?? [])
+    .sort((a, b) => a.tick - b.tick);
+  const time = (ship: number): number => runs[ship]?.reports[0]?.time ?? Infinity;
+  const order = runs.map((_, ship) => ship).sort((a, b) => time(a) - time(b));
+  return {
+    laps: 1,
+    ticks,
+    frames,
+    events,
+    mines: [],
+    order,
+    reports: runs.map((run, ship) => ({ ...(run.reports[0] as Race['reports'][number]), ship, place: order.indexOf(ship) + 1 })),
+    stats: runs.map((run) => run.stats[0] as Race['stats'][number]),
+    plans: runs.map((run) => run.plans[0] as Plan),
+  };
+}
+
+/**
+ * A solo run: everybody still in flies the strip alone, on the same dice, and
+ * the clock puts them in order. It pays by place and scores nothing; nobody
+ * is cut for it; and everybody is dealt a new shop after it, as after a race.
+ */
+function playSolo(season: Season): RoundResult {
+  const ready: Season = {
+    ...season,
+    racers: season.racers.map((racer, index) =>
+      racer.isPlayer && racer.style !== undefined && !racer.out
+        ? { ...racer, garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)) }
+        : racer,
+    ),
+  };
+  const strip = stripOf(ready);
+  const active = activeRacers(ready);
+  const entrants: Entrant[] = active.map((racer) => ({
+    id: racer.id,
+    name: racer.name,
+    parts: racer.garage.parts,
+    augments: racer.garage.augments,
+  }));
+  const seed = raceSeed(season.seed, 500 + season.solos);
+  const race = together(
+    entrants.map((entrant) => runRace(strip.layout, [entrant], seed, undefined, 1, strip.distance)),
+  );
+
+  const prize = (ship: number): number => SOLO_PRIZE[(race.reports[ship]?.place ?? 99) - 1] ?? 0;
+  const payouts: Payout[] = entrants.map((_, ship) => ({
+    base: 0,
+    place: prize(ship),
+    interest: 0,
+    salvage: 0,
+    road: 0,
+    total: prize(ship),
+  }));
+  const racers = ready.racers.map((racer, index) => {
+    const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
+    if (ship < 0) return racer;
+    const paid = { ...racer.garage, credits: racer.garage.credits + prize(ship) };
+    return { ...racer, garage: reroll(paid, racerSeed(season.seed, index), true) };
+  });
+  const next: Season = { ...ready, racers, solos: season.solos + 1 };
+  return {
+    season: rivalsShop(next),
+    race,
+    entrants,
+    payouts,
+    scored: entrants.map(() => 0),
+    cuts: [],
+    round: season.round,
+    layout: strip.layout,
+    solo: season.solos + 1,
+    strip,
+  };
+}
+
+/** What a simulation says: the race about to be run, run several times on other dice, for one ship. */
+export interface Rehearsal {
+  readonly races: number;
+  /** Where it finished, each time. */
+  readonly places: readonly number[];
+  readonly place: number;
+  /** Seconds behind the winner, on average; nothing when it won. */
+  readonly behind: number;
+  readonly wrecks: number;
+  readonly wide: number;
+  /** Points and credits off the road, on average. */
+  readonly points: number;
+  readonly road: number;
+  /** Who won, how often: racer ids, most often first. */
+  readonly winners: readonly { readonly id: string; readonly wins: number }[];
+}
+
+/**
+ * Run the race the season is waiting on, `SIM_RACES` times, and say how it
+ * went for the player — with the ship and the route as they are now, the
+ * rivals' ships as they are, and the rivals that steer going where they mean
+ * to. Never on the dice the real race will use: it is a rehearsal, not a
+ * look at the answer. `turn` is which rehearsal this is, so that the next is
+ * different again.
+ *
+ * Nothing if what comes next is not a race.
+ */
+export function rehearse(season: Season, turn: number, layout: Layout = circuitOf(season)): Rehearsal | undefined {
+  if (season.pacing > 0 || season.over || soloDue(season)) return undefined;
+  const active = activeRacers(season);
+  const entrants: Entrant[] = active.map((racer) => entrantOf(season, racer, layout));
+  const me = entrants.findIndex((entrant) => entrant.id === playerOf(season).id);
+  if (me < 0) return undefined;
+  const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
+  const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
+  const places: number[] = [];
+  const wins = new Map<string, number>();
+  let behind = 0;
+  let wrecks = 0;
+  let wide = 0;
+  let points = 0;
+  let road = 0;
+  for (let i = 0; i < SIM_RACES; i += 1) {
+    const race = runRace(layout, entrants, raceSeed(season.seed, 9000 + season.round * 131 + turn * 17 + i), grid);
+    const report = race.reports[me];
+    const winner = race.reports.find((r) => r.place === 1);
+    if (report === undefined) continue;
+    places.push(report.place);
+    behind += Math.max(0, report.time - (winner?.time ?? report.time));
+    wrecks += report.wrecks;
+    wide += report.wide;
+    points += (POINTS[report.place - 1] ?? 0) * weight;
+    road += report.salvaged;
+    const first = entrants[winner?.ship ?? -1]?.id;
+    if (first !== undefined) wins.set(first, (wins.get(first) ?? 0) + 1);
+  }
+  const n = Math.max(1, places.length);
+  return {
+    races: places.length,
+    places,
+    place: places.reduce((sum, place) => sum + place, 0) / n,
+    behind: behind / n,
+    wrecks: wrecks / n,
+    wide: wide / n,
+    points: points / n,
+    road: road / n,
+    winners: [...wins].map(([id, count]) => ({ id, wins: count })).sort((a, b) => b.wins - a.wins),
+  };
+}
+
 export function playRound(season: Season, layout: Layout = circuitOf(season)): RoundResult {
   if (season.pacing > 0) return playPacing(season, layout);
+  if (soloDue(season)) return playSolo(season);
   // A bot in the player's seat shops now; a person already has.
   const ready: Season = {
     ...season,
@@ -417,6 +618,7 @@ export function playRound(season: Season, layout: Layout = circuitOf(season)): R
     racers,
     over,
     pacing: 0,
+    solos: season.solos,
     ...(offer === undefined ? {} : { offer }),
   };
   return {
@@ -442,6 +644,7 @@ export function chooseAugment(season: Season, id: string): Season {
     racers: season.racers,
     over: season.over,
     pacing: season.pacing,
+    solos: season.solos,
   };
   return withPlayerGarage(rest, takeAugment(playerOf(season).garage, id));
 }

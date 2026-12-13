@@ -91,7 +91,15 @@ export function mountResults(
               : `+${(report.time - (winner?.time ?? report.time)).toFixed(1)}`;
           return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
             <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}${wayOf(ship)}</span>
-            <em>${time}</em><b>${result.pacing === undefined ? `+${result.scored[ship] ?? 0}` : ''}</b>
+            <em>${time}</em><b>${
+              result.solo !== undefined
+                ? (result.payouts[ship]?.total ?? 0) > 0
+                  ? `${CREDIT}${result.payouts[ship]?.total}`
+                  : ''
+                : result.pacing === undefined
+                  ? `+${result.scored[ship] ?? 0}`
+                  : ''
+            }</b>
           </li>`;
         })
         .join('');
@@ -117,7 +125,7 @@ export function mountResults(
         pay === undefined
           ? ''
           : `<div class="pay"><b>+${CREDIT} ${pay.total}</b><span>${[
-              `${pay.base} race`,
+              pay.base > 0 ? `${pay.base} race` : '',
               pay.place > 0 ? `${pay.place} for ${ordinal(debrief.place)}` : '',
               pay.interest > 0 ? `${pay.interest} interest` : '',
               pay.salvage > 0 ? `${pay.salvage} salvage` : '',
@@ -129,7 +137,13 @@ export function mountResults(
       root.innerHTML = `<div class="sheet">
         <header class="${debrief.place === 1 ? 'won' : ''}">
           <b>${ordinal(debrief.place)}</b>
-          <div><span>${result.pacing === undefined ? `Race ${result.round + 1} of ${ROUNDS}` : `Pacing lap ${result.pacing} of ${PACING_LAPS} · nothing scored`}</span><em>${debrief.gap}</em></div>
+          <div><span>${
+            result.solo !== undefined
+              ? `Solo run ${result.solo} · alone, against the clock · no points`
+              : result.pacing === undefined
+                ? `Race ${result.round + 1} of ${ROUNDS}`
+                : `Pacing lap ${result.pacing} of ${PACING_LAPS} · nothing scored`
+          }</span><em>${debrief.gap}</em></div>
         </header>
         <div class="cols">
           <ol class="order">${order}</ol>

@@ -28,6 +28,7 @@ import {
   SELL_LOSS,
   SHOP_ODDS,
   SHOP_SIZE,
+  SIM_COST,
   START_CREDITS,
   START_SLOTS,
   TIER_COST,
@@ -59,6 +60,8 @@ export interface Garage {
   readonly unlocks: number;
   /** Which way it means to go at each fork: a road for every sector, 0 for the ring. */
   readonly plan: readonly number[];
+  /** How many simulations it has paid for this season: what makes the next one different dice. */
+  readonly sims: number;
 }
 
 /** The ship this garage adds up to: its parts, and its racer's augments. */
@@ -91,6 +94,7 @@ export function newGarage(seed: number): Garage {
     augments: [],
     freeRolls: 0,
     plan: [],
+    sims: 0,
     benchSlots: BENCH_START,
     xp: 0,
     level: 0,
@@ -153,6 +157,15 @@ export function buyBench(garage: Garage): Garage {
   const price = benchPrice(garage);
   if (price === undefined || price > garage.credits) return garage;
   return { ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 };
+}
+
+/** Whether the ship carries a simulator: the Race Uplink, fitted. */
+export const canSimulate = (garage: Garage): boolean => garageStats(garage).scout;
+
+/** Pay for a simulation. What it says is the season's to work out: see `rehearse`. */
+export function paySim(garage: Garage): Garage {
+  if (!canSimulate(garage) || garage.credits < SIM_COST) return garage;
+  return { ...garage, credits: garage.credits - SIM_COST, sims: garage.sims + 1 };
 }
 
 /** Whether the ship has a navigation part fitted: one on the bench steers nothing. */
