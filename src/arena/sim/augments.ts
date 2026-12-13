@@ -3,12 +3,12 @@
 // A part is something you buy and can sell. An augment is something that
 // happens to you: three are offered, one is taken, and it bends the season
 // from then on. They are where a build gets its odd corner — the emblem that
-// finishes a set the shop would not deal, the perk that makes banking pay, the
-// rule that stops applying to one ship.
+// finishes a faction the shop would not deal, the perk that makes banking pay,
+// the rule that stops applying to one ship.
 
 import type { Rng } from '../../sim/rng';
 import type { Bonus } from './build';
-import { CLASS_NAME, FACTION_NAME, type Faction, type PartClass } from './parts';
+import { FACTION_NAME, type Faction } from './parts';
 
 export type AugmentKind = 'ship' | 'money' | 'rule' | 'emblem';
 
@@ -20,8 +20,8 @@ export interface AugmentDef {
   readonly blurb: string;
   /** What it adds to the ship, in the same terms a set does. */
   readonly bonus?: Bonus;
-  /** Counts as one more part of a class or a faction, toward its set. */
-  readonly emblem?: { readonly cls?: PartClass; readonly faction?: Faction };
+  /** Counts as one more part of a faction, toward its set. */
+  readonly emblem?: Faction;
   /** Credits after every race. */
   readonly income?: number;
   /** Credits the moment it is taken. */
@@ -34,12 +34,12 @@ export interface AugmentDef {
   readonly rerolls?: number;
 }
 
-const emblem = (key: PartClass | Faction, name: string, isClass: boolean): AugmentDef => ({
+const emblem = (key: Faction): AugmentDef => ({
   id: `emblem-${key}`,
-  name: `${name} Emblem`,
+  name: `${FACTION_NAME[key]} Emblem`,
   kind: 'emblem',
-  blurb: `Counts as one more ${name} part toward its set.`,
-  emblem: isClass ? { cls: key as PartClass } : { faction: key as Faction },
+  blurb: `Counts as one more ${FACTION_NAME[key]} part toward its set.`,
+  emblem: key,
 });
 
 export const AUGMENTS: readonly AugmentDef[] = [
@@ -62,15 +62,10 @@ export const AUGMENTS: readonly AugmentDef[] = [
   { id: 'steady-hands', name: 'Steady Hands', kind: 'rule', blurb: 'You never run wide.', bonus: { steady: 0 } },
   { id: 'slipstreamer', name: 'Slipstreamer', kind: 'rule', blurb: 'Your tow is twice as strong.', bonus: { tow: 1 } },
   // --- Emblems ---------------------------------------------------------------
-  emblem('drive', CLASS_NAME.drive, true),
-  emblem('aero', CLASS_NAME.aero, true),
-  emblem('bulwark', CLASS_NAME.bulwark, true),
-  emblem('arms', CLASS_NAME.arms, true),
-  emblem('tech', CLASS_NAME.tech, true),
-  emblem('helix', FACTION_NAME.helix, false),
-  emblem('forge', FACTION_NAME.forge, false),
-  emblem('aegis', FACTION_NAME.aegis, false),
-  emblem('drift', FACTION_NAME.drift, false),
+  emblem('helix'),
+  emblem('forge'),
+  emblem('aegis'),
+  emblem('drift'),
 ];
 
 const BY_ID = new Map(AUGMENTS.map((augment) => [augment.id, augment]));

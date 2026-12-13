@@ -19,11 +19,12 @@ import {
   sector,
   type Grade,
   type Piece,
+  type Properties,
   type Route,
   type Sector,
   type Track,
 } from '../../sim/track';
-import { NAV_FOR, TIGHT_RADIUS } from './tuning';
+import { LANE_HOLD, TIGHT_RADIUS, WELL_GRIP } from './tuning';
 
 // A half, walked twice. Half a lap that turns through exactly 180° closes on
 // itself when repeated, so the loop cannot fail to shut. Each half is the four
@@ -42,46 +43,62 @@ const SLING_OUT = 270;
 const BREAKERS = [175, 150, 30] as const;
 /** The Ion Lane: how far on, and how wide. Both its turns are storm. */
 const ION = [222, 175] as const;
+/**
+ * A lane beside a straight: the radius of its four bends, how many degrees each
+ * swings through, and the ramp between a pair. Chosen so the lane stands a
+ * road's width and a bit clear of the ring and still fits the straight.
+ */
+const LANE = [130, 32, 60] as const;
 
 // The ring is cut into four at the places a road can leave it and come back:
-// the two straights, and the two ends. A lap is exactly the lap it always was;
-// the cuts are only where a gate stands.
+// the two straights, and the two ends — south, east, north and west, as they
+// lie on the map. A lap is exactly the lap it always was; the cuts are only
+// where a gate stands.
+const STRAIGHT = 380;
 const RING = [
-  sector('front', 'The front straight', [S(380)]),
-  sector('east', 'The east end', [...SWEEP, ...CHICANE, ...HAIRPIN]),
-  sector('back', 'The back straight', [
+  sector('south', 'South', [S(STRAIGHT)]),
+  sector('east', 'East', [...SWEEP, ...CHICANE, ...HAIRPIN]),
+  sector('north', 'North', [
     S(131),
-    // The one stretch nobody avoids: there is no way round the back straight.
+    // The one stretch of the ring that hurts.
     P(S(118), { environment: 'debris' }),
     S(131),
   ]),
-  sector('west', 'The west end', [...SWEEP, ...CHICANE, ...HAIRPIN]),
+  sector('west', 'West', [...SWEEP, ...CHICANE, ...HAIRPIN]),
 ];
 
 // ---------------------------------------------------------------------------
-// THE ARMS
+// THE OUTINGS
 //
-// Each end of the circuit can be flown three ways. An arm leaves the ring at
-// the gate where a straight ends and is back on it at the gate where the next
-// one starts, so a ship on any of them is in the same place at both ends; what
-// differs in between is how far it is, how hard it turns and what it flies
-// through.
+// Every side of the circuit has the ring through it, and roads that leave the
+// ring at the gate into that side and are back on it at the gate out — so a
+// ship on any of them is in the same place at both ends. What differs in
+// between is how far it is, how hard it turns and what it flies through.
 //
-// Every arm goes round the *outside*. The infield is right there and a road
+// **They are not all there from the start.** A season begins on the ring alone
+// and the circuit grows: after the first cut one outing opens on each side;
+// after the second and the third, a longer one. The lap a fast ship flies in
+// race nine is half as long again as the one everybody flew in race one.
+//
+// Every outing goes round the *outside*. The infield is right there and a road
 // across it would be forty per cent shorter than the lap it skips — there is
-// no price that makes that a choice rather than the answer. And only the ends
-// have arms: a way round a straight is four bends where there were none, and
-// measured at a second a lap dearer than anything it could be avoiding.
+// no price that makes that a choice rather than the answer.
 //
-// The ring through an end is short and slow: a sweep, a chicane and a hairpin,
-// three of them tight enough to run wide in. Every arm is much longer and much
-// faster, and comes out about even — which is what leaves room for each to be
-// *for* something:
+// Round an end, the ring is short and slow: a sweep, a chicane and a hairpin,
+// three of them tight enough to run wide in. An outing there is a loop, much
+// longer and much faster, and comes out about even — which leaves room for
+// each to be *for* something:
 //   - The Long Bow is clean and never tightens. Nobody has run wide on it.
-//   - The Sling goes round a gravity well that holds the ship in the turn, so
-//     the only limit on it is the engine. It is the long way; Speed pays for it.
 //   - The Breakers is the quick way and it is full of rock.
 //   - The Ion Lane is the slow way, through a storm that charges every ability.
+//   - The Sling goes round a gravity well that holds the ship in the turn, so
+//     the only limit on it is the engine. It is the longest road there is.
+//
+// Beside a straight nothing is quicker than the straight, so an outing there
+// is a lane — on rails, so its bends cost next to nothing — that is a little
+// further, out of everybody's tow, and pays in something that is not time:
+//   - The Pit Lane, north, goes round the debris and mends the hull.
+//   - The Salvage Lane, south, pays a credit every time it is flown.
 // ---------------------------------------------------------------------------
 
 /** What the chicane does to the road: how far across it carries it, and how far on. */
@@ -110,10 +127,52 @@ const laid = (pieces: readonly Piece[]): Piece[] =>
 /** The widest a quarter turn can be and still fit between the straights. */
 const HALF_ROUND = END_UP / 2;
 
+// What a stretch is made of, in the track module's words. It has no words for
+// a well, a dock or salvage, so those borrow the nearest it has: a shadow for
+// a well, and a pocket of one size or another for the two that give something.
 const DEBRIS = { environment: 'debris' } as const;
 const STORM = { environment: 'nebula' } as const;
-/** A gravity well. Written as a pocket because that is the mark the road has spare. */
-const WELL = { pocket: 1 } as const;
+const WELL = { environment: 'shadow' } as const;
+const SALVAGE = { pocket: 1 } as const;
+const DOCK = { pocket: 2 } as const;
+
+/** What a stretch of road is, read back off what it was written as. */
+export type Stretch = 'debris' | 'storm' | 'well' | 'dock' | 'salvage';
+export const STRETCHES: readonly Stretch[] = ['debris', 'storm', 'well', 'dock', 'salvage'];
+
+export function stretchOf(properties: Properties | undefined): Stretch | undefined {
+  if (properties === undefined) return undefined;
+  if (properties.environment === 'debris') return 'debris';
+  if (properties.environment === 'nebula') return 'storm';
+  if (properties.environment === 'shadow') return 'well';
+  if (properties.pocket === 2) return 'dock';
+  if ((properties.pocket ?? 0) > 0) return 'salvage';
+  return undefined;
+}
+
+/**
+ * A lane beside a straight: swing out to the right of travel — the outside of
+ * the circuit — run alongside, swing back. The four bends are the same, so it
+ * arrives pointing the way it left. All of it is `what`, from the gate in to
+ * the gate out.
+ */
+function lane(what: Properties): Piece[] {
+  const [radius, swing, ramp] = LANE;
+  const a = (swing * Math.PI) / 180;
+  // What one swing covers along the straight: two bends and the ramp between.
+  const along = 2 * radius * Math.sin(a) + ramp * Math.cos(a);
+  const run = STRAIGHT - 2 * along;
+  if (run < 0) throw new Error('a lane does not fit beside the straight');
+  return laid([
+    P(B(radius, -swing), what),
+    P(S(ramp), what),
+    P(B(radius, swing), what),
+    P(S(run), what),
+    P(B(radius, swing), what),
+    P(S(ramp), what),
+    P(B(radius, -swing), what),
+  ]);
+}
 
 function longBow(): Piece[] {
   const [out, radius] = BOW;
@@ -147,23 +206,37 @@ function ionLane(): Piece[] {
   return laid([S(out), P(B(radius, 90), STORM), S(up), P(B(radius, 90), STORM), S(back)]);
 }
 
-/** What each arm trades, in one line, by its name. */
+/** What each outing trades, in one line, by its name. */
 const ARM_NOTES: Record<string, string> = {
   'The Long Bow': 'Longer, and one wide curve all the way round. No tight corners: nobody runs wide here.',
-  'The Sling': 'The long way, round a gravity well that holds the ship in the turn: as fast as the engine goes.',
+  'The Sling': 'The longest way, round a gravity well that holds the ship in the turn: as fast as the engine goes.',
   'The Breakers': 'The quick way round, through a debris field. It costs hull every lap.',
   'The Ion Lane': 'Slower, through an ion storm: no ability fires inside it, and all of them charge 4× as fast.',
+  'The Pit Lane': 'Round the debris, and the hull is mended on the way. A little slower.',
+  'The Salvage Lane': 'Pays a credit every lap it is flown. A little slower, and nothing else.',
 };
 
 const MAIN_NOTES: Record<string, string> = {
+  south: 'The grid and the line. Nothing is quicker.',
   east: 'The short way: a sweep, a chicane and a hairpin. Three tight corners to run wide in.',
+  north: 'Straight through the debris. Quick, and it costs hull.',
   west: 'The short way: a sweep, a chicane and a hairpin. Three tight corners to run wide in.',
 };
 
 const MAIN_NAMES: Record<string, string> = {
+  south: 'The Straight',
   east: 'The Esses',
+  north: 'The Field',
   west: 'The Esses',
 };
+
+/**
+ * Which cut opens an outing: 1, 2 or 3. The track module grades a split by
+ * how hard it is to see, in three steps, and that is borrowed for it.
+ */
+const STAGE_OF: Record<Grade, number> = { clear: 1, dim: 2, dark: 3 };
+const GRADE_OF: readonly Grade[] = ['clear', 'clear', 'dim', 'dark'];
+const opens = (stage: 1 | 2 | 3): Grade => GRADE_OF[stage] as Grade;
 
 export const TESSALY_RING: Track = assemblePlan({
   name: 'Tessaly Ring',
@@ -171,10 +244,12 @@ export const TESSALY_RING: Track = assemblePlan({
   par: 0,
   ring: RING,
   splits: [
-    { from: 1, grade: 'clear', sector: sector('east-bow', 'The Long Bow', longBow()) },
-    { from: 1, grade: 'dark', sector: sector('east-sling', 'The Sling', sling()) },
-    { from: 3, grade: 'clear', sector: sector('west-breakers', 'The Breakers', breakers()) },
-    { from: 3, grade: 'dim', sector: sector('west-ion', 'The Ion Lane', ionLane()) },
+    { from: 0, grade: opens(1), sector: sector('south-salvage', 'The Salvage Lane', lane(SALVAGE)) },
+    { from: 1, grade: opens(1), sector: sector('east-bow', 'The Long Bow', longBow()) },
+    { from: 1, grade: opens(3), sector: sector('east-sling', 'The Sling', sling()) },
+    { from: 2, grade: opens(1), sector: sector('north-pit', 'The Pit Lane', lane(DOCK)) },
+    { from: 3, grade: opens(1), sector: sector('west-breakers', 'The Breakers', breakers()) },
+    { from: 3, grade: opens(2), sector: sector('west-ion', 'The Ion Lane', ionLane()) },
   ],
 });
 
@@ -197,8 +272,10 @@ export interface Arm {
   readonly id: string;
   readonly name: string;
   readonly what: string;
-  /** The navigation a ship needs to plan it. */
-  readonly nav: number;
+  /** The cut that opens it: 1, 2 or 3. The ring is 0: it is always there. */
+  readonly stage: number;
+  /** What it is made of, if it is made of anything. */
+  readonly stretch: Stretch | undefined;
   /** How long it is, in units actually flown. */
   readonly length: number;
 }
@@ -241,6 +318,15 @@ export interface Reading {
   readonly storm: Uint8Array;
   /** A gravity well: it holds a ship in the turn. */
   readonly well: Uint8Array;
+  /**
+   * How much a bend here holds a ship: what its grip is multiplied by. 1 on
+   * open road, more in a well, and more again in a lane, which is on rails.
+   */
+  readonly hold: Float32Array;
+  /** A dock: the hull is mended in it. */
+  readonly dock: Uint8Array;
+  /** Salvage: flying it pays. */
+  readonly salvage: Uint8Array;
   /** Units of the ring covered for each unit flown here. 1 on the ring. */
   readonly rate: Float32Array;
   /** Which road this is: the sector times eight, plus the road through it. */
@@ -261,8 +347,6 @@ export interface Layout extends Reading {
 
 /** Two roads a ship cannot reach across: the same stretch of lap, a different way through. */
 export const apart = (a: number, b: number): boolean => a !== b && a >> 3 === b >> 3;
-
-const NAV_OF: Record<Grade, number> = { clear: 0, dim: NAV_FOR[0], dark: NAV_FOR[1] };
 
 /** Find the corners in a lap's worth of radii, and say which unit is in which. */
 function cornersOf(
@@ -325,6 +409,9 @@ export function layoutOf(track: Track): Layout {
   const debris = new Uint8Array(length);
   const storm = new Uint8Array(length);
   const well = new Uint8Array(length);
+  const dock = new Uint8Array(length);
+  const salvage = new Uint8Array(length);
+  const hold = new Float32Array(length).fill(1);
   const rate = new Float32Array(length).fill(1);
   const road = new Int16Array(length);
 
@@ -367,7 +454,8 @@ export function layoutOf(track: Track): Layout {
           id: index === 0 ? `${key}-ring` : route.id,
           name: index === 0 ? (MAIN_NAMES[key] ?? 'The ring') : route.name,
           what: index === 0 ? (MAIN_NOTES[key] ?? '') : (ARM_NOTES[route.name] ?? ''),
-          nav: NAV_OF[route.grade],
+          stage: index === 0 ? 0 : STAGE_OF[route.grade],
+          stretch: index === 0 ? undefined : route.bands.map((band) => stretchOf(band.properties)).find((k) => k !== undefined),
           length: route.length,
         })),
       };
@@ -388,6 +476,9 @@ export function layoutOf(track: Track): Layout {
     debris,
     storm,
     well,
+    hold,
+    dock,
+    salvage,
     rate,
     road,
     forks,
@@ -408,16 +499,18 @@ export const withArm = (plan: Plan, sector: number, route: number): Plan =>
   plan.map((was, index) => (index === sector ? route : was));
 
 /**
- * A plan cut down to what a navigation system can read: an arm it cannot see
- * is not a choice it has, and the ship stays on the ring there. The rule lives
- * here, in the simulation, and not in the screen that drew the buttons.
+ * A plan cut down to the roads a ship can reach: `reach` is how many stages of
+ * outing are open to it — one for every cut there has been, and one more for
+ * each navigation system it carries. A road that is not open yet is not a
+ * choice it has, and the ship stays on the ring there. The rule lives here, in
+ * the simulation, and not in the screen that drew the buttons.
  */
-export function legalPlan(layout: Layout, plan: Plan | undefined, nav: number): Plan {
+export function legalPlan(layout: Layout, plan: Plan | undefined, reach: number): Plan {
   const out = Array.from({ length: layout.sectors }, () => 0);
   if (plan === undefined) return out;
   for (const fork of layout.forks) {
     const arm = fork.arms[plan[fork.sector] ?? 0];
-    if (arm !== undefined && arm.nav <= nav) out[fork.sector] = arm.route;
+    if (arm !== undefined && arm.stage <= reach) out[fork.sector] = arm.route;
   }
   return out;
 }
@@ -444,6 +537,9 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
   const debris = Uint8Array.from(layout.debris);
   const storm = Uint8Array.from(layout.storm);
   const well = Uint8Array.from(layout.well);
+  const dock = Uint8Array.from(layout.dock);
+  const salvage = Uint8Array.from(layout.salvage);
+  const hold = Float32Array.from(layout.hold);
   const rate = Float32Array.from(layout.rate);
   const road = Int16Array.from(layout.road);
   // Which way each unit turns is not kept on the layout; the corners are.
@@ -462,20 +558,22 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
       // The middle of the unit, so a bend's edge lands on the unit it is mostly in.
       const along = ((u + 0.5 - sector.start) / span) * route.length;
       const bend = bendOn(route, along);
-      const properties = bandIn(route.bands, along)?.properties;
-      const kind = properties?.environment;
+      const kind = stretchOf(bandIn(route.bands, along)?.properties);
       radius[u] = bend?.radius ?? 0;
       turn[u] = bend?.turn ?? 0;
       debris[u] = kind === 'debris' ? 1 : 0;
-      storm[u] = kind === 'nebula' ? 1 : 0;
-      well[u] = (properties?.pocket ?? 0) > 0 ? 1 : 0;
+      storm[u] = kind === 'storm' ? 1 : 0;
+      well[u] = kind === 'well' ? 1 : 0;
+      dock[u] = kind === 'dock' ? 1 : 0;
+      salvage[u] = kind === 'salvage' ? 1 : 0;
+      hold[u] = kind === 'well' ? WELL_GRIP : kind === 'dock' || kind === 'salvage' ? LANE_HOLD : 1;
       rate[u] = span / route.length;
       road[u] = (sector.index << 3) + index;
     }
   }
 
   const { corners, cornerAt } = cornersOf(length, radius, turn);
-  const reading: Reading = { radius, cornerAt, corners, debris, storm, well, rate, road };
+  const reading: Reading = { radius, cornerAt, corners, debris, storm, well, hold, dock, salvage, rate, road };
   kept.set(key, reading);
   return reading;
 }

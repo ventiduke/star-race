@@ -54,6 +54,11 @@ export interface StyleDef {
    * and the second. Left out, it never does: it flies what anybody can read.
    */
   readonly nav?: readonly [number, number];
+  /**
+   * How much it will give up on the track for money: 1 is the ordinary amount.
+   * It is what sends one rival down the Salvage Lane and another past it.
+   */
+  readonly greed?: number;
 }
 
 /** Everybody banks a little early: a racer who never does is simply poorer by race four. */
@@ -68,6 +73,7 @@ export const STYLES: Record<Style, StyleDef> = {
     rerolls: 1,
     // The Sling is a road for an engine, and this is the racer who has one.
     nav: [3, 5],
+    greed: 0.5,
   },
   cornerer: {
     label: 'Late braker',
@@ -100,6 +106,7 @@ export const STYLES: Record<Style, StyleDef> = {
     rerolls: 1,
     loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'],
     nav: [2, 6],
+    greed: 1.5,
   },
   allrounder: {
     label: 'A bit of everything',
@@ -162,10 +169,9 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
     return score * 1.7;
   }
   if (garage.parts.length >= garage.slots) return 0;
-  // One short of a set is worth reaching for, whichever kind of set it is.
+  // One short of a set is worth reaching for.
   const counts = tally(garage.parts, garage.augments);
-  if (SET_SIZES.some((size) => counts.classes[part.cls] + 1 === size)) score *= 1.35;
-  if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= 1.25;
+  if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= 1.3;
   return score;
 }
 
@@ -254,14 +260,10 @@ export function pickAugment(
       const stat = (Object.keys(STAT_CLASS) as StatKey[]).find((key) => augment.bonus?.[key] !== undefined);
       score = stat === undefined ? 1.1 : style.lean[STAT_CLASS[stat]];
     }
-    if (augment.emblem?.cls !== undefined) {
-      const count = counts.classes[augment.emblem.cls];
-      score = style.lean[augment.emblem.cls] * (SET_SIZES.some((size) => count + 1 === size) ? 1.3 : 0.5);
-    }
-    if (augment.emblem?.faction !== undefined) {
-      const count = counts.factions[augment.emblem.faction];
+    if (augment.emblem !== undefined) {
+      const count = counts.factions[augment.emblem];
       score = SET_SIZES.some((size) => count + 1 === size) ? 1.6 : 0.4;
-      if (style.house === augment.emblem.faction) score *= HOUSE_PULL;
+      if (style.house === augment.emblem) score *= HOUSE_PULL;
     }
     if (augment.kind === 'money') score = 0.8 + 1.6 * left;
     if (score > bestScore) {

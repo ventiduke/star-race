@@ -103,14 +103,43 @@ export const DEBRIS_DAMAGE = 30;
 // ---------------------------------------------------------------------------
 // THE ROUTE
 //
-// Three stretches of the lap can be flown more than one way. Which way is
-// chosen in the garage and flown all race.
+// Every side of the circuit has outings off the ring. They open as the season
+// goes: one stage after each cut. Which way a ship goes is chosen in the
+// garage and flown all race.
 // ---------------------------------------------------------------------------
 
-/** The navigation an arm needs before a ship may plan it: a dim one, and a dark one. */
-export const NAV_FOR = [1, 2] as const;
-/** What the first and second navigation systems cost. */
+/**
+ * What the first and second navigation systems cost. Each one opens the
+ * outings a cut early for the ship that carries it.
+ */
 export const NAV_COST = [3, 5] as const;
+/**
+ * A lane beside a straight is on rails: a bend in one is taken as if the ship
+ * had this many times its grip, which for most ships is as if it were not a
+ * bend. What a lane costs is the little further it is, and the tow it is out of.
+ */
+export const LANE_HOLD = 2;
+/** A dock: hull mended a second, for as long as a ship is in one. */
+export const DOCK_MEND = 12;
+/**
+ * How much of what a dock could mend a rival counts on, when it chooses a way
+ * round. A third: a dock mends only what is broken, and most laps most ships
+ * are not.
+ */
+export const DOCK_TRUST = 0.35;
+/** Salvage: credits for each lap a ship flies a stretch of it. */
+export const SALVAGE_PAY = 1;
+/**
+ * What a rival reckons a credit is worth, in seconds a lap, for each race
+ * still to come that it could be spent before. It is how a rival decides the
+ * Salvage Lane is worth its half second — early, and not late.
+ */
+export const CREDIT_WORTH = 0.12;
+/**
+ * How near the cut a rival has to be before it stops trading places for
+ * money: this many places clear of the ones that go, or nearer.
+ */
+export const CUT_MARGIN = 2;
 /**
  * An ion storm: abilities charge this many times as fast inside one, and none
  * of them fires until the ship is out of it. It is where a ship reloads.
@@ -148,52 +177,51 @@ export const MINE_TRIGGER = 160;
 export const EMP_DRAIN = 0.6;
 
 // ---------------------------------------------------------------------------
-// THE CLASSES: what two and four of a kind are worth
+// THE FACTIONS: the sets
+//
+// Every part has a type, which says what it does — a drive, a wing, armour, a
+// weapon, a gadget — and a faction, which says who built it. Five types by
+// four factions is twenty: one part in every square. **A set is a faction**:
+// two of one, and four of one. Because a faction makes exactly one part of
+// each type, a set is never four of the same thing — it is an engine and a
+// wing and a gun that were built to work together, and its bonus is a rule
+// that ties them: a laser becomes a reason to want a thruster.
+//
+// There used to be a second kind of set, two and four of a *type*: four
+// weapons, four drives. The owner bought four weapons to finish one and said
+// what was wrong with it: it pays for going all in on one thing, and a ship
+// should be a pairing. It is gone, and what it paid that a build could not do
+// without — weapon damage, reactor — went to the faction it belongs with.
 // ---------------------------------------------------------------------------
 
 export const SET_SIZES = [2, 4] as const;
 
-export const SETS = {
-  drive: [
-    { speed: 10, text: '+10 Speed' },
-    { speed: 24, accel: 12, text: '+24 Speed, +12 Accel' },
-  ],
-  aero: [
-    { grip: 10, text: '+10 Grip' },
-    { grip: 24, brake: 0.3, text: '+24 Grip, brakes 30% later' },
-  ],
-  bulwark: [
-    { hull: 40, text: '+40 Hull' },
-    { hull: 100, stall: 0.5, text: '+100 Hull, wrecks last half as long' },
-  ],
-  arms: [
-    { damage: 0.3, text: 'Weapons hit 30% harder' },
-    { damage: 0.5, range: 0.3, text: 'Weapons hit 50% harder and reach 30% further' },
-  ],
-  tech: [
-    { reactor: 20, text: '+20 Reactor' },
-    { reactor: 50, primed: true, text: '+50 Reactor, abilities start charged' },
-  ],
-} as const;
-
-// ---------------------------------------------------------------------------
-// THE FACTIONS: the other thing a part is
-//
-// Every part has a class, which says what it does, and a faction, which says
-// who built it. Five classes by four factions is twenty: one part in every
-// square. A faction's bonus is not more of a stat — it is a rule that ties
-// different kinds of part together, so that a laser is a reason to want a
-// thruster.
-// ---------------------------------------------------------------------------
-
 export const FACTION_SETS = {
   helix: [
-    { surge: 0.1, surgeTime: 2, text: 'Firing any ability: +10% top speed for 2s' },
-    { surge: 0.2, surgeTime: 2.5, hasten: 0.25, text: 'Surge is +20% for 2.5s, and abilities charge 25% faster' },
+    { surge: 0.1, surgeTime: 2, reactor: 15, text: 'Firing any ability: +10% top speed for 2s. +15 Reactor' },
+    {
+      surge: 0.2,
+      surgeTime: 2.5,
+      hasten: 0.25,
+      reactor: 30,
+      primed: true,
+      text: 'Surge is +20% for 2.5s. +30 Reactor, abilities charge 25% faster and start charged',
+    },
   ],
   forge: [
-    { scorch: 0.25, scorchTime: 1.5, text: 'Your weapon hits slow the target 25% for 1.5s' },
-    { scorch: 0.4, scorchTime: 2.5, damage: 0.25, text: 'Hits slow 40% for 2.5s, and weapons hit 25% harder' },
+    {
+      scorch: 0.25,
+      scorchTime: 1.5,
+      damage: 0.2,
+      text: 'Your weapon hits slow the target 25% for 1.5s, and hit 20% harder',
+    },
+    {
+      scorch: 0.4,
+      scorchTime: 2.5,
+      damage: 0.45,
+      range: 0.3,
+      text: 'Hits slow 40% for 2.5s. Weapons hit 45% harder and reach 30% further',
+    },
   ],
   aegis: [
     { shield: 25, regen: 2, shieldPace: 0.03, text: '+25 Shield that grows back twice as fast, and +3% pace while any shield is up' },
@@ -269,7 +297,7 @@ export const PACING_LAPS = 3;
 /** How many laps of the circuit a pacing lap is. One: it is a warm-up. */
 export const PACING_LENGTH = 1;
 /** A pace ship's speed, acceleration and grip, as a share of a bare hull's. */
-export const PACE_HANDICAP = 0.8;
+export const PACE_HANDICAP = 0.7;
 
 export const FIELD = 10;
 export const ROUNDS = 10;

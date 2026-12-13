@@ -178,7 +178,7 @@ export function debriefOf(race: Race, ship: number, names: readonly string[]): D
     });
   }
   const hit = Object.values(report.taken).reduce((sum, n) => sum + n, 0);
-  const armoured = stats.sets.find((set) => set.key === 'bulwark')?.count ?? 0;
+  const armoured = stats.types.bulwark;
   if (armoured >= 2 && hit < 40) {
     findings.push({
       tone: 'note',

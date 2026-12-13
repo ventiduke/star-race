@@ -409,9 +409,46 @@ svg {
 .set b.down {
   color: var(--red);
 }
-.setlist .gap {
+/* With only the four factions in the list, each has room for its five parts. */
+.set.league {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: clamp(2px, 1vh, 6px);
+}
+.set .kinds {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 3px;
+}
+.set .kd {
+  flex: 1;
+  height: clamp(4px, 1.5vh, 7px);
+  border: 1px solid color-mix(in srgb, var(--k) 45%, transparent);
+  opacity: 0.55;
+}
+.set .kd.benched {
+  border-color: var(--k);
+  opacity: 1;
+}
+.set .kd.on {
+  background: var(--k);
+  border-color: var(--k);
+  opacity: 1;
+}
+.setsay {
   flex: none;
-  height: 4px;
+  margin: 2px 0 0;
+  font-size: clamp(8px, 2.5vh, 10.5px);
+  line-height: 1.25;
+  color: var(--dim);
+}
+.typ {
+  margin-right: 8px;
+  font: 600 clamp(9px, 2.8vh, 11px) var(--display);
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k, var(--ink));
 }
 
 /* --- Right: the field ------------------------------------------------------ */
@@ -1219,8 +1256,16 @@ svg {
   border-color: rgba(180, 140, 255, 0.5);
 }
 .r-marks span.well {
+  color: #ff7ad9;
+  border-color: rgba(255, 122, 217, 0.5);
+}
+.r-marks span.dock {
   color: var(--green);
   border-color: rgba(91, 211, 140, 0.5);
+}
+.r-marks span.salvage {
+  color: #f5c542;
+  border-color: rgba(245, 197, 66, 0.5);
 }
 .r-state span.storm {
   color: var(--tech);
@@ -1855,6 +1900,21 @@ svg {
   outline-offset: -2px;
   background: var(--plate-2);
 }
+/* A part already owned: lit, and labelled, so it is the first card the eye finds. */
+.offer.owned {
+  background: color-mix(in srgb, var(--green) 11%, var(--plate));
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.offer .own {
+  align-self: flex-start;
+  margin: calc(-1 * clamp(6px, 1.8vh, 12px)) 0 0 -9px;
+  padding: 1px 8px 2px;
+  background: var(--green);
+  color: #04200f;
+  font: 700 clamp(9px, 2.8vh, 11px) / 1.3 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 .foot {
   position: absolute;
   left: 0;
@@ -2139,6 +2199,17 @@ svg {
   line-height: 1;
   color: var(--soft);
 }
+/* The sound switch: lit when there is sound, struck through when there is not. */
+.snd {
+  color: var(--cyan);
+}
+#app.muted .snd {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.full.snd {
+  margin-left: -4px;
+}
 
 /* ---------------------------------------------------------------------------
    The race, with ten in it
@@ -2217,7 +2288,8 @@ svg {
 
 
 /* ---------------------------------------------------------------------------
-   The route: over everything, the circuit from above between its two ends
+   The route: over everything. The circuit from above in the middle, and each
+   side's roads on the side of it they are on.
    ------------------------------------------------------------------------ */
 
 #route {
@@ -2244,7 +2316,7 @@ svg {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 .routesheet header > b {
@@ -2266,7 +2338,7 @@ svg {
 .routesheet .say {
   flex: 1;
   min-width: 0;
-  font-size: clamp(10px, 3vh, 12px);
+  font-size: clamp(10px, 2.9vh, 12px);
   line-height: 1.25;
   color: var(--soft);
   display: -webkit-box;
@@ -2289,39 +2361,103 @@ svg {
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
+.navbuy {
+  flex: 0 1 clamp(190px, 30vw, 330px);
+  min-width: 0;
+  height: clamp(34px, 10vh, 46px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 10px;
+  text-align: left;
+  background: var(--plate-2);
+  border: 1px solid var(--green);
+  color: var(--green);
+  overflow: hidden;
+}
+.navbuy b {
+  font: 700 clamp(11px, 3.5vh, 14px) / 1.1 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.navbuy em {
+  font: 500 clamp(8px, 2.4vh, 10.5px) / 1.15 var(--body);
+  font-style: normal;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.navbuy:disabled {
+  opacity: 0.45;
+}
 .routebody {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 10px;
 }
-.forks,
 .fork {
   display: flex;
   flex-direction: column;
+  gap: clamp(2px, 0.8vh, 5px);
   min-height: 0;
   min-width: 0;
-}
-.fork {
-  flex: 1;
-  gap: clamp(3px, 1vh, 6px);
 }
 .fork h3 {
   flex: none;
   margin: 0;
-  font: 700 clamp(10px, 3vh, 12px) / 1 var(--display);
-  letter-spacing: 0.22em;
+  font: 700 clamp(9px, 2.8vh, 12px) / 1 var(--display);
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--soft);
 }
-.arm {
+.fork .arms {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: clamp(3px, 1vh, 6px);
+}
+/* North and south lie along the top and bottom of the map: their roads side by side. */
+.fork.north,
+.fork.south {
+  flex: 0 0 29%;
+}
+.fork.north .arms,
+.fork.south .arms {
+  flex-direction: row;
+}
+.fork.south {
+  flex-direction: column-reverse;
+}
+.mid {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1vh, 6px);
+  min-height: 0;
+  min-width: 0;
+}
+.mid .map {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.mid .map svg {
+  width: 100%;
+  height: 100%;
+}
+.arm {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
-  padding: clamp(3px, 1.2vh, 7px) 8px;
+  padding: clamp(3px, 1.1vh, 7px) 8px;
   text-align: left;
   background: var(--plate);
   border: 1px solid var(--rule);
@@ -2334,9 +2470,8 @@ svg {
   border-color: var(--k);
   box-shadow: inset 0 0 0 1px var(--k);
 }
-.arm.shut,
-.arm.dark {
-  opacity: 0.62;
+.arm.shut {
+  opacity: 0.6;
   border-style: dashed;
   border-left-style: solid;
 }
@@ -2347,23 +2482,21 @@ svg {
   min-width: 0;
 }
 .arm .ah b {
-  font: 700 clamp(12px, 3.9vh, 16px) / 1.1 var(--display);
+  min-width: 0;
+  font: 700 clamp(11px, 3.6vh, 15px) / 1.1 var(--display);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--k);
   white-space: nowrap;
-}
-.arm.dark .ah b {
-  color: var(--soft);
-}
-.arm .ah .sw {
-  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .arm .ah em {
+  flex: none;
   margin-left: auto;
-  font: 700 clamp(8px, 2.5vh, 10px) / 1.3 var(--display);
+  font: 700 clamp(8px, 2.4vh, 10px) / 1.3 var(--display);
   font-style: normal;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -2376,21 +2509,27 @@ svg {
   color: var(--amber);
 }
 .arm .what {
-  font-size: clamp(9px, 2.75vh, 11.5px);
-  line-height: 1.22;
+  font-size: clamp(8.5px, 2.6vh, 11px);
+  line-height: 1.2;
   color: var(--soft);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.arm .sooner {
+  font: 600 clamp(8px, 2.4vh, 10px) / 1.2 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green);
+}
 .arm .nums,
 .arm .going {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 1px 8px;
   margin-top: auto;
-  font: 600 clamp(9px, 2.8vh, 11.5px) / 1.25 var(--display);
+  font: 600 clamp(8.5px, 2.7vh, 11px) / 1.25 var(--display);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2417,10 +2556,13 @@ svg {
 .arm .n.storm {
   color: var(--tech);
 }
+.arm .n.gold {
+  color: #f5c542;
+}
 .arm .going i {
   padding: 0 3px;
   font-style: normal;
-  font-size: clamp(8px, 2.4vh, 10px);
+  font-size: clamp(7.5px, 2.3vh, 10px);
   color: #06090f;
   background: var(--g);
 }
@@ -2428,22 +2570,6 @@ svg {
   background: none;
   color: var(--dim);
   padding: 0;
-}
-.mid {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(3px, 1vh, 6px);
-  min-height: 0;
-  min-width: 0;
-}
-.mid .map {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.mid .map svg {
-  width: 100%;
-  height: 100%;
 }
 .map .road {
   fill: none;
@@ -2456,35 +2582,28 @@ svg {
 }
 .map .road.open {
   stroke-width: 9;
-  opacity: 0.5;
+  opacity: 0.55;
 }
 .map .road.shut {
-  stroke-width: 6;
-  stroke-dasharray: 14 16;
-  opacity: 0.4;
+  stroke-width: 5;
+  stroke-dasharray: 12 18;
+  opacity: 0.32;
 }
 .map .band {
   fill: none;
+  stroke: var(--b);
   stroke-width: 44;
   stroke-linecap: butt;
-  opacity: 0.38;
+  opacity: 0.34;
 }
 .map .band.debris {
-  stroke: #ff9a52;
   stroke-dasharray: 5 9;
   opacity: 0.8;
-}
-.map .band.storm {
-  stroke: #b48cff;
-}
-.map .band.well {
-  stroke: #5fe08f;
-  opacity: 0.24;
 }
 .map .hit {
   fill: none;
   stroke: transparent;
-  stroke-width: 80;
+  stroke-width: 64;
   pointer-events: stroke;
   cursor: pointer;
 }
@@ -2495,92 +2614,102 @@ svg {
 .map .arrow {
   fill: var(--ink);
 }
-.mid .key {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 12px;
-  font: 600 clamp(8px, 2.5vh, 10px) / 1.2 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.mid .key .k::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 4px;
-  vertical-align: -1px;
-  background: var(--kk);
-}
-.mid .key .debris {
-  --kk: #ff9a52;
-}
-.mid .key .storm {
-  --kk: #b48cff;
-}
-.mid .key .well {
-  --kk: #5fe08f;
-}
-.navbox {
-  flex: none;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: clamp(3px, 1.2vh, 7px) 8px;
-  background: var(--plate);
-  border: 1px solid var(--rule);
-}
-.navbox p {
-  flex: 1;
-  margin: 0;
-  align-self: center;
-  font-size: clamp(9px, 2.8vh, 11.5px);
-  line-height: 1.25;
-  color: var(--soft);
-}
-.navbuy {
-  flex: 1.3;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px 10px;
-  text-align: left;
-  background: var(--plate-2);
-  border: 1px solid var(--green);
-  color: var(--green);
-}
-.navbuy b {
-  font: 700 clamp(12px, 3.8vh, 15px) / 1.1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.navbuy em {
-  font: 500 clamp(9px, 2.6vh, 11px) / 1.2 var(--body);
-  font-style: normal;
-  color: var(--soft);
-}
-.navbuy:disabled {
-  opacity: 0.45;
-}
 
-/* Upright: the map on top, the two ends under it side by side. */
+/* Upright: the map on top, then the four sides in two columns. */
 @media (orientation: portrait) {
+  .routesheet header {
+    flex-wrap: wrap;
+  }
   .routesheet .say {
-    display: none;
+    order: 9;
+    flex: 0 0 100%;
   }
   .routebody {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 0.8fr) minmax(0, 1.6fr);
+    grid-template-rows: minmax(0, 1.3fr) minmax(0, 1fr);
   }
   .routebody .mid {
     grid-column: 1 / -1;
     grid-row: 1;
   }
   .arm .what {
-    -webkit-line-clamp: 4;
+    -webkit-line-clamp: 3;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   From behind the ship, the middle of the screen is the ship: what is said is
+   said small, down the right, under the buttons.
+   ------------------------------------------------------------------------ */
+
+.r-feed {
+  position: absolute;
+  right: 8px;
+  top: 52px;
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  max-width: 40%;
+  pointer-events: none;
+}
+#hud.chase .r-feed {
+  display: flex;
+}
+.r-line {
+  padding: 2px 8px;
+  background: rgba(12, 16, 22, 0.82);
+  border-right: 2px solid var(--cyan);
+  font: 600 11px / 1.3 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  animation: line 2.6s ease-out forwards;
+}
+.r-line.bad {
+  border-right-color: var(--red);
+}
+.r-line.good {
+  border-right-color: var(--green);
+}
+.r-line.warn {
+  border-right-color: var(--amber);
+}
+.r-line.gold,
+.r-pop.gold {
+  color: #f5c542;
+  border-right-color: #f5c542;
+}
+@keyframes line {
+  0% {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  8% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Other ships' numbers still ride on them, smaller; the big words keep out of the way. */
+#hud.chase .r-pop {
+  font-size: 11px;
+}
+#hud.chase .r-pop.big {
+  font-size: 13px;
+}
+#hud.chase .r-ticker {
+  display: none;
+}
+#hud.chase .r-big {
+  top: 20%;
+  font-size: 34px;
 }

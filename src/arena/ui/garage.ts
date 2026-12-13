@@ -32,9 +32,11 @@ import {
 import {
   CLASS_NAME,
   CLASS_ROLE,
+  CLASSES,
   FACTION_NAME,
   FACTION_ROLE,
   partById,
+  PARTS,
   STAT_HELP,
   STAT_NAME,
   type Faction,
@@ -57,10 +59,9 @@ import {
   PLACE_INCOME,
   ROUNDS,
   SET_SIZES,
-  SETS,
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
-import { navName, planNames, routeHtml } from './route';
+import { routeHtml, routeLine } from './route';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -78,6 +79,8 @@ export interface GarageHooks {
   readonly onRace: () => void;
   /** Fill the screen and, where the device lets a page ask, turn it on its side. */
   readonly onFull: () => void;
+  /** Sound on, or off. */
+  readonly onSound: () => void;
 }
 
 /** The six places the garage draws into. */
@@ -100,7 +103,6 @@ type Pick =
   | { readonly kind: 'slot'; readonly index: number }
   | { readonly kind: 'bench'; readonly index: number }
   | { readonly kind: 'stat'; readonly key: StatKey }
-  | { readonly kind: 'set'; readonly cls: PartClass }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augment'; readonly id: string }
   | { readonly kind: 'racer'; readonly id: string }
@@ -158,9 +160,9 @@ export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
 
 const classStyle = (cls: PartClass): string => `style="--k: var(--${cls})"`;
 
-/** A part's class and faction, each a button that opens what that set pays. */
+/** A part's type, and its faction as a button that opens what that set pays. */
 const tiesOf = (part: PartDef): string =>
-  `<button class="lnk" data-do="set" data-k="${part.cls}" ${classStyle(part.cls)}>${CLASS_NAME[part.cls]}</button>` +
+  `<i class="typ" ${classStyle(part.cls)} title="${CLASS_ROLE[part.cls]}">${CLASS_NAME[part.cls]}</i>` +
   `<button class="lnk" data-do="league" data-k="${part.faction}"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</button>`;
 
 /** What goes inside a module or a bench cell: the part, its stars, its faction. */
@@ -415,9 +417,6 @@ export function mountGarage(
       case 'stat':
         look({ kind: 'stat', key: target.dataset['k'] as StatKey });
         break;
-      case 'set':
-        look({ kind: 'set', cls: target.dataset['k'] as PartClass });
-        break;
       case 'league':
         look({ kind: 'league', faction: target.dataset['k'] as Faction });
         break;
@@ -447,6 +446,9 @@ export function mountGarage(
       case 'full':
         hooks.onFull();
         break;
+      case 'sound':
+        hooks.onSound();
+        break;
       default:
         break;
     }
@@ -471,6 +473,7 @@ export function mountGarage(
     return `
       <div class="bar">
         <button class="full" data-do="full" title="Full screen, on its side">⛶</button>
+        <button class="full snd" data-do="sound" title="Sound on or off">♪</button>
         <div class="brand">STAR <b>RACE</b></div>
         <div class="round">${
           pacing
@@ -506,10 +509,10 @@ export function mountGarage(
   }
 
   /** The left: the ship's six numbers, or its sets. One at a time, and a switch. */
-  function sideHtml(stats: ShipStats, preview: ShipStats | undefined): string {
+  function sideHtml(stats: ShipStats, preview: ShipStats | undefined, held: Garage): string {
     const tabs = `<div class="tabs">
       <button class="${tab === 'stats' ? 'on' : ''}" data-do="tab" data-k="stats">Stats</button>
-      <button class="${tab === 'sets' ? 'on' : ''}" data-do="tab" data-k="sets">Sets</button>
+      <button class="${tab === 'sets' ? 'on' : ''}" data-do="tab" data-k="sets">Factions</button>
     </div>`;
     if (tab === 'stats') {
       const cells = STATS.map((key) => {
@@ -527,27 +530,32 @@ export function mountGarage(
       return `${tabs}<div class="stats">${cells}</div>`;
     }
     const goal = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
-    const classes = stats.sets
-      .map((set, i) => {
-        const after = preview?.sets[i]?.count ?? set.count;
-        return `<button class="set ${set.level > 0 ? 'on' : ''} ${set.count === 0 ? 'none' : ''} ${after !== set.count ? 'moved' : ''} ${pick?.kind === 'set' && pick.cls === set.key ? 'picked' : ''}"
-          data-do="set" data-k="${set.key}" ${classStyle(set.key)}>
-          <span class="ico">${CLASS_ICON[set.key]}</span><span class="sn">${CLASS_NAME[set.key]}</span>
-          <b class="${after > set.count ? 'up' : after < set.count ? 'down' : ''}">${after}/${goal(set.level)}</b>
-        </button>`;
-      })
-      .join('');
+    // A faction makes one part of each type. The five pips are those five
+    // parts: lit when it is on the ship, outlined when it is on the bench.
     const factions = stats.leagues
       .map((league, i) => {
         const after = preview?.leagues[i]?.count ?? league.count;
+        const pips = CLASSES.map((cls) => {
+          const part = PARTS.find((p) => p.faction === league.key && p.cls === cls);
+          const where =
+            part === undefined
+              ? ''
+              : held.parts.some((owned) => owned.id === part.id)
+                ? 'on'
+                : held.bench.some((owned) => owned.id === part.id)
+                  ? 'benched'
+                  : '';
+          return `<i class="kd ${where}" ${classStyle(cls)}></i>`;
+        }).join('');
         return `<button class="set league ${league.level > 0 ? 'on' : ''} ${league.count === 0 ? 'none' : ''} ${after !== league.count ? 'moved' : ''} ${pick?.kind === 'league' && pick.faction === league.key ? 'picked' : ''}"
           data-do="league" data-k="${league.key}">
           <span class="ico">${FACTION_ICON[league.key]}</span><span class="sn">${FACTION_NAME[league.key]}</span>
           <b class="${after > league.count ? 'up' : after < league.count ? 'down' : ''}">${after}/${goal(league.level)}</b>
+          <span class="kinds">${pips}</span>
         </button>`;
       })
       .join('');
-    return `${tabs}<div class="setlist">${classes}<span class="gap"></span>${factions}</div>`;
+    return `${tabs}<div class="setlist">${factions}<p class="setsay">A set is a faction: one part of each type. 2 and 4 pay.</p></div>`;
   }
 
   /** The bottom: the bench, and the two things there are to do. */
@@ -571,7 +579,7 @@ export function mountGarage(
       </div>
       <div class="acts">
         <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
-        <button class="shopbtn routebtn" data-do="openroute">Route<em>${planNames(ARENA, garage).join(' · ')}</em></button>
+        <button class="shopbtn routebtn" data-do="openroute">Route<em>${routeLine(ARENA, garage, now.round)}</em></button>
         <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
@@ -611,7 +619,6 @@ export function mountGarage(
       const goal = then.level === 2 ? SET_SIZES[1] : SET_SIZES[then.level];
       return `<span class="tie ${hit ? 'hit' : ''}" ${style}><i class="ti">${icon}</i>${name} <b>${then.count}/${hit ? SET_SIZES[then.level - 1] : goal}</b>${hit ? `<em>${then.text}</em>` : ''}</span>`;
     };
-    const ci = stats.sets.findIndex((set) => set.key === part.cls);
     const fi = stats.leagues.findIndex((league) => league.key === part.faction);
     const progress =
       held === undefined
@@ -619,6 +626,11 @@ export function mountGarage(
         : star > starsOf(held.copies)
           ? `<span class="copy up">This copy makes it ${'★'.repeat(star)}</span>`
           : `<span class="copy">Copy ${copies} — ${copiesToNext(copies)} more for ${'★'.repeat(star + 1)}</span>`;
+    // A part the racer already has is the one worth a second look: say so across the top.
+    const owned =
+      held === undefined
+        ? ''
+        : `<span class="own">${onShip ? 'On your ship' : 'On your bench'} ${'★'.repeat(starsOf(held.copies))}</span>`;
     const chosen = offerPick === i;
     // The band along the foot of the card: what the next tap does, or why it does nothing.
     const foot =
@@ -627,13 +639,13 @@ export function mountGarage(
         : chosen
           ? `<span class="foot">${lands === 'bench' ? 'Tap again · to the bench' : 'Tap again to buy'}</span>`
           : '<span class="foot">Tap to choose</span>';
-    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''} ${held === undefined ? '' : 'owned'}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+      ${owned}
       <span class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></span>
       <span class="blurb">${part.blurb}</span>
       <span class="facts">${factsOf(part, star).join(' · ')}</span>
       ${progress}
       <span class="ties">
-        ${tie(CLASS_NAME[part.cls], CLASS_ICON[part.cls], stats.sets[ci], after.sets[ci], classStyle(part.cls))}
         ${tie(FACTION_NAME[part.faction], FACTION_ICON[part.faction], stats.leagues[fi], after.leagues[fi], '')}
       </span>
       ${foot}
@@ -692,7 +704,7 @@ export function mountGarage(
     if (pick === undefined) {
       const m = ARENA.makeup;
       return `<div class="info"><b>${ARENA.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field, and three ways round each end (${navName(garage.nav)}). ${
+        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. It grows: outings open on every side after each cut. ${
           now.pacing > 0
             ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
             : 'Three laps, all ten at once.'
@@ -717,18 +729,6 @@ export function mountGarage(
       }
       case 'stat':
         return `<div class="info"><b>${STAT_NAME[pick.key]}</b><p>${STAT_HELP[pick.key]}</p></div>`;
-      case 'set': {
-        const cls = pick.cls;
-        const set = garageStats(garage).sets.find((s) => s.key === cls);
-        const lines = SETS[cls]
-          .map(
-            (bonus, i) =>
-              `<span class="${(set?.level ?? 0) > i ? 'got' : ''}">${SET_SIZES[i]} parts: ${bonus.text}</span>`,
-          )
-          .join('');
-        return `<div class="info" ${classStyle(cls)}><b>${CLASS_NAME[cls]}</b><span class="cls">Class · ${CLASS_ROLE[cls]}</span>
-          <p class="bonus">${lines}</p></div>`;
-      }
       case 'league': {
         const faction = pick.faction;
         const league = garageStats(garage).leagues.find((l) => l.key === faction);
@@ -822,7 +822,7 @@ export function mountGarage(
     );
 
     top.innerHTML = topHtml(season, me);
-    side.innerHTML = sideHtml(mine ? stats : garageStats(shown.garage), mine ? preview : undefined);
+    side.innerHTML = sideHtml(mine ? stats : garageStats(shown.garage), mine ? preview : undefined, shown.garage);
     rail.innerHTML = railHtml(season);
     over.innerHTML = `
       <div class="shiphead" style="--c:${cssOf(livery.primary)}">

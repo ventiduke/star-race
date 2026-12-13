@@ -64,6 +64,12 @@ export interface RoadOptions {
    * a stretch than the classic game does says so here.
    */
   readonly signs?: (properties: Properties) => { text: string; colour: number } | undefined;
+  /**
+   * How far beyond the edge of the road a debris field's rock is scattered.
+   * Wide, for a circuit with nothing beside it; narrow where there is another
+   * road there.
+   */
+  readonly debrisSpread?: number;
 }
 
 export interface RouteSight {
@@ -185,6 +191,7 @@ export class Course {
   private readonly glow: number;
 
   private readonly wording: (properties: Properties) => { text: string; colour: number } | undefined;
+  private readonly debrisSpread: number;
 
   constructor(
     readonly track: Track,
@@ -195,6 +202,7 @@ export class Course {
     options: RoadOptions = {},
   ) {
     this.wording = options.signs ?? Course.wordsFor;
+    this.debrisSpread = options.debrisSpread ?? 46;
     this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
     this.corridor = options.corridor ?? true;
     this.glow = options.glow ?? 1;
@@ -592,7 +600,7 @@ export class Course {
             for (let n = 0; n < length / 3.5; n += 1) {
               const along = band.start + random() * length;
               const side = random() < 0.5 ? -1 : 1;
-              const out = side * (this.halfWidth + 2 + random() * random() * 46);
+              const out = side * (this.halfWidth + 2 + random() * random() * this.debrisSpread);
               const at = this.pose(canonical(along), index, out, (random() - 0.5) * 16);
               const size = 0.6 + random() * random() * 4.2;
               rocks.push(

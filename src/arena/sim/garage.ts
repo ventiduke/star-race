@@ -283,17 +283,22 @@ export interface Payout {
   readonly interest: number;
   /** From parts that pay, and from augments that do. */
   readonly salvage: number;
+  /** Picked up on the road during the race. */
+  readonly road: number;
   readonly total: number;
 }
 
-/** What a race pays a racer who finished in `place` (from 1) holding this garage. */
-export function payoutFor(garage: Garage, place: number): Payout {
+/**
+ * What a race pays a racer who finished in `place` (from 1) holding this
+ * garage. `road` is what it picked up on the way round.
+ */
+export function payoutFor(garage: Garage, place: number, road = 0): Payout {
   const perks = perksOf(garage.augments);
   const base = BASE_INCOME;
   const prize = PLACE_INCOME[place - 1] ?? 0;
   const interest = interestOn(garage.credits, perks.interest);
   const salvage = garageStats(garage).salvage + perks.income;
-  return { base, place: prize, interest, salvage, total: base + prize + interest + salvage };
+  return { base, place: prize, interest, salvage, road, total: base + prize + interest + salvage + road };
 }
 
 /** What the next race pays before anybody has finished it: everything but the prize. */
