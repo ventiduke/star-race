@@ -536,7 +536,10 @@ svg {
   /* The top right is the one corner no ship reaches: the wings sweep back from the nose. */
   justify-content: flex-end;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  /* Two short lines in that corner rather than one long one across the hull. */
+  margin-left: 58%;
   min-width: 0;
   pointer-events: none;
   z-index: 1;
@@ -2712,4 +2715,138 @@ svg {
 #hud.chase .r-big {
   top: 20%;
   font-size: 34px;
+}
+
+/* ---------------------------------------------------------------------------
+   Experience: the level, how far off the next is, and the things it unlocks
+   ------------------------------------------------------------------------ */
+
+.shiphead .xp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  color: var(--soft);
+}
+.xp em,
+.xp i {
+  font-style: normal;
+}
+.xp em {
+  color: var(--amber);
+}
+.xp u {
+  width: clamp(34px, 7vw, 70px);
+  height: 5px;
+  background: var(--rule);
+  text-decoration: none;
+}
+.xp u s {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+}
+.xp.ready em {
+  color: var(--green);
+}
+.xpbuy {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 7px;
+  background: var(--plate-2);
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  font: 700 clamp(9px, 2.9vh, 12px) var(--display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.xpbuy b {
+  font: inherit;
+  color: var(--ink);
+}
+.xpbuy:disabled {
+  opacity: 0.4;
+}
+/* A level waiting to be spent: the slot it could be, and the bench place, both lit. */
+.mod.add.ready,
+.cell.more.ready {
+  border: 1px solid var(--green);
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, var(--plate));
+  animation: ready 1.4s ease-in-out infinite;
+}
+@keyframes ready {
+  50% {
+    background: color-mix(in srgb, var(--green) 26%, var(--plate));
+  }
+}
+.cell.more {
+  border: 1px dashed var(--amber);
+  background: rgba(18, 24, 33, 0.35);
+  color: var(--amber);
+  gap: 0;
+}
+.cell.more span {
+  font: 700 clamp(12px, 34cqh, 20px) / 0.9 var(--display);
+}
+.cell.more b {
+  font: 700 clamp(8px, 19cqh, 12px) var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cell.more:disabled {
+  opacity: 0.45;
+}
+.cell.locked {
+  background: none;
+  border: 1px dotted var(--rule);
+  opacity: 0.5;
+}
+.info.levelup b {
+  color: var(--green);
+}
+.shopsheet footer button em {
+  margin-left: 8px;
+  font: 500 clamp(9px, 2.6vh, 11px) var(--body);
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--soft);
+}
+
+/* ---------------------------------------------------------------------------
+   The route, for a ship with no navigation: roads it may take, none it chose
+   ------------------------------------------------------------------------ */
+
+.arm.maybe {
+  border-style: dashed;
+  border-left-style: solid;
+}
+.arm .maybe {
+  color: var(--soft);
+}
+.map .road.maybe {
+  stroke-width: 12;
+  stroke-dasharray: 22 12;
+  opacity: 0.7;
+}
+.routesheet .say .lost {
+  color: var(--amber);
+  font-weight: 600;
+}
+.navbuy.urge {
+  background: var(--green);
+  color: #04200f;
+}
+.navbuy.urge em {
+  color: #0b3a1f;
+}
+.navnote {
+  flex: 0 1 clamp(190px, 30vw, 330px);
+  font-size: clamp(9px, 2.6vh, 11px);
+  line-height: 1.2;
+  color: var(--soft);
 }

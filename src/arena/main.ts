@@ -17,15 +17,18 @@ import { cssOf, lookOf } from '../render3d/livery';
 import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
 import { ARENA, stretchOf, TESSALY_RING, type Stretch } from './sim/circuit';
 import {
-  addSlot,
   buy,
+  buyBench,
   buyNav,
+  buyXp,
   fit,
   planArm,
   reroll,
   sell,
   sellBench,
   stow,
+  unlockBench,
+  unlockSlot,
   type Garage,
 } from './sim/garage';
 import {
@@ -45,7 +48,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v7';
+const SAVE = 'star-race.arena.v8';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -95,6 +98,12 @@ stage?.setTrack(TESSALY_RING, {
   },
   // Rock kept close to the road it is on: there is another road beside it now.
   debrisSpread: 12,
+  // A gate at the line, and one where each fork begins: the cuts that are choices.
+  gates: [0, ...ARENA.forks.map((fork) => fork.sector)],
+  gateText: (sector) => {
+    const fork = ARENA.forks.find((f) => f.sector === sector);
+    return fork === undefined ? undefined : `${fork.name.toUpperCase()} FORK`;
+  },
 });
 
 /** How many stages of outing anybody in a race could reach: what is drawn as a road. */
@@ -129,7 +138,9 @@ function load(): Season {
             Array.isArray(racer.garage?.augments) &&
             Array.isArray(racer.garage?.bench) &&
             Array.isArray(racer.garage?.plan) &&
-            typeof racer.garage?.nav === 'number',
+            typeof racer.garage?.nav === 'number' &&
+            typeof racer.garage?.benchSlots === 'number' &&
+            typeof racer.garage?.xp === 'number',
         );
       if (whole && !season.over) return season;
     }
@@ -215,7 +226,9 @@ const garage = mountGarage(
   onSell: (where, index) => shop((g) => (where === 'bench' ? sellBench(g, index) : sell(g, index))),
   onStow: (slot) => shop((g) => stow(g, slot)),
   onFit: (bench, slot) => shop((g) => fit(g, bench, slot)),
-  onSlot: () => shop(addSlot),
+  onXp: () => shop(buyXp),
+  onUnlock: (what) => shop(what === 'bench' ? unlockBench : unlockSlot),
+  onBench: () => shop(buyBench),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
   onNav: () => shop(buyNav),

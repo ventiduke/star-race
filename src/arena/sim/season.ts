@@ -20,7 +20,16 @@ import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, STYLES, type Style } from './bots';
 import type { Layout, Plan } from './circuit';
-import { garageStats, newGarage, payoutFor, reroll, takeAugment, type Garage, type Payout } from './garage';
+import {
+  gainXp,
+  garageStats,
+  newGarage,
+  payoutFor,
+  reroll,
+  takeAugment,
+  type Garage,
+  type Payout,
+} from './garage';
 import { runRace, type Entrant, type Race } from './race';
 import { bestPlan } from './route';
 import {
@@ -31,12 +40,16 @@ import {
   CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
+  KEEN,
   MOST_SLOTS,
+  NAV_KEEN,
+  NAV_OPENS,
   PACE_HANDICAP,
   PACING_LAPS,
   PACING_LENGTH,
   POINTS,
   ROUNDS,
+  XP_PER_RACE,
 } from './tuning';
 
 export interface Racer {
@@ -134,8 +147,14 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
  */
 export const stagesOpen = (round: number): number => CUT_AFTER.filter((cut) => cut <= round).length;
 
-/** How many stages are open to one garage: a navigation system is a cut's head start. */
-export const reachOf = (garage: Garage, round: number): number => stagesOpen(round) + garage.nav;
+/** How many stages are open to one garage: the second step of navigation is a cut's head start. */
+export const reachOf = (garage: Garage, round: number): number =>
+  stagesOpen(round) + (garage.nav >= NAV_OPENS ? 1 : 0);
+
+/** With no navigation a ship takes whatever road it comes to. */
+export const wanders = (garage: Garage): boolean => garage.nav <= 0;
+/** With the third step, every outing gives it more: what its gifts are multiplied by. */
+export const keenOf = (garage: Garage): number => (garage.nav >= NAV_KEEN ? KEEN : 1);
 
 /**
  * The way a rival goes in the race the season is waiting on: the best it can
@@ -145,9 +164,13 @@ export const reachOf = (garage: Garage, round: number): number => stagesOpen(rou
  * all to a racer who is near enough to the cut that the place it would give up
  * for it might be the one that keeps it in. A rival that did not know that
  * took the Salvage Lane straight out of the season.
+ *
+ * Undefined for a rival with no navigation: it has no plan, and nobody —
+ * itself included — knows which way it will go until it has gone.
  */
-export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan {
+export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan | undefined {
   const { garage } = racer;
+  if (wanders(garage)) return undefined;
   const { round } = season;
   const greed = racer.style === undefined ? 1 : (STYLES[racer.style].greed ?? 1);
   const left = Math.max(0, ROUNDS - 1 - round);
@@ -158,7 +181,7 @@ export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan {
   const raced = racer.places.length > 0;
   const atRisk = cutsToCome && (!raced || rank >= table.length - CUT_COUNT - CUT_MARGIN);
   const credit = atRisk ? 0 : CREDIT_WORTH * greed * left;
-  return bestPlan(layout, garageStats(garage), reachOf(garage, round), credit);
+  return bestPlan(layout, garageStats(garage), reachOf(garage, round), credit, keenOf(garage));
 }
 
 /**
@@ -173,7 +196,9 @@ function entrantOf(season: Season, racer: Racer, layout: Layout): Entrant {
     parts: garage.parts,
     augments: garage.augments,
     reach: reachOf(garage, season.round),
-    plan: racer.style === undefined ? garage.plan : rivalPlan(season, racer, layout),
+    wander: wanders(garage),
+    keen: garage.nav >= NAV_KEEN,
+    plan: racer.style === undefined ? garage.plan : (rivalPlan(season, racer, layout) ?? []),
   };
 }
 
@@ -295,7 +320,8 @@ function playPacing(season: Season, layout: Layout): RoundResult {
   );
   const racers = ready.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
-    const paid = { ...racer.garage, credits: racer.garage.credits + pay.total };
+    // Paid, and a little more experienced: a pacing lap counts for that as a race does.
+    const paid = gainXp({ ...racer.garage, credits: racer.garage.credits + pay.total }, XP_PER_RACE);
     return { ...racer, garage: reroll(paid, racerSeed(season.seed, index), true) };
   });
 
@@ -347,7 +373,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
       ...racer,
       points: racer.points + points,
       places: [...racer.places, place],
-      garage: { ...racer.garage, credits: racer.garage.credits + payout.total },
+      garage: gainXp({ ...racer.garage, credits: racer.garage.credits + payout.total }, XP_PER_RACE),
     };
   });
 

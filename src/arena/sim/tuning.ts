@@ -109,16 +109,28 @@ export const DEBRIS_DAMAGE = 30;
 // ---------------------------------------------------------------------------
 
 /**
- * What the first and second navigation systems cost. Each one opens the
- * outings a cut early for the ship that carries it.
+ * Navigation, in three steps, and what each costs. With none a ship takes a
+ * road at random at every fork. The first lets its racer choose. The second
+ * opens the outings a cut early. The third makes every outing give more.
  */
-export const NAV_COST = [3, 5] as const;
+export const NAV_COST = [2, 4, 6] as const;
+/** The step at which the outings open a cut early, and the step at which they give more. */
+export const NAV_OPENS = 2;
+export const NAV_KEEN = 3;
+/** What an outing gives a ship with the third system: this many times the mending and the charge, a sling that lasts this many times as long... */
+export const KEEN = 1.5;
+/** ...and this many times the salvage, which only comes in whole credits. */
+export const KEEN_PAY = 2;
 /**
- * A lane beside a straight is on rails: a bend in one is taken as if the ship
- * had this many times its grip, which for most ships is as if it were not a
- * bend. What a lane costs is the little further it is, and the tow it is out of.
+ * Every outing is banked: a bend on one is taken as if the ship had this many
+ * times its grip. A lane beside a straight is on rails — for most ships its
+ * bends are not bends at all — and what it costs is the little further it is
+ * and the tow it is out of. The loops round the chicanes each have their own.
  */
-export const LANE_HOLD = 2;
+export const LANE_HOLD = 5;
+export const BOW_HOLD = 4.5;
+export const BREAKERS_HOLD = 6;
+export const ION_HOLD = 6;
 /** A dock: hull mended a second, for as long as a ship is in one. */
 export const DOCK_MEND = 12;
 /**
@@ -144,9 +156,17 @@ export const CUT_MARGIN = 2;
  * An ion storm: abilities charge this many times as fast inside one, and none
  * of them fires until the ship is out of it. It is where a ship reloads.
  */
-export const STORM_CHARGE = 4;
-/** A gravity well: a corner inside one is taken as if the ship had this many times its grip. */
-export const WELL_GRIP = 1.25;
+export const STORM_CHARGE = 5;
+/** A gravity well: the hold on the Sling. Enough that the only limit on it is the engine. */
+export const WELL_GRIP = 6;
+/**
+ * And what a well does besides: it pulls a ship through faster than its engine
+ * could go, and slings it out the other side. This much more top speed and
+ * acceleration inside the well, and for this many seconds after the last of
+ * it. The Sling is the long way round; this is what it is the long way round for.
+ */
+export const WELL_WHIP = 0.5;
+export const WELL_WHIP_TIME = 7;
 /**
  * How much of the debris a rival counts when it chooses a way round, as a share
  * of the wreck it would add up to. Under one, because it mostly does not add up
@@ -243,11 +263,26 @@ export const MOST_SLOTS = 7;
 /**
  * The bench: parts bought and not fitted. They do nothing in a race — no
  * stats, no sets, no abilities — but they are owned, so copies still go onto
- * them, and they can be swapped onto the ship between races.
+ * them, and they can be swapped onto the ship between races. Three places to
+ * start with, six at most.
  */
-export const BENCH_SIZE = 6;
-/** What the fourth, fifth, sixth and seventh slots cost. */
-export const SLOT_COST = [5, 7, 9, 12] as const;
+export const BENCH_START = 3;
+export const BENCH_MOST = 6;
+/** What the fourth, fifth and sixth places on the bench cost, bought outright. */
+export const BENCH_COST = [2, 3, 4] as const;
+
+/**
+ * Experience. Every race and every pacing lap is worth some, to everybody,
+ * and more can be bought. Enough of it is a level, and **a level is one thing
+ * unlocked: another slot on the ship, or another place on the bench** — the
+ * racer's choice. A ship slot is not for sale any other way.
+ */
+export const XP_PER_RACE = 2;
+/** What each level takes, in order. There are as many as there are things to unlock. */
+export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
+/** Bought: this much experience, for this many credits. */
+export const XP_BUY = 4;
+export const XP_COST = 4;
 
 /** What a part costs, by tier. */
 export const TIER_COST = [2, 3, 5] as const;
