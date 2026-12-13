@@ -113,8 +113,9 @@ for (let s = 0; s < seasons; s += 1) {
         const key = season.racers.find((r) => r.id === take.id)?.style ?? 'player';
         const row = dashes.get(key) ?? { runs: 0, points: 0, credits: 0, xp: 0, part: 0, nothing: 0 };
         row.runs += 1;
-        if (take.kind === undefined || take.amount === 0) row.nothing += 1;
-        else row[take.kind] += take.kind === 'part' ? 1 : take.amount;
+        // "Nothing" here is a ship that missed, and was given one of what was left.
+        if (take.leftover) row.nothing += 1;
+        row[take.kind] += take.kind === 'part' ? 1 : take.amount;
         dashes.set(key, row);
       }
     }
@@ -219,10 +220,10 @@ for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) 
   );
 }
 
-console.log('\nthe dashes: a dash, on average — points, credits, experience — and how often nothing');
+console.log('\nthe dashes: a dash, on average — points, credits, experience, components — and how often a ship missed and was given a leftover');
 for (const [key, row] of dashes) {
   console.log(
-    `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${(row.part / row.runs).toFixed(2)} parts   ${pct(row.nothing, row.runs)} nothing`,
+    `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${(row.part / row.runs).toFixed(2)} parts   ${pct(row.nothing, row.runs)} left over`,
   );
 }
 console.log(`${stageEnds} stage ends, ${cutEnds} with a cut; the prizes changed who was cut at ${cutsChanged} of those`);

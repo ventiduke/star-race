@@ -1,124 +1,270 @@
-// The dash, on screen: what is said before it, while it is flown, and after.
+// The dash, on screen. A different mode, and it looks like one: flat, from
+// straight above, the whole thing in view at once — a road that forks into
+// sixteen, a reward at the end of each, and every ship a coloured arrowhead.
 //
-// Before: the circuit from above with a prize on the road off every side, who
-// else is going for each, and a button. Tap a prize and the way to it lights
-// up on the map — and on the road, once the dash is flown.
+// The same picture is the briefing and the game. Before the start a reward is
+// tapped to choose it and the way to it lights up; after, the two sides of the
+// screen are left and right, and both together are the brakes.
 //
-// While: the view from behind the ship, always, and very little over it: the
-// prize being flown for and what it is worth now, a word when the brakes are
-// wanted, which side of the road the coming fork wants, and where each hand
-// goes.
-//
-// After: what everybody came away with, and then who the cut took.
+// Drawn on a canvas of its own, in two dimensions, because nothing in it has a
+// third: the 3D stage is not used here at all.
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import {
-  forkAhead,
-  kindNow,
-  planFor,
+  EDGES,
+  edgeOf,
+  gone,
+  LEAVES,
+  nodeAt,
+  placeOf,
   shouldBrake,
-  worthNow,
+  targetOf,
   type Dash,
   type DashTake,
-  type Prize,
   type PrizeKind,
+  type Reward,
 } from '../sim/dash';
-import { CLASS_NAME, partById } from '../sim/parts';
+import { partById } from '../sim/parts';
 import type { Season } from '../sim/season';
-import { CUT_AFTER, DASH_EDGE, DASH_GATE, DASH_STAGGER, TICK_HZ } from '../sim/tuning';
+import { CUT_AFTER, DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, TICK_HZ } from '../sim/tuning';
 import { CREDIT } from './icons';
-import { mapHtml } from './route';
 
-const KIND_NAME: Record<PrizeKind, string> = { points: 'points', credits: 'credits', xp: 'experience', part: 'component' };
 const KIND_SHORT: Record<PrizeKind, string> = { points: 'PTS', credits: CREDIT, xp: 'XP', part: '' };
 export const KIND_COLOUR: Record<PrizeKind, string> = { points: '#38d9ff', credits: '#f5a623', xp: '#b6e86a', part: '#ff7ad9' };
-const SIDE_NAME: Record<string, string> = { south: 'South', east: 'East', north: 'North', west: 'West' };
 
 const partName = (id: string | undefined): string => (id === undefined || id === '' ? 'Component' : partById(id).name);
 
-/** What a ship has when it has a prize: so much of something, or a component by its name. */
-export const prizeText = (kind: PrizeKind, amount: number, part?: string): string =>
-  kind === 'part' ? partName(part) : `+${amount} ${KIND_SHORT[kind]}`;
+/** What a reward is, in a few characters: so much of something, or a component by its name. */
+export const rewardText = (reward: { kind: PrizeKind; amount: number; part?: string }): string =>
+  reward.kind === 'part' ? partName(reward.part) : `+${reward.amount} ${KIND_SHORT[reward.kind]}`;
 
-/** What the next ship to a prize would come away with, when this many have been there already. */
-const nowText = (prize: Prize, arrivals: number): string =>
-  prizeText(kindNow(prize, arrivals), worthNow(prize, arrivals), prize.part);
-const nowColour = (prize: Prize, arrivals: number): string => KIND_COLOUR[kindNow(prize, arrivals)];
-
-const nth = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 const nameOf = (season: Season, id: string): string =>
   id === 'player' ? 'You' : (season.racers.find((racer) => racer.id === id)?.name ?? id);
 
-/** Before the dash: pick a prize. `mine` is the player's ship in the dash. */
-export function briefHtml(season: Season, dash: Dash, mine: number): string {
-  const me = dash.ships[mine];
-  const plan = me === undefined ? [] : planFor(dash.layout, dash.prizes[me.target]);
-  const card = (prize: Prize, p: number): string => {
-    // Who is ahead of the player in the queue for this one, and who is behind.
-    const going = dash.ships
-      .map((ship, k) => ({ ship, k }))
-      .filter(({ ship, k }) => ship.target === p && k !== mine);
-    const before = going.filter(({ k }) => k < mine).length;
-    const chosen = me?.target === p;
-    const tags = going
-      .map(({ ship, k }) => {
-        const look = lookOf(ship.id);
-        return `<i class="${k < mine ? 'ahead' : ''}" style="--g:${cssOf(look.primary)}">${look.tag}</i>`;
-      })
-      .join('');
-    return `<button class="arm prize ${chosen ? 'chosen' : ''}" style="--k:${KIND_COLOUR[prize.kind]}" data-do="prize" data-k="${p}">
-      <span class="ah"><b>${nowText(prize, 0)}</b>${chosen ? '<em class="flying">Your prize</em>' : ''}</span>
-      <span class="what">${SIDE_NAME[prize.side] ?? prize.side} fork, the road to the ${prize.turn > 0 ? 'left' : 'right'}. ${
-        prize.kind === 'part'
-          ? `A ${CLASS_NAME[partById(prize.part ?? '').cls]} component for the first ship there. Ships after it are paid ${nowText(prize, 1)}, then less.`
-          : `${prize.step} less for each ship there before you.`
-      }</span>
-      <span class="nums"><span class="n ${before === 0 ? 'good' : ''}">${
-        before === 0 ? `you would be first: ${nowText(prize, 0)}` : `${before} let go before you: ${nowText(prize, before)} if they all get there`
-      }</span></span>
-      <span class="going">${tags === '' ? '<i class="none">no rivals</i>' : tags}</span>
-    </button>`;
-  };
-  const cardFor = (side: string): string => {
-    const p = dash.prizes.findIndex((prize) => prize.side === side);
-    const prize = dash.prizes[p];
-    return prize === undefined ? '' : `<section class="fork ${side}"><h3>${SIDE_NAME[side] ?? side}</h3><div class="arms">${card(prize, p)}</div></section>`;
-  };
-  const wait = mine * DASH_STAGGER;
-  return `<div class="routesheet dashbrief">
-    <header>
-      <b>The dash</b>
-      <span class="say"><b class="lost">You fly this one.</b> One prize each: the first you fly through, and then you are done. The bottom of the table goes first — you are let go <b>${nth(mine + 1)} of ${dash.ships.length}</b>${
-        wait > 0 ? `, ${wait.toFixed(1)}s after the first` : ''
-      }. ${(CUT_AFTER as readonly number[]).includes(season.round) ? 'Then the cut.' : 'Nobody is cut after this one.'}</span>
-      <button class="x go" data-do="dashgo">Fly</button>
-    </header>
-    <div class="routebody">
-      ${cardFor('west')}
-      <div class="mid">
-        ${cardFor('north')}
-        <div class="map">${mapHtml(dash.layout, plan, false, 'dashroad')}<span class="mapsay">Hold the <b>left</b> or <b>right</b> side of the screen to move across the road. <b>Both</b> to brake. The side of the road you are on at a fork is the road you take.</span></div>
-        ${cardFor('south')}
-      </div>
-      ${cardFor('east')}
-    </div>
-  </div>`;
+// ---------------------------------------------------------------------------
+// The picture
+// ---------------------------------------------------------------------------
+
+/** How far it is from the first fork to the rewards. */
+const HEIGHT = DASH_RISE.slice(0, DASH_FORKS).reduce((sum, rise) => sum + rise, 0);
+/** Room below the first fork for the ships that have not been let go yet. */
+const GRID = 300;
+
+export interface DashFrame {
+  readonly dash: Dash;
+  readonly mine: number;
+  /** Whether the clock has started: before it, a reward can be tapped. */
+  readonly started: boolean;
+  readonly width: number;
+  readonly height: number;
+  /** Device pixels to a CSS pixel. */
+  readonly ratio: number;
 }
 
-/** What the screen says over the dash as it is flown. */
+/** Where things are on the canvas, for the picture and for a tap on it. */
+interface View {
+  readonly px: (x: number) => number;
+  readonly py: (y: number) => number;
+  /** How wide a reward's box is, and how tall. */
+  readonly box: { w: number; h: number };
+}
+
+function viewOf(width: number, height: number): View {
+  // The rewards along the top with room for their names; the grid at the bottom; the road between, stretched to fit.
+  const top = Math.min(58, height * 0.17);
+  const bottom = 8;
+  const side = Math.max(10, width * 0.012);
+  const sx = (width - side * 2) / DASH_WIDTH;
+  const sy = (height - top - bottom) / (HEIGHT + GRID);
+  return {
+    px: (x) => width / 2 + x * sx,
+    py: (y) => height - bottom - (y + GRID) * sy,
+    box: { w: (DASH_WIDTH / LEAVES) * sx - 3, h: top - 6 },
+  };
+}
+
+/** Which reward a point on the screen is on, or -1: for choosing one before the start. */
+export function rewardAt(x: number, y: number, width: number, height: number): number {
+  const view = viewOf(width, height);
+  // Anywhere in a reward's column, from the top of the screen down to a little below its box.
+  if (y > view.py(HEIGHT) + view.box.h * 0.9) return -1;
+  for (let leaf = 0; leaf < LEAVES; leaf += 1) {
+    if (Math.abs(x - view.px(nodeAt(DASH_FORKS, leaf).x)) <= view.box.w / 2 + 1.5) return leaf;
+  }
+  return -1;
+}
+
+function road(ctx: CanvasRenderingContext2D, view: View, points: readonly { x: number; y: number }[]): void {
+  ctx.beginPath();
+  points.forEach((point, i) => {
+    if (i === 0) ctx.moveTo(view.px(point.x), view.py(point.y));
+    else ctx.lineTo(view.px(point.x), view.py(point.y));
+  });
+  ctx.stroke();
+}
+
+/** A component's name, on as many lines as it has words: a reward's box is narrow. */
+const linesOf = (reward: Reward): string[] =>
+  reward.kind === 'part' ? partName(reward.part).toUpperCase().split(' ') : [rewardText(reward)];
+
+/** Draw one instant of the dash. */
+export function drawDash(ctx: CanvasRenderingContext2D, frame: DashFrame): void {
+  const { dash, mine, width, height, ratio } = frame;
+  const view = viewOf(width, height);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0, 0, width, height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const me = dash.ships[mine];
+
+  // Every road, plain.
+  ctx.strokeStyle = 'rgba(159, 212, 232, 0.2)';
+  ctx.lineWidth = Math.max(3, width * 0.007);
+  for (const level of EDGES) for (const edge of level) road(ctx, view, edge.points);
+  // The lead-in, from the grid to the first fork.
+  road(ctx, view, [{ x: 0, y: -GRID * 0.92 }, { x: 0, y: 0 }]);
+
+  // The way the player's ship is going: the only road that is lit.
+  if (me !== undefined && me.done < 0) {
+    ctx.strokeStyle = '#38d9ff';
+    ctx.shadowColor = '#38d9ff';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = Math.max(4.5, width * 0.009);
+    for (let level = Math.max(0, me.level); level < DASH_FORKS; level += 1) road(ctx, view, edgeOf(me.turns, level).points);
+    if (me.level < 0) road(ctx, view, [{ x: 0, y: -GRID * 0.92 }, { x: 0, y: 0 }]);
+    ctx.shadowBlur = 0;
+  }
+
+  // The forks.
+  ctx.fillStyle = 'rgba(223, 231, 238, 0.55)';
+  for (let level = 0; level < DASH_FORKS; level += 1) {
+    for (let i = 0; i < 1 << level; i += 1) {
+      const node = nodeAt(level, i);
+      ctx.beginPath();
+      ctx.arc(view.px(node.x), view.py(node.y), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // The rewards, along the top.
+  const target = me === undefined || me.done >= 0 ? -1 : targetOf(me);
+  const font = Math.max(8, Math.min(12, view.box.w * 0.24));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  dash.rewards.forEach((reward, leaf) => {
+    const node = nodeAt(DASH_FORKS, leaf);
+    const x = view.px(node.x);
+    const y = view.py(node.y) - 4 - view.box.h / 2;
+    const taken = dash.claimed[leaf] ?? -1;
+    const colour = KIND_COLOUR[reward.kind];
+    const mineHere = leaf === target;
+    ctx.globalAlpha = taken >= 0 ? 0.4 : 1;
+    ctx.fillStyle = mineHere ? colour : 'rgba(16, 22, 30, 0.95)';
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = mineHere ? 2.5 : 1;
+    ctx.beginPath();
+    ctx.rect(x - view.box.w / 2, y - view.box.h / 2, view.box.w, view.box.h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = mineHere ? '#0b1016' : colour;
+    const lines = linesOf(reward);
+    const size = reward.kind === 'part' ? font * 0.82 : font * 1.2;
+    ctx.font = `700 ${size.toFixed(1)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, x, y + (i - (lines.length - 1) / 2) * size * 1.08, view.box.w - 4);
+    });
+    ctx.globalAlpha = 1;
+    // Whose it is, once it is somebody's.
+    if (taken >= 0) {
+      const owner = dash.ships[taken];
+      const look = lookOf(owner?.id ?? '');
+      ctx.fillStyle = cssOf(look.primary);
+      ctx.fillRect(x - view.box.w / 2, y + view.box.h / 2 - font * 1.15, view.box.w, font * 1.15);
+      ctx.fillStyle = '#06090f';
+      ctx.font = `700 ${(font * 0.95).toFixed(1)}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      ctx.fillText(owner?.id === 'player' ? 'YOU' : look.tag, x, y + view.box.h / 2 - font * 0.55, view.box.w - 2);
+    }
+  });
+
+  // Who is heading where: a pip in each ship's colour under the reward it is going for.
+  const heading = new Map<number, string[]>();
+  dash.ships.forEach((ship) => {
+    if (ship.done >= 0) return;
+    const leaf = targetOf(ship);
+    heading.set(leaf, [...(heading.get(leaf) ?? []), cssOf(lookOf(ship.id).primary)]);
+  });
+  for (const [leaf, colours] of heading) {
+    const node = nodeAt(DASH_FORKS, leaf);
+    colours.forEach((colour, i) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(view.px(node.x) + (i - (colours.length - 1) / 2) * 9, view.py(node.y) + 5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // The ships: the player's last, so that it is on top.
+  const order = dash.ships.map((_, i) => i).sort((a, b) => (a === mine ? 1 : 0) - (b === mine ? 1 : 0));
+  for (const i of order) {
+    const ship = dash.ships[i];
+    if (ship === undefined) continue;
+    // A ship that has its reward has gone into it.
+    if (ship.done >= 0 && ship.got >= 0) continue;
+    const at = placeOf(dash, ship, i);
+    const look = lookOf(ship.id);
+    const x = view.px(at.x);
+    const y = view.py(at.y);
+    // The picture is stretched, so a heading on the road is not quite a heading on the screen.
+    const ahead = { x: view.px(at.x + Math.cos(at.heading) * 10), y: view.py(at.y + Math.sin(at.heading) * 10) };
+    const angle = Math.atan2(ahead.y - y, ahead.x - x);
+    const size = i === mine ? Math.max(9, width * 0.014) : Math.max(6.5, width * 0.01);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.75, size * 0.7);
+    ctx.lineTo(-size * 0.4, 0);
+    ctx.lineTo(-size * 0.75, -size * 0.7);
+    ctx.closePath();
+    ctx.fillStyle = cssOf(look.primary);
+    ctx.globalAlpha = ship.late ? 0.45 : 1;
+    ctx.fill();
+    ctx.lineWidth = i === mine ? 2.5 : 1;
+    ctx.strokeStyle = i === mine ? '#ffffff' : 'rgba(6, 9, 15, 0.9)';
+    ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    if (i === mine) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 1.7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What is said over it
+// ---------------------------------------------------------------------------
+
 export interface DashHud {
-  update(view: DashView): void;
+  update(view: DashHudView): void;
   stop(): void;
 }
 
-export interface DashView {
+export interface DashHudView {
   readonly dash: Dash;
   readonly mine: number;
-  /** Which sides of the screen are held. */
+  readonly started: boolean;
   readonly left: boolean;
   readonly right: boolean;
-  /** Where each prize is on the screen. */
-  readonly marks: readonly { x: number; y: number; visible: boolean }[];
+  /** Whether a cut follows this dash. */
+  readonly cut: boolean;
 }
 
 export function mountDashHud(root: HTMLElement): DashHud {
@@ -131,111 +277,80 @@ export function mountDashHud(root: HTMLElement): DashHud {
     write();
   };
   return {
-    update({ dash, mine, left, right, marks }) {
+    update({ dash, mine, started, left, right, cut }) {
       if (!built) {
         built = true;
         cache.clear();
-        root.innerHTML = `<div class="d-goal"></div><div class="d-cue"></div><div class="d-fork"></div>
-          <div class="d-bar"><i class="zone"></i><i class="mid"></i><i class="me"></i></div>
-          <div class="d-marks"></div>
+        root.innerHTML = `<div class="d-say"></div><div class="d-clock"></div><div class="d-cue"></div>
+          <button class="d-go" data-do="dashgo">Go</button>
           <div class="d-hand l"><b>◀</b><span>left</span></div><div class="d-hand r"><b>▶</b><span>right</span></div>
-          <div class="d-both">both sides = brake</div>`;
+          <div class="d-both">both = brake</div>`;
       }
       const me = dash.ships[mine];
       if (me === undefined) return;
-      const target = dash.prizes[me.target];
-      const taken = dash.prizes[me.took];
+      const reward = dash.rewards[targetOf(me)];
+      const mineNow = me.got >= 0 ? dash.rewards[me.got] : undefined;
+      const place = `${mine + 1}${mine === 0 ? 'st' : mine === 1 ? 'nd' : mine === 2 ? 'rd' : 'th'} of ${dash.ships.length}`;
 
-      const goal =
-        me.done >= 0
-          ? taken === undefined
-            ? 'Round the lap with nothing'
-            : `Yours: <b style="color:${nowColour(taken, me.first ? 0 : 1)}">${prizeText(kindNow(taken, me.first ? 0 : 1), me.got, taken.part)}</b> — done`
-          : target === undefined
-            ? 'No prize chosen'
-            : `For <b style="color:${nowColour(target, dash.taken[me.target] ?? 0)}">${nowText(target, dash.taken[me.target] ?? 0)}</b> at the ${target.side} fork`;
-      put('goal', goal, () => {
-        q('.d-goal').innerHTML = goal;
+      const say = !started
+        ? `<b>The dash.</b> Tap a reward to go for it. One each: the first ship there has it. Miss, and you are given one of what is left. The bottom of the table goes first — you go <b>${place}</b>. The pips show where everybody is heading.${cut ? ' Then the cut.' : ''}`
+        : me.done >= 0
+          ? mineNow !== undefined
+            ? `Yours: <b style="color:${KIND_COLOUR[mineNow.kind]}">${rewardText(mineNow)}</b>`
+            : 'Somebody was there first. You will be given one of what is left.'
+          : reward === undefined
+            ? ''
+            : `Going for <b style="color:${KIND_COLOUR[reward.kind]}">${rewardText(reward)}</b>${
+                (dash.claimed[targetOf(me)] ?? -1) >= 0
+                  ? ' — <b class="gone">taken: turn off</b>'
+                  : gone(dash, me, mine, targetOf(me))
+                    ? ' — <b class="gone">somebody ahead wants it</b>'
+                    : ''
+              }`;
+      put('say', `${started}|${say}`, () => {
+        const el = q('.d-say');
+        el.innerHTML = say;
+        // Before the start there are no hands to keep clear of: it sits in the corner.
+        el.classList.toggle('brief', !started);
       });
 
-      // One thing at a time in the middle of the screen: the wait, the prize, or the brakes.
+      const left_s = Math.max(0, DASH_TIMER - dash.tick / TICK_HZ);
+      const clock = started ? `${Math.ceil(left_s)}` : '';
+      put('clock', `${clock}|${left_s < 8}`, () => {
+        const el = q('.d-clock');
+        el.textContent = clock === '' ? '' : `${clock}s`;
+        el.className = `d-clock ${left_s < 8 ? 'low' : ''}`;
+      });
+
+      // One thing at a time: the wait, the brakes, or what happened.
       const toGo = (me.start - dash.tick) / TICK_HZ;
-      const cue =
-        me.done >= 0
-          ? taken === undefined
-            ? 'NOTHING'
-            : prizeText(kindNow(taken, me.first ? 0 : 1), me.got, taken.part)
+      const cue = !started
+        ? ''
+        : me.done >= 0
+          ? mineNow !== undefined
+            ? rewardText(mineNow).toUpperCase()
+            : 'TOO LATE'
           : toGo > 0
-            ? `GO IN ${Math.ceil(toGo * 2) / 2 >= 1 ? Math.ceil(toGo) : toGo.toFixed(1)}`
+            ? `GO IN ${Math.ceil(toGo)}`
             : dash.tick < me.stun
-              ? 'TOO FAST'
-              : shouldBrake(dash, me)
+              ? 'RAN WIDE'
+              : shouldBrake(me)
                 ? 'BRAKE'
-              : dash.tick - me.start < TICK_HZ
-                ? 'GO'
                 : '';
       const tone =
-        me.done >= 0 ? (taken === undefined ? 'none' : 'won') : cue === 'BRAKE' ? 'brake' : cue === 'TOO FAST' ? 'lost' : 'wait';
+        me.done >= 0 ? (mineNow !== undefined ? 'won' : 'none') : cue === 'BRAKE' ? 'brake' : cue === 'RAN WIDE' ? 'lost' : 'wait';
       put('cue', `${cue}|${tone}`, () => {
         const el = q('.d-cue');
         el.textContent = cue;
         el.className = `d-cue ${tone} ${cue === '' ? 'off' : ''}`;
       });
 
-      // The fork that is coming: which side to be on, and whether the ship is.
-      const ahead = me.done >= 0 ? undefined : forkAhead(dash, me);
-      const fork =
-        ahead === undefined
-          ? ''
-          : `${ahead.want > 0 ? '◀ LEFT' : 'RIGHT ▶'}|${ahead.wants ? `for ${nowText(ahead.prize, dash.taken[dash.prizes.indexOf(ahead.prize)] ?? 0)}` : 'to stay on the ring'}|${
-              me.off * ahead.want > (ahead.wants ? DASH_GATE : -DASH_GATE) ? 'ok' : 'move'
-            }`;
-      put('fork', fork, () => {
-        const el = q('.d-fork');
-        const [way, why, state] = fork.split('|');
-        el.innerHTML = fork === '' ? '' : `<b>${way}</b><span>${why}</span>`;
-        el.className = `d-fork ${fork === '' ? 'off' : (state ?? '')}`;
+      put('go', `${started}`, () => {
+        q('.d-go').style.display = started ? 'none' : 'block';
+        q('.d-hand.l').style.display = started ? 'flex' : 'none';
+        q('.d-hand.r').style.display = started ? 'flex' : 'none';
+        q('.d-both').style.display = started ? 'block' : 'none';
       });
-
-      // Where the ship is across the road, and where the coming fork wants it: the one thing to steer by.
-      const across = (off: number): number => 50 - (off / DASH_EDGE) * 50;
-      const zone =
-        ahead === undefined
-          ? ''
-          : ahead.wants
-            ? ahead.want > 0
-              ? `0|${across(DASH_GATE).toFixed(1)}`
-              : `${across(-DASH_GATE).toFixed(1)}|100`
-            : ahead.want > 0
-              ? `0|${across(-DASH_GATE).toFixed(1)}`
-              : `${across(DASH_GATE).toFixed(1)}|100`;
-      put('zone', zone, () => {
-        const el = q('.d-bar .zone');
-        const [from, to] = zone.split('|').map(Number);
-        el.style.display = zone === '' ? 'none' : 'block';
-        el.style.left = `${from ?? 0}%`;
-        el.style.width = `${(to ?? 0) - (from ?? 0)}%`;
-      });
-      const at = across(me.off).toFixed(1);
-      put('at', `${at}|${fork.endsWith('ok')}`, () => {
-        const el = q('.d-bar .me');
-        el.style.left = `${at}%`;
-        el.classList.toggle('ok', fork.endsWith('ok'));
-      });
-
-      const signs = dash.prizes
-        .map((prize, p) => {
-          const at = marks[p];
-          if (at === undefined || !at.visible) return '';
-          const arrivals = dash.taken[p] ?? 0;
-          const worth = worthNow(prize, arrivals);
-          return `<i class="${p === me.target ? 'mine' : ''} ${worth === 0 ? 'spent' : ''}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px;--k:${nowColour(prize, arrivals)}">${nowText(prize, arrivals)}</i>`;
-        })
-        .join('');
-      put('marks', signs, () => {
-        q('.d-marks').innerHTML = signs;
-      });
-
       put('hands', `${left}${right}`, () => {
         q('.d-hand.l').classList.toggle('on', left);
         q('.d-hand.r').classList.toggle('on', right);
@@ -250,40 +365,45 @@ export function mountDashHud(root: HTMLElement): DashHud {
   };
 }
 
-/** After the dash: what everybody took, in the order they were let go, and who the cut took. */
+// ---------------------------------------------------------------------------
+// Afterwards
+// ---------------------------------------------------------------------------
+
+/** What everybody took, in the order they were let go, and who the cut took. */
 export function doneHtml(season: Season, takes: readonly DashTake[], cuts: readonly string[]): string {
   const mine = takes.find((take) => take.id === 'player');
   const rows = takes
     .map((take, k) => {
       const look = lookOf(take.id);
       const out = cuts.includes(take.id);
-      return `<li class="${take.id === 'player' ? 'me' : ''} ${out ? 'cutrow' : ''}" style="--c:${cssOf(look.primary)}">
+      return `<li class="${take.id === 'player' ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
         <i>${k + 1}</i><span>${nameOf(season, take.id)}${out ? ' <u class="outmark">cut</u>' : ''}</span>
-        <em>${take.side === undefined ? '' : `${SIDE_NAME[take.side] ?? take.side} fork`}</em>
-        <b style="color:${take.kind === undefined ? 'inherit' : KIND_COLOUR[take.kind]}">${take.kind === undefined ? '—' : prizeText(take.kind, take.amount, take.part)}</b>
+        <em>${take.leftover ? 'left over' : ''}</em>
+        <b style="color:${KIND_COLOUR[take.kind]}">${rewardText(take)}</b>
       </li>`;
     })
     .join('');
   const cutNames = cuts.map((id) => nameOf(season, id));
   const playerCut = cuts.includes('player');
+  const cutNext = (CUT_AFTER as readonly number[]).find((round) => round > season.round);
   return `<div class="sheet dashdone">
-    <header class="${mine?.kind !== undefined && mine.amount > 0 ? 'won' : ''}">
-      <b>${mine?.kind === undefined ? '—' : prizeText(mine.kind, mine.amount, mine.part)}</b>
+    <header class="${mine !== undefined && !mine.leftover ? 'won' : ''}">
+      <b>${mine === undefined ? '—' : rewardText(mine)}</b>
       <div><span>The dash · in the order they were let go</span><em>${
-        mine?.kind === undefined
-          ? 'You came round with nothing.'
-          : mine.kind === 'part'
-            ? `A component, from the ${mine.side ?? ''} fork: it is on your ship if there was a slot for it, and on the bench if not.`
-            : mine.amount === 0
-            ? `Nothing left of the ${KIND_NAME[mine.kind]} at the ${mine.side ?? ''} fork: too many were there first.`
-            : `${mine.amount} ${mine.amount === 1 && mine.kind !== 'xp' ? KIND_NAME[mine.kind].replace(/s$/, '') : KIND_NAME[mine.kind]}, from the ${mine.side ?? ''} fork.`
+        mine === undefined
+          ? ''
+          : mine.leftover
+            ? 'You did not get to one of your own in time: this is one of what was left.'
+            : mine.kind === 'part'
+              ? 'A component: on your ship if there was a slot for it, on the bench if not.'
+              : 'You were first to it.'
       }</em></div>
     </header>
     <ol class="order">${rows}</ol>
     ${
       cuts.length === 0
-        ? '<div class="cut none">Nobody is cut this time: the first cut is at the end of the next stage.</div>'
-        : `<div class="cut ${playerCut ? 'me' : ''}">The cut, after the prizes: ${cutNames.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${cutNames.length === 1 && !playerCut ? 'is' : 'are'} out.</div>`
+        ? `<div class="cut none">Nobody is cut this time${cutNext === undefined ? '' : `: the first cut is after race ${cutNext}`}.</div>`
+        : `<div class="cut ${playerCut ? 'me' : ''}">The cut, after the rewards: ${cutNames.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${cutNames.length === 1 && !playerCut ? 'is' : 'are'} out.</div>`
     }
     <footer><button data-do="dashdone">Continue</button></footer>
   </div>`;

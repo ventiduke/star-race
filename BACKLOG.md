@@ -2790,3 +2790,54 @@ _Landed 2026-12-13, on the owner's notes after playing A11–A13._ Five things:
   LEADER". A clock would say more.
 - **Nothing here has been seen in motion**, again. The dash was flown by a
   script at a frame or two a second; six tenths of racing speed is a guess.
+
+## A15 — the solo run is a drag strip of lanes, and the dash is a mode of its own: a forking road, from above
+
+_Landed 2026-12-13, on the owner's notes after A14._ Two things:
+
+1. _In the solo race we should still see all the other ships. They are just
+   in their own lanes._ → back to `together()`: every run in one film.
+   `soloLane(ship)`, `SOLO_LANE`, `SOLO_SWAY`; the strip is drawn
+   `FIELD × SOLO_LANE` wide with a line between lanes (`lanes` in
+   `render3d/course.ts`, `uLanes` in the road shader), and ships are drawn
+   at `SCALE_SOLO` so that one fits in a lane. `RoundResult.alone` is gone.
+2. _[The reward run] doesn't have to follow a normal route design… top down
+   view, with clear branching routes towards one of many end rewards. Each
+   reward can only be claimed by one ship. If you follow others and miss a
+   reward before the timer, you get a random one from the remaining… this
+   shouldn't be a skill check really._ → `sim/dash.ts` rewritten: `EDGES`,
+   `nodeAt`, `turnsTo` / `leafOf`, `dealRewards`, `startDash`, `stepDash`,
+   `aimAt`, `gone`, `takesOf` (with `leftover`). `ui/dash.ts` rewritten: a 2D
+   canvas (`#dashmap`), `drawDash`, `rewardAt`, the HUD. `season.ts`:
+   `dashOf` is the rewards, `dashWorth`, `dashTargets`. The circuit, the
+   follow camera, `RouteSight.dim` and the gauge are all gone from it.
+
+The save key is `v13`.
+
+### Dead ends worth keeping
+
+- **A rival that only changed its mind when its reward was taken** was too
+  late every time: the ship that takes it is seven tenths of a second ahead
+  on the same last road. It now turns off as soon as a ship further up the
+  road is heading for what it wants (`gone`).
+- **The map is stretched** — wider than it is tall by more than the road is —
+  so that sixteen rewards have room for their names along the top of a
+  phone. The physics is on the true shape; only the picture is stretched.
+- **A ship that brakes to a stop** never finishes and the dash never ends
+  early. The brakes bottom out at an eighth of top speed.
+
+### Balance
+
+200 seasons: 21 / 16 / 15 / 11 / 8 / 8 / 8 / 6 / 5 / 5. The dash changes one
+cut in sixteen. No rival ever missed a reward.
+
+### To look at
+
+- **Rivals never miss**, so "one of what is left" only ever happens to the
+  player. A little disagreement between rivals would show the rule working.
+- **Whether a held side is the right control** for "left at the next fork".
+  A tap that sets it, or swiping the lit road, are the alternatives.
+- **The lane lines are faint from above** at a distance: the strip's lanes
+  read better in the follow camera than the top-down one.
+- **Flat out still wins a fifth of seasons** (see A14). Untouched.
+- **Nothing here has been seen in motion.**

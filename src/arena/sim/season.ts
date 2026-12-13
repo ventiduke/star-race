@@ -36,17 +36,7 @@ import {
   type Garage,
   type Payout,
 } from './garage';
-import {
-  dealDash,
-  finishDash,
-  kindNow,
-  startDash,
-  takesOf,
-  worthNow,
-  type Dash,
-  type DashTake,
-  type Prize,
-} from './dash';
+import { dealRewards, finishDash, startDash, takesOf, type Dash, type DashTake, type Reward } from './dash';
 import { runRace, type Entrant, type Race, type RaceEvent, type ShipFrame } from './race';
 import { stripFor, type Strip } from './strip';
 import { bestPlan } from './route';
@@ -70,6 +60,8 @@ import {
   ROUNDS,
   SIM_RACES,
   SOLO_AFTER,
+  SOLO_LANE,
+  SOLO_SWAY,
   SOLO_PRIZE,
   STAGE_END,
   XP_PER_RACE,
@@ -308,8 +300,6 @@ export interface RoundResult {
   /** Which solo run this was, from 1, and what was in the way — and so that it was not a race either. */
   readonly solo?: number;
   readonly strip?: Strip;
-  /** A solo run is flown alone, and that is how the player's is shown: their own run, and nobody else in it. */
-  readonly alone?: Race;
   /** The dash that followed this race, and the cut after it, when both were run without waiting. */
   readonly dash?: StageEnd;
 }
@@ -386,6 +376,13 @@ function playPacing(season: Season, layout: Layout): RoundResult {
 }
 
 /**
+ * The middle of the lane a ship has on the strip: the first beside the middle
+ * of the road, the next the other side of it, and so on outward.
+ */
+export const soloLane = (ship: number): number =>
+  ((LANES[ship % LANES.length] ?? 0) / (LANES[0] ?? 1)) * (SOLO_LANE / 2);
+
+/**
  * Separate runs, shown as one: every ship's own film laid beside the others',
  * so that ten runs flown one at a time can be watched as ten ships on a strip.
  * Nothing in it is anything two ships did to each other, because nothing was.
@@ -399,7 +396,8 @@ function together(runs: readonly Race[]): Race {
         // A ship that has finished its own film stays where its film left it.
         const frame = run.frames[Math.min(tick, run.ticks - 1)]?.[0] as ShipFrame;
         // Each flew down the middle of an empty road; shown together, each has a lane of its own.
-        return { ...frame, off: frame.off - (LANES[0] ?? 0) + (LANES[ship % LANES.length] ?? 0) };
+        const sway = Math.max(-SOLO_SWAY, Math.min(SOLO_SWAY, frame.off - (LANES[0] ?? 0) * 0.35));
+        return { ...frame, off: soloLane(ship) + sway };
       }),
     );
   }
@@ -452,7 +450,6 @@ function playSolo(season: Season): RoundResult {
   const seed = raceSeed(season.seed, 500 + season.solos);
   const runs = entrants.map((entrant) => runRace(strip.layout, [entrant], seed, undefined, 1, strip.distance));
   const race = together(runs);
-  const alone = runs[entrants.findIndex((entrant) => entrant.id === playerOf(ready).id)];
 
   const prize = (ship: number): number => SOLO_PRIZE[(race.reports[ship]?.place ?? 99) - 1] ?? 0;
   const payouts: Payout[] = entrants.map((_, ship) => ({
@@ -481,7 +478,6 @@ function playSolo(season: Season): RoundResult {
     layout: strip.layout,
     solo: season.solos + 1,
     strip,
-    ...(alone === undefined ? {} : { alone }),
   };
 }
 
@@ -635,69 +631,74 @@ export function playRound(season: Season, layout: Layout = circuitOf(season), ho
 /** Whether the season is waiting on a dash: the last race of a stage has been run, and the cut has not fallen. */
 export const dashDue = (season: Season): boolean => season.dash === true && !season.over;
 
-/** The circuit and the prizes of the dash the season is waiting on: dealt for the stage that has just been raced. */
-export const dashOf = (season: Season): { layout: Layout; prizes: Prize[] } =>
-  dealDash(season.seed, stageOf(Math.max(0, season.round - 1)));
+/** What is at the end of each road of the dash the season is waiting on: dealt for the stage that has just been raced. */
+export const dashOf = (season: Season): Reward[] => dealRewards(season.seed, stageOf(Math.max(0, season.round - 1)));
 
 /** The order they are let go in: the bottom of the table first. That is the head start. */
 export const dashOrder = (season: Season): readonly Racer[] =>
   [...standings(season)].filter((racer) => !racer.out).reverse();
 
 /**
- * Which prize each racer goes for, in the order they are let go: the one worth
- * most to it, counting the racers ahead of it in the queue who want the same
- * one. A racer near the cut wants points above anything.
+ * What each reward is worth to a racer. A credit is a credit; a component is
+ * what it would have cost and a little more, and more again if it is a copy of
+ * a part the racer already has; experience is nothing to a ship with nothing
+ * left to unlock; and a racer near the cut wants points above anything.
  */
-export function dashTargets(season: Season, prizes: readonly Prize[]): Map<string, number> {
-  const order = dashOrder(season);
-  const table = standings(season).filter((racer) => !racer.out);
-  const going = prizes.map(() => 0);
+export function dashWorth(season: Season, racer: Racer, rewards: readonly Reward[]): number[] {
+  const table = standings(season).filter((r) => !r.out);
+  const rank = table.findIndex((r) => r.id === racer.id);
+  const cutNext = (CUT_AFTER as readonly number[]).includes(season.round);
+  const atRisk = cutNext && rank >= table.length - CUT_COUNT - CUT_MARGIN;
+  const owned = new Set([...racer.garage.parts, ...racer.garage.bench].map((part) => part.id));
+  return rewards.map((reward) => {
+    if (reward.kind === 'points') return reward.amount * (atRisk ? DASH_WORTH_AT_RISK : DASH_WORTH.points);
+    if (reward.kind === 'xp') return xpNeeded(racer.garage) === undefined ? 0 : reward.amount * DASH_WORTH.xp;
+    if (reward.kind === 'part') return reward.amount * DASH_WORTH.part * (owned.has(reward.part ?? '') ? 1.3 : 1);
+    return reward.amount * DASH_WORTH.credits;
+  });
+}
+
+/**
+ * Which reward each racer sets off for, in the order they are let go: the one
+ * worth most to it that no racer ahead of it in the queue is already going
+ * for. They are let go first, so they would be there first.
+ */
+export function dashTargets(season: Season, rewards: readonly Reward[]): Map<string, number> {
+  const wanted = new Set<number>();
   const targets = new Map<string, number>();
-  for (const racer of order) {
-    const rank = table.findIndex((r) => r.id === racer.id);
-    const atRisk = rank >= table.length - CUT_COUNT - CUT_MARGIN;
+  for (const racer of dashOrder(season)) {
+    const worth = dashWorth(season, racer, rewards);
     let best = -1;
-    let most = 0;
-    prizes.forEach((prize, p) => {
-      // What it would come away with, counting the racers ahead of it in the queue who want the same.
-      const kind = kindNow(prize, going[p] as number);
-      const each =
-        kind === 'points'
-          ? atRisk
-            ? DASH_WORTH_AT_RISK
-            : DASH_WORTH.points
-          : kind === 'xp' && xpNeeded(racer.garage) === undefined
-            ? 0
-            : DASH_WORTH[kind];
-      const worth = each * worthNow(prize, going[p] as number);
-      if (worth > most + 1e-9) {
-        most = worth;
-        best = p;
-      }
+    let most = -Infinity;
+    worth.forEach((value, leaf) => {
+      if (wanted.has(leaf) || value <= most) return;
+      most = value;
+      best = leaf;
     });
-    targets.set(racer.id, best);
-    if (best >= 0) going[best] = (going[best] as number) + 1;
+    targets.set(racer.id, Math.max(0, best));
+    if (best >= 0) wanted.add(best);
   }
   return targets;
 }
 
 /**
  * The dash, lined up. A person in the player's seat flies their own ship, for
- * the prize they chose — `target`, an index into the prizes — or, if they
- * chose nothing, the one a rival in their place would go for.
+ * the reward they chose — `target`, counted from the left — or, if they chose
+ * nothing, the one a rival in their place would go for.
  */
 export function newDash(season: Season, target?: number): Dash {
-  const { layout, prizes } = dashOf(season);
-  const targets = dashTargets(season, prizes);
+  const rewards = dashOf(season);
+  const targets = dashTargets(season, rewards);
   return startDash(
-    layout,
-    prizes,
+    rewards,
     dashOrder(season).map((racer) => ({
       id: racer.id,
       stats: garageStats(racer.garage),
-      target: racer.isPlayer && target !== undefined ? target : (targets.get(racer.id) ?? -1),
+      target: racer.isPlayer && target !== undefined ? target : (targets.get(racer.id) ?? 0),
+      worth: dashWorth(season, racer, rewards),
       human: racer.isPlayer && racer.style === undefined,
     })),
+    raceSeed(season.seed, 700 + season.round),
   );
 }
 
@@ -718,7 +719,7 @@ export function endStage(season: Season, takes: readonly DashTake[]): StageEnd {
   const { round } = season;
   let racers = season.racers.map((racer) => {
     const take = takes.find((t) => t.id === racer.id);
-    if (take === undefined || take.kind === undefined || take.amount <= 0 || racer.out) return racer;
+    if (take === undefined || take.amount <= 0 || racer.out) return racer;
     if (take.kind === 'part') return take.part === undefined ? racer : { ...racer, garage: gain(racer.garage, take.part) };
     if (take.kind === 'points') return { ...racer, points: racer.points + take.amount };
     if (take.kind === 'credits') {

@@ -24,6 +24,7 @@ import {
   playRound,
   rehearse,
   soloDue,
+  soloLane,
   stripOf,
   type RoundResult,
   type Season,
@@ -42,9 +43,11 @@ import {
   SIM_COST,
   SIM_RACES,
   SOLO_AFTER,
+  SOLO_LANE,
   SOLO_OBSTACLES,
   SOLO_OBSTACLES_MORE,
   SOLO_PRIZE,
+  SOLO_SWAY,
   STAGE_END,
   STAGE_RACES,
   XP_PER_RACE,
@@ -389,19 +392,24 @@ describe('the solo run', () => {
     expect(playRound(season).race.order).toEqual(result.race.order);
   });
 
-  it('keeps the player\'s own run as a film of its own: one ship, alone on the strip', () => {
+  it('is shown as everybody on the strip at once, each in a lane of its own', () => {
     const season = handedOver(11, 6, true);
     const result = playRound(season);
+    const n = result.entrants.length;
+    // Every lane is somebody's and nobody else's, and they are a lane's width apart.
+    const lanes = result.entrants.map((_, ship) => soloLane(ship));
+    expect(new Set(lanes).size).toBe(n);
+    const sorted = [...lanes].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i += 1) expect((sorted[i] as number) - (sorted[i - 1] as number)).toBeCloseTo(SOLO_LANE, 6);
+    // The player's is beside the middle of the road, and the whole field fits on it.
     const me = result.entrants.findIndex((entrant) => entrant.id === 'player');
-    expect(result.alone).toBeDefined();
-    expect(result.alone?.stats).toHaveLength(1);
-    for (const frame of result.alone?.frames ?? []) expect(frame).toHaveLength(1);
-    // It is the same run the results put the player's time against everybody else's from.
-    expect(result.alone?.reports[0]?.time).toBe(result.race.reports[me]?.time);
-    expect(result.alone?.reports[0]?.place).toBe(1);
-    expect(result.alone?.ticks ?? 0).toBeLessThanOrEqual(result.race.ticks);
-    // A race is everybody together, and has no such film.
-    expect(playRound(handedOver(11, 5)).alone).toBeUndefined();
+    expect(Math.abs(soloLane(me))).toBeCloseTo(SOLO_LANE / 2, 6);
+    for (const lane of lanes) expect(Math.abs(lane) + SOLO_SWAY).toBeLessThan((FIELD * SOLO_LANE) / 2);
+    // In every frame every ship is in its own lane, however wide it ran in its own run.
+    for (const frame of result.race.frames) {
+      frame.forEach((ship, s) => expect(Math.abs(ship.off - (lanes[s] as number))).toBeLessThanOrEqual(SOLO_SWAY + 1e-9));
+    }
+    expect(SOLO_SWAY).toBeLessThan(SOLO_LANE / 2);
   });
 
   it('pays by place and scores nothing: no points, nobody cut, no experience, and a new shop for everybody', () => {

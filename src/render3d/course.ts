@@ -71,6 +71,11 @@ export interface RoadOptions {
    */
   readonly debrisSpread?: number;
   /**
+   * How many lanes are marked across the road, with a line between each pair.
+   * None, if not said: an ordinary road has only its middle marked.
+   */
+  readonly lanes?: number;
+  /**
    * Which sectors get a gate standing over where they start. All of them, if
    * not said: a circuit cut into many small sectors says which cuts matter.
    */
@@ -82,12 +87,6 @@ export interface RoadOptions {
 export interface RouteSight {
   readonly planned: readonly number[];
   readonly nav: number;
-  /**
-   * How bright a road that is not the planned one is drawn, from 0 to 1. Half,
-   * if not said. Turned right down when the road has to be read at a glance
-   * by somebody flying it.
-   */
-  readonly dim?: number;
 }
 
 const ENV_TINT: Record<string, THREE.Color> = {
@@ -119,6 +118,7 @@ const RIBBON_FRAGMENT = /* glsl */ `
   uniform float uBright;
   uniform float uFlow;
   uniform float uCorridor;
+  uniform float uLanes;
   varying vec2 vUv;
   varying vec3 vTint;
   varying float vMark;
@@ -145,6 +145,13 @@ const RIBBON_FRAGMENT = /* glsl */ `
       float tick = 0.7 + 0.3 * step(0.5, fract(vUv.y / 6.0));
       float centre = line(ax, 0.022) * step(0.45, fract(vUv.y / 10.0));
       float lanes = line(ax - 0.5, 0.012) * 0.1;
+      // A road marked into lanes: a line between each pair, and none down the middle that is not one of them.
+      if (uLanes > 1.5) {
+        float across = (vUv.x * 0.5 + 0.5) * uLanes;
+        lanes = line(fract(across + 0.5) - 0.5, 0.06) * 0.55 * step(0.35, fract(vUv.y / 9.0));
+        lanes *= step(0.5, across) * step(across, uLanes - 0.5);
+        centre = 0.0;
+      }
       float rung = line(fract(vUv.y / 18.0) - 0.5, 0.008) * 0.07;
       // Pulses running up the road the way the race goes: on the line you planned.
       float run = fract(vUv.y / 34.0 - uTime * 0.9);
@@ -205,6 +212,7 @@ export class Course {
 
   private readonly wording: (properties: Properties) => { text: string; colour: number } | undefined;
   private readonly debrisSpread: number;
+  private readonly lanes: number;
   private readonly gated: readonly number[] | undefined;
   private readonly gateText: ((sector: number) => string | undefined) | undefined;
 
@@ -218,6 +226,7 @@ export class Course {
   ) {
     this.wording = options.signs ?? Course.wordsFor;
     this.debrisSpread = options.debrisSpread ?? 46;
+    this.lanes = options.lanes ?? 0;
     this.gated = options.gates;
     this.gateText = options.gateText;
     this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
@@ -367,6 +376,7 @@ export class Course {
         uBright: { value: 1 },
         uFlow: { value: 0 },
         uCorridor: { value: 0 },
+        uLanes: { value: this.lanes },
       },
       transparent: true,
       depthWrite: false,
@@ -446,7 +456,7 @@ export class Course {
       const planned = (sight.planned[road.sector] ?? 0) === road.route;
       const needs = navFor(route.grade);
       let bright: number;
-      if (road.route === 0 || needs <= sight.nav) bright = planned ? 1 : (sight.dim ?? 0.5);
+      if (road.route === 0 || needs <= sight.nav) bright = planned ? 1 : 0.5;
       else if (needs <= sight.nav + 1) bright = 0.14;
       else bright = 0;
       (road.material.uniforms.uBright as { value: number }).value = bright * this.glow;
