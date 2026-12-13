@@ -442,6 +442,13 @@ export function createSound(): Sound {
         case 'miss':
           if (near) noise({ dur: 0.1, gain: 0.08, type: 'highpass', from: 5000 });
           break;
+        case 'thread':
+          // A way through the rock: two quick rising notes, for the player only.
+          if (mine) {
+            tone(520, { type: 'triangle', dur: 0.08, gain: 0.1 });
+            tone(780, { type: 'triangle', dur: 0.1, gain: 0.1, at: now() + 0.07 });
+          }
+          break;
         case 'wide':
           if (mine) noise({ dur: 0.4, gain: 0.16, type: 'bandpass', from: 1300, to: 700, q: 4 });
           break;

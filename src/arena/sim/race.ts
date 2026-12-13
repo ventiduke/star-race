@@ -42,8 +42,6 @@ import {
   DOCK_MEND,
   DT,
   EMP_DRAIN,
-  KEEN,
-  KEEN_PAY,
   GRID_GAP,
   GRID_RUN,
   GRIP_PER_POINT,
@@ -88,21 +86,16 @@ export interface Entrant {
    * pace ships of a pacing lap, which are there to be beaten; nobody else has one.
    */
   readonly handicap?: number;
-  /**
-   * Which way it means to go at each fork, and how many stages of outing are
-   * open to it: one for every cut there has been, and one more for a ship
-   * whose navigation opens them early.
-   */
+  /** Which way it means to go at each fork. Only a ship with a navigation part fitted can keep to one. */
   readonly plan?: Plan;
-  readonly reach?: number;
   /**
-   * No navigation at all: at each fork it takes a road at random from the ones
-   * open to it — the same one every lap, a different one every race — and
-   * whatever plan it was given is not looked at.
+   * Whether it takes a road at random at each fork — the same one every lap, a
+   * different one every race — and whatever plan it was given is not looked
+   * at. Left out, that is decided by the ship: one with no navigation part
+   * fitted wanders. Said outright only to measure a road with a ship that
+   * could not otherwise be sent down it.
    */
   readonly wander?: boolean;
-  /** The best navigation there is: every outing gives it more. */
-  readonly keen?: boolean;
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -153,6 +146,8 @@ export type RaceEvent =
   /** Something lands on `ship`. `other` is who sent it, or -1 for the track. */
   | { readonly tick: number; readonly kind: 'hit'; readonly ship: number; readonly other: number; readonly what: Cause; readonly amount: number }
   | { readonly tick: number; readonly kind: 'miss'; readonly ship: number; readonly other: number; readonly what: Weapon }
+  /** A ship finds a way through a debris field and is not touched by it. */
+  | { readonly tick: number; readonly kind: 'thread'; readonly ship: number }
   | { readonly tick: number; readonly kind: 'wide'; readonly ship: number }
   | { readonly tick: number; readonly kind: 'wreck'; readonly ship: number; readonly other: number; readonly what: Cause }
   | { readonly tick: number; readonly kind: 'restart'; readonly ship: number }
@@ -208,6 +203,9 @@ export interface ShipReport {
   readonly salvaged: number;
   /** Hull a dock put back. */
   readonly mended: number;
+  /** Shots, mines and pulses that missed it, and debris fields it threaded. */
+  readonly evaded: number;
+  readonly threaded: number;
 }
 
 export interface Race {
@@ -273,7 +271,7 @@ interface Ship {
   readonly index: number;
   readonly stats: ShipStats;
   readonly pace: Pace;
-  /** What an outing's gifts are multiplied by for this ship: 1, or more with the best navigation. */
+  /** What an outing's gifts are multiplied by for this ship: 1, unless it surveys. */
   readonly keen: number;
   /** The lap as this ship's plan flies it, and how fast it may be going at each unit of it. */
   readonly reading: Reading;
@@ -306,6 +304,11 @@ interface Ship {
   lapStart: number;
   finished: number | undefined;
   inDebris: number;
+  /** In a debris field this tick, and whether it found a way through this one. */
+  onDebris: boolean;
+  threading: boolean;
+  evaded: number;
+  threaded: number;
   inSalvage: boolean;
   salvaged: number;
   mended: number;
@@ -353,25 +356,25 @@ export function runRace(
   const order = grid ?? entrants.map((_, i) => i);
   const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
 
-  // The way each ship goes: what it asked for, cut down to what is open to it
-  // — or, with no navigation, whichever road it happens on at each fork.
+  const built = entrants.map((entrant) => statsOf(entrant.parts, entrant.augments ?? []));
+
+  // The way each ship goes: what it asked for, cut down to the roads there are
+  // — or, with no navigation fitted, whichever road it happens on at each fork.
   const plans: Plan[] = entrants.map((entrant, index) => {
-    const reach = entrant.reach ?? 0;
-    if (entrant.wander === true) {
+    if (entrant.wander ?? (built[index] as ShipStats).nav === 0) {
       const dice = rng.fork(307 + index);
       let plan = ringPlan(layout);
       for (const fork of layout.forks) {
-        const open = fork.arms.filter((arm) => arm.stage <= reach);
-        const pick = open[Math.floor(dice.unitInterval() * open.length)];
+        const pick = fork.arms[Math.floor(dice.unitInterval() * fork.arms.length)];
         if (pick !== undefined) plan = withArm(plan, fork.sector, pick.route);
       }
       return plan;
     }
-    return entrant.plan === undefined ? ringPlan(layout) : legalPlan(layout, entrant.plan, reach);
+    return legalPlan(layout, entrant.plan);
   });
 
   const ships: Ship[] = entrants.map((entrant, index) => {
-    const stats = statsOf(entrant.parts, entrant.augments ?? []);
+    const stats = built[index] as ShipStats;
     const full = paceOf(stats);
     const held = entrant.handicap ?? 1;
     const pace: Pace = {
@@ -387,7 +390,7 @@ export function runRace(
       index,
       stats,
       pace,
-      keen: entrant.keen === true ? KEEN : 1,
+      keen: stats.keen,
       reading,
       limit: reading === layout ? gridLimit : speedLimit(reading, pace),
       gridLimit,
@@ -418,6 +421,10 @@ export function runRace(
       lapStart: 0,
       finished: undefined,
       inDebris: 0,
+      onDebris: false,
+      threading: false,
+      evaded: 0,
+      threaded: 0,
       inSalvage: false,
       salvaged: 0,
       mended: 0,
@@ -448,6 +455,8 @@ export function runRace(
 
   const wideRng = ships.map((ship) => rng.fork(101 + ship.index));
   const jamRng = ships.map((ship) => rng.fork(211 + ship.index));
+  const dodgeRng = ships.map((ship) => rng.fork(401 + ship.index));
+  const threadRng = ships.map((ship) => rng.fork(503 + ship.index));
 
   const events: RaceEvent[] = [];
   const frames: ShipFrame[][] = [];
@@ -522,6 +531,23 @@ export function runRace(
     }
   };
 
+  /**
+   * Whether something sent at `target` misses it. A jammer throws off what is
+   * aimed — a laser, a missile; an evasion plot is a chance against anything
+   * at all, a mine and a pulse included. The charge is spent either way.
+   */
+  const evades = (target: Ship, from: number, what: Weapon): boolean => {
+    const aimed = what === 'laser' || what === 'missile';
+    const jammed =
+      aimed && target.stats.jam > 0 && (jamRng[target.index]?.unitInterval() ?? 1) < target.stats.jam;
+    const dodged =
+      !jammed && target.stats.dodge > 0 && (dodgeRng[target.index]?.unitInterval() ?? 1) < target.stats.dodge;
+    if (!jammed && !dodged) return false;
+    target.evaded += 1;
+    events.push({ tick, kind: 'miss', ship: target.index, other: from, what });
+    return true;
+  };
+
   /** The nearest running ship ahead of `ship` within `reach`, or undefined. */
   const ahead = (ship: Ship, reach: number, floor = 0, anyRoad = false): Ship | undefined => {
     let best: Ship | undefined;
@@ -545,14 +571,7 @@ export function runRace(
       ship.uses[slot] = (ship.uses[slot] ?? 0) + 1;
       ship.worth[slot] = (ship.worth[slot] ?? 0) + amount;
     };
-    const aimed = (target: Ship, what: 'laser' | 'missile'): boolean => {
-      // A jammer makes the shot miss; the charge is spent either way.
-      if (target.stats.jam > 0 && (jamRng[target.index]?.unitInterval() ?? 1) < target.stats.jam) {
-        events.push({ tick, kind: 'miss', ship: target.index, other: ship.index, what });
-        return false;
-      }
-      return true;
-    };
+    const aimed = (target: Ship, what: Weapon): boolean => !evades(target, ship.index, what);
 
     switch (ability.id) {
       case 'boost': {
@@ -638,6 +657,7 @@ export function runRace(
         if (caught.length === 0) return false;
         events.push({ tick, kind: 'fire', ship: ship.index, other: -1, what: 'emp' });
         for (const other of caught) {
+          if (!aimed(other, 'emp')) continue;
           other.shield = 0;
           other.charge = other.charge.map((c) => c * (1 - EMP_DRAIN));
           hurt(other, power, ship.index, 'emp');
@@ -658,7 +678,7 @@ export function runRace(
       if (tick < ship.slowUntil) flags |= FLAG.slowed;
       if (ship.wideIn >= 0) flags |= FLAG.wide;
       if (wrecked(ship)) flags |= FLAG.wrecked;
-      if (lapOf(ship).debris[i] === 1 && running(ship)) flags |= FLAG.debris;
+      if (lapOf(ship).debris[i] === 1 && running(ship) && !ship.threading) flags |= FLAG.debris;
       if (lapOf(ship).storm[i] === 1 && running(ship)) flags |= FLAG.storm;
       if (lapOf(ship).dock[i] === 1 && running(ship)) flags |= FLAG.dock;
       if (!running(ship)) flags |= FLAG.done;
@@ -792,8 +812,20 @@ export function runRace(
       if (towed) ship.tow += DT;
       if (boosting) ship.boost += DT;
 
-      // Debris: a steady grind for as long as it is in there, told once on the way out.
-      if (lap.debris[i] === 1 && ship.d > 0) {
+      // Debris: a steady grind for as long as it is in there, told once on the way
+      // out — unless the ship finds a way through, which it knows on the way in.
+      const onDebris = lap.debris[i] === 1 && ship.d > 0;
+      if (onDebris && !ship.onDebris) {
+        ship.threading =
+          ship.stats.thread > 0 && (threadRng[ship.index]?.unitInterval() ?? 1) < ship.stats.thread;
+        if (ship.threading) {
+          ship.threaded += 1;
+          events.push({ tick, kind: 'thread', ship: ship.index });
+        }
+      }
+      if (!onDebris) ship.threading = false;
+      ship.onDebris = onDebris;
+      if (onDebris && !ship.threading) {
         const amount = DEBRIS_DAMAGE * ship.stats.debris * DT;
         if (amount > 0 && tick >= ship.safeUntil) {
           // Counted before it lands, so a wreck in the field can say what it was.
@@ -816,7 +848,7 @@ export function runRace(
       // Salvage pays once for each stretch of it flown, on the way in.
       const onSalvage = lap.salvage[i] === 1 && ship.d > 0;
       if (onSalvage && !ship.inSalvage && !down) {
-        const pay = SALVAGE_PAY * (ship.keen > 1 ? KEEN_PAY : 1);
+        const pay = Math.round(SALVAGE_PAY * ship.keen);
         ship.salvaged += pay;
         events.push({ tick, kind: 'salvage', ship: ship.index, amount: pay });
       }
@@ -876,6 +908,8 @@ export function runRace(
           const spot = mine.at + turns * length;
           // On another road through the same fork, it flies straight past it.
           if (was < spot && ship.d >= spot && !apart(mine.road, roadOf(ship))) {
+            // Plotted round it: the mine is still there for the next ship.
+            if (evades(ship, mine.owner, 'mine')) continue;
             mine.until = tick;
             const owner = ships[mine.owner];
             const slot = owner?.stats.abilities.findIndex((a) => a.ability.id === 'mine') ?? -1;
@@ -969,6 +1003,8 @@ export function runRace(
       passed: ship.passed,
       salvaged: ship.salvaged,
       mended: ship.mended,
+      evaded: ship.evaded,
+      threaded: ship.threaded,
     };
   });
 

@@ -122,6 +122,16 @@ export interface ShipStats {
   readonly jam: number;
   /** Credits after every race, from parts. */
   readonly salvage: number;
+  /** Navigation parts fitted. With one or more, the ship goes where it is told at a fork. */
+  readonly nav: number;
+  /** Chance that it finds a way through a debris field without touching it. */
+  readonly thread: number;
+  /** Chance that enemy fire of any kind misses it. */
+  readonly dodge: number;
+  /** What an outing's gifts are multiplied by: 1, unless something surveys. */
+  readonly keen: number;
+  /** Whether its racer is shown where every rival means to go. */
+  readonly scout: boolean;
   readonly damage: number;
   readonly range: number;
   readonly stall: number;
@@ -151,7 +161,7 @@ export function tally(
   parts: readonly Owned[],
   augments: readonly string[] = [],
 ): { classes: Record<PartClass, number>; factions: Record<Faction, number> } {
-  const classes: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0 };
+  const classes: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0, nav: 0 };
   const factions: Record<Faction, number> = { helix: 0, forge: 0, aegis: 0, drift: 0 };
   for (const owned of parts) {
     const part = partById(owned.id);
@@ -207,6 +217,11 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     scoop: 0,
     jam: 0,
     salvage: 0,
+    // Survey is a multiplier and starts at one; the rest at nothing.
+    scan: 0,
+    dodge: 0,
+    survey: 1,
+    scout: 0,
   };
   const abilities: FittedAbility[] = [];
 
@@ -307,6 +322,11 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     scoop,
     jam: passive.jam,
     salvage: passive.salvage,
+    nav: types.nav,
+    thread: passive.scan,
+    dodge: passive.dodge,
+    keen: passive.survey,
+    scout: passive.scout > 0,
     damage,
     range,
     stall,

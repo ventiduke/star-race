@@ -44,7 +44,7 @@ is `design/catalogue/framework.md`.
 src/arena/     THE GAME.
   sim/         PURE, by the same lint rule as src/sim. tuning.ts, parts.ts and
                augments.ts hold every number; build.ts adds a ship up; circuit.ts is
-               the ring and the arms round its ends; race.ts is a race; route.ts
+               the ring and the forks dealt onto it after each cut; race.ts is a race; route.ts
                what a way round is worth to a ship; garage.ts the shop; season.ts
                the season; bots.ts the rivals; debrief.ts what a race said.
   ui/          The one-screen garage, the route screen, the race HUD, the results,

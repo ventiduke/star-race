@@ -13,10 +13,8 @@ import { augmentById } from './augments';
 import { tally } from './build';
 import {
   buy,
-  buyNav,
   buyXp,
   costOf,
-  navPrice,
   reroll,
   unlockBench,
   unlockSlot,
@@ -52,12 +50,6 @@ export interface StyleDef {
   /** A faction it builds toward on purpose, rather than only finishing by accident. */
   readonly house?: Faction;
   /**
-   * The round (from 0) from which it will pay for each of the three steps of
-   * navigation. Left out, it buys the first when the circuit first forks and
-   * no more.
-   */
-  readonly nav?: readonly [number, number, number];
-  /**
    * How much it will give up on the track for money: 1 is the ordinary amount.
    * It is what sends one rival down the Salvage Lane and another past it.
    */
@@ -71,16 +63,14 @@ const early = (round: number): number => (round > 0 && round < 4 ? INTEREST_PER 
 export const STYLES: Record<Style, StyleDef> = {
   racer: {
     label: 'Flat out',
-    lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1 },
+    lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 },
     bank: early,
     rerolls: 1,
-    // The Sling is a road for an engine, and this is the racer who has one.
-    nav: [3, 5, 7],
     greed: 0.5,
   },
   cornerer: {
     label: 'Late braker',
-    lean: { drive: 1.7, aero: 2.5, bulwark: 0.9, arms: 0.6, tech: 1 },
+    lean: { drive: 1.7, aero: 2.5, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 },
     bank: early,
     rerolls: 1,
   },
@@ -88,32 +78,29 @@ export const STYLES: Record<Style, StyleDef> = {
     label: 'Unbreakable',
     // Armour first, but it still has to get round: defence is what it adds to
     // a ship that goes, not what it has instead of one.
-    lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 0.8 },
+    lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 0.8, nav: 0.8 },
     bank: early,
     rerolls: 1,
   },
   gunner: {
     label: 'Gunship',
-    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1 },
+    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1, nav: 1 },
     bank: early,
     rerolls: 2,
-    // Guns that charge in the storm.
-    nav: [3, 5, 99],
   },
   engineer: {
     label: 'Reactor build',
     // Abilities, and the reactor to fire them often: whatever charges, it wants.
-    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.5, tech: 1.25 },
+    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.5, tech: 1.25, nav: 1.2 },
     // And the one who plays for interest: thinner early, richer late, if it survives.
     bank: (round) => (round < 1 ? 0 : round < 4 ? INTEREST_PER : 0),
     rerolls: 1,
     loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'],
-    nav: [2, 4, 6],
     greed: 1.5,
   },
   allrounder: {
     label: 'A bit of everything',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.1, tech: 1.1 },
+    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.1, tech: 1.1, nav: 1 },
     bank: early,
     rerolls: 1,
   },
@@ -121,43 +108,44 @@ export const STYLES: Record<Style, StyleDef> = {
   // near enough: what makes them different is whose badge they collect.
   helix: {
     label: 'Helix works',
-    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.4, tech: 1.3 },
+    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.4, tech: 1.3, nav: 1 },
     bank: early,
     rerolls: 2,
     house: 'helix',
-    nav: [2, 5, 99],
   },
   forge: {
     label: 'Forge works',
-    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1 },
+    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1, nav: 1 },
     bank: early,
     rerolls: 2,
     house: 'forge',
-    nav: [3, 6, 99],
   },
   aegis: {
     label: 'Aegis works',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2 },
+    lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2, nav: 1 },
     bank: early,
     rerolls: 2,
     house: 'aegis',
   },
   drift: {
     label: 'Drift works',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2 },
+    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2, nav: 1 },
     bank: early,
     rerolls: 2,
     house: 'drift',
-    nav: [4, 6, 99],
   },
 };
 
 /**
- * When a rival that says nothing about navigation buys the first step: for
- * the race the circuit first has a fork in it. Without it, it would take
- * whatever road it came to. It never buys more.
+ * Navigation is a part like any other until the circuit is about to fork.
+ * From the visit before the first cut, a rival with none fitted wants its
+ * first this much; and a second, when it has one, hardly at all.
  */
-const NAV_BY_DEFAULT: readonly number[] = [CUT_AFTER[0], 99, 99];
+const NAV_FROM = CUT_AFTER[0] - 1;
+const NAV_NEED = 2.6;
+const NAV_SPARE = 0.5;
+
+const isNav = (id: string): boolean => partById(id).cls === 'nav';
 
 /** A rival spends a level on a slot while there is one to unlock, and on the bench after that. */
 function spend(garage: Garage): Garage {
@@ -179,6 +167,13 @@ const TIER_WORTH = [1, 1.45, 2.1] as const;
 function want(garage: Garage, style: StyleDef, id: string, round: number): number {
   const part = partById(id);
   let score = style.lean[part.cls] * (TIER_WORTH[part.tier - 1] as number);
+  if (part.cls === 'nav') {
+    const fitted = garage.parts.some((owned) => owned.id !== id && isNav(owned.id));
+    const owned = garage.parts.some((held) => held.id === id);
+    // One is the map; another is only the one thing more it does.
+    if (fitted && !owned) score *= NAV_SPARE;
+    else if (!fitted && !owned && round >= NAV_FROM) score *= NAV_NEED;
+  }
   if (style.loves?.includes(id) === true) score *= 1.8;
   if (style.house === part.faction) score *= HOUSE_PULL;
   // Money that pays later is worth less the less later there is.
@@ -209,14 +204,6 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
 
   // A level waiting to be spent is spent before anything is bought.
   now = spend(now);
-
-  // Navigation, once it is time: it is bought once and flown every race after.
-  // One step a visit, so a rival does not empty itself on it.
-  const wanted = (style.nav ?? NAV_BY_DEFAULT)[now.nav];
-  const system = navPrice(now);
-  if (wanted !== undefined && system !== undefined && round >= wanted && system <= now.credits - keep) {
-    now = buyNav(now);
-  }
 
   for (let step = 0; step < 40; step += 1) {
     const spare = now.credits - keep;

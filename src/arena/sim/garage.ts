@@ -23,7 +23,6 @@ import {
   BENCH_MOST,
   BENCH_START,
   MOST_SLOTS,
-  NAV_COST,
   PLACE_INCOME,
   REROLL_COST,
   SELL_LOSS,
@@ -52,8 +51,6 @@ export interface Garage {
   readonly augments: readonly string[];
   /** Rerolls left in this shop that cost nothing. */
   readonly freeRolls: number;
-  /** How good its navigation is: 0 with none, then one for each step bought, to three. */
-  readonly nav: number;
   /** How many parts the bench holds. */
   readonly benchSlots: number;
   /** Experience toward the next level, how many levels have been reached, and how many are not yet spent. */
@@ -93,7 +90,6 @@ export function newGarage(seed: number): Garage {
     rolls: 1,
     augments: [],
     freeRolls: 0,
-    nav: 0,
     plan: [],
     benchSlots: BENCH_START,
     xp: 0,
@@ -159,19 +155,10 @@ export function buyBench(garage: Garage): Garage {
   return { ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 };
 }
 
-/** What the next navigation system costs, or undefined when there is none better. */
-export function navPrice(garage: Garage): number | undefined {
-  return NAV_COST[garage.nav];
-}
+/** Whether the ship has a navigation part fitted: one on the bench steers nothing. */
+export const canNavigate = (garage: Garage): boolean => garageStats(garage).nav > 0;
 
-/** Buy the next step of navigation: the first lets a racer choose their roads at all. */
-export function buyNav(garage: Garage): Garage {
-  const price = navPrice(garage);
-  if (price === undefined || price > garage.credits) return garage;
-  return { ...garage, credits: garage.credits - price, nav: garage.nav + 1 };
-}
-
-/** Plan a way through one sector. Whether the ship can read it is the race's to say. */
+/** Plan a way through one sector. Whether the ship can keep to it is the race's to say. */
 export function planArm(garage: Garage, sector: number, route: number): Garage {
   const plan = Array.from({ length: Math.max(garage.plan.length, sector + 1) }, (_, i) =>
     i === sector ? route : (garage.plan[i] ?? 0),

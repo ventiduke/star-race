@@ -28,7 +28,6 @@ import {
   PLACE_INCOME,
   POINTS,
   ROUNDS,
-  NAV_COST,
   XP_BUY,
   XP_COST,
   XP_FOR,
@@ -226,15 +225,12 @@ describe('the pacing laps', () => {
     expect(playerOf(result.season).garage.credits).toBe(
       playerOf(season).garage.credits + (result.payouts[0]?.total ?? 0),
     );
-    // A rival's credits are spent again at once — on parts, on experience, on
-    // navigation — so look at everything it has paid for instead. Experience
+    // A rival's credits are spent again at once — on parts, on experience —
+    // so look at everything it has paid for instead. Experience
     // costs a credit a point, and the lap itself gave some for nothing.
     const xpHeld = (garage: Garage): number =>
       XP_FOR.slice(0, garage.level).reduce((sum: number, need: number) => sum + need, 0) + garage.xp;
-    const holding = (garage: Garage): number =>
-      worthOf(garage) +
-      (xpHeld(garage) * XP_COST) / XP_BUY +
-      NAV_COST.slice(0, garage.nav).reduce((sum: number, cost: number) => sum + cost, 0);
+    const holding = (garage: Garage): number => worthOf(garage) + (xpHeld(garage) * XP_COST) / XP_BUY;
     for (const racer of result.season.racers) {
       if (racer.isPlayer) continue;
       const was = season.racers.find((r) => r.id === racer.id);

@@ -105,7 +105,8 @@ function partLines(report: ShipReport, stats: ShipStats): PartLine[] {
   });
 }
 
-export function debriefOf(race: Race, ship: number, names: readonly string[]): Debrief {
+/** `forks` is how many forks the circuit had: what there was to navigate. */
+export function debriefOf(race: Race, ship: number, names: readonly string[], forks = 0): Debrief {
   const report = race.reports[ship] as ShipReport;
   const stats = race.stats[ship] as ShipStats;
   const field = race.reports;
@@ -131,7 +132,12 @@ export function debriefOf(race: Race, ship: number, names: readonly string[]): D
   }
 
   // --- Where the pace was -----------------------------------------------------
-  const others = field.filter((r) => r.ship !== ship && r.finished);
+  // Against the ships that went the same way round: a lane is all bend and a
+  // loop is twice the corners, and a ship that took one is not slow for it.
+  const mine = (race.plans[ship] ?? []).join(',');
+  const others = field.filter(
+    (r) => r.ship !== ship && r.finished && (race.plans[r.ship] ?? []).join(',') === mine,
+  );
   if (others.length > 0 && report.finished) {
     const bestStraight = others.reduce((a, b) => (b.straightTime < a.straightTime ? b : a));
     const bestCorner = others.reduce((a, b) => (b.cornerTime < a.cornerTime ? b : a));
@@ -184,6 +190,32 @@ export function debriefOf(race: Race, ship: number, names: readonly string[]): D
       tone: 'note',
       title: 'Hardly touched',
       detail: 'Your armour had nothing to do this race. Look at what the field is carrying before buying more.',
+      cost: 0,
+    });
+  }
+
+  // --- Navigation -------------------------------------------------------------
+  if (forks > 0 && stats.nav === 0) {
+    findings.push({
+      tone: 'note',
+      title: 'No Nav part: your roads were chosen at random',
+      detail: `${forks === 1 ? 'One fork' : `${forks} forks`} on the circuit, and nobody steering at ${forks === 1 ? 'it' : 'any of them'}. Fit a ${CLASS_NAME.nav} part to choose.`,
+      cost: 0,
+    });
+  }
+  if (report.threaded > 0) {
+    findings.push({
+      tone: 'good',
+      title: `Threaded the debris ${report.threaded === 1 ? 'once' : `${report.threaded}×`} untouched`,
+      detail: '',
+      cost: 0,
+    });
+  }
+  if (report.evaded > 0 && stats.dodge > 0) {
+    findings.push({
+      tone: 'good',
+      title: `${report.evaded === 1 ? 'A shot' : `${report.evaded} shots`} at you missed`,
+      detail: '',
       cost: 0,
     });
   }

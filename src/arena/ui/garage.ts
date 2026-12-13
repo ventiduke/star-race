@@ -17,7 +17,6 @@ import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById, perksOf } from '../sim/augments';
 import { STYLES } from '../sim/bots';
 import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
-import { ARENA } from '../sim/circuit';
 import {
   costOf,
   garageStats,
@@ -45,7 +44,8 @@ import {
   type PartDef,
   type StatKey,
 } from '../sim/parts';
-import { cutAfter, isFinal, playerOf, standings, type Racer, type Season } from '../sim/season';
+import { stageOf } from '../sim/circuit';
+import { circuitOf, cutAfter, isFinal, playerOf, standings, type Racer, type Season } from '../sim/season';
 import {
   BASE_INCOME,
   BENCH_MOST,
@@ -83,8 +83,6 @@ export interface GarageHooks {
   readonly onReroll: () => void;
   /** Plan a way through one fork. */
   readonly onArm: (sector: number, route: number) => void;
-  /** Buy the next navigation system. */
-  readonly onNav: () => void;
   readonly onRace: () => void;
   /** Fill the screen and, where the device lets a page ask, turn it on its side. */
   readonly onFull: () => void;
@@ -161,11 +159,24 @@ export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
       scoop: `tow ${Math.round(v * 100)}% stronger`,
       jam: `${Math.round(v * 100)}% of shots at it miss`,
       salvage: `+${v} ${CREDIT} after every race`,
+      scan: `threads ${Math.round(v * 100)}% of debris fields untouched`,
+      dodge: `${Math.round(v * 100)}% of all enemy fire misses — mines and pulses too`,
+      survey: `outings give ×${v} — repairs, charge, the sling — and salvage pays double`,
+      scout: 'the Route screen shows where every rival is going',
     };
     facts.push(text[part.passive.id] ?? '');
   }
+  // Said last and of every one of them: it is what the type is.
+  if (part.cls === 'nav') facts.push('Nav: fitted, you choose your road at every fork');
   return facts;
 }
+
+/** The cut has just dealt a new circuit, and nothing has been planned for it yet. */
+const redealt = (season: Season, garage: Garage): boolean =>
+  season.pacing === 0 &&
+  season.round > 0 &&
+  stageOf(season.round) !== stageOf(season.round - 1) &&
+  garage.plan.every((route) => route === 0);
 
 const classStyle = (cls: PartClass): string => `style="--k: var(--${cls})"`;
 
@@ -436,9 +447,6 @@ export function mountGarage(
       case 'arm':
         hooks.onArm(Number(target.dataset['s']), Number(target.dataset['r']));
         break;
-      case 'buynav':
-        hooks.onNav();
-        break;
       case 'reroll':
         offerPick = undefined;
         hooks.onReroll();
@@ -566,7 +574,7 @@ export function mountGarage(
       return `${tabs}<div class="stats">${cells}</div>`;
     }
     const goal = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
-    // A faction makes one part of each type. The five pips are those five
+    // A faction makes one part of each type. The six pips are those six
     // parts: lit when it is on the ship, outlined when it is on the bench.
     const factions = stats.leagues
       .map((league, i) => {
@@ -625,7 +633,9 @@ export function mountGarage(
       </div>
       <div class="acts">
         <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
-        <button class="shopbtn routebtn" data-do="openroute">Route<em>${routeLine(ARENA, garage, now.round)}</em></button>
+        <button class="shopbtn routebtn ${redealt(now, garage) ? 'fresh' : ''}" data-do="openroute">Route<em>${
+          redealt(now, garage) && garageStats(garage).nav > 0 ? 'new forks · choose' : routeLine(circuitOf(now), garageStats(garage), garage)
+        }</em></button>
         <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
@@ -756,9 +766,15 @@ export function mountGarage(
         ${bench ? '<button class="act quiet" data-do="unlock" data-k="bench">Bench place</button>' : ''}`;
     }
     if (pick === undefined) {
-      const m = ARENA.makeup;
-      return `<div class="info"><b>${ARENA.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. It grows: outings open on every side after each cut. ${
+      const circuit = circuitOf(now);
+      const m = circuit.makeup;
+      const forks = circuit.forks.length;
+      return `<div class="info"><b>${circuit.track.name}</b>
+        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. ${
+          forks === 0
+            ? `No forks yet: the circuit is dealt some after every cut, different each time.`
+            : `${forks} ${forks === 1 ? 'fork' : 'forks'} this stage — see Route. A ship needs a Nav part fitted to choose its road.`
+        } ${
           now.pacing > 0
             ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
             : 'Three laps, all ten at once.'
@@ -894,7 +910,7 @@ export function mountGarage(
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats) : '';
     route.classList.toggle('on', routeOpen);
-    route.innerHTML = routeOpen ? routeHtml(ARENA, season, garage, stats) : '';
+    route.innerHTML = routeOpen ? routeHtml(circuitOf(season), season, garage, stats) : '';
   }
 
   return {

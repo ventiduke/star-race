@@ -6,7 +6,7 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById } from '../sim/augments';
-import { ARENA, type Arm } from '../sim/circuit';
+import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
 import { PACING_LAPS, ROUNDS } from '../sim/tuning';
@@ -57,13 +57,13 @@ export function mountResults(
       const { race, entrants } = result;
       const me = Math.max(0, entrants.findIndex((entrant) => entrant.id === 'player'));
       const names = entrants.map((entrant) => (entrant.id === 'player' ? 'you' : entrant.name));
-      const debrief = debriefOf(race, me, names);
+      const debrief = debriefOf(race, me, names, result.layout.forks.length);
       const winner = race.reports.find((report) => report.place === 1);
       const pay = result.payouts[me];
 
       // Which way each ship went: a mark for each outing it took, in that road's colour.
       const taken = (ship: number): Arm[] =>
-        ARENA.forks.flatMap((fork) => {
+        result.layout.forks.flatMap((fork) => {
           const arm = fork.arms[race.plans[ship]?.[fork.sector] ?? 0];
           return arm === undefined || arm.route === 0 ? [] : [arm];
         });

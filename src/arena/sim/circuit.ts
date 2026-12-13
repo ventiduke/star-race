@@ -24,7 +24,18 @@ import {
   type Sector,
   type Track,
 } from '../../sim/track';
-import { BOW_HOLD, BREAKERS_HOLD, ION_HOLD, LANE_HOLD, TIGHT_RADIUS, WELL_GRIP } from './tuning';
+import { makeRng } from '../../sim/rng';
+import {
+  BRANCH_CHANCE,
+  BRANCH_FROM,
+  BRANCH_HOLD,
+  CUT_AFTER,
+  FORKS_BY_STAGE,
+  INSIDE_CHANCE,
+  LANE_HOLD,
+  LOOP_HOLD,
+  TIGHT_RADIUS,
+} from './tuning';
 
 // The ring is two halves the same, so that it closes: a straight to be fast
 // on, a sweep to carry speed through, a chicane and a hairpin to have grip
@@ -79,32 +90,38 @@ const RING = [
 // gate out, so a ship on any road through a fork is in the same place at both
 // ends. What differs in between is how far it is and what it flies through.
 //
-// **They are not all there from the start.** A season begins on the ring alone
-// and the circuit grows: after the first cut one outing opens on every side;
-// after the second and the third, a longer one — which does not leave the
-// ring at all. It **splits off the first outing, further out**, and comes back
-// to it before the first comes back to the ring.
+// **Which forks there are, and what is on them, changes with every cut.** A
+// season starts on the ring alone. After the first cut two sides have a fork,
+// after the second three, and after the third all four — and each time they
+// are dealt again: which sides, what shape the road is, and what it is made
+// of. A racer chooses a way round a circuit they have not flown, three times
+// a season, and flies it for the two races until the next cut.
 //
-// Every outing goes round the *outside*, and **every outing is banked**: its
-// bends hold a ship harder than open road does, by an amount that is the
-// outing's own. That is what lets a road with four corners in it be as quick
-// as the one corner it goes round — and what makes each of them a different
-// kind of quick.
+// Every outing is banked: its bends hold a ship harder than open road does,
+// by an amount that goes with what it is made of. That is what lets a road
+// with four corners in it be as quick as the chicane it goes round.
 //
 // Beside a straight, an outing is a lane: nothing is quicker than a straight,
-// so it costs a little and pays in something that is not time.
-//   - The Salvage Lane, south, pays a credit every time it is flown.
-//   - The Pit Lane, north, goes round the debris and mends the hull.
-//
-// Round the chicane at each end, an outing is a loop out and back, longer than
-// the chicane and faster through it:
-//   - The Long Bow, east: clean. Nobody has run wide on it.
-//   - The Sling, off the Bow: further, round a gravity well, as fast as the
-//     engine goes.
-//   - The Breakers, west: the quick way, and full of rock.
-//   - The Ion Lane, off the Breakers: further, through a storm that charges
-//     every ability.
+// so it costs a little and pays in something that is not time. Round the
+// chicane, an outing is a loop out and back — outward, or into the infield —
+// longer than the chicane and faster through it. And late in a season a loop
+// may have a second road that splits off it, further out, and comes back to
+// it before it comes back to the ring.
 // ---------------------------------------------------------------------------
+
+export type Side = 'south' | 'east' | 'north' | 'west';
+/** What an outing is made of. Plain is nothing: a road that is only a road. */
+export type Effect = Stretch | 'plain';
+
+/** One fork of one race's circuit, as it is dealt. */
+export interface SplitSpec {
+  readonly side: Side;
+  readonly effect: Effect;
+  /** A loop that goes into the infield rather than out. For the ends; a lane is always outside. */
+  readonly inside?: boolean;
+  /** A second road that splits off this one, further out: what it is made of. Outward loops only. */
+  readonly branch?: Effect;
+}
 
 /**
  * A lane beside a straight: the radius of its four bends, how many degrees each
@@ -114,13 +131,13 @@ const RING = [
 const LANE = [60, 45, 50] as const;
 /** A loop round the chicane: the radius it leaves and rejoins the ring on, and the radius of its two far corners. */
 const LOOP = [40, 70] as const;
-/** How far out each loop runs before it turns for home, and how much further the road that splits off it goes. */
-const BOW_OUT = 75;
-const SLING_ON = 60;
-const BREAKERS_OUT = 70;
-const ION_ON = 60;
-/** How many degrees of each of the Breakers' far corners are in the rock. */
-const BREAKERS_ROUGH = 60;
+/** How far out a loop runs before it turns for home: outward, and into the infield, where the way back is the long one. */
+const LOOP_OUT = 72;
+const LOOP_IN = 8;
+/** How much further the road that splits off a loop goes. */
+const BRANCH_ON = 60;
+/** How many degrees of each far corner of a loop made of rock are in the rock. */
+const ROUGH = 60;
 
 /** What the chicane does to the road: how far across it carries it, and how far on. */
 const CHICANE_ACROSS = 2 * 48 * (1 - Math.cos(Math.PI / 3)) + 24 * Math.sin(Math.PI / 3);
@@ -132,18 +149,20 @@ const ESSES_ON = 72 + CHICANE_ALONG + 60;
 const laid = (pieces: readonly Piece[]): Piece[] =>
   pieces.filter((piece) => piece.kind !== 'straight' || piece.length > 1e-6);
 
-// What a stretch is made of, in the track module's words. It has no words for
-// a well, a dock or salvage, so those borrow the nearest it has: a shadow for
-// a well, and a pocket of one size or another for the two that give something.
-const DEBRIS = { environment: 'debris' } as const;
-const STORM = { environment: 'nebula' } as const;
-const WELL = { environment: 'shadow' } as const;
-const SALVAGE = { pocket: 1 } as const;
-const DOCK = { pocket: 2 } as const;
-
 /** What a stretch of road is, read back off what it was written as. */
 export type Stretch = 'debris' | 'storm' | 'well' | 'dock' | 'salvage';
 export const STRETCHES: readonly Stretch[] = ['debris', 'storm', 'well', 'dock', 'salvage'];
+
+// What a stretch is made of, in the track module's words. It has no words for
+// a well, a dock or salvage, so those borrow the nearest it has: a shadow for
+// a well, and a pocket of one size or another for the two that give something.
+const WRITTEN: Record<Stretch, Properties> = {
+  debris: { environment: 'debris' },
+  storm: { environment: 'nebula' },
+  well: { environment: 'shadow' },
+  salvage: { pocket: 1 },
+  dock: { pocket: 2 },
+};
 
 export function stretchOf(properties: Properties | undefined): Stretch | undefined {
   if (properties === undefined) return undefined;
@@ -155,53 +174,70 @@ export function stretchOf(properties: Properties | undefined): Stretch | undefin
   return undefined;
 }
 
+/** A piece made of something, or left as it is when the something is nothing. */
+const made = (piece: Piece, effect: Effect): Piece => (effect === 'plain' ? piece : P(piece, WRITTEN[effect]));
+
 /**
  * A lane beside a straight: swing out to the right of travel — the outside of
  * the circuit — run alongside, swing back. The four bends are the same, so it
- * arrives pointing the way it left. All of it is `what`, from the gate in to
- * the gate out.
+ * arrives pointing the way it left. All of it is the one thing, from the gate
+ * in to the gate out.
  */
-function lane(what: Properties): Piece[] {
+function lane(effect: Effect): Piece[] {
   const [radius, swing, ramp] = LANE;
   const a = (swing * Math.PI) / 180;
   // What one swing covers along the straight: two bends and the ramp between.
   const along = 2 * radius * Math.sin(a) + ramp * Math.cos(a);
   const run = LANE_SPAN - 2 * along;
   if (run < 0) throw new Error('a lane does not fit in its fork');
-  return laid([
-    P(B(radius, -swing), what),
-    P(S(ramp), what),
-    P(B(radius, swing), what),
-    P(S(run), what),
-    P(B(radius, swing), what),
-    P(S(ramp), what),
-    P(B(radius, -swing), what),
-  ]);
+  return laid(
+    [B(radius, -swing), S(ramp), B(radius, swing), S(run), B(radius, swing), S(ramp), B(radius, -swing)].map(
+      (piece) => made(piece, effect),
+    ),
+  );
 }
+
+/** A corner cut in two, so that part of it can be something the rest is not. */
+const split = (corner: Piece, degrees: number): [Piece, Piece] => {
+  if (corner.kind !== 'bend') throw new Error('only a bend can be split');
+  const sign = Math.sign(corner.sweep);
+  return [B(corner.radius, sign * (Math.abs(corner.sweep) - degrees)), B(corner.radius, sign * degrees)];
+};
 
 /**
  * A loop round the chicane, in three parts: the way out from the ring, the far
- * end, and the way back. Out to the right, `out` along, round two corners and
- * home — and the ring has moved across by the chicane's width while it was
- * away, which the way back is that much shorter for.
+ * end, and the way back. Out to one side, round two corners and home — and the
+ * ring has moved across by the chicane's width while it was away, which the
+ * way back is that much shorter for going outward and that much longer for
+ * going in.
  *
- * In three parts because a second loop can share the first and the last with
+ * In three parts because a second road can share the first and the last with
  * it: it leaves the ring by the same road, splits off further out, and is back
  * on that road before the ring.
  */
-function loop(out: number, far: (pieces: { first: Piece; across: Piece; second: Piece }) => Piece[]): {
-  lead: Piece[];
-  far: Piece[];
-  tail: Piece[];
-} {
+function loop(effect: Effect, inside: boolean, on = 0): { lead: Piece[]; far: Piece[]; tail: Piece[] } {
   const [join, corner] = LOOP;
+  // Outward is to the right of travel, the infield to the left.
+  const side = inside ? 1 : -1;
+  const out = inside ? LOOP_IN : LOOP_OUT;
   const across = ESSES_ON - 2 * join - 2 * corner;
-  const back = out - CHICANE_ACROSS;
+  const back = inside ? out + CHICANE_ACROSS : out - CHICANE_ACROSS;
   if (across < 0 || back < 0) throw new Error('a loop round the chicane does not fit');
+  const first = B(corner, -side * 90);
+  const second = B(corner, -side * 90);
+  let far: Piece[];
+  if (effect === 'debris') {
+    // Rock in the middle of it, and clear road in and out.
+    const [clean, rough] = split(first, ROUGH);
+    const [rough2, clean2] = split(second, 90 - ROUGH);
+    far = [clean, made(rough, effect), made(S(across), effect), made(rough2, effect), clean2];
+  } else {
+    far = [S(on), first, S(across), second, S(on)].map((piece) => made(piece, effect));
+  }
   return {
-    lead: [B(join, -90), S(out)],
-    far: far({ first: B(corner, 90), across: S(across), second: B(corner, 90) }),
-    tail: laid([S(back), B(join, -90)]),
+    lead: laid([B(join, side * 90), S(out)]),
+    far: laid(far),
+    tail: laid([S(back), B(join, side * 90)]),
   };
 }
 
@@ -211,102 +247,129 @@ const lengthOf = (pieces: readonly Piece[]): number =>
     0,
   );
 
-/** A corner cut in two, so that part of it can be something the rest is not. */
-const split = (corner: Piece, degrees: number): [Piece, Piece] => {
-  if (corner.kind !== 'bend') throw new Error('only a bend can be split');
-  const sign = Math.sign(corner.sweep);
-  return [B(corner.radius, sign * (Math.abs(corner.sweep) - degrees)), B(corner.radius, sign * degrees)];
+/** What a road is called, by its shape and what it is made of. */
+const LANE_NAME: Record<Effect, string> = {
+  plain: 'The Bypass',
+  salvage: 'The Salvage Lane',
+  dock: 'The Pit Lane',
+  storm: 'The Ion Lane',
+  well: 'The Slipway',
+  debris: 'The Gauntlet',
+};
+const LOOP_NAME: Record<Effect, string> = {
+  plain: 'The Long Bow',
+  debris: 'The Breakers',
+  storm: 'The Ion Loop',
+  well: 'The Sling',
+  dock: 'The Pit Loop',
+  salvage: 'The Salvage Run',
 };
 
-const BOW = loop(BOW_OUT, ({ first, across, second }) => laid([first, across, second]));
-/** The Sling goes on where the Bow turns, round the same two corners further out, and back to it. */
-const SLING = loop(BOW_OUT, ({ first, across, second }) =>
-  laid([S(SLING_ON), P(first, WELL), P(across, WELL), P(second, WELL), S(SLING_ON)]),
-);
-const BREAKERS = loop(BREAKERS_OUT, ({ first, across, second }) => {
-  const [clean, rough] = split(first, BREAKERS_ROUGH);
-  const [rough2, clean2] = split(second, 90 - BREAKERS_ROUGH);
-  return laid([clean, P(rough, DEBRIS), P(across, DEBRIS), P(rough2, DEBRIS), clean2]);
-});
-const ION = loop(BREAKERS_OUT, ({ first, across, second }) =>
-  laid([P(S(ION_ON), STORM), P(first, STORM), P(across, STORM), P(second, STORM), P(S(ION_ON), STORM)]),
-);
-
-const whole = (road: { lead: Piece[]; far: Piece[]; tail: Piece[] }): Piece[] => [
-  ...road.lead,
-  ...road.far,
-  ...road.tail,
-];
-
-/**
- * The roads that split off another road rather than off the ring: which road,
- * and how much of its own length — at the start and at the end — is that road.
- * On those stretches it *is* that road: a ship on it there is with the ships
- * on the other, for a tow or a laser.
- */
-const TRUNK: Record<string, { readonly of: string; readonly lead: number; readonly tail: number }> = {
-  'The Sling': { of: 'The Long Bow', lead: lengthOf(BOW.lead), tail: lengthOf(BOW.tail) },
-  'The Ion Lane': { of: 'The Breakers', lead: lengthOf(BREAKERS.lead), tail: lengthOf(BREAKERS.tail) },
+/** What each is, in one line: what it is made of, then what shape it is. */
+const EFFECT_NOTE: Record<Effect, string> = {
+  plain: 'Nothing on it',
+  debris: 'Through a debris field: it costs hull every lap',
+  storm: 'Through an ion storm: nothing fires inside, every ability charges 5× as fast',
+  well: 'Round a gravity well that pulls the ship through and slings it out',
+  dock: 'The hull is mended on the way',
+  salvage: 'Pays a credit every lap it is flown',
+};
+const noteOf = (shape: 'lane' | 'loop' | 'branch', effect: Effect, side: Side, inside: boolean): string => {
+  if (shape === 'lane') {
+    return effect === 'plain'
+      ? side === 'north'
+        ? 'Round the debris, not through it. A little slower.'
+        : 'A lane beside the straight. A little slower, and nothing else.'
+      : `${EFFECT_NOTE[effect]}. A little slower${side === 'north' ? ', and round the debris' : ''}.`;
+  }
+  if (shape === 'branch') return `Splits off further out. ${EFFECT_NOTE[effect]}.`;
+  const where = inside ? 'A banked loop into the infield' : 'A banked loop out round the chicane';
+  return effect === 'plain'
+    ? `${where}. Longer, steadier: nobody runs wide here.`
+    : effect === 'debris'
+      ? `The quick way round the chicane${inside ? ', through the infield' : ''}, through a debris field. It costs hull.`
+      : `${where}. ${EFFECT_NOTE[effect]}.`;
 };
 
-/** How hard each outing's bends hold a ship: what its grip is multiplied by, all the way round. */
-const HOLD: Record<string, number> = {
-  'The Salvage Lane': LANE_HOLD,
-  'The Pit Lane': LANE_HOLD,
-  'The Long Bow': BOW_HOLD,
-  'The Breakers': BREAKERS_HOLD,
-  'The Ion Lane': ION_HOLD,
-  'The Sling': WELL_GRIP,
-};
-
-/** What each outing trades, in one line, by its name. */
-const ARM_NOTES: Record<string, string> = {
-  'The Long Bow': 'Out round the chicane on a banked loop. Longer, steadier: nobody runs wide here.',
-  'The Sling': 'Splits off the Bow, further out, round a gravity well: as fast as the engine goes.',
-  'The Breakers': 'The quick way round the chicane, through a debris field. It costs hull every lap.',
-  'The Ion Lane': 'Splits off the Breakers into an ion storm: nothing fires inside, every ability charges 4× as fast.',
-  'The Pit Lane': 'Round the debris, and the hull is mended on the way. A little slower.',
-  'The Salvage Lane': 'Pays a credit every lap it is flown. A little slower, and nothing else.',
-};
-
-const MAIN_NOTES: Record<string, string> = {
+const MAIN_NOTES: Record<Side, string> = {
   south: 'Straight on. Nothing is quicker.',
   east: 'The short way: the chicane. Two tight corners to run wide in.',
   north: 'Straight through the debris. Quick, and it costs hull.',
   west: 'The short way: the chicane. Two tight corners to run wide in.',
 };
 
-const MAIN_NAMES: Record<string, string> = {
+const MAIN_NAMES: Record<Side, string> = {
   south: 'The Straight',
   east: 'The Chicane',
   north: 'The Field',
   west: 'The Chicane',
 };
 
-/**
- * Which cut opens an outing: 1, 2 or 3. The track module grades a split by
- * how hard it is to see, in three steps, and that is borrowed for it.
- */
-const STAGE_OF: Record<Grade, number> = { clear: 1, dim: 2, dark: 3 };
-const GRADE_OF: readonly Grade[] = ['clear', 'clear', 'dim', 'dark'];
-const opens = (stage: 1 | 2 | 3): Grade => GRADE_OF[stage] as Grade;
-/** The ring's sector a fork is, by its name. */
-const at = (id: string): number => RING.findIndex((part) => part.id === id);
+export const SIDES: readonly Side[] = ['south', 'east', 'north', 'west'];
+const isSide = (id: string | undefined): id is Side => SIDES.includes(id as Side);
+/** The ring's sector a side's fork is. */
+const at = (side: Side): number => RING.findIndex((part) => part.id === side);
 
-export const TESSALY_RING: Track = assemblePlan({
-  name: 'Tessaly Ring',
-  shape: 'short · two straights, two chicanes, two hairpins',
-  par: 0,
-  ring: RING,
-  splits: [
-    { from: at('south'), grade: opens(1), sector: sector('south-salvage', 'The Salvage Lane', lane(SALVAGE)) },
-    { from: at('east'), grade: opens(1), sector: sector('east-bow', 'The Long Bow', whole(BOW)) },
-    { from: at('east'), grade: opens(3), sector: sector('east-sling', 'The Sling', whole(SLING)) },
-    { from: at('north'), grade: opens(1), sector: sector('north-pit', 'The Pit Lane', lane(DOCK)) },
-    { from: at('west'), grade: opens(1), sector: sector('west-breakers', 'The Breakers', whole(BREAKERS)) },
-    { from: at('west'), grade: opens(2), sector: sector('west-ion', 'The Ion Lane', whole(ION)) },
-  ],
-});
+/** What the builder knows about a road that the track does not carry: for the arm it becomes. */
+interface ArmMeta {
+  readonly what: string;
+  readonly hold: number;
+  readonly effect: Effect;
+  /** The road it splits off, and how much of its own length at each end is that road. */
+  readonly trunk?: { readonly route: number; readonly lead: number; readonly tail: number };
+}
+
+/** A race's circuit as it is authored: the track, and what each outing on it is. */
+function author(splits: readonly SplitSpec[]): { track: Track; meta: Map<number, ArmMeta[]> } {
+  const meta = new Map<number, ArmMeta[]>();
+  const roads: { from: number; grade: Grade; sector: ReturnType<typeof sector> }[] = [];
+  for (const spec of splits) {
+    const from = at(spec.side);
+    if (from < 0 || meta.has(from)) continue;
+    const straight = spec.side === 'south' || spec.side === 'north';
+    if (straight) {
+      roads.push({ from, grade: 'clear', sector: sector(`${spec.side}-lane`, LANE_NAME[spec.effect], lane(spec.effect)) });
+      meta.set(from, [
+        { what: noteOf('lane', spec.effect, spec.side, false), hold: LANE_HOLD, effect: spec.effect },
+      ]);
+      continue;
+    }
+    const inside = spec.inside === true;
+    const first = loop(spec.effect, inside);
+    roads.push({
+      from,
+      grade: 'clear',
+      sector: sector(`${spec.side}-loop`, LOOP_NAME[spec.effect], [...first.lead, ...first.far, ...first.tail]),
+    });
+    const arms: ArmMeta[] = [
+      { what: noteOf('loop', spec.effect, spec.side, inside), hold: LOOP_HOLD[spec.effect], effect: spec.effect },
+    ];
+    // A second road, off the first: outward only — there is not the room for it in the infield.
+    if (spec.branch !== undefined && !inside && spec.branch !== 'debris') {
+      const second = loop(spec.branch, false, BRANCH_ON);
+      roads.push({
+        from,
+        grade: 'clear',
+        sector: sector(`${spec.side}-branch`, LOOP_NAME[spec.branch], [...first.lead, ...second.far, ...first.tail]),
+      });
+      arms.push({
+        what: noteOf('branch', spec.branch, spec.side, false),
+        hold: BRANCH_HOLD,
+        effect: spec.branch,
+        trunk: { route: 1, lead: lengthOf(first.lead), tail: lengthOf(first.tail) },
+      });
+    }
+    meta.set(from, arms);
+  }
+  const track = assemblePlan({
+    name: 'Tessaly Ring',
+    shape: 'short · two straights, two chicanes, two hairpins',
+    par: 0,
+    ring: RING,
+    splits: roads,
+  });
+  return { track, meta };
+}
 
 export interface Corner {
   readonly index: number;
@@ -327,10 +390,12 @@ export interface Arm {
   readonly id: string;
   readonly name: string;
   readonly what: string;
-  /** The cut that opens it: 1, 2 or 3. The ring is 0: it is always there. */
-  readonly stage: number;
   /** What it is made of, if it is made of anything. */
   readonly stretch: Stretch | undefined;
+  /** How hard its bends hold a ship: what grip is multiplied by. 1 on the ring. */
+  readonly hold: number;
+  /** The road it splits off, if it does not leave the ring itself, and how much of its length at each end is that road. */
+  readonly trunk?: { readonly route: number; readonly lead: number; readonly tail: number };
   /** How long it is, in units actually flown. */
   readonly length: number;
 }
@@ -460,7 +525,7 @@ function unitsOf(sector: Sector, length: number): [number, number] {
   return [Math.ceil(sector.start), Math.min(length, Math.ceil(sector.end))];
 }
 
-export function layoutOf(track: Track): Layout {
+export function layoutOf(track: Track, meta: ReadonlyMap<number, readonly ArmMeta[]> = new Map()): Layout {
   const length = Math.round(track.length);
   const radius = new Float32Array(length);
   const turn = new Int8Array(length);
@@ -501,21 +566,38 @@ export function layoutOf(track: Track): Layout {
     .map((sector) => {
       const id = sector.routes[0]?.id ?? `s${sector.index}`;
       const key = RING[sector.index]?.id ?? id;
+      const side = isSide(key) ? key : undefined;
+      const about = meta.get(sector.index) ?? [];
       return {
         sector: sector.index,
         id: key,
         name: RING[sector.index]?.name ?? `Sector ${sector.index + 1}`,
         start: sector.start,
         end: sector.end,
-        arms: sector.routes.map((route, index) => ({
-          route: index,
-          id: index === 0 ? `${key}-ring` : route.id,
-          name: index === 0 ? (MAIN_NAMES[key] ?? 'The ring') : route.name,
-          what: index === 0 ? (MAIN_NOTES[key] ?? '') : (ARM_NOTES[route.name] ?? ''),
-          stage: index === 0 ? 0 : STAGE_OF[route.grade],
-          stretch: index === 0 ? undefined : route.bands.map((band) => stretchOf(band.properties)).find((k) => k !== undefined),
-          length: route.length,
-        })),
+        arms: sector.routes.map((route, index): Arm => {
+          if (index === 0) {
+            return {
+              route: 0,
+              id: `${key}-ring`,
+              name: side === undefined ? 'The ring' : MAIN_NAMES[side],
+              what: side === undefined ? '' : MAIN_NOTES[side],
+              stretch: undefined,
+              hold: 1,
+              length: route.length,
+            };
+          }
+          const mine = about[index - 1];
+          return {
+            route: index,
+            id: route.id,
+            name: route.name,
+            what: mine?.what ?? '',
+            stretch: mine === undefined || mine.effect === 'plain' ? undefined : mine.effect,
+            hold: mine?.hold ?? 1,
+            length: route.length,
+            ...(mine?.trunk === undefined ? {} : { trunk: mine.trunk }),
+          };
+        }),
       };
     });
 
@@ -557,18 +639,17 @@ export const withArm = (plan: Plan, sector: number, route: number): Plan =>
   plan.map((was, index) => (index === sector ? route : was));
 
 /**
- * A plan cut down to the roads a ship can reach: `reach` is how many stages of
- * outing are open to it — one for every cut there has been, and one more for
- * each navigation system it carries. A road that is not open yet is not a
- * choice it has, and the ship stays on the ring there. The rule lives here, in
- * the simulation, and not in the screen that drew the buttons.
+ * A plan cut down to the roads this circuit has: a road that is not there —
+ * because the plan was made for another race's circuit, or for none — is the
+ * ring. The rule lives here, in the simulation, and not in the screen that
+ * drew the buttons.
  */
-export function legalPlan(layout: Layout, plan: Plan | undefined, reach: number): Plan {
+export function legalPlan(layout: Layout, plan: Plan | undefined): Plan {
   const out = Array.from({ length: layout.sectors }, () => 0);
   if (plan === undefined) return out;
   for (const fork of layout.forks) {
     const arm = fork.arms[plan[fork.sector] ?? 0];
-    if (arm !== undefined && arm.stage <= reach) out[fork.sector] = arm.route;
+    if (arm !== undefined) out[fork.sector] = arm.route;
   }
   return out;
 }
@@ -613,9 +694,11 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
     const span = sector.end - sector.start;
     const [from, to] = unitsOf(sector, length);
     // A road that splits off another is that other road until it does, and again once it is back.
-    const trunk = TRUNK[route.name];
-    const trunkRoute = trunk === undefined ? -1 : sector.routes.findIndex((r) => r.name === trunk.of);
-    const banked = HOLD[route.name] ?? 1;
+    const arms = layout.forks.find((fork) => fork.sector === sector.index)?.arms ?? [];
+    const arm = arms[index];
+    const trunk = arm?.trunk;
+    const trunkRoute = trunk?.route ?? -1;
+    const banked = arm?.hold ?? 1;
     for (let u = from; u < to; u += 1) {
       // The middle of the unit, so a bend's edge lands on the unit it is mostly in.
       const along = ((u + 0.5 - sector.start) / span) * route.length;
@@ -630,7 +713,7 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
       well[u] = kind === 'well' ? 1 : 0;
       dock[u] = kind === 'dock' ? 1 : 0;
       salvage[u] = kind === 'salvage' ? 1 : 0;
-      hold[u] = shared ? (HOLD[trunk.of] ?? 1) : banked;
+      hold[u] = shared ? (arms[trunkRoute]?.hold ?? 1) : banked;
       rate[u] = span / route.length;
       road[u] = (sector.index << 3) + (shared ? trunkRoute : index);
     }
@@ -642,4 +725,96 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
   return reading;
 }
 
-export const ARENA: Layout = layoutOf(TESSALY_RING);
+// ---------------------------------------------------------------------------
+// A race's circuit
+// ---------------------------------------------------------------------------
+
+const BUILT = new Map<string, Layout>();
+
+/** The circuit with these forks on it. Built once for each way of dealing it, and kept. */
+export function buildCircuit(splits: readonly SplitSpec[]): Layout {
+  const key = splits
+    .map((s) => `${s.side}:${s.effect}:${s.inside === true ? 'in' : 'out'}:${s.branch ?? ''}`)
+    .join('|');
+  const known = BUILT.get(key);
+  if (known !== undefined) return known;
+  const { track, meta } = author(splits);
+  const layout = layoutOf(track, meta);
+  // Kept few: the oldest goes when there are too many. Never the ring, which is the first and is everybody's.
+  if (BUILT.size > 200) {
+    for (const old of BUILT.keys()) {
+      if (old === '') continue;
+      BUILT.delete(old);
+      break;
+    }
+  }
+  BUILT.set(key, layout);
+  return layout;
+}
+
+/** What a lane beside each straight may be made of, and a loop round a chicane. */
+const LANE_EFFECTS: Record<'south' | 'north', readonly Effect[]> = {
+  south: ['salvage', 'dock', 'storm'],
+  // On the north any lane is also a way round the Field. A plain one was dealt
+  // once and no rival ever took it: a quarter second a lap to save a scratch.
+  north: ['salvage', 'dock', 'storm'],
+};
+const LOOP_EFFECTS: readonly Effect[] = ['plain', 'debris', 'storm', 'well', 'dock', 'salvage'];
+/** What a road that splits off a loop may be made of. Not rock: a longer road that also hurts is nobody's choice. */
+const BRANCH_EFFECTS: readonly Effect[] = ['storm', 'well', 'dock', 'salvage'];
+
+/** Which stage of the season a race is in: how many cuts there have been before it. */
+export const stageOf = (round: number): number => CUT_AFTER.filter((cut) => cut <= round).length;
+
+/**
+ * Deal the forks for one stage of one season: how many, on which sides, and
+ * what each is. None to begin with, and more after every cut; and whatever
+ * was there before the cut, this is dealt afresh.
+ */
+export function dealSplits(seed: number, stage: number): SplitSpec[] {
+  const count = FORKS_BY_STAGE[Math.max(0, Math.min(FORKS_BY_STAGE.length - 1, stage))] ?? 0;
+  if (count <= 0) return [];
+  const rng = makeRng(seed).fork(911 + stage * 13);
+  const draw = <T>(from: readonly T[]): T => from[Math.floor(rng.unitInterval() * from.length)] as T;
+  // Which sides: the four, shuffled, and as many off the top as there are forks.
+  const sides = [...SIDES];
+  for (let i = sides.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng.unitInterval() * (i + 1));
+    [sides[i], sides[j]] = [sides[j] as Side, sides[i] as Side];
+  }
+  const used = new Set<Effect>();
+  // Something not already on the circuit this race, while there is something left that is not.
+  const fresh = (from: readonly Effect[]): Effect => {
+    const left = from.filter((effect) => !used.has(effect));
+    const pick = draw(left.length > 0 ? left : from);
+    used.add(pick);
+    return pick;
+  };
+  const chosen = sides.slice(0, count);
+  // The lanes first, which have the fewest things they can be: so two lanes are
+  // never the same thing. Then the loops, then the roads that split off them.
+  const lanes = chosen
+    .filter((side): side is 'south' | 'north' => side === 'south' || side === 'north')
+    .map((side): SplitSpec => ({ side, effect: fresh(LANE_EFFECTS[side]) }));
+  const loops = chosen
+    .filter((side) => side === 'east' || side === 'west')
+    .map((side) => ({ side, effect: fresh(LOOP_EFFECTS), inside: rng.unitInterval() < INSIDE_CHANCE }));
+  const ends = loops.map(({ side, effect, inside }): SplitSpec => {
+    const branches = stage >= BRANCH_FROM && !inside && rng.unitInterval() < BRANCH_CHANCE;
+    return branches
+      ? { side, effect, branch: fresh(BRANCH_EFFECTS.filter((e) => e !== effect)) }
+      : inside
+        ? { side, effect, inside }
+        : { side, effect };
+  });
+  const dealt = [...lanes, ...ends];
+  // In the order they are flown, so that two deals of the same forks are the same circuit.
+  return dealt.sort((a, b) => SIDES.indexOf(a.side) - SIDES.indexOf(b.side));
+}
+
+/** The circuit one race of one season is flown on: the one dealt for the stage that race is in. */
+export const circuitFor = (seed: number, round: number): Layout => buildCircuit(dealSplits(seed, stageOf(round)));
+
+/** The ring alone: the circuit a season starts on, and the one a pacing lap is. */
+export const ARENA: Layout = buildCircuit([]);
+export const TESSALY_RING: Track = ARENA.track;

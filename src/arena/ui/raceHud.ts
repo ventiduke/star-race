@@ -383,6 +383,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         case 'miss':
           if (event.ship === me || event.other === me) pop(event.ship, 'MISS', 'note');
           break;
+        case 'thread':
+          if (event.ship === me) pop(event.ship, 'THREADED', 'good');
+          break;
         case 'boost':
           if (event.ship === me) pop(event.ship, 'BOOST', 'good');
           break;

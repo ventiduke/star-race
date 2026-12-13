@@ -46,7 +46,9 @@ export function kitOf(parts: readonly Owned[]): KitItem[] {
             ? 'shields'
             : part.cls === 'arms'
               ? 'weapons'
-              : part.id === 'salvage-rig'
+              : part.cls === 'nav'
+                ? 'navigation'
+                : part.id === 'salvage-rig'
                 ? 'collection'
                 : 'utility';
     return { componentId: owned.id, level: starsOf(owned.copies), category };

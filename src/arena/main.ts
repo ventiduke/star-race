@@ -15,11 +15,10 @@ import './ui/arena.css';
 
 import { cssOf, lookOf } from '../render3d/livery';
 import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
-import { ARENA, stretchOf, TESSALY_RING, type Stretch } from './sim/circuit';
+import { stretchOf, type Layout, type Stretch } from './sim/circuit';
 import {
   buy,
   buyBench,
-  buyNav,
   buyXp,
   fit,
   planArm,
@@ -29,10 +28,12 @@ import {
   stow,
   unlockBench,
   unlockSlot,
+  garageStats,
   type Garage,
 } from './sim/garage';
 import {
   chooseAugment,
+  circuitOf,
   newSeason,
   playerOf,
   playRound,
@@ -48,7 +49,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v8';
+const SAVE = 'star-race.arena.v9';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -87,31 +88,62 @@ try {
   stage = undefined;
 }
 app.classList.toggle('flat', stage === undefined);
-stage?.setTrack(TESSALY_RING, {
-  halfWidth: ROAD_HALF_WIDTH,
-  corridor: false,
-  glow: 2.4,
-  // What a stretch of this circuit is, in this game's words.
-  signs: (properties) => {
-    const kind = stretchOf(properties);
-    return kind === undefined ? undefined : SIGNS[kind];
-  },
-  // Rock kept close to the road it is on: there is another road beside it now.
-  debrisSpread: 12,
-  // A gate at the line, and one where each fork begins: the cuts that are choices.
-  gates: [0, ...ARENA.forks.map((fork) => fork.sector)],
-  gateText: (sector) => {
-    const fork = ARENA.forks.find((f) => f.sector === sector);
-    return fork === undefined ? undefined : `${fork.name.toUpperCase()} FORK`;
-  },
-});
 
-/** How many stages of outing anybody in a race could reach: what is drawn as a road. */
-const openTo = (result: RoundResult): number =>
-  Math.max(0, ...result.entrants.map((entrant) => entrant.reach ?? 0));
-/** The stage of one road of one sector. The ring is 0. */
-const stageOf = (sector: number, route: number): number =>
-  ARENA.forks.find((fork) => fork.sector === sector)?.arms[route]?.stage ?? 0;
+type Label = { at: number; route: number; sector: number; text: string; kind: string };
+
+/**
+ * Every stretch of every road that is something — rock, storm, a well — and
+ * where its label goes: the middle of it, on the road it is on.
+ */
+const labelsOf = (layout: Layout): Label[] =>
+  layout.track.sectors.flatMap((sector) =>
+    sector.routes.flatMap((route, index) => {
+      // A road in several pieces of the same thing is labelled once, in the middle of all of it.
+      const spans = new Map<string, { from: number; to: number; text: string }>();
+      for (const band of route.bands) {
+        const kind = stretchOf(band.properties);
+        if (kind === undefined) continue;
+        const text = STRETCH_NAME[kind].toUpperCase();
+        const span = spans.get(kind);
+        if (span === undefined) spans.set(kind, { from: band.start, to: band.end, text });
+        else spans.set(kind, { from: Math.min(span.from, band.start), to: Math.max(span.to, band.end), text });
+      }
+      return [...spans].map(([kind, span]) => ({
+        at: sector.start + ((span.from + span.to) / 2 / route.length) * (sector.end - sector.start),
+        route: index,
+        sector: sector.index,
+        text: span.text,
+        kind,
+      }));
+    }),
+  );
+
+/** The circuit on the stage, and the labels that go with it. It changes after every cut. */
+let labels: Label[] = [];
+let staged: Layout | undefined;
+function showCircuit(layout: Layout): void {
+  if (staged === layout) return;
+  staged = layout;
+  labels = labelsOf(layout);
+  stage?.setTrack(layout.track, {
+    halfWidth: ROAD_HALF_WIDTH,
+    corridor: false,
+    glow: 2.4,
+    // What a stretch of this circuit is, in this game's words.
+    signs: (properties) => {
+      const kind = stretchOf(properties);
+      return kind === undefined ? undefined : SIGNS[kind];
+    },
+    // Rock kept close to the road it is on: there may be another road beside it.
+    debrisSpread: 12,
+    // A gate at the line, and one where each fork begins: the cuts that are choices.
+    gates: [0, ...layout.forks.map((fork) => fork.sector)],
+    gateText: (sector) => {
+      const fork = layout.forks.find((f) => f.sector === sector);
+      return fork === undefined ? undefined : `${fork.name.toUpperCase()} FORK`;
+    },
+  });
+}
 
 // ---------------------------------------------------------------------------
 // The season, and keeping it
@@ -138,7 +170,6 @@ function load(): Season {
             Array.isArray(racer.garage?.augments) &&
             Array.isArray(racer.garage?.bench) &&
             Array.isArray(racer.garage?.plan) &&
-            typeof racer.garage?.nav === 'number' &&
             typeof racer.garage?.benchSlots === 'number' &&
             typeof racer.garage?.xp === 'number',
         );
@@ -231,7 +262,6 @@ const garage = mountGarage(
   onBench: () => shop(buyBench),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
-  onNav: () => shop(buyNav),
   onRace: startRace,
   onFull: () => {
     // Full screen first: a page may only ask for an orientation once it has
@@ -337,7 +367,8 @@ function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number):
 }
 
 function beginFilm(result: RoundResult): void {
-  reel = reelOf(result.race, ARENA);
+  showCircuit(result.layout);
+  reel = reelOf(result.race, result.layout);
   cursor = 0;
   paused = false;
   mode = 'race';
@@ -364,7 +395,7 @@ function beginFilm(result: RoundResult): void {
 function startRace(): void {
   if (mode !== 'garage' || season.over || season.offer !== undefined) return;
   // The whole race, now. What follows is only watching it.
-  pending = playRound(season, ARENA);
+  pending = playRound(season);
   sound.ui('race');
   beginFilm(pending);
 }
@@ -375,33 +406,6 @@ function startRace(): void {
 
 const ABOVE = new THREE.Vector3(0, 2.6, 0);
 let previous = performance.now();
-
-/**
- * Every stretch of every road that is something — rock, storm, a well — and
- * where its label goes: the middle of it, on the road it is on.
- */
-const LABELS: readonly { at: number; route: number; sector: number; text: string; kind: string }[] =
-  TESSALY_RING.sectors.flatMap((sector) =>
-    sector.routes.flatMap((route, index) => {
-      // A road in several pieces of the same thing is labelled once, in the middle of all of it.
-      const spans = new Map<string, { from: number; to: number; text: string }>();
-      for (const band of route.bands) {
-        const kind = stretchOf(band.properties);
-        if (kind === undefined) continue;
-        const text = STRETCH_NAME[kind].toUpperCase();
-        const span = spans.get(kind);
-        if (span === undefined) spans.set(kind, { from: band.start, to: band.end, text });
-        else spans.set(kind, { from: Math.min(span.from, band.start), to: Math.max(span.to, band.end), text });
-      }
-      return [...spans].map(([kind, span]) => ({
-        at: sector.start + ((span.from + span.to) / 2 / route.length) * (sector.end - sector.start),
-        route: index,
-        sector: sector.index,
-        text: span.text,
-        kind,
-      }));
-    }),
-  );
 
 type Spot = { x: number; y: number; visible: boolean };
 
@@ -474,9 +478,8 @@ function frame(now: number): void {
     stage?.frame({
       ships,
       fixtures: minesAt(reel, cursor, me),
-      // Every road that is open to anybody in the race is drawn, the next
-      // stage as a hint of itself; the ones the player is flying run with light.
-      sight: { planned: race.plans[me] ?? TESSALY_RING.sectors.map(() => 0), nav: openTo(pending) - 1 },
+      // Every road on this circuit is drawn; the ones the player is flying run with light.
+      sight: { planned: race.plans[me] ?? pending.layout.track.sectors.map(() => 0), nav: 3 },
       filmSeconds: paused ? 0 : elapsed * rate,
       seconds: elapsed,
       width: box.width,
@@ -509,7 +512,7 @@ function frame(now: number): void {
       marks:
         stage === undefined || camera === 'chase'
           ? []
-          : LABELS.filter((s) => s.route === 0 || stageOf(s.sector, s.route) <= openTo(pending as RoundResult)).map((s) => {
+          : labels.map((s) => {
               const spot = stage.screenAt(s.at, 0, 2, s.route);
               // Not under the running order: a label there names nothing anybody can see.
               const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
@@ -533,7 +536,7 @@ function frame(now: number): void {
     stage?.frame({
       ships: shipsAt(reel, reel.race.ticks - 1),
       fixtures: [],
-      sight: { planned: TESSALY_RING.sectors.map(() => 0), nav: 3 },
+      sight: { planned: pending.layout.track.sectors.map(() => 0), nav: 3 },
       filmSeconds: 0,
       seconds: elapsed,
       width: box.width,
@@ -570,7 +573,8 @@ window.__arena = {
     ticks: reel?.race.ticks,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
-    nav: playerOf(season).garage.nav,
+    nav: garageStats(playerOf(season).garage).nav,
+    forks: circuitOf(season).forks.map((fork) => ({ side: fork.id, arms: fork.arms.map((arm) => arm.name) })),
     plan: playerOf(season).garage.plan,
     flown: reel?.race.plans,
     quality: stage?.currentQuality,

@@ -3,68 +3,80 @@ import { statsOf, type Owned } from '../../src/arena/sim/build';
 import {
   apart,
   ARENA,
+  buildCircuit,
+  circuitFor,
+  dealSplits,
   legalPlan,
   readingOf,
   ringPlan,
+  stageOf,
   TESSALY_RING,
   withArm,
+  type Layout,
   type Plan,
 } from '../../src/arena/sim/circuit';
-import { buyNav, navPrice, newGarage, planArm } from '../../src/arena/sim/garage';
-import { makeRng } from '../../src/sim/rng';
-import { FLAG, paceOf, runRace, speedLimit, type Entrant, type Race } from '../../src/arena/sim/race';
+import { buy, canNavigate, fit, newGarage, planArm, stow, type Garage } from '../../src/arena/sim/garage';
+import { PARTS } from '../../src/arena/sim/parts';
+import { FLAG, paceOf, runRace, type Entrant, type Race } from '../../src/arena/sim/race';
 import { bestPlan, estimateLap, readArms } from '../../src/arena/sim/route';
 import {
+  circuitOf,
   newSeason,
   PACE_SHIPS,
-  keenOf,
   playRound,
-  reachOf,
   rivalPlan,
-  stagesOpen,
   wanders,
   type Season,
 } from '../../src/arena/sim/season';
 import {
+  BRANCH_FROM,
+  BRANCH_HOLD,
   CUT_AFTER,
-  DOCK_MEND,
-  KEEN,
-  KEEN_PAY,
+  FORKS_BY_STAGE,
   LANE_HOLD,
-  NAV_COST,
-  NAV_KEEN,
-  NAV_OPENS,
+  LOOP_HOLD,
   PACING_LAPS,
   ROUNDS,
   SALVAGE_PAY,
   STORM_CHARGE,
-  WELL_GRIP,
 } from '../../src/arena/sim/tuning';
 
 /**
- * The route: every side of the circuit has the ring through it and outings off
- * it, and the outings open as the season goes. What is pinned here is that an
+ * The route. A season starts on the ring; after every cut the circuit is dealt
+ * forks — more each time, and different ones — and a ship needs a navigation
+ * part fitted to choose its road at them. What is pinned here is that an
  * outing is a real road — it starts and ends where the ring does, it is as
- * long as it was drawn and no ship reaches across from another — that the cuts
- * and a navigation system decide which of them a ship may plan, and that each
- * does the one thing a player is told it does.
+ * long as it was drawn and no ship reaches across from another — that the deal
+ * is the season's and changes only at a cut, that navigation is a part and
+ * does what each one says, and that each kind of road does the one thing a
+ * player is told it does.
  */
 
-const ship = (
-  name: string,
-  parts: readonly (readonly [string, number])[] = [],
-  plan?: Plan,
-  reach = 3,
-): Entrant => ({
+/**
+ * One circuit to pin the roads on: a fork on every side, one of everything a
+ * road can be made of, and a second road off each loop.
+ */
+const FULL: Layout = buildCircuit([
+  { side: 'south', effect: 'salvage' },
+  { side: 'east', effect: 'plain', branch: 'well' },
+  { side: 'north', effect: 'dock' },
+  { side: 'west', effect: 'debris', branch: 'storm' },
+]);
+
+type Kit = readonly (readonly [string, number])[];
+
+/** A ship that goes where it is told: these tests are about the roads, and say which. */
+const ship = (name: string, parts: Kit = [], plan?: Plan): Entrant => ({
   id: name,
   name,
   parts: parts.map(([id, copies]): Owned => ({ id, copies })),
-  ...(plan === undefined ? {} : { plan, reach }),
+  plan: plan ?? ringPlan(FULL),
+  wander: false,
 });
 
-const RING = ringPlan(ARENA);
-const fork = (name: string) => {
-  const found = ARENA.forks.find((f) => f.id === name);
+const RING = ringPlan(FULL);
+const fork = (name: string, layout: Layout = FULL) => {
+  const found = layout.forks.find((f) => f.id === name);
   if (found === undefined) throw new Error(`no fork ${name}`);
   return found;
 };
@@ -79,7 +91,7 @@ const way = (forkName: string, armName: string, from: Plan = RING): Plan =>
 const BOW = way('east', 'The Long Bow');
 const SLING = way('east', 'The Sling');
 const BREAKERS = way('west', 'The Breakers');
-const ION = way('west', 'The Ion Lane');
+const ION = way('west', 'The Ion Loop');
 const PIT = way('north', 'The Pit Lane');
 const SALVAGE = way('south', 'The Salvage Lane');
 const ALL = [BOW, SLING, BREAKERS, ION, PIT, SALVAGE];
@@ -89,26 +101,39 @@ const LANES = ['north', 'south'];
 /** Which road a ship is on at a tick of a race, by the plan it flew. */
 const roadAt = (race: Race, s: number, tick: number): number => {
   const d = race.frames[tick]?.[s]?.d ?? 0;
-  if (d < 0) return ARENA.road[(((Math.floor(d) % ARENA.length) + ARENA.length) % ARENA.length)] as number;
-  return readingOf(ARENA, race.plans[s] as Plan).road[Math.floor(d) % ARENA.length] as number;
+  if (d < 0) return FULL.road[(((Math.floor(d) % FULL.length) + FULL.length) % FULL.length)] as number;
+  return readingOf(FULL, race.plans[s] as Plan).road[Math.floor(d) % FULL.length] as number;
 };
 
 const count = (plan: Plan, key: 'debris' | 'storm' | 'well' | 'dock' | 'salvage'): number => {
-  const reading = readingOf(ARENA, plan);
+  const reading = readingOf(FULL, plan);
   let n = 0;
-  for (let u = 0; u < ARENA.length; u += 1) n += reading[key][u] as number;
+  for (let u = 0; u < FULL.length; u += 1) n += reading[key][u] as number;
   return n;
 };
 
-describe('the four sides', () => {
-  it('leaves the lap exactly as long as it was: a fork in the middle of each side, and plain ring between', () => {
+describe('the ring, and the forks dealt onto it', () => {
+  it('starts as the ring alone: nine sectors, one road through each', () => {
     expect(ARENA.length).toBe(1663);
     expect(TESSALY_RING.sectors).toHaveLength(9);
     expect(ARENA.sectors).toBe(9);
+    expect(ARENA.forks).toHaveLength(0);
+    expect(TESSALY_RING.sectors.every((sector) => sector.routes.length === 1)).toBe(true);
+    expect(buildCircuit([])).toBe(ARENA);
+  });
+
+  it('leaves the lap exactly as long as it was, whatever is dealt: a fork in the middle of a side, and plain ring between', () => {
+    expect(FULL.length).toBe(1663);
+    expect(FULL.sectors).toBe(9);
     // Every other sector is a fork, and the ones between have one road.
-    expect(TESSALY_RING.sectors.map((sector) => sector.routes.length > 1)).toEqual([
+    expect(FULL.track.sectors.map((sector) => sector.routes.length > 1)).toEqual([
       false, true, false, true, false, true, false, true, false,
     ]);
+    // The ring itself is the same road on every circuit.
+    for (let u = 0; u < FULL.length; u += 1) {
+      expect(FULL.radius[u]).toBe(ARENA.radius[u]);
+      expect(FULL.debris[u]).toBe(ARENA.debris[u]);
+    }
   });
 
   it('forks in the middle of a side, not at its corners', () => {
@@ -120,19 +145,20 @@ describe('the four sides', () => {
     // sweep before and the hairpin after are plain ring, where everybody is together.
     for (const id of ['east', 'west']) {
       const f = fork(id);
-      const before = ARENA.corners.filter((c) => c.end <= Math.ceil(f.start) && c.end > f.start - 140);
-      const after = ARENA.corners.filter((c) => c.start >= Math.floor(f.end) && c.start < f.end + 10);
+      const before = FULL.corners.filter((c) => c.end <= Math.ceil(f.start) && c.end > f.start - 140);
+      const after = FULL.corners.filter((c) => c.start >= Math.floor(f.end) && c.start < f.end + 10);
       expect(before.map((c) => c.radius)).toEqual([84]);
       expect(after.map((c) => c.radius)).toEqual([40]);
     }
   });
 
   it('are south, east, north and west, in the order they are flown, the ring first on each', () => {
-    expect(ARENA.forks.map((f) => f.id)).toEqual(['south', 'east', 'north', 'west']);
-    for (const f of ARENA.forks) {
+    expect(FULL.forks.map((f) => f.id)).toEqual(['south', 'east', 'north', 'west']);
+    for (const f of FULL.forks) {
       expect(f.arms.length).toBeGreaterThanOrEqual(2);
       expect(f.arms[0]?.route).toBe(0);
-      expect(f.arms[0]?.stage).toBe(0);
+      expect(f.arms[0]?.stretch).toBeUndefined();
+      expect(f.arms[0]?.hold).toBe(1);
     }
     expect(fork('east').arms).toHaveLength(3);
     expect(fork('west').arms).toHaveLength(3);
@@ -154,51 +180,159 @@ describe('the four sides', () => {
     }
   });
 
-  it('opens one outing on every side at the first cut, and a longer one at each cut after', () => {
-    const stage = (id: string, name: string): number => arm(id, name).stage;
-    expect(stage('south', 'The Salvage Lane')).toBe(1);
-    expect(stage('east', 'The Long Bow')).toBe(1);
-    expect(stage('north', 'The Pit Lane')).toBe(1);
-    expect(stage('west', 'The Breakers')).toBe(1);
-    expect(stage('west', 'The Ion Lane')).toBe(2);
-    expect(stage('east', 'The Sling')).toBe(3);
-    // Every side has something at the first cut, and each cut after it adds a road longer than the last.
-    for (const f of ARENA.forks) expect(f.arms.some((a) => a.stage === 1)).toBe(true);
-    const longest = (s: number): number =>
-      Math.max(...ARENA.forks.flatMap((f) => f.arms.filter((a) => a.stage === s).map((a) => a.length)));
-    expect(longest(2)).toBeGreaterThan(longest(1));
-    expect(longest(3)).toBeGreaterThan(longest(2));
+  it('can turn a loop into the infield instead of out, and it is a different road', () => {
+    const out = buildCircuit([{ side: 'east', effect: 'plain' }]);
+    const into = buildCircuit([{ side: 'east', effect: 'plain', inside: true }]);
+    const loopOf = (layout: Layout) => layout.track.sectors[fork('east', layout).sector]?.routes[1];
+    const far = (layout: Layout): { x: number; y: number } => {
+      const route = loopOf(layout);
+      const mid = route?.samples[Math.floor((route.samples.length ?? 0) / 2)];
+      return { x: mid?.pos.x ?? 0, y: mid?.pos.y ?? 0 };
+    };
+    // The two go opposite ways from the chicane they both go round.
+    const ringMid = out.track.sectors[fork('east', out).sector]?.routes[0];
+    const centre = ringMid?.samples[Math.floor((ringMid.samples.length ?? 0) / 2)]?.pos ?? { x: 0, y: 0 };
+    const a = far(out);
+    const b = far(into);
+    expect((a.x - centre.x) * (b.x - centre.x) + (a.y - centre.y) * (b.y - centre.y)).toBeLessThan(0);
+    // Either way it comes back to the ring where the ring is: a lap is still a lap.
+    expect(into.length).toBe(1663);
+    const race = runRace(into, [{ ...ship('a'), plan: withArm(ringPlan(into), fork('east', into).sector, 1) }], 3, undefined, 1);
+    expect(race.reports[0]?.finished).toBe(true);
+  });
+});
+
+describe('the deal', () => {
+  it('is nothing before the first cut, and more forks after each', () => {
+    expect(CUT_AFTER).toEqual([4, 6, 8]);
+    expect(Array.from({ length: ROUNDS }, (_, round) => stageOf(round))).toEqual([0, 0, 0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(FORKS_BY_STAGE[0]).toBe(0);
+    for (let stage = 1; stage < FORKS_BY_STAGE.length; stage += 1) {
+      expect(FORKS_BY_STAGE[stage] as number).toBeGreaterThan(FORKS_BY_STAGE[stage - 1] as number);
+    }
+    expect(FORKS_BY_STAGE[FORKS_BY_STAGE.length - 1]).toBe(4);
+    for (let seed = 1; seed <= 40; seed += 1) {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        expect(circuitFor(seed, round).forks).toHaveLength(FORKS_BY_STAGE[stageOf(round)] as number);
+      }
+    }
   });
 
-  it('counts the cuts as the season goes', () => {
-    expect(CUT_AFTER).toEqual([4, 6, 8]);
-    expect(Array.from({ length: ROUNDS }, (_, round) => stagesOpen(round))).toEqual([0, 0, 0, 0, 1, 1, 2, 2, 3, 3]);
+  it('is the same for a season every time, and the same circuit for the races between two cuts', () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      for (let stage = 0; stage < FORKS_BY_STAGE.length; stage += 1) {
+        expect(dealSplits(seed, stage)).toEqual(dealSplits(seed, stage));
+      }
+      expect(circuitFor(seed, 4)).toBe(circuitFor(seed, 5));
+      expect(circuitFor(seed, 6)).toBe(circuitFor(seed, 7));
+      expect(circuitFor(seed, 8)).toBe(circuitFor(seed, 9));
+      expect(circuitFor(seed, 0)).toBe(ARENA);
+      expect(circuitFor(seed, 3)).toBe(ARENA);
+    }
+  });
+
+  it('is dealt afresh at a cut: what was there before is not what is there after', () => {
+    const key = (seed: number, stage: number): string => JSON.stringify(dealSplits(seed, stage));
+    let changed = 0;
+    let kept = 0;
+    // What a side had before a cut, against what it has after, wherever it has a fork both times.
+    for (let seed = 1; seed <= 200; seed += 1) {
+      for (let stage = 2; stage < FORKS_BY_STAGE.length; stage += 1) {
+        const before = dealSplits(seed, stage - 1);
+        const after = dealSplits(seed, stage);
+        for (const was of before) {
+          const now = after.find((spec) => spec.side === was.side);
+          if (now === undefined) continue;
+          if (JSON.stringify(now) === JSON.stringify(was)) kept += 1;
+          else changed += 1;
+        }
+      }
+    }
+    expect(changed).toBeGreaterThan(kept * 2);
+    // And two seasons are not dealt the same.
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 60; seed += 1) seen.add(key(seed, 1));
+    expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it('deals every kind of road sooner or later, each of a different thing on one circuit', () => {
+    const names = new Set<string>();
+    let inside = 0;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      for (let stage = 1; stage < FORKS_BY_STAGE.length; stage += 1) {
+        const dealt = dealSplits(seed, stage);
+        // In the order they are flown, one to a side.
+        const sides = dealt.map((spec) => spec.side);
+        expect(new Set(sides).size).toBe(sides.length);
+        for (const spec of dealt) {
+          if (spec.inside === true) inside += 1;
+          // A second road only late on, only off a loop that goes outward, and never made of rock.
+          if (spec.branch !== undefined) {
+            expect(stage).toBeGreaterThanOrEqual(BRANCH_FROM);
+            expect(spec.side === 'east' || spec.side === 'west').toBe(true);
+            expect(spec.inside).toBeUndefined();
+            expect(spec.branch).not.toBe('debris');
+            expect(spec.branch).not.toBe(spec.effect);
+          }
+        }
+        for (const f of buildCircuit(dealt).forks) for (const a of f.arms.slice(1)) names.add(a.name);
+      }
+    }
+    expect(inside).toBeGreaterThan(20);
+    expect([...names].sort()).toEqual([
+      'The Breakers',
+      'The Ion Lane',
+      'The Ion Loop',
+      'The Long Bow',
+      'The Pit Lane',
+      'The Pit Loop',
+      'The Salvage Lane',
+      'The Salvage Run',
+      'The Sling',
+    ]);
+  });
+
+  it('builds a circuit a ship can get round, whatever is dealt and whichever way it goes', () => {
+    for (let seed = 1; seed <= 25; seed += 1) {
+      for (let stage = 1; stage < FORKS_BY_STAGE.length; stage += 1) {
+        const layout = buildCircuit(dealSplits(seed, stage));
+        expect(layout.length).toBe(1663);
+        // The furthest road at every fork, and the first: between them every road dealt is flown.
+        for (const pick of ['first', 'last'] as const) {
+          let plan = ringPlan(layout);
+          for (const f of layout.forks) plan = withArm(plan, f.sector, pick === 'first' ? 1 : f.arms.length - 1);
+          const race = runRace(layout, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 3 }], plan, wander: false }], seed, undefined, 1);
+          expect(race.reports[0]?.finished).toBe(true);
+          expect(race.plans[0]).toEqual(plan);
+        }
+      }
+    }
   });
 });
 
 describe('a plan, read as a lap', () => {
   it('is the ring itself when it never leaves it', () => {
-    expect(readingOf(ARENA, RING)).toBe(ARENA);
+    expect(readingOf(FULL, RING)).toBe(FULL);
   });
 
   it('changes nothing outside the sector its outing is in', () => {
     for (const plan of ALL) {
-      const reading = readingOf(ARENA, plan);
+      const reading = readingOf(FULL, plan);
       const sector = plan.findIndex((route) => route !== 0);
-      for (let u = 0; u < ARENA.length; u += 1) {
-        if ((ARENA.road[u] as number) >> 3 === sector) continue;
-        expect(reading.radius[u]).toBe(ARENA.radius[u]);
+      for (let u = 0; u < FULL.length; u += 1) {
+        if ((FULL.road[u] as number) >> 3 === sector) continue;
+        expect(reading.radius[u]).toBe(FULL.radius[u]);
         expect(reading.rate[u]).toBe(1);
-        expect(reading.debris[u]).toBe(ARENA.debris[u]);
-        expect(reading.road[u]).toBe(ARENA.road[u]);
+        expect(reading.debris[u]).toBe(FULL.debris[u]);
+        expect(reading.road[u]).toBe(FULL.road[u]);
       }
     }
   });
 
   it('covers the ring slower on an outing, by exactly how much longer the outing is', () => {
-    for (const f of ARENA.forks) {
+    for (const f of FULL.forks) {
       for (const a of f.arms.slice(1)) {
-        const reading = readingOf(ARENA, withArm(RING, f.sector, a.route));
+        const reading = readingOf(FULL, withArm(RING, f.sector, a.route));
         const u = Math.ceil(f.start) + 5;
         expect(reading.rate[u]).toBeCloseTo((f.end - f.start) / a.length, 5);
         expect(reading.rate[u] as number).toBeLessThan(1);
@@ -213,9 +347,9 @@ describe('a plan, read as a lap', () => {
 
   it('has no corner to run wide in on any outing — they are banked — and two on the ring through each end', () => {
     const tightIn = (plan: Plan, f: { start: number; end: number }): number =>
-      readingOf(ARENA, plan).corners.filter((c) => c.tight && c.start >= Math.floor(f.start) && c.start < f.end)
+      readingOf(FULL, plan).corners.filter((c) => c.tight && c.start >= Math.floor(f.start) && c.start < f.end)
         .length;
-    for (const f of ARENA.forks) {
+    for (const f of FULL.forks) {
       expect(tightIn(RING, f)).toBe(LOOPS.includes(f.id) ? 2 : 0);
       for (const a of f.arms.slice(1)) expect(tightIn(withArm(RING, f.sector, a.route), f)).toBe(0);
     }
@@ -237,30 +371,32 @@ describe('a plan, read as a lap', () => {
       expect(count(BOW, key)).toBe(0);
       expect(count(RING, key)).toBe(0);
     }
-    for (const f of ARENA.forks) {
-      for (const a of f.arms) {
-        const want: Record<string, string | undefined> = {
-          'The Breakers': 'debris',
-          'The Ion Lane': 'storm',
-          'The Sling': 'well',
-          'The Pit Lane': 'dock',
-          'The Salvage Lane': 'salvage',
-        };
-        expect(a.stretch).toBe(want[a.name]);
-      }
-    }
+    const want: Record<string, string | undefined> = {
+      'The Breakers': 'debris',
+      'The Ion Loop': 'storm',
+      'The Sling': 'well',
+      'The Pit Lane': 'dock',
+      'The Salvage Lane': 'salvage',
+    };
+    for (const f of FULL.forks) for (const a of f.arms) expect(a.stretch).toBe(want[a.name]);
   });
 
-  it('lets a well hold a ship in the turn', () => {
-    const pace = paceOf(statsOf([]));
-    const sling = readingOf(ARENA, SLING);
-    const u = sling.well.findIndex((w, i) => w === 1 && (sling.radius[i] as number) > 0);
-    const r = sling.radius[u] as number;
-    expect(r).toBeGreaterThan(0);
-    expect(sling.hold[u]).toBe(WELL_GRIP);
-    // Braking for the hairpin after it may hold the ship back further; the bend itself does not.
-    expect(Math.sqrt(pace.grip * WELL_GRIP * r)).toBeGreaterThan(pace.top);
-    expect(speedLimit(sling, pace)[u] as number).toBeLessThanOrEqual(Math.sqrt(pace.grip * WELL_GRIP * r) + 1e-3);
+  it('banks every outing by what it is: a lane on rails, a loop by what it is made of', () => {
+    const holdOn = (plan: Plan, f: { start: number; end: number }): number =>
+      readingOf(FULL, plan).hold[Math.floor((f.start + f.end) / 2)] as number;
+    expect(holdOn(SALVAGE, fork('south'))).toBeCloseTo(LANE_HOLD, 5);
+    expect(holdOn(PIT, fork('north'))).toBeCloseTo(LANE_HOLD, 5);
+    expect(holdOn(BOW, fork('east'))).toBeCloseTo(LOOP_HOLD.plain, 5);
+    expect(holdOn(BREAKERS, fork('west'))).toBeCloseTo(LOOP_HOLD.debris, 5);
+    // The road that splits off a loop is banked as itself in the middle, and as the loop where it shares it.
+    expect(holdOn(SLING, fork('east'))).toBeCloseTo(BRANCH_HOLD, 5);
+    expect(readingOf(FULL, SLING).hold[Math.ceil(fork('east').start) + 2]).toBeCloseTo(LOOP_HOLD.plain, 5);
+    expect(FULL.hold.every((v) => v === 1)).toBe(true);
+    // A loop made of something that pays is banked less than one that is only a road: it is meant to cost.
+    const pit = buildCircuit([{ side: 'east', effect: 'dock' }]);
+    const f = fork('east', pit);
+    expect(readingOf(pit, withArm(ringPlan(pit), f.sector, 1)).hold[Math.floor((f.start + f.end) / 2)]).toBeCloseTo(LOOP_HOLD.dock, 5);
+    expect(LOOP_HOLD.dock).toBeLessThan(LOOP_HOLD.plain);
   });
 
   it('splits the second road at an end off the first, further out, and brings it back to it', () => {
@@ -269,8 +405,8 @@ describe('a plan, read as a lap', () => {
       [BREAKERS, ION, 'west'],
     ] as const) {
       const f = fork(id);
-      const a = readingOf(ARENA, first);
-      const b = readingOf(ARENA, second);
+      const a = readingOf(FULL, first);
+      const b = readingOf(FULL, second);
       const from = Math.ceil(f.start);
       const to = Math.ceil(f.end);
       const own = (f.sector << 3) + 2;
@@ -289,60 +425,63 @@ describe('a plan, read as a lap', () => {
       expect(apart(own, trunk)).toBe(true);
     }
   });
+
+  it('cuts a plan down to the roads there are', () => {
+    const lots = way('south', 'The Salvage Lane', way('west', 'The Ion Loop', SLING));
+    expect(legalPlan(FULL, lots)).toEqual(lots);
+    // On the ring alone, every plan is the ring.
+    expect(legalPlan(ARENA, lots)).toEqual(ringPlan(ARENA));
+    // A road that is not on this circuit — a second road where there is only one — is the ring.
+    const one = buildCircuit([{ side: 'east', effect: 'plain' }]);
+    expect(legalPlan(one, lots)).toEqual(ringPlan(one));
+    expect(legalPlan(one, BOW)).toEqual(BOW);
+    // No plan at all, or one too short, is the ring.
+    expect(legalPlan(FULL, undefined)).toEqual(RING);
+    expect(legalPlan(FULL, [])).toEqual(RING);
+  });
 });
 
-describe('what is open, and to whom', () => {
-  it('cuts a plan down to the stages a ship can reach', () => {
-    const lots = way('south', 'The Salvage Lane', way('west', 'The Ion Lane', SLING));
-    expect(legalPlan(ARENA, lots, 0)).toEqual(RING);
-    expect(legalPlan(ARENA, lots, 1)).toEqual(SALVAGE);
-    expect(legalPlan(ARENA, lots, 2)).toEqual(way('south', 'The Salvage Lane', ION));
-    expect(legalPlan(ARENA, lots, 3)).toEqual(lots);
-    // No plan at all, or one too short, is the ring.
-    expect(legalPlan(ARENA, undefined, 3)).toEqual(RING);
-    expect(legalPlan(ARENA, [], 3)).toEqual(RING);
+describe('navigation is a part', () => {
+  const NAV = PARTS.filter((part) => part.cls === 'nav');
+
+  it('comes in four, one from each faction, and each does one thing more', () => {
+    expect(NAV.map((part) => part.id).sort()).toEqual(['debris-scanner', 'evasion-plotter', 'prospector', 'race-uplink']);
+    expect(new Set(NAV.map((part) => part.faction)).size).toBe(4);
+    const of = (id: string, copies = 1) => statsOf([{ id, copies }]);
+    for (const part of NAV) expect(of(part.id).nav).toBe(1);
+    expect(statsOf([]).nav).toBe(0);
+    // The one thing more, and only that one's.
+    expect(of('debris-scanner').thread).toBeGreaterThan(0);
+    expect(of('evasion-plotter').dodge).toBeGreaterThan(0);
+    expect(of('prospector').keen).toBeGreaterThan(1);
+    expect(of('race-uplink').scout).toBe(true);
+    const bare = statsOf([]);
+    expect([bare.thread, bare.dodge, bare.keen, bare.scout]).toEqual([0, 0, 1, false]);
+    expect(of('debris-scanner').dodge).toBe(0);
+    expect(of('evasion-plotter').thread).toBe(0);
+    expect(of('prospector').scout).toBe(false);
+    // And more of it at more stars.
+    expect(of('debris-scanner', 9).thread).toBeGreaterThan(of('debris-scanner', 1).thread);
+    expect(of('evasion-plotter', 9).dodge).toBeGreaterThan(of('evasion-plotter', 1).dodge);
+    expect(of('prospector', 9).keen).toBeGreaterThan(of('prospector', 1).keen);
   });
 
-  it('is enforced by the race, not by the screen', () => {
-    const early = runRace(ARENA, [ship('a', [], SLING, 2)], 5, undefined, 1);
-    expect(early.plans[0]).toEqual(RING);
-    const late = runRace(ARENA, [ship('a', [], SLING, 3)], 5, undefined, 1);
-    expect(late.plans[0]).toEqual(SLING);
-    // And a ship that is told nothing about reach reaches nothing.
-    const none = runRace(ARENA, [{ id: 'a', name: 'a', parts: [], plan: BOW }], 5, undefined, 1);
-    expect(none.plans[0]).toEqual(RING);
-  });
-
-  it('sells navigation in three steps: choose, open, enhance', () => {
-    let garage = { ...newGarage(1), credits: 50 };
-    expect(NAV_COST).toHaveLength(3);
-    // None: the ship wanders, and nothing opens early or gives more.
+  it('is bought in the shop and takes a slot like any other part', () => {
+    const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
+    let garage = offering({ ...newGarage(1), credits: 20 }, 'debris-scanner', 'ion-thruster');
+    expect(canNavigate(garage)).toBe(false);
     expect(wanders(garage)).toBe(true);
-    expect(reachOf(garage, 0)).toBe(0);
-    expect(keenOf(garage)).toBe(1);
-    // One: it goes where it is told. Nothing else.
-    garage = buyNav(garage);
-    expect(garage.credits).toBe(50 - NAV_COST[0]);
+    garage = buy(garage, 0);
+    expect(garage.parts.map((owned) => owned.id)).toEqual(['debris-scanner']);
+    expect(garage.parts.length).toBeLessThanOrEqual(garage.slots);
+    expect(canNavigate(garage)).toBe(true);
     expect(wanders(garage)).toBe(false);
-    expect(reachOf(garage, 0)).toBe(0);
-    expect(reachOf(garage, CUT_AFTER[0])).toBe(1);
-    // Two: the outings a cut early.
-    garage = buyNav(garage);
-    expect(garage.nav).toBe(NAV_OPENS);
-    expect(reachOf(garage, 0)).toBe(1);
-    expect(reachOf(garage, CUT_AFTER[0])).toBe(2);
-    expect(keenOf(garage)).toBe(1);
-    // Three: every outing gives more.
-    garage = buyNav(garage);
-    expect(garage.nav).toBe(NAV_KEEN);
-    expect(keenOf(garage)).toBe(KEEN);
-    expect(reachOf(garage, 0)).toBe(1);
-    expect(garage.credits).toBe(50 - NAV_COST[0] - NAV_COST[1] - NAV_COST[2]);
-    expect(navPrice(garage)).toBeUndefined();
-    expect(buyNav(garage)).toBe(garage);
-    // And not on credit.
-    const poor = { ...newGarage(1), credits: NAV_COST[0] - 1 };
-    expect(buyNav(poor)).toBe(poor);
+    // On the bench it steers nothing; fitted again, it does.
+    garage = stow(garage, 0);
+    expect(garage.bench.map((owned) => owned.id)).toEqual(['debris-scanner']);
+    expect(canNavigate(garage)).toBe(false);
+    garage = fit(garage, 0);
+    expect(canNavigate(garage)).toBe(true);
   });
 
   it('keeps a plan in the garage, a road for each sector', () => {
@@ -355,80 +494,153 @@ describe('what is open, and to whom', () => {
     garage = planArm(garage, 3, 0);
     expect(garage.plan).toEqual([0, 2, 0, 0]);
   });
+
+  it('is what lets a ship keep to its plan: with one fitted it goes where it is told, with none it does not', () => {
+    const told = (parts: Kit, seed: number): Plan =>
+      runRace(FULL, [{ id: 'a', name: 'a', parts: parts.map(([id, copies]) => ({ id, copies })), plan: SLING }], seed, undefined, 1)
+        .plans[0] as Plan;
+    for (const part of NAV) {
+      for (let seed = 1; seed <= 5; seed += 1) expect(told([[part.id, 1]], seed)).toEqual(SLING);
+    }
+    // With none, the plan is not what decides.
+    const ways = new Set<string>();
+    for (let seed = 1; seed <= 30; seed += 1) ways.add(told([['ion-thruster', 1]], seed).join(''));
+    expect(ways.size).toBeGreaterThan(6);
+  });
 });
 
-describe('a ship with no navigation', () => {
-  const lost = (seed: number, reach: number, plan?: Plan): Plan =>
-    runRace(ARENA, [{ id: 'a', name: 'a', parts: [], wander: true, reach, ...(plan === undefined ? {} : { plan }) }], seed, undefined, 1)
+describe('a ship with no navigation part', () => {
+  const lost = (layout: Layout, seed: number, plan?: Plan): Plan =>
+    runRace(layout, [{ id: 'a', name: 'a', parts: [], ...(plan === undefined ? {} : { plan }) }], seed, undefined, 1)
       .plans[0] as Plan;
 
-  it('takes a road at random at every fork, from the ones that are open', () => {
-    const seen = ARENA.forks.map(() => new Set<number>());
-    for (let seed = 1; seed <= 60; seed += 1) {
-      const plan = lost(seed, 1);
-      expect(legalPlan(ARENA, plan, 1)).toEqual(plan);
-      ARENA.forks.forEach((f, i) => seen[i]?.add(plan[f.sector] ?? 0));
+  it('takes a road at random at every fork', () => {
+    const seen = FULL.forks.map(() => new Set<number>());
+    for (let seed = 1; seed <= 80; seed += 1) {
+      const plan = lost(FULL, seed);
+      expect(legalPlan(FULL, plan)).toEqual(plan);
+      FULL.forks.forEach((f, i) => seen[i]?.add(plan[f.sector] ?? 0));
     }
-    // Over enough races it has been down every road that was open, the ring included.
-    ARENA.forks.forEach((f, i) => {
-      const open = f.arms.filter((a) => a.stage <= 1).map((a) => a.route);
-      expect([...(seen[i] ?? [])].sort()).toEqual(open.sort());
+    // Over enough races it has been down every road there is, the ring included.
+    FULL.forks.forEach((f, i) => {
+      expect([...(seen[i] ?? [])].sort()).toEqual(f.arms.map((a) => a.route).sort());
     });
   });
 
-  it('is on the ring while there is nothing but the ring, and never looks at a plan', () => {
-    for (let seed = 1; seed <= 10; seed += 1) expect(lost(seed, 0, SLING)).toEqual(RING);
-    // Told to take the Bow, it takes whatever it comes to: the plan is not what decides.
-    const ways = new Set<string>();
-    for (let seed = 1; seed <= 30; seed += 1) ways.add(lost(seed, 1, BOW).join(''));
-    expect(ways.size).toBeGreaterThan(4);
+  it('is on the ring while there is nothing but the ring', () => {
+    for (let seed = 1; seed <= 10; seed += 1) expect(lost(ARENA, seed, SLING)).toEqual(ringPlan(ARENA));
   });
 
   it('goes the same way given the same race, and flies it every lap', () => {
-    expect(lost(7, 3)).toEqual(lost(7, 3));
-    const race = runRace(ARENA, [{ id: 'a', name: 'a', parts: [], wander: true, reach: 3 }], 12);
+    expect(lost(FULL, 7)).toEqual(lost(FULL, 7));
+    const race = runRace(FULL, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 3 }] }], 12);
     expect(race.reports[0]?.finished).toBe(true);
     expect(race.plans).toHaveLength(1);
   });
 
   it('leaves the other dice alone: one ship wandering does not change the race another ship has', () => {
-    const one = runRace(ARENA, [ship('a', [], RING), { id: 'b', name: 'b', parts: [], wander: true, reach: 3 }], 4);
-    const two = runRace(ARENA, [ship('a', [], RING), { id: 'b', name: 'b', parts: [], plan: one.plans[1] as Plan, reach: 3 }], 4);
+    const one = runRace(FULL, [ship('a'), { id: 'b', name: 'b', parts: [] }], 4);
+    const two = runRace(FULL, [ship('a'), ship('b', [], one.plans[1] as Plan)], 4);
     expect(two.reports[0]?.time).toBe(one.reports[0]?.time);
-    expect(makeRng(4).unitInterval()).toBe(makeRng(4).unitInterval());
   });
 });
 
-describe('the best navigation there is', () => {
-  const keen = (plan: Plan, parts: readonly (readonly [string, number])[] = []): Entrant => ({
-    ...ship('a', parts, plan),
-    keen: true,
+describe('the one thing more each navigation part does', () => {
+  it('threads the debris: a scanner finds a way through a field some of the time, and takes nothing when it does', () => {
+    const tough: Kit = [['hull-plating', 9]];
+    let fields = 0;
+    let threaded = 0;
+    let taken = 0;
+    let bare = 0;
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const race = runRace(FULL, [ship('a', [...tough, ['debris-scanner', 9]], BREAKERS), ship('b', tough, BREAKERS)], seed);
+      const threads = race.events.filter((event) => event.kind === 'thread');
+      // Only the ship with the scanner, ever.
+      expect(threads.every((event) => event.kind === 'thread' && event.ship === 0)).toBe(true);
+      expect(race.reports[0]?.threaded).toBe(threads.length);
+      expect(race.reports[1]?.threaded).toBe(0);
+      // Two fields a lap this way round: the Field, and the Breakers.
+      fields += race.laps * 2;
+      threaded += threads.length;
+      taken += race.reports[0]?.taken.debris ?? 0;
+      bare += race.reports[1]?.taken.debris ?? 0;
+    }
+    const chance = statsOf([{ id: 'debris-scanner', copies: 9 }]).thread;
+    expect(threaded / fields).toBeGreaterThan(chance - 0.12);
+    expect(threaded / fields).toBeLessThan(chance + 0.12);
+    // What it takes from the rock is what is left: about that share less.
+    expect(taken / bare).toBeGreaterThan(1 - chance - 0.15);
+    expect(taken / bare).toBeLessThan(1 - chance + 0.15);
+    // And the sum says so.
+    const plain = estimateLap(FULL, statsOf([]), BREAKERS).hull;
+    expect(estimateLap(FULL, statsOf([{ id: 'debris-scanner', copies: 9 }]), BREAKERS).hull).toBeCloseTo(plain * (1 - chance), 4);
   });
 
-  it('doubles what the Salvage Lane pays', () => {
-    const plain = runRace(ARENA, [ship('a', [], SALVAGE)], 5);
-    const better = runRace(ARENA, [keen(SALVAGE)], 5);
+  it('plots round enemy fire: a share of everything sent at it misses, a mine and a pulse included', () => {
+    const GUNS: Kit = [['pulse-laser', 3], ['mine-layer', 3], ['emp', 3], ['missile-rack', 3], ['capacitor', 3]];
+    const missed: Record<string, number> = { laser: 0, missile: 0, mine: 0, emp: 0 };
+    const landed: Record<string, number> = { laser: 0, missile: 0, mine: 0, emp: 0 };
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const race = runRace(
+        FULL,
+        [
+          ship('dodger', [['evasion-plotter', 9], ['hull-plating', 9], ['ion-thruster', 1]]),
+          ship('a', GUNS),
+          ship('b', GUNS),
+          ship('c', GUNS),
+          ship('plain', [['hull-plating', 9], ['ion-thruster', 1]]),
+        ],
+        seed,
+      );
+      for (const event of race.events) {
+        // Nothing ever misses a ship with nothing to make it miss.
+        if (event.kind === 'miss') expect(event.ship).toBe(0);
+        if (event.kind === 'miss' && event.ship === 0) missed[event.what] = (missed[event.what] ?? 0) + 1;
+        if (event.kind === 'hit' && event.ship === 0 && event.what in landed) {
+          landed[event.what] = (landed[event.what] ?? 0) + 1;
+        }
+      }
+      expect(race.reports[0]?.evaded).toBe(race.events.filter((event) => event.kind === 'miss').length);
+    }
+    const chance = statsOf([{ id: 'evasion-plotter', copies: 9 }]).dodge;
+    const all = (table: Record<string, number>): number => Object.values(table).reduce((sum, n) => sum + n, 0);
+    expect(all(missed)).toBeGreaterThan(30);
+    expect(all(missed) / (all(missed) + all(landed))).toBeGreaterThan(chance - 0.12);
+    expect(all(missed) / (all(missed) + all(landed))).toBeLessThan(chance + 0.12);
+    // Not only what is aimed: the things a jammer does nothing about, too.
+    expect(missed['laser']).toBeGreaterThan(0);
+    expect((missed['mine'] ?? 0) + (missed['emp'] ?? 0)).toBeGreaterThan(0);
+  });
+
+  it('surveys: a prospector makes every outing give more', () => {
+    const keen = statsOf([{ id: 'prospector', copies: 9 }]).keen;
+    expect(keen).toBe(2);
+    const plain = runRace(FULL, [ship('a', [], SALVAGE)], 5);
+    const better = runRace(FULL, [ship('a', [['prospector', 9]], SALVAGE)], 5);
     expect(plain.reports[0]?.salvaged).toBe(plain.laps * SALVAGE_PAY);
-    expect(better.reports[0]?.salvaged).toBe(better.laps * SALVAGE_PAY * KEEN_PAY);
-  });
+    expect(better.reports[0]?.salvaged).toBe(better.laps * SALVAGE_PAY * 2);
+    // A salvage lane pays in whole credits, so even the first star of it is one more.
+    const first = runRace(FULL, [ship('a', [['prospector', 1]], SALVAGE)], 5);
+    expect(first.reports[0]?.salvaged).toBe(first.laps * (SALVAGE_PAY + 1));
 
-  it('mends more in the pits, charges more in the storm, and says so in the sum', () => {
-    const tough: readonly (readonly [string, number])[] = [['hull-plating', 3]];
+    const tough: Kit = [['hull-plating', 3]];
     const both = way('north', 'The Pit Lane', BREAKERS);
-    const plain = runRace(ARENA, [ship('a', tough, both)], 5).reports[0]?.mended ?? 0;
-    const better = runRace(ARENA, [keen(both, tough)], 5).reports[0]?.mended ?? 0;
-    expect(plain).toBeGreaterThan(10);
-    expect(better).toBeGreaterThan(plain * 1.2);
+    const mended = (parts: Kit): number => runRace(FULL, [ship('a', parts, both)], 5).reports[0]?.mended ?? 0;
+    expect(mended(tough)).toBeGreaterThan(10);
+    expect(mended([...tough, ['prospector', 9]])).toBeGreaterThan(mended(tough) * 1.2);
+
     const bare = statsOf([]);
-    expect(estimateLap(ARENA, bare, PIT, KEEN).mend).toBeCloseTo(estimateLap(ARENA, bare, PIT).mend * KEEN, 4);
-    expect(estimateLap(ARENA, bare, ION, KEEN).charge).toBeGreaterThan(estimateLap(ARENA, bare, ION).charge * 1.3);
-    expect(estimateLap(ARENA, bare, SALVAGE, KEEN).pay).toBe(SALVAGE_PAY * KEEN_PAY);
-    expect(DOCK_MEND).toBeGreaterThan(0);
+    const sure = statsOf([{ id: 'prospector', copies: 9 }]);
+    expect(estimateLap(FULL, sure, PIT).mend).toBeCloseTo(estimateLap(FULL, bare, PIT).mend * keen, 4);
+    expect(estimateLap(FULL, sure, ION).charge).toBeGreaterThan(estimateLap(FULL, bare, ION).charge * 1.3);
+    expect(estimateLap(FULL, sure, SALVAGE).pay).toBe(SALVAGE_PAY * 2);
+    // The well slings it for longer: the Sling is quicker for it than for the same ship without.
+    expect(estimateLap(FULL, sure, SLING).time).toBeLessThan(estimateLap(FULL, bare, SLING).time);
   });
 });
 
 describe('a race with outings in it', () => {
-  const GUNS: readonly (readonly [string, number])[] = [
+  const GUNS: Kit = [
     ['pulse-laser', 2],
     ['mine-layer', 1],
     ['emp', 1],
@@ -440,21 +652,21 @@ describe('a race with outings in it', () => {
     ship('c', GUNS, SLING),
     ship('d', GUNS, BREAKERS),
     ship('e', GUNS, way('north', 'The Pit Lane', ION)),
-    ship('f', GUNS, way('south', 'The Salvage Lane', way('west', 'The Ion Lane', BOW))),
+    ship('f', GUNS, way('south', 'The Salvage Lane', way('west', 'The Ion Loop', BOW))),
     ship('g', [['missile-rack', 2], ['ion-thruster', 1]], PIT),
     ship('h', [['missile-rack', 2]], way('south', 'The Salvage Lane', BOW)),
   ];
 
   it('is the same race twice', () => {
-    const a = runRace(ARENA, field(), 42);
-    const b = runRace(ARENA, field(), 42);
+    const a = runRace(FULL, field(), 42);
+    const b = runRace(FULL, field(), 42);
     expect(b.order).toEqual(a.order);
     expect(b.events).toEqual(a.events);
     expect(b.frames[b.ticks - 1]).toEqual(a.frames[a.ticks - 1]);
   });
 
   it('gets every ship round, whichever way it went', () => {
-    const race = runRace(ARENA, field(), 7);
+    const race = runRace(FULL, field(), 7);
     for (const report of race.reports) {
       expect(report.finished).toBe(true);
       expect(report.laps).toHaveLength(race.laps);
@@ -463,22 +675,22 @@ describe('a race with outings in it', () => {
 
   it('flies the plan every lap', () => {
     const plan = way('south', 'The Salvage Lane', way('north', 'The Pit Lane', way('west', 'The Breakers', BOW)));
-    const race = runRace(ARENA, [ship('a', [], plan)], 3);
+    const race = runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 3);
     const seen = new Set<string>();
     race.frames.forEach((frame, tick) => {
       const d = frame[0]?.d ?? -1;
-      if (d < 0 || d >= race.laps * ARENA.length) return;
+      if (d < 0 || d >= race.laps * FULL.length) return;
       const road = roadAt(race, 0, tick);
       // Between forks there is only the ring; in one, never: it planned an outing on every side.
-      const inFork = ARENA.forks.some((f) => f.sector === road >> 3);
+      const inFork = FULL.forks.some((f) => f.sector === road >> 3);
       expect(road & 7).toBe(inFork ? 1 : 0);
-      if (inFork) seen.add(`${Math.floor(d / ARENA.length)}:${road}`);
+      if (inFork) seen.add(`${Math.floor(d / FULL.length)}:${road}`);
     });
     expect(seen.size).toBe(race.laps * 4);
   });
 
   it('starts everybody on the ring: a plan begins at the first gate, not behind the line', () => {
-    const race = runRace(ARENA, field(), 7);
+    const race = runRace(FULL, field(), 7);
     race.frames[0]?.forEach((frame, s) => {
       expect(frame.d).toBeLessThan(0);
       expect(roadAt(race, s, 0) & 7).toBe(0);
@@ -489,7 +701,7 @@ describe('a race with outings in it', () => {
     let lasers = 0;
     let crossings = 0;
     for (const seed of [3, 17, 101, 2024]) {
-      const race = runRace(ARENA, field(), seed);
+      const race = runRace(FULL, field(), seed);
       for (const event of race.events) {
         if (event.kind === 'fire' && event.what === 'laser') {
           lasers += 1;
@@ -514,7 +726,7 @@ describe('a race with outings in it', () => {
   });
 
   it('tows nobody across a fork', () => {
-    const race = runRace(ARENA, field(), 17);
+    const race = runRace(FULL, field(), 17);
     let towed = 0;
     race.frames.forEach((frame, tick) => {
       frame.forEach((f, s) => {
@@ -538,11 +750,11 @@ describe('a race with outings in it', () => {
   });
 
   it('fires nothing in the storm, and charges everything in it', () => {
-    const race = runRace(ARENA, [ship('a', [['afterburner', 1], ['repair-drone', 1]], ION)], 9);
-    const storm = readingOf(ARENA, ION).storm;
+    const race = runRace(FULL, [ship('a', [['afterburner', 1], ['repair-drone', 1], ['hull-plating', 3]], ION)], 9);
+    const storm = readingOf(FULL, ION).storm;
     const inStorm = (tick: number): boolean => {
       const d = race.frames[tick]?.[0]?.d ?? -1;
-      return d >= 0 && storm[Math.floor(d) % ARENA.length] === 1;
+      return d >= 0 && storm[Math.floor(d) % FULL.length] === 1;
     };
     for (const event of race.events) {
       if (event.kind === 'boost' || event.kind === 'repair' || event.kind === 'fire') {
@@ -577,7 +789,7 @@ describe('a race with outings in it', () => {
 
   it('costs hull on the Breakers that the ring through that end does not', () => {
     const debris = (plan: Plan): number =>
-      runRace(ARENA, [ship('a', [['hull-plating', 3]], plan)], 5).reports[0]?.taken.debris ?? 0;
+      runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 5).reports[0]?.taken.debris ?? 0;
     expect(debris(BREAKERS)).toBeGreaterThan(debris(RING) * 1.8);
     expect(Math.abs(debris(BOW) - debris(RING))).toBeLessThan(3);
     // Round the Field by the Pit Lane, there is no debris left on the lap at all.
@@ -585,10 +797,10 @@ describe('a race with outings in it', () => {
   });
 
   it('mends in the Pit Lane what the Breakers broke, and never past whole', () => {
-    const tough: readonly (readonly [string, number])[] = [['hull-plating', 3]];
-    const both = runRace(ARENA, [ship('a', tough, way('north', 'The Pit Lane', BREAKERS))], 5);
-    const rough = runRace(ARENA, [ship('a', tough, BREAKERS)], 5);
-    const whole = runRace(ARENA, [ship('a', tough, PIT)], 5);
+    const tough: Kit = [['hull-plating', 3]];
+    const both = runRace(FULL, [ship('a', tough, way('north', 'The Pit Lane', BREAKERS))], 5);
+    const rough = runRace(FULL, [ship('a', tough, BREAKERS)], 5);
+    const whole = runRace(FULL, [ship('a', tough, PIT)], 5);
     expect(both.reports[0]?.mended ?? 0).toBeGreaterThan(20);
     expect(rough.reports[0]?.mended).toBe(0);
     // Nothing broken, nothing to mend.
@@ -602,7 +814,7 @@ describe('a race with outings in it', () => {
   });
 
   it('pays a credit for every lap of the Salvage Lane, and nothing for any other road', () => {
-    const race = runRace(ARENA, [ship('a', [], SALVAGE), ship('b', [], BOW)], 5);
+    const race = runRace(FULL, [ship('a', [], SALVAGE), ship('b', [], BOW)], 5);
     expect(race.reports[0]?.salvaged).toBe(race.laps * SALVAGE_PAY);
     expect(race.reports[1]?.salvaged).toBe(0);
     const paid = race.events.filter((event) => event.kind === 'salvage');
@@ -622,7 +834,7 @@ describe('what an outing is worth to a ship', () => {
     { id: 'winglets', copies: 3 },
     { id: 'ground-effect', copies: 3 },
   ]);
-  const lap = (stats: typeof bare, plan: Plan): number => estimateLap(ARENA, stats, plan).time;
+  const lap = (stats: typeof bare, plan: Plan): number => estimateLap(FULL, stats, plan).time;
 
   it('agrees with the race about a lap flown alone', () => {
     // The sum is a flying lap with running wide averaged in; the race is three
@@ -630,25 +842,20 @@ describe('what an outing is worth to a ship', () => {
     // Armoured, so that three laps of rock are three laps and not a wreck: armour changes no lap time.
     const tough = statsOf([{ id: 'hull-plating', copies: 3 }]);
     for (const plan of [RING, ...ALL]) {
-      const race = runRace(ARENA, [ship('a', [['hull-plating', 3]], plan)], 11);
+      const race = runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 11);
       expect(race.reports[0]?.wrecks).toBe(0);
       const flying = race.reports[0]?.laps[2] ?? 0;
       expect(Math.abs(flying - lap(tough, plan))).toBeLessThan(0.6);
     }
   });
 
-  it('makes the Bow slower than the chicane for a bare hull, and quicker for a fast one', () => {
-    expect(lap(bare, BOW)).toBeGreaterThan(lap(bare, RING));
+  it('makes the Bow slower than the chicane for a ship built for corners, and quicker for one that is not', () => {
+    expect(lap(grippy, RING)).toBeLessThan(lap(grippy, BOW));
     expect(lap(fast, BOW)).toBeLessThan(lap(fast, RING));
   });
 
-  it('keeps the chicane the quick way for a ship built for corners', () => {
-    expect(lap(grippy, RING)).toBeLessThan(lap(grippy, BOW));
-    expect(lap(grippy, RING)).toBeLessThan(lap(grippy, ION));
-  });
-
   it('slings a ship out of the well: quicker down the straight after it than it could go alone', () => {
-    const race = runRace(ARENA, [ship('a', [], SLING), ship('b', [], BOW)], 6);
+    const race = runRace(FULL, [ship('a', [], SLING), ship('b', [], BOW)], 6);
     // Faster than its engine, at some point, and only the one that went through the well.
     const top = paceOf(bare).top;
     const fastest = (s: number): number => Math.max(...race.frames.map((frame) => frame[s]?.v ?? 0));
@@ -657,189 +864,211 @@ describe('what an outing is worth to a ship', () => {
     expect(race.frames.some((frame) => ((frame[0]?.flags ?? 0) & FLAG.sling) !== 0)).toBe(true);
   });
 
-  it('makes a lane beside a straight slower than the straight, for every ship', () => {
+  it('makes a lane beside a straight slower than the straight, for every ship, and not by much', () => {
     // On rails, so it costs little: but it is further, and it is never nothing.
     for (const stats of [bare, fast, grippy]) {
       expect(lap(stats, PIT)).toBeGreaterThan(lap(stats, RING) + 0.1);
       expect(lap(stats, SALVAGE)).toBeGreaterThan(lap(stats, RING) + 0.1);
       expect(lap(stats, PIT)).toBeLessThan(lap(stats, RING) + 0.6);
     }
-    // The rails are what make it so: a lane holds a ship harder than a well does.
-    const lane = readingOf(ARENA, SALVAGE);
-    const u = lane.salvage.findIndex((v) => v === 1) + 10;
-    expect(lane.hold[u]).toBe(LANE_HOLD);
-    expect(readingOf(ARENA, SLING).hold[readingOf(ARENA, SLING).well.findIndex((v) => v === 1) + 10]).toBe(WELL_GRIP);
-    expect(ARENA.hold.every((v) => v === 1)).toBe(true);
   });
 
   it('prices each outing in what it is made of', () => {
-    expect(estimateLap(ARENA, bare, BREAKERS).hull).toBeGreaterThan(estimateLap(ARENA, bare, RING).hull + 20);
+    expect(estimateLap(FULL, bare, BREAKERS).hull).toBeGreaterThan(estimateLap(FULL, bare, RING).hull + 20);
     expect(lap(fast, BREAKERS)).toBeLessThan(lap(fast, RING));
     expect(lap(bare, ION)).toBeGreaterThan(lap(bare, RING));
-    expect(estimateLap(ARENA, bare, ION).charge).toBeGreaterThan(5);
-    expect(estimateLap(ARENA, bare, PIT).hull).toBe(0);
-    expect(estimateLap(ARENA, bare, PIT).mend).toBeGreaterThan(15);
-    expect(estimateLap(ARENA, bare, SALVAGE).pay).toBe(SALVAGE_PAY);
-    const ring = estimateLap(ARENA, bare, RING);
+    expect(estimateLap(FULL, bare, ION).charge).toBeGreaterThan(5);
+    expect(estimateLap(FULL, bare, PIT).hull).toBe(0);
+    expect(estimateLap(FULL, bare, PIT).mend).toBeGreaterThan(15);
+    expect(estimateLap(FULL, bare, SALVAGE).pay).toBe(SALVAGE_PAY);
+    const ring = estimateLap(FULL, bare, RING);
     expect([ring.charge, ring.mend, ring.pay]).toEqual([0, 0, 0]);
   });
 
-  it('reads every road on every side, and says which are open', () => {
-    const roads = ARENA.forks.reduce((sum, f) => sum + f.arms.length, 0);
-    const none = readArms(ARENA, bare, RING, 0);
-    expect(none).toHaveLength(roads);
-    expect(none.filter((r) => r.open).every((r) => r.arm.route === 0)).toBe(true);
-    expect(readArms(ARENA, bare, RING, 1).filter((r) => r.open && r.arm.route !== 0).map((r) => r.arm.name).sort()).toEqual(
-      ['The Breakers', 'The Long Bow', 'The Pit Lane', 'The Salvage Lane'],
-    );
-    expect(readArms(ARENA, bare, RING, 3).every((r) => r.open)).toBe(true);
+  it('reads every road at every fork, against the ring through it', () => {
+    const roads = FULL.forks.reduce((sum, f) => sum + f.arms.length, 0);
+    const read = readArms(FULL, bare, RING);
+    expect(read).toHaveLength(roads);
     // The ring is what the others are measured against.
-    for (const r of none) if (r.arm.route === 0) expect(r.seconds).toBe(0);
-    expect(none.find((r) => r.fork.id === 'east' && r.arm.route === 0)?.tight).toBe(2);
-    expect(none.find((r) => r.arm.name === 'The Long Bow')?.tight).toBe(0);
-    expect(none.find((r) => r.arm.name === 'The Pit Lane')?.mend ?? 0).toBeGreaterThan(15);
-    expect(none.find((r) => r.arm.name === 'The Salvage Lane')?.pay).toBe(SALVAGE_PAY);
+    for (const r of read) if (r.arm.route === 0) expect(r.seconds).toBe(0);
+    expect(read.find((r) => r.fork.id === 'east' && r.arm.route === 0)?.tight).toBe(2);
+    expect(read.find((r) => r.arm.name === 'The Long Bow')?.tight).toBe(0);
+    expect(read.find((r) => r.arm.name === 'The Pit Lane')?.mend ?? 0).toBeGreaterThan(15);
+    expect(read.find((r) => r.arm.name === 'The Salvage Lane')?.pay).toBe(SALVAGE_PAY);
+    // On the ring alone there is nothing to read.
+    expect(readArms(ARENA, bare, ringPlan(ARENA))).toHaveLength(0);
   });
 
-  it('sends a rival only down roads that are open to it', () => {
+  it('sends a rival only down roads that are there, and by what its ship is', () => {
     for (const stats of [bare, fast, grippy]) {
-      for (const reach of [0, 1, 2, 3]) {
-        const plan = bestPlan(ARENA, stats, reach);
-        expect(legalPlan(ARENA, plan, reach)).toEqual(plan);
-      }
-      expect(bestPlan(ARENA, stats, 0)).toEqual(RING);
+      const plan = bestPlan(FULL, stats);
+      expect(legalPlan(FULL, plan)).toEqual(plan);
+      expect(bestPlan(ARENA, stats)).toEqual(ringPlan(ARENA));
     }
-    // A fast ship with every road open leaves the chicane to the ships with grip.
-    expect(bestPlan(ARENA, fast, 3)[fork('east').sector]).not.toBe(0);
-    // And a ship built for corners stays where the corners are.
-    expect(bestPlan(ARENA, grippy, 1)[fork('east').sector]).toBe(0);
+    // A fast ship leaves the chicane to the ships with grip.
+    expect(bestPlan(FULL, fast)[fork('east').sector]).not.toBe(0);
+    // And a ship built for corners, offered only a plain loop round one, stays where the corners are.
+    const bowOnly = buildCircuit([{ side: 'east', effect: 'plain' }]);
+    expect(bestPlan(bowOnly, grippy)[fork('east', bowOnly).sector]).toBe(0);
   });
 
   it('sends a rival down the Salvage Lane when money is worth the time, and not when it is not', () => {
     const south = fork('south').sector;
-    expect(bestPlan(ARENA, bare, 1, 0)[south]).toBe(0);
-    expect(bestPlan(ARENA, bare, 1, 5)[south]).toBe(arm('south', 'The Salvage Lane').route);
+    expect(bestPlan(FULL, bare, 0)[south]).toBe(0);
+    expect(bestPlan(FULL, bare, 5)[south]).toBe(arm('south', 'The Salvage Lane').route);
   });
 });
 
 describe('the season, with a route in it', () => {
-  it('still gives the player every pacing lap, whichever way they go', () => {
-    let plans: Plan[] = [RING];
-    for (const f of ARENA.forks) {
-      plans = plans.flatMap((plan) => f.arms.map((a) => withArm(plan, f.sector, a.route)));
-    }
+  const withPlayer = (season: Season, change: (garage: Garage) => Garage): Season => ({
+    ...season,
+    racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, garage: change(racer.garage) } : racer)),
+  });
+  const fitted = (id: string) => (garage: Garage): Garage => ({ ...garage, parts: [...garage.parts, { id, copies: 1 }] });
+  /** A bot's season, played up to the race `round`, and then handed to a person. */
+  const handedOver = (seed: number, round: number): Season => {
+    let season = newSeason(seed, 'allrounder', 0);
+    while (season.round < round) season = { ...playRound(season).season, over: false };
+    return {
+      ...season,
+      racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, style: undefined, out: false } : racer)),
+    };
+  };
+
+  it('still gives the player every pacing lap: it is the ring, and there is one way round it', () => {
+    expect(circuitOf(newSeason(5))).toBe(ARENA);
     let least = Infinity;
-    for (const plan of plans) {
-      for (let seed = 1; seed <= 4; seed += 1) {
-        const race = runRace(ARENA, [ship('player', [], plan), ...PACE_SHIPS], seed * 977, [0, 1, 2], 1);
-        expect(race.reports[0]?.place).toBe(1);
-        const times = race.reports.map((r) => r.time);
-        least = Math.min(least, Math.min(times[1] ?? 0, times[2] ?? 0) - (times[0] ?? 0));
-      }
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const race = runRace(ARENA, [{ id: 'player', name: 'player', parts: [] }, ...PACE_SHIPS], seed * 977, [0, 1, 2], 1);
+      expect(race.reports[0]?.place).toBe(1);
+      const times = race.reports.map((r) => r.time);
+      least = Math.min(least, Math.min(times[1] ?? 0, times[2] ?? 0) - (times[0] ?? 0));
     }
     expect(least).toBeGreaterThan(0.2);
   });
 
-  const withPlayer = (season: Season, change: (garage: ReturnType<typeof newGarage>) => ReturnType<typeof newGarage>): Season => ({
-    ...season,
-    racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, garage: change(racer.garage) } : racer)),
-  });
-
-  it('keeps the player on the ring until the circuit has grown, whatever they planned', () => {
-    // The first step: it goes where it is told, and there is nowhere yet to be told to go.
-    const planned = withPlayer(newSeason(11, undefined, 0), (garage) => planArm({ ...garage, nav: 1 }, 3, 1));
-    const result = playRound(planned, ARENA);
-    const me = result.entrants.findIndex((entrant) => entrant.id === 'player');
-    expect(result.entrants[me]?.reach).toBe(0);
-    expect(result.entrants[me]?.wander).toBe(false);
-    expect(result.race.plans[me]).toEqual(RING);
-    // The same plan, with the step that opens the outings early, is flown.
-    const sighted = withPlayer(planned, (garage) => ({ ...garage, nav: NAV_OPENS }));
-    const flown = playRound(sighted, ARENA);
-    expect(flown.entrants[me]?.reach).toBe(1);
-    expect(flown.race.plans[me]).toEqual(BOW);
-    // Nobody is anywhere they cannot reach.
-    flown.entrants.forEach((entrant, s) => {
-      expect(legalPlan(ARENA, flown.race.plans[s], entrant.reach ?? 0)).toEqual(flown.race.plans[s]);
-    });
-  });
-
-  it('sends a player with no navigation wherever the fork sends them, once there is a fork', () => {
+  it('races on the ring until the first cut, and on a circuit with forks after it', () => {
     let season = newSeason(23, 'allrounder', 0);
-    while (season.round < CUT_AFTER[0]) season = playRound(season, ARENA).season;
-    // Hand the seat to a person with nothing bought and the Bow planned.
-    const mine = (nav: number): Season => ({
-      ...withPlayer(season, (garage) => planArm({ ...garage, nav }, 3, 1)),
-      over: false,
-      racers: withPlayer(season, (garage) => planArm({ ...garage, nav }, 3, 1)).racers.map((racer) =>
-        racer.isPlayer ? { ...racer, style: undefined, out: false } : racer,
-      ),
+    let before = 0;
+    let after = 0;
+    const circuits = new Set<Layout>();
+    while (!season.over && season.round < ROUNDS) {
+      const result = playRound(season);
+      expect(result.layout).toBe(circuitOf(season));
+      expect(result.layout.forks).toHaveLength(FORKS_BY_STAGE[stageOf(result.round)] as number);
+      circuits.add(result.layout);
+      result.entrants.forEach((_, s) => {
+        const out = (result.race.plans[s] ?? []).some((route) => route !== 0);
+        if (result.round < CUT_AFTER[0]) before += out ? 1 : 0;
+        else after += out ? 1 : 0;
+        // Nobody is on a road that is not there.
+        expect(legalPlan(result.layout, result.race.plans[s])).toEqual(result.race.plans[s]);
+      });
+      season = { ...result.season, over: result.season.round >= ROUNDS };
+    }
+    expect(before).toBe(0);
+    expect(after).toBeGreaterThan(10);
+    // The ring, and one circuit for each cut.
+    expect(circuits.size).toBe(CUT_AFTER.length + 1);
+  });
+
+  it('throws every plan away at a cut: the circuit it was made for is gone', () => {
+    const season = withPlayer(handedOver(23, CUT_AFTER[0] - 1), (garage) => planArm(garage, 3, 1));
+    expect(season.racers.find((racer) => racer.isPlayer)?.garage.plan).toEqual([0, 0, 0, 1]);
+    const result = playRound(season);
+    expect(result.cuts.length).toBeGreaterThan(0);
+    for (const racer of result.season.racers) if (!racer.out) expect(racer.garage.plan).toEqual([]);
+    // Between cuts a plan is kept: the circuit is the same one.
+    const later = withPlayer({ ...result.season, over: false }, (garage) => planArm(garage, 3, 1));
+    const next = playRound(chosen(later));
+    expect(next.cuts).toHaveLength(0);
+    expect(next.season.racers.find((racer) => racer.isPlayer)?.garage.plan).toEqual([0, 0, 0, 1]);
+  });
+  // The season after a cut is waiting on an augment; these tests are not about that.
+  const chosen = (season: Season): Season => ({
+    seed: season.seed,
+    round: season.round,
+    racers: season.racers,
+    over: season.over,
+    pacing: season.pacing,
+  });
+
+  it('sends a player with no Nav part wherever the fork sends them, and one with a Nav part where they planned', () => {
+    const season = chosen(handedOver(23, CUT_AFTER[0]));
+    const layout = circuitOf(season);
+    expect(layout.forks.length).toBeGreaterThan(0);
+    const first = layout.forks[0] as Layout['forks'][number];
+    const strip = (garage: Garage): Garage => ({
+      ...planArm(garage, first.sector, 1),
+      parts: garage.parts.filter((owned) => !PARTS.some((part) => part.id === owned.id && part.cls === 'nav')),
     });
-    const lost = playRound(mine(0), ARENA);
-    const me = lost.entrants.findIndex((entrant) => entrant.id === 'player');
-    expect(lost.entrants[me]?.wander).toBe(true);
-    expect(lost.entrants[me]?.reach).toBe(1);
-    const found = playRound(mine(1), ARENA);
-    expect(found.entrants[me]?.wander).toBe(false);
-    expect(found.race.plans[me]).toEqual(BOW);
-    // A rival with no navigation has no plan anybody can know.
-    const wanderer = mine(0).racers.find((racer) => !racer.isPlayer && wanders(racer.garage) && !racer.out);
-    if (wanderer !== undefined) expect(rivalPlan(mine(0), wanderer, ARENA)).toBeUndefined();
+    const none = withPlayer(season, strip);
+    const me = playRound(none).entrants.findIndex((entrant) => entrant.id === 'player');
+    // With none, the way it goes is the race's: over a few seasons' worth of dice it is not always the plan.
+    const ways = new Set<number>();
+    for (let seed = 1; seed <= 24; seed += 1) {
+      ways.add(playRound({ ...none, seed: none.seed + seed * 7919 }, layout).race.plans[me]?.[first.sector] ?? 0);
+    }
+    expect(ways.size).toBeGreaterThan(1);
+    // With one fitted, it is the plan, every time.
+    const steering = withPlayer(none, fitted('race-uplink'));
+    for (let seed = 1; seed <= 8; seed += 1) {
+      expect(playRound({ ...steering, seed: steering.seed + seed * 7919 }, layout).race.plans[me]?.[first.sector]).toBe(1);
+    }
+  });
+
+  it('gives a rival with a Nav part a plan, and one without none that anybody can know', () => {
+    const season = chosen(handedOver(31, CUT_AFTER[0]));
+    const layout = circuitOf(season);
+    let withNav = 0;
+    let without = 0;
+    for (const racer of season.racers) {
+      if (racer.isPlayer || racer.out) continue;
+      const plan = rivalPlan(season, racer, layout);
+      if (wanders(racer.garage)) {
+        without += 1;
+        expect(plan).toBeUndefined();
+      } else {
+        withNav += 1;
+        expect(plan).toBeDefined();
+        expect(legalPlan(layout, plan)).toEqual(plan);
+      }
+    }
+    expect(withNav + without).toBeGreaterThan(4);
+  });
+
+  it('has the rivals buying navigation once the circuit is about to fork: some steer, and not all', () => {
+    let steering = 0;
+    let all = 0;
+    for (const seed of [23, 31, 47, 59]) {
+      const season = handedOver(seed, CUT_AFTER[1]);
+      for (const racer of season.racers) {
+        if (racer.isPlayer || racer.out) continue;
+        all += 1;
+        if (!wanders(racer.garage)) steering += 1;
+      }
+    }
+    expect(steering / all).toBeGreaterThan(0.35);
+    expect(steering).toBeLessThan(all);
   });
 
   it('pays the Salvage Lane out with the race', () => {
     // A pacing lap is one lap: one credit off the road, on top of the winner's money.
-    const season = withPlayer(newSeason(11), (garage) => planArm({ ...garage, nav: NAV_OPENS }, fork('south').sector, 1));
-    const result = playRound(season, ARENA);
+    const lane = buildCircuit([{ side: 'south', effect: 'salvage' }]);
+    const south = fork('south', lane).sector;
+    const season = withPlayer(newSeason(11), (garage) => planArm(fitted('race-uplink')(garage), south, 1));
+    const result = playRound(season, lane);
     expect(result.pacing).toBe(1);
-    expect(result.race.plans[0]).toEqual(SALVAGE);
+    expect(result.race.plans[0]).toEqual(withArm(ringPlan(lane), south, 1));
     const pay = result.payouts[0];
     expect(pay?.road).toBe(SALVAGE_PAY);
     expect(pay?.total).toBe((pay?.base ?? 0) + (pay?.place ?? 0) + (pay?.interest ?? 0) + (pay?.salvage ?? 0) + SALVAGE_PAY);
   });
 
-  it('grows: nobody without a system leaves the ring before the first cut, and somebody does after it', () => {
-    let season = newSeason(23, 'allrounder', 0);
-    let before = 0;
-    let after = 0;
-    while (!season.over && season.round < ROUNDS) {
-      const result = playRound(season, ARENA);
-      result.entrants.forEach((entrant, s) => {
-        const out = (result.race.plans[s] ?? []).some((route) => route !== 0);
-        const racer = season.racers.find((r) => r.id === entrant.id);
-        if (result.round < CUT_AFTER[0]) {
-          if (out) {
-            before += 1;
-            // Only a ship whose navigation opens the outings early is off the ring this early.
-            expect(racer?.garage.nav ?? 0).toBeGreaterThanOrEqual(NAV_OPENS);
-          }
-        } else if (out) after += 1;
-      });
-      season = { ...result.season, over: result.season.round >= ROUNDS };
-    }
-    expect(after).toBeGreaterThan(10);
-    expect(before).toBeLessThan(after);
-  });
-
-  it('has every rival able to choose its road by the time there is one to choose, and some with more', () => {
-    let season = newSeason(23, 'allrounder');
-    for (let i = 0; i < PACING_LAPS + 7 && !season.over; i += 1) season = playRound(season, ARENA).season;
-    const navOf = (style: string): number =>
-      season.racers.find((racer) => racer.style === style)?.garage.nav ?? -1;
-    // The plain styles buy the first step and stop.
-    expect(navOf('tank')).toBe(1);
-    expect(navOf('cornerer')).toBe(1);
-    // Nobody still in is without it: there are forks now, and a ship with none would wander.
-    for (const racer of season.racers) if (!racer.out && !racer.isPlayer) expect(racer.garage.nav).toBeGreaterThan(0);
-    // And some of the ones with a use for the outings have gone on.
-    expect(season.racers.some((racer) => racer.garage.nav > 1)).toBe(true);
-    expect(navOf('racer')).toBeGreaterThan(1);
-  });
-
   it('gives everybody experience for every race, and the rivals spend their levels', () => {
     let season = newSeason(23, 'allrounder');
     const before = season.racers.map((racer) => racer.garage.slots);
-    for (let i = 0; i < PACING_LAPS + 4 && !season.over; i += 1) season = playRound(season, ARENA).season;
+    for (let i = 0; i < PACING_LAPS + 4 && !season.over; i += 1) season = playRound(season).season;
     season.racers.forEach((racer, i) => {
       // Seven outings is fourteen experience for nothing: two levels at least.
       expect(racer.garage.level).toBeGreaterThanOrEqual(2);

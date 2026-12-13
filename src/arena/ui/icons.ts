@@ -18,6 +18,8 @@ export const CLASS_ICON: Record<PartClass, string> = {
   arms: svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
   // A bolt.
   tech: svg('<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'),
+  // A compass.
+  nav: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.500l-2 5-5 2 2-5z"/>'),
 };
 
 const solid = (body: string): string =>

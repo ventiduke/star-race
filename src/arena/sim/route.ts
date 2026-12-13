@@ -3,8 +3,8 @@
 // A fork is only a choice if the player can tell what the arms would do for the
 // ship they have. This is that sum: the lap flown alone, flat out and clean, on
 // any plan — how long it takes, what the debris takes off the hull, how many
-// corners there are to run wide in. The route screen shows it to a ship with
-// the navigation to read it, and the rivals choose by it.
+// corners there are to run wide in. The route screen shows it to a racer whose
+// ship has a navigation part fitted, and the rivals with one choose by it.
 //
 // It is an estimate of a lap with nobody else on the road. It knows nothing
 // about the tow, about who is shooting at whom, or about who else is on an arm
@@ -29,7 +29,6 @@ import {
   DOCK_MEND,
   DOCK_TRUST,
   FIRING_WORTH,
-  KEEN_PAY,
   SALVAGE_PAY,
   STORM_CHARGE,
   WELL_WHIP,
@@ -65,7 +64,8 @@ const FLOWN = new WeakMap<Layout, Map<string, Flown>>();
 /** Builds change every shop, so the answers kept are few and recent. */
 const KEPT = 400;
 
-function fly(layout: Layout, stats: ShipStats, plan: Plan, keen = 1): Flown {
+function fly(layout: Layout, stats: ShipStats, plan: Plan): Flown {
+  const { keen } = stats;
   const pace = paceOf(stats);
   const odds = wideChance(stats);
   // Everything the sum reads off a build, so two ships that fly alike share an answer.
@@ -119,7 +119,8 @@ function fly(layout: Layout, stats: ShipStats, plan: Plan, keen = 1): Flown {
 }
 
 /** A stretch of a flown lap, added up: units `from` up to `to`. */
-function sum(flown: Flown, stats: ShipStats, from: number, to: number, keen = 1): LapEstimate {
+function sum(flown: Flown, stats: ShipStats, from: number, to: number): LapEstimate {
+  const { keen } = stats;
   const { reading, took } = flown;
   let time = 0;
   let inDebris = 0;
@@ -134,7 +135,7 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number, keen = 1)
     if (reading.dock[i] === 1) inDock += t;
     // Paid on the way in: once for each stretch.
     if (reading.salvage[i] === 1 && (i === 0 || reading.salvage[i - 1] !== 1)) {
-      pay += SALVAGE_PAY * (keen > 1 ? KEEN_PAY : 1);
+      pay += Math.round(SALVAGE_PAY * keen);
     }
   }
   let tight = 0;
@@ -145,7 +146,8 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number, keen = 1)
   }
   return {
     time,
-    hull: inDebris * DEBRIS_DAMAGE * stats.debris,
+    // A ship that threads a field some of the time takes, on average, that much less from it.
+    hull: inDebris * DEBRIS_DAMAGE * stats.debris * (1 - stats.thread),
     tight,
     charge: inStorm * (STORM_CHARGE * keen - 1),
     mend: inDock * DOCK_MEND * keen,
@@ -153,17 +155,15 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number, keen = 1)
   };
 }
 
-/** A lap, for a ship, on a plan. `keen` is what the outings' gifts are multiplied by: 1, or more with the best navigation. */
-export function estimateLap(layout: Layout, stats: ShipStats, plan: Plan, keen = 1): LapEstimate {
-  return sum(fly(layout, stats, plan, keen), stats, 0, layout.length, keen);
+/** A lap, for a ship, on a plan. */
+export function estimateLap(layout: Layout, stats: ShipStats, plan: Plan): LapEstimate {
+  return sum(fly(layout, stats, plan), stats, 0, layout.length);
 }
 
 /** What one arm of one fork would do for a ship. */
 export interface ArmReading {
   readonly fork: Fork;
   readonly arm: Arm;
-  /** Whether it is open to this ship yet. */
-  readonly open: boolean;
   /** Seconds a lap against staying on the ring here: negative is quicker. */
   readonly seconds: number;
   /** Hull a lap the debris on it takes. */
@@ -182,27 +182,20 @@ export interface ArmReading {
  * the plan has them. The seconds are a whole lap's, because a corner taken
  * slower is paid for on the straight after it, which may be the next sector.
  */
-export function readArms(
-  layout: Layout,
-  stats: ShipStats,
-  plan: Plan,
-  reach: number,
-  keen = 1,
-): ArmReading[] {
-  const flown = legalPlan(layout, plan, reach);
+export function readArms(layout: Layout, stats: ShipStats, plan: Plan): ArmReading[] {
+  const flown = legalPlan(layout, plan);
   const out: ArmReading[] = [];
   for (const fork of layout.forks) {
-    const ring = estimateLap(layout, stats, withArm(flown, fork.sector, 0), keen);
+    const ring = estimateLap(layout, stats, withArm(flown, fork.sector, 0));
     const from = Math.ceil(fork.start);
     const to = Math.min(layout.length, Math.ceil(fork.end));
     for (const arm of fork.arms) {
       const way = withArm(flown, fork.sector, arm.route);
-      const lap = estimateLap(layout, stats, way, keen);
-      const here = sum(fly(layout, stats, way, keen), stats, from, to, keen);
+      const lap = estimateLap(layout, stats, way);
+      const here = sum(fly(layout, stats, way), stats, from, to);
       out.push({
         fork,
         arm,
-        open: arm.stage <= reach,
         seconds: lap.time - ring.time,
         hull: here.hull,
         tight: here.tight,
@@ -237,15 +230,14 @@ export function costOf(estimate: LapEstimate, stats: ShipStats, credit = 0): num
   return estimate.time + wreck - saved;
 }
 
-/** The plan a rival flies: on each side, the road open to it that costs it least. */
-export function bestPlan(layout: Layout, stats: ShipStats, reach: number, credit = 0, keen = 1): Plan {
+/** The plan a rival flies: at each fork, the road that costs it least. */
+export function bestPlan(layout: Layout, stats: ShipStats, credit = 0): Plan {
   let plan = ringPlan(layout);
   for (const fork of layout.forks) {
     let best = 0;
     let least = Infinity;
     for (const arm of fork.arms) {
-      if (arm.stage > reach) continue;
-      const cost = costOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route), keen), stats, credit);
+      const cost = costOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route)), stats, credit);
       if (cost < least - 1e-9) {
         least = cost;
         best = arm.route;
