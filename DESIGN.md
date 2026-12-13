@@ -463,8 +463,12 @@ stage:
 | **Experience**   | 6                       | 2 less             |
 | **Credits**      | 4                       | 1 less             |
 
-**A ship takes one prize: the first it flies through.** So going for the
-prize at the last fork means staying on the ring past the three before it.
+**A ship takes one prize: the first it flies through. Then it is done: it
+brakes to a stop where it is, and takes nothing more.** (The owner: _each
+ship can only claim one; once they get one, they stop, are done._) So going
+for the prize at the last fork means staying on the ring past the three
+before it — and a ship that has stopped on a road is no longer racing anybody
+for what is further round.
 
 **Before the start the prizes are on a map**, each on the side of the map its
 fork is on, with who else is going for it. **Tap one and it is the target**:
@@ -507,8 +511,9 @@ driver would carry), each for the prize worth most to it once the racers
 ahead of it in the queue have been counted — and **a rival near the cut wants
 points above anything**. The player's ship is a ship like theirs: what it was
 built with is how fast it is, how hard it brakes and what its corners hold.
-Once it has its prize, or has come round with nothing, it flies itself and
-the rest of the dash is run in an instant.
+Once it has its prize, or has come round with nothing, it is done and stops;
+a moment later the rest of the dash is run in an instant and the result is
+shown.
 
 **Then the prizes are given, and then the cut falls** — on the table as it
 stands after them. That order is the point: three points to a racer who was
