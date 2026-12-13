@@ -97,7 +97,8 @@ function bands(route: Route): string {
     .join('');
 }
 
-function mapHtml(layout: Layout, plan: readonly number[], lost: boolean): string {
+/** The circuit from above. `tap` is what a tap on a road is called: the route screen's roads are `arm`. */
+export function mapHtml(layout: Layout, plan: readonly number[], lost: boolean, tap = 'arm'): string {
   const { min, max } = layout.track.bounds;
   const pad = 46;
   const view = `${(min.x - pad).toFixed(0)} ${(-max.y - pad).toFixed(0)} ${(max.x - min.x + pad * 2).toFixed(0)} ${(max.y - min.y + pad * 2).toFixed(0)}`;
@@ -121,7 +122,7 @@ function mapHtml(layout: Layout, plan: readonly number[], lost: boolean): string
       (chosen ? over : under).push(line);
       if (!lost) {
         hits.push(
-          `<polyline class="hit" data-do="arm" data-s="${sector.index}" data-r="${index}" points="${points(route)}"/>`,
+          `<polyline class="hit" data-do="${tap}" data-s="${sector.index}" data-r="${index}" points="${points(route)}"/>`,
         );
       }
     });

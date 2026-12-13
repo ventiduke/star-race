@@ -2960,3 +2960,189 @@ svg {
   color: var(--soft);
   pointer-events: none;
 }
+
+/* --- The dash: flown by hand, from behind the ship ------------------------ */
+#app.race #view {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dashbrief header .x.go {
+  background: var(--cyan);
+  color: #04202a;
+}
+.dashbrief .say b {
+  color: #e8eef4;
+}
+.arm.prize .ah b {
+  font-size: clamp(15px, 4.6vh, 22px);
+  color: var(--k);
+}
+.arm.prize .going i.ahead {
+  outline: 1px solid #fff;
+}
+.d-goal {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  padding: 4px 10px;
+  background: rgba(12, 16, 22, 0.82);
+  border-left: 3px solid var(--cyan);
+  font: 600 clamp(11px, 3.2vh, 14px) / 1.3 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #dfe7ee;
+}
+.d-cue {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  padding: 2px 18px;
+  font: 700 clamp(22px, 9vh, 44px) / 1.1 var(--display);
+  letter-spacing: 0.16em;
+  color: #dfe7ee;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.d-cue.off {
+  display: none;
+}
+.d-cue.brake {
+  color: #fff;
+  background: rgba(255, 60, 60, 0.82);
+}
+.d-cue.won {
+  color: var(--green);
+}
+.d-cue.none {
+  color: var(--soft);
+}
+.d-fork {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 14px;
+  background: rgba(12, 16, 22, 0.78);
+  border-bottom: 3px solid var(--amber);
+  font-family: var(--display);
+  text-transform: uppercase;
+}
+.d-fork.off {
+  display: none;
+}
+.d-fork b {
+  font-size: clamp(16px, 5.5vh, 26px);
+  letter-spacing: 0.14em;
+  color: var(--amber);
+}
+.d-fork span {
+  font-size: clamp(9px, 2.6vh, 12px);
+  letter-spacing: 0.1em;
+  color: var(--soft);
+}
+.d-fork.ok {
+  border-bottom-color: var(--green);
+}
+.d-fork.ok b {
+  color: var(--green);
+}
+.d-marks i {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 1px 7px;
+  border: 1px solid var(--k);
+  background: rgba(12, 16, 22, 0.8);
+  color: var(--k);
+  font: 700 clamp(11px, 3.4vh, 15px) / 1.3 var(--display);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.d-marks i.mine {
+  background: var(--k);
+  color: #0b1016;
+}
+.d-marks i.spent {
+  opacity: 0.45;
+}
+.d-hand {
+  position: absolute;
+  bottom: 12px;
+  width: clamp(56px, 16vh, 84px);
+  height: clamp(56px, 16vh, 84px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(223, 231, 238, 0.35);
+  border-radius: 50%;
+  background: rgba(12, 16, 22, 0.45);
+  color: rgba(223, 231, 238, 0.7);
+  font-family: var(--display);
+  text-transform: uppercase;
+}
+.d-hand.l {
+  left: 16px;
+}
+.d-hand.r {
+  right: 16px;
+}
+.d-hand b {
+  font-size: clamp(18px, 6vh, 28px);
+  line-height: 1;
+}
+.d-hand span {
+  font-size: clamp(8px, 2.2vh, 10px);
+  letter-spacing: 0.14em;
+}
+.d-hand.on {
+  background: rgba(56, 217, 255, 0.35);
+  border-color: var(--cyan);
+  color: #fff;
+}
+.d-both {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  font: 600 clamp(9px, 2.6vh, 12px) / 1.3 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(223, 231, 238, 0.6);
+}
+.d-both.on {
+  color: #fff;
+  background: rgba(255, 60, 60, 0.7);
+}
+.dashdone .order li em {
+  font-style: normal;
+  color: var(--soft);
+}
+.dashdone .outmark {
+  text-decoration: none;
+  margin-left: 6px;
+  padding: 0 5px;
+  background: var(--red);
+  color: #fff;
+  font: 700 10px / 1.4 var(--display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.dashdone .order li {
+  grid-template-columns: 24px 1fr auto 72px;
+}
+.dashdone .order li b {
+  white-space: nowrap;
+}
+#app.race #view {
+  -webkit-touch-callout: none;
+}
+.d-cue.lost {
+  color: #fff;
+  background: rgba(245, 166, 35, 0.85);
+}

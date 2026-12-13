@@ -395,3 +395,74 @@ export const CUT_COUNT = 2;
 export const AUGMENT_CHOICES = 3;
 /** The last race counts for this many times the points. */
 export const FINAL_WEIGHT = 2;
+
+// ---------------------------------------------------------------------------
+// THE DASH
+//
+// At the end of every stage but the last, before the cut falls: one lap that
+// the player flies by hand. Everybody chooses a prize and goes for it, the
+// racers at the bottom of the table are let go first, and a prize is worth
+// less to each ship that reaches it after the first. It is a break from
+// watching, and a little help for whoever is behind.
+// ---------------------------------------------------------------------------
+
+/** What is on the roads: one prize to a fork. Each ship takes one — the first it flies through. */
+export const DASH_PRIZES = [
+  { kind: 'points', amount: 3, step: 1 },
+  { kind: 'credits', amount: 6, step: 2 },
+  { kind: 'xp', amount: 6, step: 2 },
+  { kind: 'credits', amount: 4, step: 1 },
+] as const;
+/** Seconds before the first ship is let go, and between one ship and the next: last in the table first. */
+export const DASH_HOLD = 2;
+export const DASH_STAGGER = 0.5;
+/** How far apart they wait, nose to tail, behind the line. */
+export const DASH_QUEUE = 13;
+/** How fast a ship moves across the road when it is steered, in units a second. */
+export const DASH_STEER = 36;
+/** Which side of the middle of the road a ship has to be, and by how much, to take the road that leaves on that side. */
+export const DASH_GATE = 5;
+/**
+ * Too fast for a corner, a ship slides to the outside of it: this many units a
+ * second for each whole multiple of the corner's speed it is over. A little
+ * over — this share — and that is all that happens, but for the speed easing
+ * back to what the corner holds, this quickly.
+ */
+export const DASH_SLIDE = 70;
+export const DASH_GRACE = 0.12;
+export const DASH_EASE = 6;
+/**
+ * More than a little over, or into the edge of the road, and it has lost it:
+ * its speed comes off at this rate — a wall, near enough — until it is down
+ * to this share of what the corner would have held, and for this long
+ * afterwards it cannot pick speed up again. That is what the brakes are for.
+ *
+ * It has to be this hard. A gentler loss was tried twice and both times flat
+ * out was the quick way round: a chicane's bends are fifty units long, a ship
+ * is through one in a third of a second, and anything that takes speed off
+ * slower than the brakes do is simply a later, better brake.
+ */
+export const DASH_SCRUB = 1200;
+export const DASH_SCRAPE = 0.5;
+export const DASH_STUN = 1.2;
+/**
+ * And longer the faster it went in: that long again for each whole multiple
+ * of the corner's speed it was over, times this, up to this many times as
+ * long. Without it the fastest ships had the least to lose.
+ */
+export const DASH_STUN_MORE = 0.5;
+export const DASH_STUN_MOST = 2.5;
+/** How near the edge of the road a ship can get. */
+export const DASH_EDGE = 23;
+/** What rock does to a ship here: nothing to its hull, this to its top speed. */
+export const DASH_ROUGH = 0.85;
+/** A rival brakes this early: a share of the speed a perfect driver would carry. */
+export const DASH_RIVAL = 0.93;
+/** Where a rival puts itself to take a road, and how far before a fork it starts to. */
+export const DASH_AIM = 14;
+export const DASH_LOOK = 170;
+/** It is over by now whatever anybody is doing. */
+export const DASH_LIMIT = 45;
+/** What a point, a credit and a unit of experience are worth to a rival choosing a prize; and a point to one near the cut. */
+export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9 } as const;
+export const DASH_WORTH_AT_RISK = 5;
