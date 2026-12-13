@@ -45,10 +45,11 @@ src/arena/     THE GAME.
   sim/         PURE, by the same lint rule as src/sim. tuning.ts, parts.ts and
                augments.ts hold every number; build.ts adds a ship up; circuit.ts is
                the ring, how it grows, and the forks dealt onto it after each cut;
-               strip.ts the straight a solo run is flown on; race.ts is a race; route.ts
+               strip.ts the straight a solo run is flown on; dash.ts the one lap that is
+               flown by hand, a tick at a time; race.ts is a race; route.ts
                what a way round is worth to a ship; garage.ts the shop; season.ts
-               the season, the solo runs and the simulator; bots.ts the rivals;
-               debrief.ts what a race said.
+               the season, the solo runs, the dashes and the simulator; bots.ts the
+               rivals; debrief.ts what a race said.
   ui/          The one-screen garage, the route screen, the race HUD, the results,
                arena.css, and audio.ts: every sound, synthesised, no files.
   main.ts      Garage → race → results, and a cursor through a film.
@@ -132,7 +133,9 @@ correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 `hold(bool)`, `camera('pack' | 'chase')`, and `ticksOf(kind)` with
 `seekTick(tick)` to go and look at a particular wreck or shot; `sound()` says
 whether sound is on and how loud it is this instant, which is as near as a
-script gets to hearing it; `?seed=7` starts a known season. The classic page has `window.__race` with `state()`,
+script gets to hearing it; `dash()` says what the player's ship is doing in a
+dash, and `press(left, right)` and `release()` hold its two buttons for a
+script; `?seed=7` starts a known season. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.

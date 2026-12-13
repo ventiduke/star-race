@@ -14,8 +14,9 @@ import * as THREE from 'three';
 import './ui/arena.css';
 
 import { cssOf, lookOf } from '../render3d/livery';
-import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
+import { Stage, type Quality, type ShipNow, type ShipSpec } from '../render3d/stage';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
+import { aimAt, finishDash, stepDash, takesOf, type Dash, type DashShip } from './sim/dash';
 import {
   buy,
   buyBench,
@@ -35,6 +36,9 @@ import {
 import {
   chooseAugment,
   circuitOf,
+  dashDue,
+  endStage,
+  newDash,
   newSeason,
   playerOf,
   playRound,
@@ -42,8 +46,10 @@ import {
   withPlayerGarage,
   type RoundResult,
   type Season,
+  type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, FIELD, ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, DT, FIELD, ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
+import { briefHtml, doneHtml, mountDashHud } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage } from './ui/garage';
@@ -51,7 +57,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v10';
+const SAVE = 'star-race.arena.v11';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -236,7 +242,7 @@ function flipSound(): void {
 }
 
 let season = load();
-let mode: 'garage' | 'race' | 'results' | 'over' = 'garage';
+let mode: 'garage' | 'race' | 'results' | 'over' | 'brief' | 'dash' | 'dashdone' = 'garage';
 let pending: RoundResult | undefined;
 let reel: Reel | undefined;
 let cursor = 0;
@@ -361,6 +367,11 @@ function shop(change: (g: Garage) => Garage): void {
 }
 
 function toGarage(): void {
+  // The last race of a stage has been run: the dash comes before anything else, and the cut after it.
+  if (dashDue(season)) {
+    toBrief();
+    return;
+  }
   mode = 'garage';
   hud.stop();
   setScreen('garage');
@@ -402,10 +413,193 @@ function beginFilm(result: RoundResult): void {
 function startRace(): void {
   if (mode !== 'garage' || season.over || season.offer !== undefined) return;
   // The whole race, now. What follows is only watching it.
-  pending = playRound(season);
+  // A person flies the dash at the end of a stage themselves: the season waits there for them.
+  pending = playRound(season, undefined, true);
   sound.ui('race');
   beginFilm(pending);
 }
+
+// ---------------------------------------------------------------------------
+// The dash: the one part of the game that is flown by hand
+// ---------------------------------------------------------------------------
+
+const routeRoot = $('route');
+const modalRoot = $('modal');
+const dashHud = mountDashHud($('hud'));
+let dash: Dash | undefined;
+/** Which of the dash's ships is the player's. */
+let dashMine = 0;
+/** Wall-clock time not yet turned into ticks, and how long since the player's own dash ended. */
+let dashOwed = 0;
+let dashAfter = 0;
+let dashEnded: StageEnd | undefined;
+/** Where each ship has just been, for the light it trails. */
+let dashWake: { distance: number; offset: number; route: number }[][] = [];
+
+/** Which sides of the screen are held: by a finger each, by the arrow keys, or by a script. */
+const fingers = new Map<number, 'left' | 'right'>();
+const keys = new Set<string>();
+let scripted: { left: boolean; right: boolean } | undefined;
+function pressed(): { left: boolean; right: boolean } {
+  if (scripted !== undefined) return scripted;
+  const sides = [...fingers.values()];
+  const brake = keys.has(' ') || keys.has('ArrowDown') || keys.has('s');
+  return {
+    left: brake || sides.includes('left') || keys.has('ArrowLeft') || keys.has('a'),
+    right: brake || sides.includes('right') || keys.has('ArrowRight') || keys.has('d'),
+  };
+}
+view.addEventListener('pointerdown', (event) => {
+  if (mode !== 'dash') return;
+  const box = view.getBoundingClientRect();
+  fingers.set(event.pointerId, event.clientX - box.left < box.width / 2 ? 'left' : 'right');
+  event.preventDefault();
+});
+for (const kind of ['pointerup', 'pointercancel', 'pointerleave'] as const) {
+  view.addEventListener(kind, (event) => fingers.delete(event.pointerId));
+}
+// A finger held down is steering, not asking for a menu.
+view.addEventListener('contextmenu', (event) => {
+  if (mode === 'dash') event.preventDefault();
+});
+window.addEventListener('keydown', (event) => {
+  if (mode !== 'dash') return;
+  keys.add(event.key);
+  if (event.key.startsWith('Arrow') || event.key === ' ') event.preventDefault();
+});
+window.addEventListener('keyup', (event) => keys.delete(event.key));
+window.addEventListener('blur', () => {
+  fingers.clear();
+  keys.clear();
+});
+
+function drawBrief(): void {
+  if (dash === undefined) return;
+  routeRoot.innerHTML = briefHtml(dash, dashMine);
+  routeRoot.classList.add('on');
+}
+
+/** Before the dash: the prizes, and the choice of one. */
+function toBrief(): void {
+  mode = 'brief';
+  hud.stop();
+  setScreen('garage');
+  garage.clear();
+  dash = newDash(season);
+  dashMine = Math.max(0, dash.ships.findIndex((ship) => ship.id === 'player'));
+  dashEnded = undefined;
+  drawBrief();
+}
+
+routeRoot.addEventListener('click', (event) => {
+  if (mode !== 'brief' || dash === undefined) return;
+  const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-do]');
+  const what = hit?.dataset['do'];
+  if (what === 'prize') {
+    dash = aimAt(dash, dashMine, Number(hit?.dataset['k']));
+    drawBrief();
+  } else if (what === 'dashroad') {
+    // A tap on the map: the road off the ring at that fork is its prize.
+    const sector = Number(hit?.dataset['s']);
+    const route = Number(hit?.dataset['r']);
+    const prize = dash.prizes.findIndex((p) => p.sector === sector && p.route === route);
+    if (prize >= 0) {
+      dash = aimAt(dash, dashMine, prize);
+      drawBrief();
+    }
+  } else if (what === 'dashgo') {
+    beginDash();
+  }
+});
+
+function beginDash(): void {
+  if (dash === undefined) return;
+  routeRoot.classList.remove('on');
+  routeRoot.innerHTML = '';
+  mode = 'dash';
+  dashOwed = 0;
+  dashAfter = 0;
+  dashWake = dash.ships.map(() => []);
+  fingers.clear();
+  keys.clear();
+  setScreen('race');
+  showCircuit(dash.layout);
+  stage?.setField(
+    dash.ships.map((ship) => {
+      const racer = season.racers.find((r) => r.id === ship.id);
+      return specOf(ship.id, racer?.garage.parts ?? [], 0);
+    }),
+  );
+  stage?.jump();
+  sound.ui('race');
+}
+
+/** Which road a dash ship is on: the one its plan has through the sector it is in. */
+function dashRoute(of: Dash, ship: DashShip): number {
+  if (ship.d < 0) return 0;
+  const unit = Math.floor(ship.d) % of.layout.length;
+  return ship.plan[(of.layout.road[unit] as number) >> 3] ?? 0;
+}
+
+function dashShips(of: Dash): ShipNow[] {
+  return of.ships.map((ship, s) => {
+    const length = of.layout.length;
+    const distance = ((ship.d % length) + length) % length;
+    return {
+      distance,
+      route: dashRoute(of, ship),
+      offset: ship.off,
+      yaw: 0,
+      speed: (ship.v / BASE_TOP_SPEED) * 1.1,
+      wide: ship.sliding,
+      throttle: of.tick < ship.start ? 0 : ship.braking ? 0.15 : 1,
+      steer: ship.steer,
+      boosting: false,
+      towing: false,
+      shields: 0,
+      parts: [],
+      struck: 0,
+      wake: ship.v > 5 ? (dashWake[s] ?? []) : [],
+    };
+  });
+}
+
+/** The dash is flown: give everybody what they took, let the cut fall, and say so. */
+function endDash(): void {
+  if (dash === undefined) return;
+  const takes = takesOf(finishDash(dash));
+  const before = season;
+  dashEnded = endStage(season, takes);
+  mode = 'dashdone';
+  sound.engine(undefined, true);
+  sound.scene('results');
+  const mine = takes.find((take) => take.id === 'player');
+  sound.ui(mine?.kind !== undefined && mine.amount > 0 ? 'augment' : 'no');
+  modalRoot.innerHTML = doneHtml(before, takes, dashEnded.cuts);
+  modalRoot.classList.add('on');
+}
+
+modalRoot.addEventListener('click', (event) => {
+  if (mode !== 'dashdone' || dashEnded === undefined) return;
+  const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-do="dashdone"]');
+  if (hit === null || hit === undefined) return;
+  season = dashEnded.season;
+  dashEnded = undefined;
+  dash = undefined;
+  dashHud.stop();
+  modalRoot.classList.remove('on');
+  modalRoot.innerHTML = '';
+  save();
+  if (season.over) {
+    mode = 'over';
+    setScreen('garage');
+    garage.clear();
+    results.over(season);
+    window.localStorage.removeItem(SAVE);
+  } else {
+    toGarage();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // The frame
@@ -554,6 +748,55 @@ function frame(now: number): void {
       ownLanes: true,
     });
   }
+  if (mode === 'dash' && dash !== undefined) {
+    // Wall-clock time into whole ticks, and never so many at once that a stall becomes a leap.
+    dashOwed = Math.min(0.25, dashOwed + elapsed);
+    const hands = pressed();
+    while (dashOwed >= DT && !dash.over) {
+      dash = stepDash(dash, hands);
+      dashOwed -= DT;
+    }
+    const mine = dash.ships[dashMine];
+    dash.ships.forEach((ship, s) => {
+      const trail = dashWake[s];
+      if (trail === undefined) return;
+      const length = dash?.layout.length ?? 1;
+      trail.push({ distance: ((ship.d % length) + length) % length, offset: ship.off, route: dash === undefined ? 0 : dashRoute(dash, ship) });
+      if (trail.length > 8) trail.shift();
+    });
+    sound.engine(mine === undefined || dash.tick < mine.start ? 0.05 : mine.v / BASE_TOP_SPEED, true);
+    stage?.frame({
+      ships: dashShips(dash),
+      fixtures: [],
+      // The way to the prize the player chose runs with light; every other road is there and plain.
+      sight: { planned: mine?.plan ?? [], nav: 3 },
+      filmSeconds: elapsed,
+      seconds: elapsed,
+      width: box.width,
+      height: box.height,
+      // Always from behind the ship: it is being flown.
+      camera: 'chase',
+      studio: false,
+      shipScale: 1,
+      ownLanes: true,
+    });
+    dashHud.update({
+      dash,
+      mine: dashMine,
+      left: hands.left,
+      right: hands.right,
+      // A prize is signed when it is coming up, not from across the circuit.
+      marks: dash.prizes.map((prize) => {
+        const gap = prize.at - (mine?.d ?? 0);
+        return stage === undefined || gap < -5 || gap > 480
+          ? { x: 0, y: 0, visible: false }
+          : stage.screenAt(prize.at, 0, 9, prize.route);
+      }),
+    });
+    // A moment to see what was taken, and then what everybody else got.
+    if ((mine?.done ?? 0) >= 0 || dash.over) dashAfter += elapsed;
+    if (dashAfter > 1.6 || dash.over) endDash();
+  }
   // The garage draws nothing here: its ship is a diagram, and the page draws that.
   requestAnimationFrame(frame);
 }
@@ -607,6 +850,31 @@ window.__arena = {
   },
   camera: (next: View) => {
     camera = next;
+  },
+  /** The dash, for a script: what the player's ship is doing, and a way to hold its two buttons down. */
+  dash: () => {
+    const mine = dash?.ships[dashMine];
+    return dash === undefined || mine === undefined
+      ? undefined
+      : {
+          tick: dash.tick,
+          over: dash.over,
+          start: mine.start,
+          target: mine.target,
+          d: mine.d,
+          v: mine.v,
+          off: mine.off,
+          took: mine.took,
+          got: mine.got,
+          plan: mine.plan,
+          prizes: dash.prizes.map((prize, p) => ({ side: prize.side, kind: prize.kind, turn: prize.turn, gate: prize.gate, at: prize.at, taken: dash?.taken[p] })),
+        };
+  },
+  press: (left: boolean, right: boolean) => {
+    scripted = { left, right };
+  },
+  release: () => {
+    scripted = undefined;
   },
   /** Whether sound is on, and how loud it is this instant. */
   sound: () => ({ on: sound.on, level: sound.level() }),

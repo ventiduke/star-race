@@ -2681,3 +2681,59 @@ Ships end a season with 11 to 13 stars, from 9 to 11.
   Nobody has sat through one.
 - **Nothing here has been seen in motion or heard**, again: stills and state
   from a headless browser, a frame or two a second.
+
+## A12 — the dash: a lap flown by hand at the end of every stage, before the cut
+
+_Landed 2026-12-13, on the owner's twelfth read._ _At the end of each stage, we
+have a "mini race". Losing positions get head starts. The track has different
+rewards on different paths. You can see them before the start and select a
+target. You control your ship with left, right screen presses, both to brake…
+always in "follow" camera._
+
+- `sim/dash.ts`: `dealDash` (the circuit and the prizes), `startDash`,
+  `stepDash(dash, input)` — one tick, pure — `autopilot`, `finishDash`,
+  `takesOf`, and `shouldBrake` / `forkAhead` for the cues.
+- `season.ts`: the last race of a stage no longer cuts. `playRound(season,
+  layout, hold)` with `hold` leaves `season.dash` set for a person to fly;
+  without, autopilots fly it there and then and `result.dash` carries it.
+  `newDash`, `dashOrder`, `dashTargets`, `endStage(season, takes)` — which is
+  where the cut, the new shop and the augments now are.
+- `ui/dash.ts`: the briefing, the HUD, the result. `main.ts`: modes `brief`,
+  `dash`, `dashdone`; fingers, keys and `__arena.press` are the two buttons.
+- The save key is `v11`. A reload in the middle of a dash comes back to its
+  briefing.
+
+### What it took to make the brakes worth pressing
+
+Measured each time, one ship alone round the ring, never braking against
+braking exactly on the cue:
+
+- **Sliding to the edge and scraping** (the first rule): never braking was
+  **4 seconds a lap quicker**. Scraping took speed off faster than the brakes.
+- **A stun at the edge**: still 2 seconds quicker. A chicane's bends are 50
+  units; a ship is through one before a slide reaches the edge, then slides
+  back the other way through the next. The edge is never touched.
+- **Losing it past 12% over, speed bled at 520 a second**: still half a
+  second quicker — that is a later, better brake — and the 12% was free
+  speed for anybody who went in hot.
+- **As built**: past an eighth over, speed is gone at once to half what the
+  corner holds, and the ship cannot accelerate for 1.2 seconds, longer the
+  faster it went in. Braking on the cue is now 0.4 to 0.7 seconds a lap
+  quicker for every ship tried. A third of a second late is as bad as never.
+
+### Balance
+
+200 seasons, autopilots: 16 / 15 / 14 / 12 / 11 / 9 / 7 / 7 / 6 / 6. The
+prizes changed who was cut at 214 of 600 stage ends.
+
+### To look at
+
+- **Nobody has flown it.** Everything about how it feels is a guess.
+- **A third of cuts decided by it** is more than slight. `DASH_PRIZES`.
+- **The rivals never lose a corner.** `DASH_RIVAL` down, or a little noise in
+  when they brake, would make them beatable by a person who is learning.
+- **The prize signs are DOM labels**, projected from the road. A prize has
+  no object on the track: nothing to fly through but a sign.
+- **The other ships are rarely in view**: half a second apart at 170 units a
+  second is 85 units, and most go a different way.
+- **No "watch again"** for a dash: it is not recorded as a film.

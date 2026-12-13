@@ -81,7 +81,7 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 
 ```
 three pacing laps  →  garage → race → results → garage → …  sixteen races, three cuts
-each stage of four:   race · race · SOLO RUN · race · race · cut
+each stage of four:   race · race · SOLO RUN · race · race · THE DASH · cut
 ```
 
 **A season opens with three pacing laps.** Each is the player alone against
@@ -109,6 +109,11 @@ cut_ — a circuit was dealt and gone before a ship had been built for it.
 **In the middle of every stage there is a solo run**: after two of its four
 races, everybody flies a straight strip of obstacles alone, against the
 clock, for money and no points. See _The solo run_.
+
+**At the end of every stage but the last there is the dash, and the cut
+falls after it.** One lap that the player flies by hand, for a prize, with
+the bottom of the table let go first. See _The dash_. So a whole stage — four
+races, a solo run, a dash — is complete before anybody is cut.
 
 A race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
 title is the most points at the end. **After each cut, everyone still in is
@@ -431,6 +436,89 @@ film is anything one ship did to another. A track in this game is a closed
 loop, so the strip is one side of a long thin one: the road goes on past the
 gate and back to the line, and nobody races the way back.
 
+## The dash
+
+The owner: _we should have one stage complete before the first cut. At the
+end of each stage, we have a "mini race". Losing positions get head starts.
+The track has different rewards on different paths. You can see them before
+the start and select a target. During this race, you control your ship with
+left, right screen presses, both to brake. It's a simple "feel break" that
+gives current losing players a slight catchup. Selecting a target creates a
+highlighted path to it. This part is always in "follow" camera._
+
+**After the fourth race of a stage, and before the cut, everybody flies one
+lap for a prize — and the player flies theirs by hand.** Three times a
+season, after races 4, 8 and 12. It is the only thing in the game that is
+not computed whole and then watched.
+
+**The track** is the ring as a season starts on it, with a plain road off
+every side: a lane beside each straight, a loop round each chicane — out, or
+into the infield. **On each of those four roads is a prize**, dealt for the
+stage:
+
+| Prize            | To the first ship there | To each ship after |
+| ---------------- | ----------------------- | ------------------ |
+| **Points**       | 3                       | 1 less             |
+| **Credits**      | 6                       | 2 less             |
+| **Experience**   | 6                       | 2 less             |
+| **Credits**      | 4                       | 1 less             |
+
+**A ship takes one prize: the first it flies through.** So going for the
+prize at the last fork means staying on the ring past the three before it.
+
+**Before the start the prizes are on a map**, each on the side of the map its
+fork is on, with who else is going for it. **Tap one and it is the target**:
+the way to it lights up on the map, and on the road once the dash is flown.
+Each card says how many ships will be let go before the player's that want
+the same thing, and so what it will be worth if they all get there.
+
+**Losing positions get head starts.** The ships wait nose to tail behind the
+line and are let go one at a time, half a second apart, **the bottom of the
+table first**: last place is away two seconds after the lights, the leader of
+a ten-ship field four and a half seconds after that. A prize two ships want
+goes, whole, to the one let go first — unless the other is quick enough to
+get past.
+
+**The controls are two.** Hold the left side of the screen and the ship moves
+left across the road; the right side, right; **both, and it brakes**. (Arrow
+keys and the space bar on a keyboard.) The ship follows the road by itself
+and runs flat out by itself: what is flown is where on the road it is, and
+when it slows.
+
+- **At a fork, the side of the road the ship is on is the road it takes.**
+  More than 5 units to the side the other road leaves on, and it leaves; the
+  screen says which side the coming fork wants, and turns green when the ship
+  is there.
+- **Too fast into a corner, the ship slides to the outside of it.** A little
+  too fast — an eighth — and that is all. More, or into the edge of the road,
+  and it has lost it: down to half the speed the corner would have held, and
+  for 1.2 seconds or more it cannot pick speed up again. The screen says
+  **BRAKE** when it is time to, and **TOO FAST** when it was not listened to.
+- The roads off the ring are banked, as every outing is: nearly flat out. The
+  ring's chicanes and hairpins are what the brakes are for. Rock costs no
+  hull here, only an eighth of top speed.
+
+**It is always the view from behind the ship.** There is nothing else on the
+screen but the prize being flown for and what it is worth now, the two cues,
+a sign over each prize as it comes up, and where each hand goes.
+
+**The rivals fly themselves**, braking a little early (93% of what a perfect
+driver would carry), each for the prize worth most to it once the racers
+ahead of it in the queue have been counted — and **a rival near the cut wants
+points above anything**. The player's ship is a ship like theirs: what it was
+built with is how fast it is, how hard it brakes and what its corners hold.
+Once it has its prize, or has come round with nothing, it flies itself and
+the rest of the dash is run in an instant.
+
+**Then the prizes are given, and then the cut falls** — on the table as it
+stands after them. That order is the point: three points to a racer who was
+going out can be what keeps them in. After the cut: a new shop, augments, a
+new circuit.
+
+It is a pure function all the same (`sim/dash.ts`): the state, and which of
+two buttons are down this tick. The same presses are the same dash, and a
+season nobody is watching flies it with autopilots.
+
 ## The six stats
 
 | Stat        | What it does, and nothing else                                            |
@@ -622,6 +710,7 @@ they are tapped in the standings.
 | Every race                   | 6                                                    |
 | Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
 | A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
+| A dash                       | one prize: up to 3 points, 6 credits or 6 experience |
 | A simulation                 | 1, with a Race Uplink fitted                         |
 | Interest                     | +1 for every 5 held when the race starts, up to +3   |
 
@@ -916,6 +1005,35 @@ racer 7.6, forty per cent more, where it was twenty.
 **The winner's race is 40.6 seconds on average**, from 37.8: the ring is a
 third longer by the last stage, and ships are faster by then.
 
+**The dash**, 200 seasons flown by autopilots, three dashes a season. (The
+table above is from before there was a dash; with it, titles run from 6% to
+16%, in much the same order.) What a style took from a dash, on
+average:
+
+| Style         | Points | Credits | Experience |
+| ------------- | ------ | ------- | ---------- |
+| Gunship       | 0.95   | 1.9     | 0.9        |
+| Reactor build | 0.83   | 1.9     | 1.1        |
+| Helix works   | 0.83   | 1.9     | 1.0        |
+| Forge works   | 0.74   | 2.2     | 1.0        |
+| Drift works   | 0.71   | 2.0     | 1.2        |
+| Aegis works   | 0.65   | 2.1     | 1.2        |
+| All-rounder   | 0.59   | 2.2     | 1.1        |
+| Late braker   | 0.57   | 2.2     | 1.1        |
+| Unbreakable   | 0.47   | 2.2     | 1.1        |
+| Flat out      | 0.42   | 2.3     | 1.2        |
+
+The styles that are cut most take the most points: twice what the style that
+is cut least takes. Nobody ever came away with nothing. **The prizes changed
+who was cut at 214 of 600 stage ends** — a little over a third — which is
+more than "slight", and is the number to turn down if it should be
+(`DASH_PRIZES`).
+
+**What the brakes are worth**, one ship alone, a lap of the ring from the
+line: braking exactly when the screen says to is 0.4 to 0.7 seconds quicker
+than never braking, for a bare hull and for a fast, a quick and a grippy
+ship; braking a third of a second late is about the same as not braking.
+
 **What choosing is worth.** Every race with forks in 40 seasons, run again
 once for each ship that had a navigation part, with that ship made to wander
 and everything else as it was:
@@ -1033,6 +1151,29 @@ of the time, and so does the leader at the first cut.
     worked out from ships that are already built. And **the four "one thing
     more"s are first guesses**: which faction makes which, and the numbers.
 20. **The sound has not been heard by anybody.**
+27. **Nobody has flown the dash.** It was built, measured and photographed
+    by a script holding its two buttons at a frame or two a second. Whether
+    36 units a second across the road is too twitchy or too slow, whether
+    BRAKE comes early enough to act on, whether losing a corner feels fair
+    or like a wall — none of that is known. Every number is in `tuning.ts`
+    under `DASH_`.
+28. **A third of the cuts are decided by the dash.** Three points to the
+    first ship, and the bottom of the table goes first: asked for as a
+    slight catch-up, and measured as rather more. Two points, or points
+    only to the first ship there, would be slighter.
+29. **One prize each, the first flown through.** It makes the target a real
+    choice and a wrong turn a real mistake — a ship that slides wide into
+    the first lane has the first lane's prize. A prize at every fork for
+    every ship would be more to do and less to choose.
+30. **The dash is flown on its own circuit** — the ring with a road off
+    every side — and not on the stage's, because the first stage's circuit
+    has no forks at all and a prize needs a road to be on.
+31. **The rivals are good at it**: they brake at the right moment, every
+    time. A person will not. They are held to 93% of the perfect speed;
+    less would be kinder.
+32. **Left and right move the ship across the road; they do not turn it.**
+    The ship follows the road by itself. That is the least a phone needs
+    held to steer a ship, and it may be too little to feel like flying.
 21. **Sixteen races, four to a stage.** "Two more between each cut" was read
     as four everywhere, the stretch before the first cut included (it was
     already four) and the final stretch too (it was two). Six before the

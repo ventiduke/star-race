@@ -54,6 +54,10 @@ let firstWinnerTitles = 0;
 let leaderAtThreeTitles = 0;
 const earnedByRank: number[] = [];
 const rankCount: number[] = [];
+/** The dashes, per style: how many it flew, what it took in all, and how often it took nothing. */
+const dashes = new Map<string, { runs: number; points: number; credits: number; xp: number; nothing: number }>();
+let stageEnds = 0;
+let cutsChanged = 0;
 /** The solo runs, per style: where it finished as a share of the field, what it was paid, wrecks and seconds a run. */
 const solos = new Map<string, { runs: number; place: number; pay: number; wrecks: number; time: number }>();
 
@@ -92,6 +96,25 @@ for (let s = 0; s < seasons; s += 1) {
       if (result.round === 0 && result.race.reports[ship]?.place === 1) firstWinner = entrant.id;
     });
     if (result.round === CUT_AFTER[0] - 1) leaderAtThree = standings(result.season)[0]?.id ?? '';
+    // The dash that ended the stage: what each style took, and whether the prizes changed who was cut.
+    if (result.dash !== undefined) {
+      stageEnds += 1;
+      const pointsOf = (id: string): number => result.dash?.takes.find((t) => t.id === id && t.kind === 'points')?.amount ?? 0;
+      const before = [...result.dash.season.racers]
+        .filter((r) => result.entrants.some((e) => e.id === r.id))
+        .sort((a, b) => b.points - pointsOf(b.id) - (a.points - pointsOf(a.id)))
+        .slice(-result.cuts.length)
+        .map((r) => r.id);
+      if (before.some((id) => !result.cuts.includes(id))) cutsChanged += 1;
+      for (const take of result.dash.takes) {
+        const key = season.racers.find((r) => r.id === take.id)?.style ?? 'player';
+        const row = dashes.get(key) ?? { runs: 0, points: 0, credits: 0, xp: 0, nothing: 0 };
+        row.runs += 1;
+        if (take.kind === undefined || take.amount === 0) row.nothing += 1;
+        else row[take.kind] += take.amount;
+        dashes.set(key, row);
+      }
+    }
     const times = result.race.reports.map((r) => r.time);
     raceTime += Math.min(...times);
     spread += Math.max(...times) - Math.min(...times);
@@ -192,6 +215,14 @@ for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) 
     `${name.padEnd(18)} ${String(road.chosenOf + road.lostOf).padEnd(7)} ${pct(road.chosen, road.chosenOf).padEnd(8)} ${pct(road.lost, road.lostOf).padEnd(11)} ${(road.chosen === 0 ? '—' : (road.place / road.chosen).toFixed(2)).padEnd(13)} ${road.ringOf === 0 ? '—' : (road.ringPlace / road.ringOf).toFixed(2)}`,
   );
 }
+
+console.log('\nthe dashes: a dash, on average — points, credits, experience — and how often nothing');
+for (const [key, row] of dashes) {
+  console.log(
+    `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${pct(row.nothing, row.runs)} nothing`,
+  );
+}
+console.log(`the prizes changed who was cut at ${cutsChanged} of ${stageEnds} stage ends`);
 
 console.log('\nthe solo runs: place as a share of the field (lower is better), credits a run, wrecks a run, seconds a run');
 for (const [key, row] of solos) {

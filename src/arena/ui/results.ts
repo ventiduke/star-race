@@ -141,7 +141,7 @@ export function mountResults(
             result.solo !== undefined
               ? `Solo run ${result.solo} · alone, against the clock · no points`
               : result.pacing === undefined
-                ? `Race ${result.round + 1} of ${ROUNDS}`
+                ? `Race ${result.round + 1} of ${ROUNDS}${result.season.dash === true ? ' · next: the dash, a lap you fly yourself — then the cut' : ''}`
                 : `Pacing lap ${result.pacing} of ${PACING_LAPS} · nothing scored`
           }</span><em>${debrief.gap}</em></div>
         </header>
