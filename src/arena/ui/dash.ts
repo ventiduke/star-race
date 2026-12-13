@@ -73,7 +73,7 @@ export function briefHtml(dash: Dash, mine: number): string {
   return `<div class="routesheet dashbrief">
     <header>
       <b>The dash</b>
-      <span class="say"><b class="lost">You fly this one.</b> One lap, one prize each: the first you fly through. The bottom of the table goes first — you are let go <b>${nth(mine + 1)} of ${dash.ships.length}</b>${
+      <span class="say"><b class="lost">You fly this one.</b> One prize each: the first you fly through, and then you are done. The bottom of the table goes first — you are let go <b>${nth(mine + 1)} of ${dash.ships.length}</b>${
         wait > 0 ? `, ${wait.toFixed(1)}s after the first` : ''
       }. Then the cut.</span>
       <button class="x go" data-do="dashgo">Fly</button>
@@ -134,7 +134,7 @@ export function mountDashHud(root: HTMLElement): DashHud {
         me.done >= 0
           ? taken === undefined
             ? 'Round the lap with nothing'
-            : `Yours: <b style="color:${KIND_COLOUR[taken.kind]}">${prizeText(taken.kind, me.got)}</b>`
+            : `Yours: <b style="color:${KIND_COLOUR[taken.kind]}">${prizeText(taken.kind, me.got)}</b> — done`
           : target === undefined
             ? 'No prize chosen'
             : `For <b style="color:${KIND_COLOUR[target.kind]}">${prizeText(target.kind, worthNow(target, dash.taken[me.target] ?? 0))}</b> at the ${target.side} fork`;

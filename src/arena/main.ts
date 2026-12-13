@@ -552,7 +552,8 @@ function dashShips(of: Dash): ShipNow[] {
       yaw: 0,
       speed: (ship.v / BASE_TOP_SPEED) * 1.1,
       wide: ship.sliding,
-      throttle: of.tick < ship.start ? 0 : ship.braking ? 0.15 : 1,
+      // Waiting to be let go, or done and stopped: the engine is idle.
+      throttle: of.tick < ship.start || (ship.done >= 0 && ship.v <= 0) ? 0 : ship.braking ? 0.15 : 1,
       steer: ship.steer,
       boosting: false,
       towing: false,

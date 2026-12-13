@@ -304,7 +304,7 @@ describe('ships that fly themselves', () => {
     }
   });
 
-  it('hand a ship flown by hand to the autopilot once it has its prize, and not before', () => {
+  it('leave a ship flown by hand to the hand that flies it', () => {
     const { layout, prizes } = dealDash(5, 0);
     const dash = startDash(layout, prizes, [entry('me', 0, true)]);
     // Nobody at the controls: the autopilot would steer for the south fork, and this ship does not.
@@ -312,10 +312,60 @@ describe('ships that fly themselves', () => {
     const me = drifting.ships[0];
     expect(me?.steer).toBe(0);
     expect(me === undefined ? NO_INPUT : autopilot(drifting, me)).not.toEqual(NO_INPUT);
-    // Flown by the autopilot's own advice, it takes the prize — and the dash goes on to its end with no hands on it.
+    // Flown by the autopilot's own advice, it takes the prize.
     const end = fly(dash, (now) => (now.ships[0] === undefined ? NO_INPUT : autopilot(now, now.ships[0])));
     expect(end.ships[0]?.took).toBe(0);
     expect(end.over).toBe(true);
+  });
+
+  it('are done once they have a prize: they stop where they are, and take nothing more', () => {
+    const { layout, prizes } = dealDash(5, 0);
+    const south = prizes[0];
+    if (south === undefined) throw new Error('no south prize');
+    // Held to the side every road leaves on, all the way round: a ship that kept going would be through every fork.
+    const held = (now: Dash): DashInput => {
+      const me = now.ships[0];
+      const ahead = me === undefined ? undefined : prizes.find((prize) => prize.gate > me.d);
+      return ahead === undefined || ahead.turn < 0 ? RIGHT : LEFT;
+    };
+    let now = startDash(layout, prizes, [entry('me', 3, true)]);
+    while ((now.ships[0]?.took ?? -1) < 0 && !now.over) now = stepDash(now, held(now));
+    const took = now.ships[0];
+    expect(took?.took).toBe(0);
+    expect(took?.done).toBe(now.tick);
+    expect(took?.v ?? 0).toBeGreaterThan(50);
+    // Not over yet: it is still rolling. It slows every tick, whatever is pressed, and then it is still.
+    expect(now.over).toBe(false);
+    let last = took?.v ?? 0;
+    let far = took?.d ?? 0;
+    while (!now.over) {
+      now = stepDash(now, held(now));
+      const me = now.ships[0];
+      expect(me?.v ?? 0).toBeLessThan(last === 0 ? 1e-9 : last);
+      expect(me?.d ?? 0).toBeGreaterThanOrEqual(far);
+      last = me?.v ?? 0;
+      far = me?.d ?? 0;
+    }
+    expect(now.ships[0]?.v).toBe(0);
+    // It stopped on the road it took the prize on, well short of the next fork — and has the one prize.
+    expect(far).toBeLessThan((prizes[1]?.gate ?? 0) - 20);
+    expect(far - south.at).toBeLessThan(200);
+    expect(now.ships[0]?.took).toBe(0);
+    expect(now.ships[0]?.got).toBe(south.amount);
+    expect(now.taken).toEqual([1, 0, 0, 0]);
+    // And a dash that is over stays as it is.
+    expect(stepDash(now, held(now))).toBe(now);
+  });
+
+  it('stop, too, when they have come all the way round with nothing', () => {
+    const { layout, prizes } = dealDash(2, 0);
+    const end = finishDash(startDash(layout, prizes, [entry('a', -1), entry('b', 0)]));
+    expect(end.over).toBe(true);
+    for (const ship of end.ships) expect(ship.v).toBe(0);
+    expect(end.ships[0]?.took).toBe(-1);
+    expect(end.ships[0]?.d ?? 0).toBeGreaterThanOrEqual(layout.length);
+    // Not far past the line: it was braking from the moment it crossed it.
+    expect(end.ships[0]?.d ?? 0).toBeLessThan(layout.length + 200);
   });
 });
 

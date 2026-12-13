@@ -7,8 +7,9 @@
 // with an autopilot.
 //
 // The rules fit in a breath. Every fork has a prize on the road that leaves
-// the ring. A ship takes one prize: the first it flies through. A prize is
-// worth less to every ship after the first. The racers at the bottom of the
+// the ring. A ship takes one prize: the first it flies through — and then it
+// is done, and stops where it is. A prize is worth less to every ship after
+// the first. The racers at the bottom of the
 // table are let go first. Left and right move the ship across the road; both
 // together is the brake; and which side of the road it is on at a fork is the
 // road it takes.
@@ -74,7 +75,7 @@ export const NO_INPUT: DashInput = { left: false, right: false };
 export interface DashShip {
   readonly id: string;
   readonly pace: Pace;
-  /** Flown by hand until it has its prize; everything else flies itself. */
+  /** Flown by hand until it is done; everything else flies itself. */
   readonly human: boolean;
   /** The tick it is let go. */
   readonly start: number;
@@ -92,7 +93,11 @@ export interface DashShip {
   readonly sliding: boolean;
   /** It has scraped the edge of the road, and cannot pick speed up again before this tick. */
   readonly stun: number;
-  /** The prize it took, what it was worth when it did, and the tick — or -1, 0, -1. */
+  /**
+   * The prize it took, what it was worth when it did, and the tick it was
+   * done — or -1, 0, -1. A ship that is done takes nothing more: it brakes to
+   * a stop where it is and stays there.
+   */
   readonly took: number;
   readonly got: number;
   readonly done: number;
@@ -258,7 +263,7 @@ export function autopilot(dash: Dash, ship: DashShip): DashInput {
 
 /**
  * One tick. `input` is what the hand-flown ship's two buttons are doing; every
- * other ship, and that one once it has its prize, flies itself.
+ * other ship flies itself. A ship that is done only stops.
  */
 export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
   if (dash.over) return dash;
@@ -266,7 +271,15 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
   const taken = [...dash.taken];
   const tick = dash.tick + 1;
   const ships = dash.ships.map((ship): DashShip => {
-    const byHand = ship.human && ship.done < 0;
+    // Done — it has its prize, or has come round with nothing: on the brakes until it has stopped, and that is all.
+    if (ship.done >= 0) {
+      if (ship.v <= 0) return ship.braking || ship.sliding || ship.steer !== 0 ? { ...ship, steer: 0, braking: false, sliding: false } : ship;
+      const lap = lapOf(dash, ship);
+      const v = Math.max(0, ship.v - ship.pace.brake * DT);
+      const d = ship.d + v * DT * (lap.rate[unitOf(layout, ship.d)] as number);
+      return { ...ship, d, v, steer: 0, braking: v > 0, sliding: false };
+    }
+    const byHand = ship.human;
     const press = byHand ? input : autopilot(dash, ship);
     const braking = press.left && press.right;
     const steer = braking ? 0 : press.left ? 1 : press.right ? -1 : 0;
@@ -331,7 +344,8 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     if (done < 0 && d >= layout.length) done = tick;
     return { ...ship, d, v, off, plan, steer, braking, sliding, stun, took, got, done };
   });
-  const over = ships.every((ship) => ship.done >= 0) || tick >= DASH_LIMIT * TICK_HZ;
+  // Over when everybody is done and has come to a stop.
+  const over = ships.every((ship) => ship.done >= 0 && ship.v <= 0) || tick >= DASH_LIMIT * TICK_HZ;
   return { ...dash, taken, ships, tick, over };
 }
 

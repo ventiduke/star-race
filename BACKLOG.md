@@ -2737,3 +2737,14 @@ prizes changed who was cut at 214 of 600 stage ends.
 - **The other ships are rarely in view**: half a second apart at 170 units a
   second is 85 units, and most go a different way.
 - **No "watch again"** for a dash: it is not recorded as a film.
+
+## A13 — a ship that has its prize is done, and stops
+
+_Landed 2026-12-13._ The owner: _each ship can only claim one; once they get
+one, they stop, are done._ One prize each was already the rule; a ship that
+had one went on flying the lap. Now `stepDash` puts a ship that is done on
+the brakes until it is still, and takes no input for it, and the dash is over
+when everybody is done **and stopped**. `tests/arena/dash.test.ts` pins it.
+
+A stopped ship stays on the road where it stopped. Nothing collides with
+anything in this game, so it is only something to fly past.
