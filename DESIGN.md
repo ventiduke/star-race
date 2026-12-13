@@ -81,7 +81,8 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 
 ```
 three pacing laps  →  garage → race → results → garage → …  sixteen races, three cuts
-each stage of four:   race · race · SOLO RUN · race · race · THE DASH · cut
+each stage of four:   race · race · SOLO RUN · the ring grows · race · race · THE DASH
+                      and after the dash of the second stage and the third: the cut
 ```
 
 **A season opens with three pacing laps.** Each is the player alone against
@@ -99,9 +100,17 @@ that counts with two parts and a guess. That is what the laps are for: the
 owner asked for them as a way to **start a season warm**.
 
 A season is **ten racers and sixteen races**. Everybody races everybody, every
-round: one grid, one race. Between races each racer visits the shop. After
-races **four, eight and twelve** the **two** racers with the fewest points are
-out — ten, eight, six, and a final four — and the last race counts double.
+round: one grid, one race. Between races each racer visits the shop. **Four
+races are a stage, and there are four stages.** After the second stage and
+the third — races **eight and twelve** — the **three** racers with the fewest
+points are out: ten, seven, and a final four. The last race counts double.
+
+**Nobody is cut after the first stage.** The owner: _the first cut should
+happen the second full circuit; everyone should get a chance to see all the
+different elements._ So all ten fly a whole stage — two races, the solo run,
+the ring growing, two more races, the dash — and then the forks, before
+anybody is out. It was two at a time after races four, eight and twelve.
+
 **Four races to a stage**: it was two between one cut and the next, and the
 owner found that too fast — _we need probably two more races between each
 cut_ — a circuit was dealt and gone before a ship had been built for it.
@@ -110,21 +119,21 @@ cut_ — a circuit was dealt and gone before a ship had been built for it.
 races, everybody flies a straight strip of obstacles alone, against the
 clock, for money and no points. See _The solo run_.
 
-**At the end of every stage but the last there is the dash, and the cut
-falls after it.** One lap that the player flies by hand, for a prize, with
-the bottom of the table let go first. See _The dash_. So a whole stage — four
-races, a solo run, a dash — is complete before anybody is cut.
+**At the end of every stage but the last there is the dash**, and where
+there is a cut it falls after it. One lap that the player flies by hand, for
+a prize, with the bottom of the table let go first. See _The dash_.
 
 A race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
-title is the most points at the end. **After each cut, everyone still in is
-offered three augments and takes one.**
+title is the most points at the end. **At the end of each stage, everyone
+still in is offered three augments and takes one.**
 
-**The circuit changes with the cuts, and it gets bigger.** A season starts on
-the ring alone. After the first cut it is dealt two forks, after the second
-three, after the third four — **and each cut deals them again from nothing**
-— and at every cut **the ring itself is made longer on a side the forks did
-not go to**, for good. The four races after a cut are flown on a circuit
-nobody has seen, and a longer one than the last. See _The route_.
+**The circuit changes with the stages, and it gets bigger.** A season starts
+on the ring alone. The second stage is dealt two forks, the third three, the
+fourth four — **and each stage's are dealt from nothing**. And **in the
+middle of each of the first three stages, after its solo run, the ring
+itself is made longer** on a side the forks did not go to, for good — the
+first time half way through the first stage. So something about the road
+changes every two races. See _The route_.
 
 It was six racers, eight races and one cut at a time from race three. The
 owner asked for ten and a later first cut: four races is long enough for a
@@ -206,10 +215,13 @@ the gate out. A plan is one road for each fork. It is made before the race and
 
 | Stage of the season              | Races   | Forks | What may be dealt                                    |
 | -------------------------------- | ------- | ----- | ---------------------------------------------------- |
-| The pacing laps, and to cut 1    | 1 – 4   | **0** | The ring. One road, the same for everybody.          |
-| After the first cut              | 5 – 8   | **2** | A lane or a loop on each of two sides.               |
-| After the second cut             | 9 – 12  | **3** | And a loop may have a **second road that splits off it**. |
-| After the third cut              | 13 – 16 | **4** | Every side.                                          |
+| The pacing laps, and stage one   | 1 – 4   | **0** | The ring. One road, the same for everybody.          |
+| Stage two                        | 5 – 8   | **2** | A lane or a loop on each of two sides.               |
+| Stage three                      | 9 – 12  | **3** | And a loop may have a **second road that splits off it**. |
+| Stage four                       | 13 – 16 | **4** | Every side.                                          |
+
+("Cut" below, where it is about the circuit, now means the end of a stage:
+the forks are dealt then whether or not anybody is cut.)
 
 **Every cut deals the circuit again from nothing** (`dealSplits` in
 `sim/circuit.ts`, from the season's seed): which sides have a fork, what
@@ -267,8 +279,13 @@ adding a longer straight, debris, gravity, ion, whatever. So we add splits to
 one side, then actually increase length and environment things in another —
 making the track get bigger and bigger._
 
-**At every cut one side of the ring is given more road, and something on
-it.** The side is one the cut did not deal a fork to, while there is one. What
+**In the middle of each of the first three stages — after its solo run —
+one side of the ring is given more road, and something on it.** The owner:
+_first track expansion should happen in the middle of circuit one, after the
+solo interlude._ So races one and two of a season are on the ring as it
+starts, and races three and four are on a longer one; and the same half way
+through the second stage and the third. The last stage is not made longer.
+The side is one that has no fork in that stage, while there is one. What
 is on the new road is one of four things, and no two pieces of a season's
 growing are the same thing:
 
@@ -286,8 +303,8 @@ what is added to one side is added to the other — so each cut makes the lap
 220 or 180 units longer. Never inside a fork: a fork is the same place, and
 the same roads, on every circuit.
 
-**What is added is kept.** Forks are dealt again at every cut; the ring only
-ever grows. By the last stage it is about a third longer than it began —
+**What is added is kept.** Forks are dealt again for every stage; the ring
+only ever grows. By the last stage it is about a third longer than it began —
 2,200 to 2,300 units. And
 because this is the ring and not a road off it, **nobody chooses it**: a
 storm on the south straight is a storm for every ship, every lap, which is
@@ -429,10 +446,11 @@ bench is free**, so a ship can be refitted for the run and put back for the
 race after it.
 
 Each run is flown by the same rules as a race — it is `runRace` with one
-ship in it and a finish gate part-way round — and then **the ten runs are
-shown as one film**: every ship in a lane of its own on the same strip, so
-that separate runs can be watched as ten ships side by side. Nothing in that
-film is anything one ship did to another. A track in this game is a closed
+ship in it and a finish gate part-way round. **What the player watches is
+their own run and nothing else: one ship, alone on the strip.** (It was first
+shown as all ten runs side by side, and the owner's note on it was that a
+solo run should be one ship, not a drag race.) Everybody else's time is in
+the results afterwards. A track in this game is a closed
 loop, so the strip is one side of a long thin one: the road goes on past the
 gate and back to the line, and nobody races the way back.
 
@@ -456,12 +474,24 @@ every side: a lane beside each straight, a loop round each chicane — out, or
 into the infield. **On each of those four roads is a prize**, dealt for the
 stage:
 
-| Prize            | To the first ship there | To each ship after |
-| ---------------- | ----------------------- | ------------------ |
-| **Points**       | 3                       | 1 less             |
-| **Credits**      | 6                       | 2 less             |
-| **Experience**   | 6                       | 2 less             |
-| **Credits**      | 4                       | 1 less             |
+| Prize                          | To the first ship there | To each ship after        |
+| ------------------------------ | ----------------------- | ------------------------- |
+| **Credits**                    | 6                       | 2 less                    |
+| **Credits**                    | 4                       | 1 less                    |
+| **A component** (5-credit part)| the part                | 3 credits, then 2 less    |
+| **The fourth**, one of:        |                         |                           |
+| — a component (3-credit part), 60% | the part            | 2 credits, then 1 less    |
+| — experience, 25%              | 6                       | 2 less                    |
+| — points, 15%                  | 2                       | 1 less                    |
+
+**Mostly credits and components**, as the owner asked: two prizes are always
+credits, one is always a component, and the fourth is a second component
+most of the time. A component is a part, named on its card. The first ship
+to it has the part — a copy onto one it owns, into a free slot, or onto the
+bench, exactly where a bought one would go, and its price in credits if
+there is nowhere — and the ships after it are paid. Points were one prize in
+four, three of them, and decided a third of the cuts; they are one dash in
+seven now, and two.
 
 **A ship takes one prize: the first it flies through. Then it is done: it
 brakes to a stop where it is, and takes nothing more.** (The owner: _each
@@ -476,10 +506,16 @@ the way to it lights up on the map, and on the road once the dash is flown.
 Each card says how many ships will be let go before the player's that want
 the same thing, and so what it will be worth if they all get there.
 
+**Everything is slower than a race.** A ship in a dash does six tenths of
+the speed it does in a race, and accelerates, brakes and corners to match, so
+a lap is the same lap and takes about 25 seconds. The owner's note on the
+first one: _movement is too fast, and seeing the route I chose was hard —
+slow it down, make it easier to actually navigate._
+
 **Losing positions get head starts.** The ships wait nose to tail behind the
-line and are let go one at a time, half a second apart, **the bottom of the
-table first**: last place is away two seconds after the lights, the leader of
-a ten-ship field four and a half seconds after that. A prize two ships want
+line and are let go one at a time, nine tenths of a second apart, **the
+bottom of the table first**: last place is away two seconds after the
+lights, the leader of a ten-ship field eight seconds after that. A prize two ships want
 goes, whole, to the one let go first — unless the other is quick enough to
 get past.
 
@@ -502,9 +538,14 @@ when it slows.
   ring's chicanes and hairpins are what the brakes are for. Rock costs no
   hull here, only an eighth of top speed.
 
-**It is always the view from behind the ship.** There is nothing else on the
-screen but the prize being flown for and what it is worth now, the two cues,
-a sign over each prize as it comes up, and where each hand goes.
+**It is always the view from behind the ship**, and it is made to be read at
+a glance. **The way to the chosen prize is the only road that is lit**: the
+rest of the circuit is drawn at a tenth of its light. Along the bottom is a
+**gauge of where the ship is across the road**, with the part of it the
+coming fork wants marked green — from three seconds before the fork — and
+the marker turns green when the ship is in it. Over that: the prize being
+flown for and what it is worth now, BRAKE and TOO FAST, a sign over each
+prize as it comes up, and where each hand goes.
 
 **The rivals fly themselves**, braking a little early (93% of what a perfect
 driver would carry), each for the prize worth most to it once the racers
@@ -1010,52 +1051,57 @@ racer 7.6, forty per cent more, where it was twenty.
 **The winner's race is 40.6 seconds on average**, from 37.8: the ring is a
 third longer by the last stage, and ships are faster by then.
 
-**The dash**, 200 seasons flown by autopilots, three dashes a season. (The
-table above is from before there was a dash; with it, titles run from 6% to
-16%, in much the same order.) What a style took from a dash, on
+**As the season is now** — nobody cut after the first stage, three cut after
+the second and the third, the ring growing in the middle of a stage, and
+dash prizes that are mostly credits and components — 200 seasons flown by
+autopilots:
+
+| Style         | Titles | Cut | When (cut 1 / cut 2) |
+| ------------- | ------ | --- | -------------------- |
+| Flat out      | 23%    | 39% | 27 / 50              |
+| Late braker   | 16%    | 50% | 45 / 55              |
+| All-rounder   | 14%    | 53% | 60 / 45              |
+| Unbreakable   | 11%    | 45% | 17 / 73              |
+| Helix works   | 9%     | 72% | 85 / 58              |
+| Forge works   | 8%     | 68% | 94 / 42              |
+| Gunship       | 6%     | 78% | 89 / 67              |
+| Aegis works   | 6%     | 60% | 45 / 75              |
+| Drift works   | 5%     | 61% | 51 / 71              |
+| Reactor build | 4%     | 76% | 87 / 64              |
+
+**That is less even than it was**: 4% to 23%, where the tables above run 5%
+to 16%. Flat out has gained most. Nothing has been tuned for it: eight races
+with all ten ships, and then three gone at once, is a different season from
+two gone after four races, and which of those did this has not been measured
+apart. Every ship ends with all seven slots and 13 to 14.5 stars.
+
+**The dash**, same run, three a season. What a style took from one, on
 average:
 
-| Style         | Points | Credits | Experience |
-| ------------- | ------ | ------- | ---------- |
-| Gunship       | 0.95   | 1.9     | 0.9        |
-| Reactor build | 0.83   | 1.9     | 1.1        |
-| Helix works   | 0.83   | 1.9     | 1.0        |
-| Forge works   | 0.74   | 2.2     | 1.0        |
-| Drift works   | 0.71   | 2.0     | 1.2        |
-| Aegis works   | 0.65   | 2.1     | 1.2        |
-| All-rounder   | 0.59   | 2.2     | 1.1        |
-| Late braker   | 0.57   | 2.2     | 1.1        |
-| Unbreakable   | 0.47   | 2.2     | 1.1        |
-| Flat out      | 0.42   | 2.3     | 1.2        |
+| Style         | Credits | Components | Experience | Points |
+| ------------- | ------- | ---------- | ---------- | ------ |
+| Reactor build | 2.5     | 0.24       | 0.3        | 0.09   |
+| Gunship       | 2.6     | 0.24       | 0.2        | 0.07   |
+| Forge works   | 2.6     | 0.22       | 0.3        | 0.05   |
+| Helix works   | 2.7     | 0.19       | 0.3        | 0.07   |
+| Drift works   | 2.5     | 0.19       | 0.3        | 0.04   |
+| Late braker   | 2.5     | 0.17       | 0.2        | 0.05   |
+| All-rounder   | 2.6     | 0.16       | 0.2        | 0.06   |
+| Aegis works   | 2.7     | 0.16       | 0.2        | 0.04   |
+| Flat out      | 2.5     | 0.14       | 0.3        | 0.04   |
+| Unbreakable   | 2.5     | 0.11       | 0.4        | 0.03   |
 
-The styles that are cut most take the most points: twice what the style that
-is cut least takes. Nobody ever came away with nothing. **The prizes changed
-who was cut at 214 of 600 stage ends** — a little over a third — which is
-more than "slight", and is the number to turn down if it should be
-(`DASH_PRIZES`).
+The components go, as meant, to the racers who are let go first: the styles
+that are cut most take about twice as many as the styles that are cut
+least. Nobody ever came away with nothing. **The prizes changed who was cut
+at 27 of 400 cuts** — one in fifteen. With three points on one road of every
+dash it was one in three.
 
 **What the brakes are worth**, one ship alone, a lap of the ring from the
-line: braking exactly when the screen says to is 0.4 to 0.7 seconds quicker
-than never braking, for a bare hull and for a fast, a quick and a grippy
-ship; braking a third of a second late is about the same as not braking.
-
-**What choosing is worth.** Every race with forks in 40 seasons, run again
-once for each ship that had a navigation part, with that ship made to wander
-and everything else as it was:
-
-| Stage             | Forks | Places lost by wandering | Seconds a race |
-| ----------------- | ----- | ------------------------ | -------------- |
-| After cut 1       | 2     | 0.32                     | 0.4            |
-| After cut 2       | 3     | 0.53                     | 1.0            |
-| After cut 3       | 4     | 0.59                     | 1.7            |
-
-So a navigation part is worth about half of what a two-credit engine part
-is after the first cut and more than one by the last — before its one thing
-more, which is the rest of what it is for. **This was tuned, and the lever
-is how different the roads are**: with every road within a quarter second of
-the ring, choosing was worth 0.18, 0.28 and 0.42 places; with the Sling at
-three quarters of a second, 0.44, 1.0 and 0.74, and one road was the answer
-for everybody. It sits between.
+line, at the dash's pace: braking exactly when the screen says to is up to
+2.7 seconds quicker than never braking — 1.8 for a bare hull, 0.7 for a very
+fast ship, and nothing either way for a ship with a great deal of grip, which
+hardly needs them.
 
 **What each road is, for the ships rivals actually have at race six** (96 of
 them): seconds a lap against the ring through the same fork, for the quickest
@@ -1162,10 +1208,10 @@ of the time, and so does the leader at the first cut.
     BRAKE comes early enough to act on, whether losing a corner feels fair
     or like a wall — none of that is known. Every number is in `tuning.ts`
     under `DASH_`.
-28. **A third of the cuts are decided by the dash.** Three points to the
-    first ship, and the bottom of the table goes first: asked for as a
-    slight catch-up, and measured as rather more. Two points, or points
-    only to the first ship there, would be slighter.
+28. **The dash decides one cut in fifteen** now that its prizes are mostly
+    credits and components; it was one in three with points on every dash.
+    Whether a component is the right size of help — a five-credit part to
+    the racer in last place, three times a season — is the owner's.
 29. **One prize each, the first flown through.** It makes the target a real
     choice and a wrong turn a real mistake — a ship that slides wide into
     the first lane has the first lane's prize. A prize at every fork for
@@ -1179,6 +1225,21 @@ of the time, and so does the leader at the first cut.
 32. **Left and right move the ship across the road; they do not turn it.**
     The ship follows the road by itself. That is the least a phone needs
     held to steer a ship, and it may be too little to feel like flying.
+33. **Ten, seven, four.** "The first cut at the end of the second stage"
+    leaves two cuts in a sixteen-race season, so three go at each to keep a
+    final four. Two at each and a final six is one number (`CUT_COUNT`); a
+    fifth stage and three cuts of two is four more races.
+34. **The season is less even since the cuts moved**: Flat out wins 23% of
+    seasons and the Reactor build 4%. Not tuned, and not yet understood.
+35. **The ring grows three times, not four**: half way through each of the
+    first three stages. The owner asked for the first; the other two were
+    moved to match it, so that the forks change at the start of a stage and
+    the ring in the middle of one. The last stage is left alone.
+36. **A solo run is one ship on an empty strip.** Nothing to compare it with
+    until the results: no ghost of the fastest run, no time to beat on the
+    screen. Either would be easy to add.
+37. **The dash at six tenths of racing speed** is a guess at what is
+    readable on a phone. A lap takes about 25 seconds.
 21. **Sixteen races, four to a stage.** "Two more between each cut" was read
     as four everywhere, the stretch before the first cut included (it was
     already four) and the final stretch too (it was two). Six before the

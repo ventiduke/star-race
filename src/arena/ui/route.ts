@@ -1,7 +1,7 @@
 // The route screen: the circuit from above, and a card for every road on it.
 //
 // The circuit has four sides — north, south, east, west. A season starts on
-// the ring alone; after every cut some of the sides are dealt a fork, more of
+// the ring alone; at the end of every stage some of the sides are dealt a fork, more of
 // them each time and never the same ones made of the same things. This is
 // where a way round is chosen: the map in the middle, and each side's roads on
 // the side of the map they are on.
@@ -21,7 +21,7 @@ import { partById } from '../sim/parts';
 import { readArms, type ArmReading } from '../sim/route';
 import { rivalPlan, type Rehearsal, type Season } from '../sim/season';
 import { OBSTACLE_ASKS, OBSTACLE_NAME, type Strip } from '../sim/strip';
-import { CUT_AFTER, SIM_COST, SIM_RACES, SOLO_PRIZE } from '../sim/tuning';
+import { SIM_COST, SIM_RACES, SOLO_PRIZE, STAGE_END } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 const RING_COLOUR = '#9fd4e8';
@@ -48,7 +48,6 @@ export const STRETCH_COLOUR: Record<Stretch, string> = {
 export const colourOf = (arm: Arm): string =>
   arm.route === 0 ? RING_COLOUR : arm.stretch === undefined ? PLAIN_COLOUR : STRETCH_COLOUR[arm.stretch];
 
-const ORDINAL = ['', 'first', 'second', 'third'];
 const SIDE_NAME: Record<string, string> = { south: 'South', east: 'East', north: 'North', west: 'West' };
 
 /** The short name of a road: what fits on a button. */
@@ -65,7 +64,7 @@ export function outingsOf(layout: Layout, plan: readonly number[] | undefined): 
 
 /** What the Route button says under its name. */
 export function routeLine(layout: Layout, stats: ShipStats, garage: Garage): string {
-  if (layout.forks.length === 0) return `forks after race ${CUT_AFTER[0]}`;
+  if (layout.forks.length === 0) return `forks after race ${STAGE_END[0]}`;
   if (stats.nav <= 0) return 'no nav · at random';
   const taken = outingsOf(layout, garage.plan);
   return taken.length === 0 ? 'the ring' : taken.map(shortName).join(' · ');
@@ -293,7 +292,7 @@ export function routeHtml(
     const fork = layout.forks.find((f) => f.id === id);
     if (fork === undefined) {
       // A side with no fork this time is still a side: say so, where its cards would be.
-      return forked ? `<section class="fork ${id} bare"><h3>${SIDE_NAME[id] ?? id}</h3><p>No fork here until the next cut.</p></section>` : '';
+      return forked ? `<section class="fork ${id} bare"><h3>${SIDE_NAME[id] ?? id}</h3><p>No fork here this stage.</p></section>` : '';
     }
     return `<section class="fork ${id}">
       <h3>${fork.name}</h3>
@@ -316,11 +315,11 @@ export function routeHtml(
 
   // What the season has dealt, and when it deals again.
   const stage = stageOf(season.round);
-  const nextCut = CUT_AFTER[stage];
+  const nextCut = STAGE_END[stage];
   const again = nextCut === undefined ? 'The last deal of the season.' : `Dealt again after race ${nextCut}.`;
   const grows = !forked
-    ? `Only the ring until race ${nextCut ?? CUT_AFTER[0]} is run. After every cut the circuit is dealt forks: new roads, different each time.`
-    : `${layout.forks.length} ${layout.forks.length === 1 ? 'fork' : 'forks'} since the ${ORDINAL[stage] ?? 'last'} cut. ${again}`;
+    ? `Only the ring until race ${nextCut ?? STAGE_END[0]} is run. At the end of every stage the circuit is dealt forks: new roads, different each time.`
+    : `${layout.forks.length} ${layout.forks.length === 1 ? 'fork' : 'forks'} this stage. ${again}`;
   const onBench = benched[0];
   const says = lost
     ? `<b class="lost">No Nav part fitted: at every fork your ship takes a road at random — a different way each race.</b> ${

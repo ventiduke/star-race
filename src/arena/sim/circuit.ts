@@ -29,14 +29,16 @@ import {
   BRANCH_CHANCE,
   BRANCH_FROM,
   BRANCH_HOLD,
-  CUT_AFTER,
   FORKS_BY_STAGE,
   GROW_END,
   GROW_ROUGH,
+  GROW_STAGES,
   GROW_STRAIGHT,
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
+  SOLO_AFTER,
+  STAGE_END,
   TIGHT_RADIUS,
 } from './tuning';
 
@@ -822,7 +824,7 @@ const LOOP_EFFECTS: readonly Effect[] = ['plain', 'debris', 'storm', 'well', 'do
 const BRANCH_EFFECTS: readonly Effect[] = ['storm', 'well', 'dock', 'salvage'];
 
 /** Which stage of the season a race is in: how many cuts there have been before it. */
-export const stageOf = (round: number): number => CUT_AFTER.filter((cut) => cut <= round).length;
+export const stageOf = (round: number): number => STAGE_END.filter((end) => end <= round).length;
 
 /**
  * Deal the forks for one stage of one season: how many, on which sides, and
@@ -872,19 +874,33 @@ export function dealSplits(seed: number, stage: number): SplitSpec[] {
 
 const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm', 'well'];
 
+/** The race a stage begins with, from 0. */
+const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? 0));
+
 /**
- * How the ring has grown by a stage of a season: one piece at every cut so
- * far, and each of them kept. At each cut a side is chosen that was not dealt
- * a fork at that cut, while there is one — the forks go on some sides and the
- * new road on another — and what its new road has on it is something the ring
- * has not been given before.
+ * How many pieces the ring has grown by when a race is run: one for every
+ * stage so far whose solo run has been flown — the ring grows in the middle
+ * of a stage, after the solo run — for the first few stages.
  */
-export function dealGrowth(seed: number, stage: number): GrowSpec[] {
+export const grownBy = (round: number): number => {
+  const stage = stageOf(round);
+  return Math.min(GROW_STAGES, stage + (round - stageStart(stage) >= SOLO_AFTER ? 1 : 0));
+};
+
+/**
+ * The first `pieces` pieces of a season's growing, each of them kept. Piece
+ * one is added in the middle of the first stage, piece two in the middle of
+ * the second, and so on. Each goes on a side that has no fork in the stage it
+ * is added in, while there is one — the forks go on some sides and the new
+ * road on another — and what its new road has on it is something the ring has
+ * not been given before.
+ */
+export function dealGrowth(seed: number, pieces: number): GrowSpec[] {
   const grown: GrowSpec[] = [];
   const used = new Set<GrowSpec['effect']>();
-  for (let s = 1; s <= Math.min(stage, FORKS_BY_STAGE.length - 1); s += 1) {
+  for (let s = 1; s <= Math.min(pieces, GROW_STAGES); s += 1) {
     const rng = makeRng(seed).fork(1213 + s * 17);
-    const forked = new Set(dealSplits(seed, s).map((spec) => spec.side));
+    const forked = new Set(dealSplits(seed, s - 1).map((spec) => spec.side));
     const free = SIDES.filter((side) => !forked.has(side));
     const from = free.length > 0 ? free : SIDES;
     const side = from[Math.floor(rng.unitInterval() * from.length)] as Side;
@@ -902,7 +918,7 @@ export function dealGrowth(seed: number, stage: number): GrowSpec[] {
  * stage that race is in, on the ring as it has grown by then.
  */
 export const circuitFor = (seed: number, round: number): Layout =>
-  buildCircuit(dealSplits(seed, stageOf(round)), dealGrowth(seed, stageOf(round)));
+  buildCircuit(dealSplits(seed, stageOf(round)), dealGrowth(seed, grownBy(round)));
 
 /** The ring alone: the circuit a season starts on, and the one a pacing lap is. */
 export const ARENA: Layout = buildCircuit([]);

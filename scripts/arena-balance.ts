@@ -14,7 +14,7 @@ import { starsOf } from '../src/arena/sim/build';
 import { STYLES, type Style } from '../src/arena/sim/bots';
 import { PARTS } from '../src/arena/sim/parts';
 import { newSeason, playRound, standings, type Season } from '../src/arena/sim/season';
-import { CUT_AFTER, FIELD, ROUNDS } from '../src/arena/sim/tuning';
+import { CUT_AFTER, FIELD, ROUNDS, STAGE_RACES } from '../src/arena/sim/tuning';
 
 const arg = (name: string, fallback: string): string => {
   const i = process.argv.indexOf(`--${name}`);
@@ -55,8 +55,9 @@ let leaderAtThreeTitles = 0;
 const earnedByRank: number[] = [];
 const rankCount: number[] = [];
 /** The dashes, per style: how many it flew, what it took in all, and how often it took nothing. */
-const dashes = new Map<string, { runs: number; points: number; credits: number; xp: number; nothing: number }>();
+const dashes = new Map<string, { runs: number; points: number; credits: number; xp: number; part: number; nothing: number }>();
 let stageEnds = 0;
+let cutEnds = 0;
 let cutsChanged = 0;
 /** The solo runs, per style: where it finished as a share of the field, what it was paid, wrecks and seconds a run. */
 const solos = new Map<string, { runs: number; place: number; pay: number; wrecks: number; time: number }>();
@@ -95,7 +96,8 @@ for (let s = 0; s < seasons; s += 1) {
       earned.set(entrant.id, (earned.get(entrant.id) ?? 0) + (result.payouts[ship]?.total ?? 0));
       if (result.round === 0 && result.race.reports[ship]?.place === 1) firstWinner = entrant.id;
     });
-    if (result.round === CUT_AFTER[0] - 1) leaderAtThree = standings(result.season)[0]?.id ?? '';
+    // The leader when the first stage ends: is the season decided by then?
+    if (result.round === STAGE_RACES - 1) leaderAtThree = standings(result.season)[0]?.id ?? '';
     // The dash that ended the stage: what each style took, and whether the prizes changed who was cut.
     if (result.dash !== undefined) {
       stageEnds += 1;
@@ -105,13 +107,14 @@ for (let s = 0; s < seasons; s += 1) {
         .sort((a, b) => b.points - pointsOf(b.id) - (a.points - pointsOf(a.id)))
         .slice(-result.cuts.length)
         .map((r) => r.id);
-      if (before.some((id) => !result.cuts.includes(id))) cutsChanged += 1;
+      if (result.cuts.length > 0) cutEnds += 1;
+      if (result.cuts.length > 0 && before.some((id) => !result.cuts.includes(id))) cutsChanged += 1;
       for (const take of result.dash.takes) {
         const key = season.racers.find((r) => r.id === take.id)?.style ?? 'player';
-        const row = dashes.get(key) ?? { runs: 0, points: 0, credits: 0, xp: 0, nothing: 0 };
+        const row = dashes.get(key) ?? { runs: 0, points: 0, credits: 0, xp: 0, part: 0, nothing: 0 };
         row.runs += 1;
         if (take.kind === undefined || take.amount === 0) row.nothing += 1;
-        else row[take.kind] += take.amount;
+        else row[take.kind] += take.kind === 'part' ? 1 : take.amount;
         dashes.set(key, row);
       }
     }
@@ -219,10 +222,10 @@ for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) 
 console.log('\nthe dashes: a dash, on average — points, credits, experience — and how often nothing');
 for (const [key, row] of dashes) {
   console.log(
-    `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${pct(row.nothing, row.runs)} nothing`,
+    `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${(row.part / row.runs).toFixed(2)} parts   ${pct(row.nothing, row.runs)} nothing`,
   );
 }
-console.log(`the prizes changed who was cut at ${cutsChanged} of ${stageEnds} stage ends`);
+console.log(`${stageEnds} stage ends, ${cutEnds} with a cut; the prizes changed who was cut at ${cutsChanged} of those`);
 
 console.log('\nthe solo runs: place as a share of the field (lower is better), credits a run, wrecks a run, seconds a run');
 for (const [key, row] of solos) {
@@ -234,7 +237,7 @@ for (const [key, row] of solos) {
 console.log(`\nraces: ${raceCount}, winner's time ${(raceTime / raceCount).toFixed(1)}s on average, first to last ${(spread / raceCount).toFixed(1)}s\n`);
 console.log(`pacing laps won by the seat: ${pacingWins} of ${pacingLaps}`);
 console.log(
-  `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader at the first cut ${pct(leaderAtThreeTitles, seasons)} (${(100 / FIELD).toFixed(0)}% would be no memory at all)`,
+  `snowball: the winner of race 1 took the title ${pct(firstWinnerTitles, seasons)} of the time, the leader after the first stage ${pct(leaderAtThreeTitles, seasons)} (${(100 / FIELD).toFixed(0)}% would be no memory at all)`,
 );
 console.log(
   `credits a race, by where a racer finished the season: ${earnedByRank.map((sum, i) => (sum / Math.max(1, rankCount[i] ?? 1)).toFixed(1)).join(' / ')}\n`,

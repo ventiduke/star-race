@@ -52,6 +52,7 @@ import {
   playerOf,
   rehearse,
   soloDue,
+  stageEnds,
   standings,
   stripOf,
   type Racer,
@@ -548,7 +549,9 @@ export function mountGarage(
       : isFinal(now.round)
       ? 'Final — double points'
       : cutDue
-        ? `The bottom ${CUT_COUNT} are cut after this race`
+        ? `Then the dash — and then the bottom ${CUT_COUNT} are cut`
+        : stageEnds(now.round)
+          ? 'Then the dash, for a prize. Nobody is cut yet'
         : nextCut === undefined
           ? ''
           : `Next cut after race ${nextCut}`;
@@ -824,9 +827,9 @@ export function mountGarage(
       return `<div class="info"><b>${circuit.track.name}</b>
         <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. ${
           forks === 0
-            ? `No forks yet: the circuit is dealt some after every cut, different each time.`
+            ? `No forks yet: the circuit is dealt some at the end of every stage, different each time.`
             : `${forks} ${forks === 1 ? 'fork' : 'forks'} this stage — see Route. A ship needs a Nav part fitted to choose its road.`
-        } ${grownLine(circuit)} ${
+        } <b>${grownLine(circuit)}</b> ${
           now.pacing > 0
             ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
             : 'Three laps, all ten at once.'

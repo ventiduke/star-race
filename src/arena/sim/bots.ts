@@ -23,7 +23,7 @@ import {
   type Garage,
 } from './garage';
 import { partById, type Faction, type PartClass, type StatKey } from './parts';
-import { CUT_AFTER, INTEREST_PER, MOST_SLOTS, REROLL_COST, ROUNDS, SET_SIZES, XP_COST } from './tuning';
+import { INTEREST_PER, MOST_SLOTS, REROLL_COST, ROUNDS, SET_SIZES, STAGE_END, XP_COST } from './tuning';
 
 export type Style =
   | 'racer'
@@ -141,7 +141,7 @@ export const STYLES: Record<Style, StyleDef> = {
  * From the visit before the first cut, a rival with none fitted wants its
  * first this much; and a second, when it has one, hardly at all.
  */
-const NAV_FROM = CUT_AFTER[0] - 1;
+const NAV_FROM = STAGE_END[0] - 1;
 const NAV_NEED = 2.6;
 const NAV_SPARE = 0.5;
 

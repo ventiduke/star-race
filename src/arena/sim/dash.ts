@@ -17,9 +17,11 @@
 import type { ShipStats } from './build';
 import { buildCircuit, readingOf, ringPlan, withArm, type Layout, type Plan, type Reading, type Side } from './circuit';
 import { makeRng } from '../../sim/rng';
+import { partsOfTier } from './parts';
 import { paceOf, speedLimit, type Pace } from './race';
 import {
   DASH_AIM,
+  DASH_FOURTH,
   DASH_EASE,
   DASH_EDGE,
   DASH_GATE,
@@ -27,6 +29,7 @@ import {
   DASH_HOLD,
   DASH_LIMIT,
   DASH_LOOK,
+  DASH_PACE,
   DASH_PRIZES,
   DASH_QUEUE,
   DASH_RIVAL,
@@ -42,9 +45,10 @@ import {
   DT,
   INSIDE_CHANCE,
   TICK_HZ,
+  TIER_COST,
 } from './tuning';
 
-export type PrizeKind = 'points' | 'credits' | 'xp';
+export type PrizeKind = 'points' | 'credits' | 'xp' | 'part';
 
 /** A prize, and the road it is on. */
 export interface Prize {
@@ -55,7 +59,13 @@ export interface Prize {
   /** Which way that road leaves the ring: +1 to the left of travel, -1 to the right. */
   readonly turn: number;
   readonly kind: PrizeKind;
-  /** What it is worth to the first ship to reach it, and how much less to each one after. */
+  /** The component, when that is what it is. The first ship to it has the part; the ships after are paid. */
+  readonly part?: string;
+  /**
+   * What it is worth to the first ship to reach it, and how much less to each
+   * one after. For a component: what the part costs, which is what the ships
+   * after the first are paid, less a step each.
+   */
   readonly amount: number;
   readonly step: number;
   /** Where it is, in units from the line. */
@@ -101,6 +111,8 @@ export interface DashShip {
   readonly took: number;
   readonly got: number;
   readonly done: number;
+  /** Whether it was the first ship to the prize it took: for a component, the one that has the part. */
+  readonly first: boolean;
 }
 
 export interface Dash {
@@ -116,6 +128,9 @@ export interface Dash {
 
 /** What a prize is worth to the next ship to reach it. */
 export const worthNow = (prize: Prize, arrivals: number): number => Math.max(0, prize.amount - prize.step * arrivals);
+/** What the next ship to reach a prize comes away with: the component only if it is the first there, credits for it otherwise. */
+export const kindNow = (prize: Prize, arrivals: number): PrizeKind =>
+  prize.kind === 'part' && arrivals > 0 ? 'credits' : prize.kind;
 
 /**
  * The circuit a dash is flown on, and the prizes on it. The ring as a season
@@ -134,8 +149,16 @@ export function dealDash(seed: number, stage: number): { layout: Layout; prizes:
     { side: 'north', effect: 'plain' },
     west ? { side: 'west', effect: 'plain', inside: true } : { side: 'west', effect: 'plain' },
   ]);
+  // The fourth prize, by its chances; and the components, by their tiers.
+  let draw = rng.unitInterval();
+  const fourth = DASH_FOURTH.find((option) => (draw -= option.chance) < 0) ?? DASH_FOURTH[0];
+  const deck = [...DASH_PRIZES, fourth].map((dealt) => {
+    if (dealt.kind !== 'part') return { kind: dealt.kind as PrizeKind, amount: dealt.amount, step: dealt.step };
+    const pool = partsOfTier(dealt.tier);
+    const part = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
+    return { kind: 'part' as PrizeKind, amount: TIER_COST[dealt.tier - 1] as number, step: dealt.step, part: part?.id ?? '' };
+  });
   // Which prize is at which fork: the deck, shuffled.
-  const deck = [...DASH_PRIZES];
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng.unitInterval() * (i + 1));
     [deck[i], deck[j]] = [deck[j] as (typeof deck)[number], deck[i] as (typeof deck)[number]];
@@ -152,6 +175,7 @@ export function dealDash(seed: number, stage: number): { layout: Layout; prizes:
       kind: dealt.kind,
       amount: dealt.amount,
       step: dealt.step,
+      ...(dealt.part === undefined ? {} : { part: dealt.part }),
       at: (fork.start + fork.end) / 2,
       gate: fork.start,
     };
@@ -171,6 +195,19 @@ export interface DashEntry {
   readonly human?: boolean;
 }
 
+/**
+ * A ship's pace in a dash: everything it does in a race, slower. Speed by the
+ * share, and what speed is the square of — acceleration, braking, what a
+ * corner holds — by the square of it, so that every distance is the same
+ * distance and only the clock is different.
+ */
+const slowed = (pace: Pace): Pace => ({
+  top: pace.top * DASH_PACE,
+  accel: pace.accel * DASH_PACE * DASH_PACE,
+  grip: pace.grip * DASH_PACE * DASH_PACE,
+  brake: pace.brake * DASH_PACE * DASH_PACE,
+});
+
 /** Line them up. `entries` is the order they are let go in: the first is the first away. */
 export function startDash(layout: Layout, prizes: readonly Prize[], entries: readonly DashEntry[]): Dash {
   return {
@@ -179,7 +216,7 @@ export function startDash(layout: Layout, prizes: readonly Prize[], entries: rea
     taken: prizes.map(() => 0),
     ships: entries.map((entry, k): DashShip => ({
       id: entry.id,
-      pace: paceOf(entry.stats),
+      pace: slowed(paceOf(entry.stats)),
       human: entry.human === true,
       start: Math.round((DASH_HOLD + k * DASH_STAGGER) * TICK_HZ),
       target: entry.target,
@@ -195,6 +232,7 @@ export function startDash(layout: Layout, prizes: readonly Prize[], entries: rea
       took: -1,
       got: 0,
       done: -1,
+      first: false,
     })),
     tick: 0,
     over: false,
@@ -325,6 +363,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     let took = ship.took;
     let got = ship.got;
     let done = ship.done;
+    let first = ship.first;
     for (let p = 0; p < prizes.length; p += 1) {
       const prize = prizes[p] as Prize;
       // At the gate, the side of the road it is on is the road it takes.
@@ -335,6 +374,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
       // And the first prize it flies through is the one it has.
       if (took < 0 && ship.d < prize.at && d >= prize.at && (plan[prize.sector] ?? 0) === prize.route) {
         took = p;
+        first = (taken[p] as number) === 0;
         got = worthNow(prize, taken[p] as number);
         taken[p] = (taken[p] as number) + 1;
         done = tick;
@@ -342,7 +382,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     }
     // Round the whole lap with nothing: that is that.
     if (done < 0 && d >= layout.length) done = tick;
-    return { ...ship, d, v, off, plan, steer, braking, sliding, stun, took, got, done };
+    return { ...ship, d, v, off, plan, steer, braking, sliding, stun, took, got, done, first };
   });
   // Over when everybody is done and has come to a stop.
   const over = ships.every((ship) => ship.done >= 0 && ship.v <= 0) || tick >= DASH_LIMIT * TICK_HZ;
@@ -359,8 +399,11 @@ export function finishDash(dash: Dash): Dash {
 /** What each ship came away with. */
 export interface DashTake {
   readonly id: string;
+  /** What it has: a component only if it was the first ship to one. */
   readonly kind: PrizeKind | undefined;
+  /** How much of it; for a component, what the part is worth. */
   readonly amount: number;
+  readonly part?: string;
   /** The fork it took it at, and how many had been there before it. */
   readonly side: Side | undefined;
 }
@@ -368,5 +411,13 @@ export interface DashTake {
 export const takesOf = (dash: Dash): DashTake[] =>
   dash.ships.map((ship) => {
     const prize = dash.prizes[ship.took];
-    return { id: ship.id, kind: prize?.kind, amount: prize === undefined ? 0 : ship.got, side: prize?.side };
+    if (prize === undefined) return { id: ship.id, kind: undefined, amount: 0, side: undefined };
+    const kind = kindNow(prize, ship.first ? 0 : 1);
+    return {
+      id: ship.id,
+      kind,
+      amount: ship.got,
+      side: prize.side,
+      ...(kind === 'part' && prize.part !== undefined ? { part: prize.part } : {}),
+    };
   });

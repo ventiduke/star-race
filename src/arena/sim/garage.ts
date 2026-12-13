@@ -237,6 +237,24 @@ export function buy(garage: Garage, offer: number): Garage {
   };
 }
 
+/**
+ * Be given a part, for nothing: a copy onto it if it is owned, a free slot
+ * if there is one, the bench if not — and what it costs, in credits, if
+ * there is nowhere to put it or it already has every star.
+ */
+export function gain(garage: Garage, id: string): Garage {
+  const held = [...garage.parts, ...garage.bench].find((part) => part.id === id);
+  const full = held !== undefined && held.copies >= COPIES_FOR[2];
+  const lands = landsOn(garage, id);
+  if (full || lands === undefined) return { ...garage, credits: garage.credits + costOf(id) };
+  const at = whereIs(garage, id);
+  return {
+    ...garage,
+    parts: at === 'ship' ? plusCopy(garage.parts, id) : lands === 'ship' ? [...garage.parts, { id, copies: 1 }] : garage.parts,
+    bench: at === 'bench' ? plusCopy(garage.bench, id) : lands === 'bench' ? [...garage.bench, { id, copies: 1 }] : garage.bench,
+  };
+}
+
 /** What selling a part gives back: what was paid, less a little. */
 export const sellValue = (owned: Owned): number =>
   Math.max(0, owned.copies * costOf(owned.id) - SELL_LOSS);

@@ -6,6 +6,7 @@ import {
   circuitFor,
   dealGrowth,
   dealSplits,
+  grownBy,
   growthOf,
   readingOf,
   ringPlan,
@@ -30,7 +31,10 @@ import {
 import { buildStrip, dealObstacles, OBSTACLES, stripFor } from '../../src/arena/sim/strip';
 import {
   CUT_AFTER,
+  CUT_COUNT,
+  FIELD,
   FORKS_BY_STAGE,
+  GROW_STAGES,
   GROW_END,
   GROW_STRAIGHT,
   PACING_LAPS,
@@ -41,6 +45,7 @@ import {
   SOLO_OBSTACLES,
   SOLO_OBSTACLES_MORE,
   SOLO_PRIZE,
+  STAGE_END,
   STAGE_RACES,
   XP_PER_RACE,
 } from '../../src/arena/sim/tuning';
@@ -90,11 +95,14 @@ const withPlayer = (season: Season, change: (garage: Garage) => Garage): Season 
 });
 
 describe('the season is sixteen races, four to a stage', () => {
-  it('cuts after every fourth race, and three times', () => {
+  it('ends a stage after every fourth race, and cuts after the second and the third', () => {
     expect(ROUNDS).toBe(16);
     expect(STAGE_RACES).toBe(4);
-    expect(CUT_AFTER).toEqual([4, 8, 12]);
-    expect(ROUNDS).toBe(STAGE_RACES * (CUT_AFTER.length + 1));
+    expect(STAGE_END).toEqual([4, 8, 12]);
+    expect(ROUNDS).toBe(STAGE_RACES * (STAGE_END.length + 1));
+    // Not after the first: everybody sees a whole stage before anybody is cut. Ten, seven, and a final four.
+    expect(CUT_AFTER).toEqual([8, 12]);
+    expect(FIELD - CUT_COUNT * CUT_AFTER.length).toBe(4);
   });
 
   it('is three pacing laps, then four races with a solo run in the middle of them, four times over', () => {
@@ -126,27 +134,46 @@ describe('the ring grows', () => {
     expect(growthOf('east')).toBe(GROW_END);
     expect(growthOf('west')).toBe(GROW_END);
     for (let seed = 1; seed <= 40; seed += 1) {
-      let last = ARENA.length;
-      for (let stage = 1; stage < FORKS_BY_STAGE.length; stage += 1) {
-        const layout = circuitFor(seed, CUT_AFTER[stage - 1] as number);
-        const added = dealGrowth(seed, stage).reduce((sum, piece) => sum + 2 * growthOf(piece.side), 0);
-        expect(layout.length).toBe(ARENA.length + added);
-        expect(layout.length).toBeGreaterThan(last);
-        expect(layout.grown).toEqual(dealGrowth(seed, stage));
-        last = layout.length;
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const layout = circuitFor(seed, round);
+        const grown = dealGrowth(seed, grownBy(round));
+        expect(layout.grown).toEqual(grown);
+        expect(layout.length).toBe(ARENA.length + grown.reduce((sum, piece) => sum + 2 * growthOf(piece.side), 0));
       }
-      // The same circuit for all four races of a stage.
-      expect(circuitFor(seed, 8)).toBe(circuitFor(seed, 11));
       expect(circuitFor(seed, 0)).toBe(ARENA);
     }
   });
 
-  it('grows a side the cut did not fork, while there is one', () => {
+  it('grows in the middle of a stage, after the solo run — the first time half way through the first', () => {
+    expect(GROW_STAGES).toBe(3);
+    // Two races of a stage on the ring as it was, the solo run, and two on the ring as it has grown.
+    expect(Array.from({ length: ROUNDS }, (_, round) => grownBy(round))).toEqual([
+      0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3,
+    ]);
+    for (let seed = 1; seed <= 20; seed += 1) {
+      // The first two races are the ring; the third is longer, and still has no forks.
+      expect(circuitFor(seed, 1)).toBe(ARENA);
+      expect(circuitFor(seed, 2).length).toBeGreaterThan(ARENA.length);
+      expect(circuitFor(seed, 2).forks).toHaveLength(0);
+      expect(circuitFor(seed, 3)).toBe(circuitFor(seed, 2));
+      // A new stage deals forks and leaves the ring as long as it was; the middle of it makes it longer again.
+      expect(circuitFor(seed, 4).length).toBe(circuitFor(seed, 3).length);
+      expect(circuitFor(seed, 4).forks.length).toBeGreaterThan(0);
+      expect(circuitFor(seed, 5)).toBe(circuitFor(seed, 4));
+      expect(circuitFor(seed, 6).length).toBeGreaterThan(circuitFor(seed, 5).length);
+      expect(circuitFor(seed, 6).forks.map((fork) => fork.id)).toEqual(circuitFor(seed, 5).forks.map((fork) => fork.id));
+      // The last stage is not made longer: it is one circuit for all four races.
+      expect(circuitFor(seed, 12)).toBe(circuitFor(seed, 15));
+    }
+  });
+
+  it('grows a side that has no fork in the stage it grows in, while there is one', () => {
     for (let seed = 1; seed <= 80; seed += 1) {
-      for (const stage of [1, 2]) {
-        const forked = dealSplits(seed, stage).map((spec) => spec.side);
-        const piece = dealGrowth(seed, stage)[stage - 1] as GrowSpec;
-        expect(forked).not.toContain(piece.side);
+      for (const piece of [1, 2, 3]) {
+        // Piece one is added in the first stage, which has no forks at all; piece two in the second; and so on.
+        const forked = dealSplits(seed, piece - 1).map((spec) => spec.side);
+        const added = dealGrowth(seed, piece)[piece - 1] as GrowSpec;
+        expect(forked).not.toContain(added.side);
       }
     }
   });
@@ -218,7 +245,7 @@ describe('the ring grows', () => {
 describe('the strip', () => {
   it('has three things in the way, and one more after every cut', () => {
     for (let seed = 1; seed <= 40; seed += 1) {
-      for (let stage = 0; stage <= CUT_AFTER.length; stage += 1) {
+      for (let stage = 0; stage <= STAGE_END.length; stage += 1) {
         const dealt = dealObstacles(seed, stage);
         expect(dealt).toHaveLength(SOLO_OBSTACLES + SOLO_OBSTACLES_MORE * stage);
         expect(dealObstacles(seed, stage)).toEqual(dealt);
@@ -360,6 +387,21 @@ describe('the solo run', () => {
     result.race.order.forEach((ship, i) => expect(result.race.reports[ship]?.place).toBe(i + 1));
     // And the same run twice.
     expect(playRound(season).race.order).toEqual(result.race.order);
+  });
+
+  it('keeps the player\'s own run as a film of its own: one ship, alone on the strip', () => {
+    const season = handedOver(11, 6, true);
+    const result = playRound(season);
+    const me = result.entrants.findIndex((entrant) => entrant.id === 'player');
+    expect(result.alone).toBeDefined();
+    expect(result.alone?.stats).toHaveLength(1);
+    for (const frame of result.alone?.frames ?? []) expect(frame).toHaveLength(1);
+    // It is the same run the results put the player's time against everybody else's from.
+    expect(result.alone?.reports[0]?.time).toBe(result.race.reports[me]?.time);
+    expect(result.alone?.reports[0]?.place).toBe(1);
+    expect(result.alone?.ticks ?? 0).toBeLessThanOrEqual(result.race.ticks);
+    // A race is everybody together, and has no such film.
+    expect(playRound(handedOver(11, 5)).alone).toBeUndefined();
   });
 
   it('pays by place and scores nothing: no points, nobody cut, no experience, and a new shop for everybody', () => {

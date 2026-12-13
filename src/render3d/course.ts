@@ -82,6 +82,12 @@ export interface RoadOptions {
 export interface RouteSight {
   readonly planned: readonly number[];
   readonly nav: number;
+  /**
+   * How bright a road that is not the planned one is drawn, from 0 to 1. Half,
+   * if not said. Turned right down when the road has to be read at a glance
+   * by somebody flying it.
+   */
+  readonly dim?: number;
 }
 
 const ENV_TINT: Record<string, THREE.Color> = {
@@ -440,7 +446,7 @@ export class Course {
       const planned = (sight.planned[road.sector] ?? 0) === road.route;
       const needs = navFor(route.grade);
       let bright: number;
-      if (road.route === 0 || needs <= sight.nav) bright = planned ? 1 : 0.5;
+      if (road.route === 0 || needs <= sight.nav) bright = planned ? 1 : (sight.dim ?? 0.5);
       else if (needs <= sight.nav + 1) bright = 0.14;
       else bright = 0;
       (road.material.uniforms.uBright as { value: number }).value = bright * this.glow;
