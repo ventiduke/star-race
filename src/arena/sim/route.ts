@@ -23,7 +23,17 @@ import {
   type Reading,
 } from './circuit';
 import { paceOf, speedLimit, wideChance } from './race';
-import { DEBRIS_DAMAGE, DEBRIS_DREAD, FIRING_WORTH, STORM_CHARGE, WIDE_SPEED, WRECK_STALL } from './tuning';
+import {
+  DEBRIS_DAMAGE,
+  DEBRIS_DREAD,
+  DOCK_MEND,
+  DOCK_TRUST,
+  FIRING_WORTH,
+  SALVAGE_PAY,
+  STORM_CHARGE,
+  WIDE_SPEED,
+  WRECK_STALL,
+} from './tuning';
 
 export interface LapEstimate {
   /** Seconds for a flying lap, alone, counting what running wide costs on average. */
@@ -34,6 +44,10 @@ export interface LapEstimate {
   readonly tight: number;
   /** Seconds of charge a lap's ion storms are worth, on top of the lap itself. */
   readonly charge: number;
+  /** Hull a lap's docks would put back, if there were that much to mend. */
+  readonly mend: number;
+  /** Credits a lap pays. */
+  readonly pay: number;
 }
 
 /** A flying lap, unit by unit: the seconds each unit of the ring took. */
@@ -101,11 +115,16 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number): LapEstim
   let time = 0;
   let inDebris = 0;
   let inStorm = 0;
+  let inDock = 0;
+  let pay = 0;
   for (let i = from; i < to; i += 1) {
     const t = took[i] as number;
     time += t;
     if (reading.debris[i] === 1) inDebris += t;
     if (reading.storm[i] === 1) inStorm += t;
+    if (reading.dock[i] === 1) inDock += t;
+    // Paid on the way in: once for each stretch.
+    if (reading.salvage[i] === 1 && (i === 0 || reading.salvage[i - 1] !== 1)) pay += SALVAGE_PAY;
   }
   let tight = 0;
   for (const [start, cost] of flown.wide) {
@@ -118,6 +137,8 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number): LapEstim
     hull: inDebris * DEBRIS_DAMAGE * stats.debris,
     tight,
     charge: inStorm * (STORM_CHARGE - 1),
+    mend: inDock * DOCK_MEND,
+    pay,
   };
 }
 
@@ -129,7 +150,7 @@ export function estimateLap(layout: Layout, stats: ShipStats, plan: Plan): LapEs
 export interface ArmReading {
   readonly fork: Fork;
   readonly arm: Arm;
-  /** Whether this ship's navigation can plan it. */
+  /** Whether it is open to this ship yet. */
   readonly open: boolean;
   /** Seconds a lap against staying on the ring here: negative is quicker. */
   readonly seconds: number;
@@ -139,15 +160,18 @@ export interface ArmReading {
   readonly tight: number;
   /** Seconds of ability charge a lap it gives. */
   readonly charge: number;
+  /** Hull a lap it can mend, and credits a lap it pays. */
+  readonly mend: number;
+  readonly pay: number;
 }
 
 /**
- * Every arm of every fork, for this ship, with the other forks flown the way
+ * Every road on every side, for this ship, with the other sides flown the way
  * the plan has them. The seconds are a whole lap's, because a corner taken
  * slower is paid for on the straight after it, which may be the next sector.
  */
-export function readArms(layout: Layout, stats: ShipStats, plan: Plan, nav: number): ArmReading[] {
-  const flown = legalPlan(layout, plan, nav);
+export function readArms(layout: Layout, stats: ShipStats, plan: Plan, reach: number): ArmReading[] {
+  const flown = legalPlan(layout, plan, reach);
   const out: ArmReading[] = [];
   for (const fork of layout.forks) {
     const ring = estimateLap(layout, stats, withArm(flown, fork.sector, 0));
@@ -160,11 +184,13 @@ export function readArms(layout: Layout, stats: ShipStats, plan: Plan, nav: numb
       out.push({
         fork,
         arm,
-        open: arm.nav <= nav,
+        open: arm.stage <= reach,
         seconds: lap.time - ring.time,
         hull: here.hull,
         tight: here.tight,
         charge: here.charge,
+        mend: here.mend,
+        pay: here.pay,
       });
     }
   }
@@ -173,12 +199,16 @@ export function readArms(layout: Layout, stats: ShipStats, plan: Plan, nav: numb
 
 /**
  * What a lap is worth to a ship, in seconds, for a rival choosing a way round.
- * Time, plus the debris as the share of a wreck it comes to, less the charge a
- * storm gives a ship with abilities to charge.
+ * Time, plus the debris as the share of a wreck it comes to — less what a dock
+ * mends, the same way — less the charge a storm gives a ship with abilities to
+ * charge, less what the road pays. `credit` is what a credit is worth to this
+ * rival right now, in seconds a lap.
  */
-export function costOf(estimate: LapEstimate, stats: ShipStats): number {
+export function costOf(estimate: LapEstimate, stats: ShipStats, credit = 0): number {
   const pool = Math.max(1, stats.hull + stats.shield);
-  const wreck = (estimate.hull / pool) * WRECK_STALL * stats.stall * DEBRIS_DREAD;
+  const wreck =
+    ((estimate.hull - estimate.mend * DOCK_TRUST) / pool) * WRECK_STALL * stats.stall * DEBRIS_DREAD -
+    estimate.pay * credit;
   let saved = 0;
   // A storm is worth one more firing of an ability at most: a charge that is
   // full has nowhere to go until there is something to fire at.
@@ -189,15 +219,15 @@ export function costOf(estimate: LapEstimate, stats: ShipStats): number {
   return estimate.time + wreck - saved;
 }
 
-/** The plan a rival flies: at each fork, the arm it can read that costs it least. */
-export function bestPlan(layout: Layout, stats: ShipStats, nav: number): Plan {
+/** The plan a rival flies: on each side, the road open to it that costs it least. */
+export function bestPlan(layout: Layout, stats: ShipStats, reach: number, credit = 0): Plan {
   let plan = ringPlan(layout);
   for (const fork of layout.forks) {
     let best = 0;
     let least = Infinity;
     for (const arm of fork.arms) {
-      if (arm.nav > nav) continue;
-      const cost = costOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route)), stats);
+      if (arm.stage > reach) continue;
+      const cost = costOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route)), stats, credit);
       if (cost < least - 1e-9) {
         least = cost;
         best = arm.route;

@@ -49,6 +49,7 @@ export interface HudHooks {
   readonly onPause: () => void;
   readonly onCamera: () => void;
   readonly onSkip: () => void;
+  readonly onSound: () => void;
 }
 
 export interface RaceHud {
@@ -93,6 +94,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
       case 'skip':
         hooks.onSkip();
         break;
+      case 'sound':
+        hooks.onSound();
+        break;
       default:
         break;
     }
@@ -100,7 +104,26 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
 
   const q = <T extends HTMLElement>(selector: string): T => root.querySelector<T>(selector) as T;
 
+  /**
+   * A line in the feed down the side: where things are said when the camera is
+   * behind the player's ship, and the middle of the screen is the ship.
+   */
+  const feed = (html: string, tone = ''): void => {
+    const box = q('.r-feed');
+    const el = document.createElement('div');
+    el.className = `r-line ${tone}`;
+    el.innerHTML = html;
+    box.appendChild(el);
+    while (box.children.length > 4) box.firstElementChild?.remove();
+    window.setTimeout(() => el.remove(), 2600);
+  };
+
   const pop = (ship: number, text: string, tone: string, big = false): void => {
+    // From behind the ship, what happens to it is said beside it, not on top of it.
+    if (last?.camera === 'chase' && ship === me) {
+      feed(text, tone);
+      return;
+    }
     const at = last?.screen[ship];
     if (at === undefined || !at.visible) return;
     const el = document.createElement('div');
@@ -115,6 +138,10 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
   };
 
   const ticker = (html: string): void => {
+    if (last?.camera === 'chase') {
+      feed(html);
+      return;
+    }
     const el = q('.r-ticker');
     el.innerHTML = html;
     el.classList.add('on');
@@ -160,6 +187,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           <button data-do="rate" class="rate">×1</button>
           <button data-do="cam" class="cam">Top down</button>
           <button data-do="skip">Skip</button>
+          <button data-do="sound" class="snd" title="Sound on or off">♪</button>
         </div>
         <div class="r-tags">
           ${ships
@@ -172,6 +200,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         </div>
         <div class="r-marks"></div>
         <div class="r-pops"></div>
+        <div class="r-feed"></div>
         <div class="r-big"></div>
         <div class="r-ticker"></div>
         <div class="r-me">
@@ -197,6 +226,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
 
     update(frame) {
       last = frame;
+      put('view', frame.camera, () => {
+        root.classList.toggle('chase', frame.camera === 'chase');
+      });
       const lead = frame.standings[0];
       put('lap', `${lead?.lap ?? 1}/${frame.laps}/${frame.phase}`, () => {
         q('.r-lap').textContent =
@@ -293,6 +325,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         if ((mine.flags & FLAG.wide) !== 0) states.push('<span class="warn">WIDE</span>');
         if ((mine.flags & FLAG.debris) !== 0) states.push('<span class="warn">DEBRIS</span>');
         if ((mine.flags & FLAG.storm) !== 0) states.push('<span class="storm">CHARGING</span>');
+        if ((mine.flags & FLAG.dock) !== 0) states.push('<span class="good">MENDING</span>');
         put('state', states.join(''), () => {
           q('.r-state').innerHTML = states.join('');
         });
@@ -358,6 +391,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           break;
         case 'wide':
           if (event.ship === me) pop(event.ship, 'WIDE', 'warn');
+          break;
+        case 'salvage':
+          if (event.ship === me) pop(event.ship, `+${event.amount} CREDIT`, 'gold');
           break;
         case 'pass':
           if (event.ship === me) ticker(`${who(me)} passed ${who(event.other)}`);

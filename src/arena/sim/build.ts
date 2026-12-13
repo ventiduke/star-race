@@ -5,13 +5,12 @@
 // numbers the race reads, and into the sets it has completed — which is
 // everything the garage needs to show and everything the race needs to know.
 //
-// There are three places a bonus comes from — a class set, a faction set, an
-// augment — and they all speak one language, `Bonus`, so that nothing
-// downstream has to care which it was.
+// There are two places a bonus comes from — a faction's set and an augment —
+// and they speak one language, `Bonus`, so that nothing downstream has to care
+// which it was.
 
 import { augmentById } from './augments';
 import {
-  CLASSES,
   FACTIONS,
   partById,
   type Ability,
@@ -21,7 +20,7 @@ import {
   type PassiveId,
   type StatKey,
 } from './parts';
-import { BASE_HULL, COPIES_FOR, FACTION_SETS, SET_SIZES, SETS } from './tuning';
+import { BASE_HULL, COPIES_FOR, FACTION_SETS, SET_SIZES } from './tuning';
 
 /** A part on a ship, and how many copies of it have been bought. */
 export interface Owned {
@@ -91,7 +90,7 @@ export interface FittedAbility {
   readonly power: number;
 }
 
-/** A set — of a class or of a faction — and how far along it is. */
+/** A set — a faction — and how far along it is. */
 export interface SetState<K extends string = string> {
   readonly key: K;
   /** Parts aboard, plus any emblem. */
@@ -138,16 +137,16 @@ export interface ShipStats {
   readonly slingTime: number;
   readonly debris: number;
   readonly abilities: readonly FittedAbility[];
-  /** The five classes, in order. */
-  readonly sets: readonly SetState<PartClass>[];
-  /** The four factions, in order. */
+  /** How many parts of each type are aboard. A type is what a part does; it pays nothing by itself. */
+  readonly types: Readonly<Record<PartClass, number>>;
+  /** The four factions, in order: the sets. */
   readonly leagues: readonly SetState<Faction>[];
 }
 
 const at = (values: readonly [number, number, number], stars: 1 | 2 | 3): number =>
   values[stars - 1] as number;
 
-/** How many of each class and faction are aboard. Each part counts once, whatever its stars. */
+/** How many of each type and faction are aboard. Each part counts once, whatever its stars. */
 export function tally(
   parts: readonly Owned[],
   augments: readonly string[] = [],
@@ -161,15 +160,10 @@ export function tally(
   }
   for (const id of augments) {
     const mark = augmentById(id).emblem;
-    if (mark?.cls !== undefined) classes[mark.cls] += 1;
-    if (mark?.faction !== undefined) factions[mark.faction] += 1;
+    if (mark !== undefined) factions[mark] += 1;
   }
   return { classes, factions };
 }
-
-/** Kept for the callers that only ever wanted the classes. */
-export const classCounts = (parts: readonly Owned[]): Record<PartClass, number> =>
-  tally(parts).classes;
 
 function stateOf<K extends string>(
   key: K,
@@ -189,10 +183,9 @@ function stateOf<K extends string>(
 export function setsOf(
   parts: readonly Owned[],
   augments: readonly string[] = [],
-): { sets: SetState<PartClass>[]; leagues: SetState<Faction>[] } {
-  const { classes, factions } = tally(parts, augments);
+): { leagues: SetState<Faction>[] } {
+  const { factions } = tally(parts, augments);
   return {
-    sets: CLASSES.map((cls) => stateOf(cls, classes[cls], SETS[cls])),
     leagues: FACTIONS.map((faction) => stateOf(faction, factions[faction], FACTION_SETS[faction])),
   };
 }
@@ -242,14 +235,12 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     }
   });
 
-  const { sets, leagues } = setsOf(parts, augments);
+  const { leagues } = setsOf(parts, augments);
+  const types = tally(parts).classes;
 
   // Every bonus there is, from wherever it came. A four-piece replaces its
   // two-piece; it does not stack on it.
   const bonuses: Bonus[] = [];
-  for (const set of sets) {
-    if (set.level > 0) bonuses.push(SETS[set.key][set.level - 1] as Bonus);
-  }
   for (const league of leagues) {
     if (league.level > 0) bonuses.push(FACTION_SETS[league.key][league.level - 1] as Bonus);
   }
@@ -331,7 +322,7 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     slingTime,
     debris,
     abilities,
-    sets,
+    types,
     leagues,
   };
 }

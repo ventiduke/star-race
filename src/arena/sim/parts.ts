@@ -1,9 +1,9 @@
 // The catalogue: every part a ship can carry, and what each one is for.
 //
 // A part does one of three things — moves a stat, fires an ability, or bends a
-// rule — and belongs to one of five classes. The class is the build: two of a
-// kind and four of a kind each pay a bonus (`SETS` in tuning.ts), so what a
-// player is choosing between in the shop is a direction, not a number.
+// rule. It has a type, which is what it does, and a faction, which is who
+// built it; the faction is the set (`FACTION_SETS` in tuning.ts). One part of
+// each type from each faction, so a set is always a mix of types.
 
 export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech';
 export type Faction = 'helix' | 'forge' | 'aegis' | 'drift';

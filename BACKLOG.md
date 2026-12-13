@@ -2418,3 +2418,71 @@ did not move. `DESIGN.md` has the table, with which way each style went.
 - **Rivals overrate the Ion Lane mid-season** (`DESIGN.md` open call 12).
 - **Portrait** got a layout for the route screen and has not been looked at
   beyond one screenshot.
+
+## A8 — sets that are factions, a circuit that grows, a feed at the side, and sound
+
+_Landed 2026-12-13, on the owner's eighth read._ Five things:
+
+1. _In follow camera, notifications come up centred and block the ship. They
+   should be smaller and off to the side._ → `.r-feed` in `ui/raceHud.ts`:
+   from behind the ship, the player's pops and the ticker go into four small
+   lines down the right. READY and GO are half the size and higher.
+2. _Faction stuff should spread across mod types. I purchased 4 weapons to get
+   4 of a type; we want it to encourage pairing engine, shield, utility._ →
+   **the type sets are gone** (`SETS` deleted from `tuning.ts`). A set is a
+   faction, and a faction is one part of each type. Forge was given the Arms
+   set's damage and reach, Helix the Tech set's reactor and charged start. The
+   class emblems went with them: nineteen augments, not twenty-four.
+3. _Track routes should be top, bottom, left, right. We incrementally add
+   outings to each section after each cut, so that the track grows longer._ →
+   four sides (`south`, `east`, `north`, `west`), six outings, each with a
+   `stage`; a ship's `reach` is the cuts so far plus its navigation systems
+   (`stagesOpen`, `reachOf`, `rivalPlan` in `sim/season.ts`). Two new roads —
+   the Pit Lane and the Salvage Lane — and two new things a road can be made
+   of: `dock` and `salvage`. The route screen puts each side's roads on the
+   side of the map they are on.
+4. _If I have a mod on my ship or bench, it should be highlighted in the shop
+   if rolled._ → `.offer.owned`.
+5. _We need some sounds: basic ambience music, click/tap indicators, sound
+   effects._ → `ui/audio.ts`, all synthesised.
+
+### Dead ends worth keeping
+
+- **A way round a straight is four bends.** Unrailed, a lane cost 0.6–0.9s a
+  lap and, measured in races, two places — to earn three credits, or to save a
+  quarter of a wreck. `LANE_HOLD` puts a lane on rails; it costs 0.2–0.35s
+  now, and about a place with the tow it is out of.
+- **Rivals took the Salvage Lane out of the season.** A credit valued by what
+  is left of the season, and nothing else, sent the two greediest styles down
+  it from race three; they were cut at the first cut 114 and 120 times in 200.
+  `CUT_MARGIN`: money is worth nothing to a rival within two places of the cut.
+- **A pit lane that mends 16 a second undoes the guns.** Most of the field
+  took it every lap and the Gunship fell from 8% of titles to 3%. It mends 12,
+  and a rival counts on a third of that (`DOCK_TRUST`).
+- **The pace ships had to slow down.** With every slow outing taken, a bare
+  hull lost a pacing lap to a pace ship at four-fifths. They are at seven
+  tenths (`PACE_HANDICAP`), and the test flies all thirty-six plans.
+- **Twelve outings — one for every side at every cut — was the literal reading
+  and was not built.** Six good ones over three cuts was. The schedule is the
+  `opens(n)` beside each road in `circuit.ts`.
+
+### Balance
+
+200 seasons: 19 / 18 / 13 / 12 / 11 / 11 / 5 / 5 / 4 / 4. Flat out is at 11%
+(it was 27% three changes ago). `DESIGN.md` has the table and what each
+outing is worth in a race.
+
+### To look at
+
+- **Nobody has heard the sound.** A script can read that the page is making
+  one (`window.__arena.sound()`), and that is all.
+- **Nothing has been seen moving**, as ever: headless, one or two frames a
+  second.
+- **The route screen has ten cards on it** on a phone held sideways. They
+  fit; whether they read is for a person.
+- **The lanes are close to the ring** — 71 units, centre to centre, between
+  roads 56 wide — and from above read as an extra lane more than as a road of
+  their own. That may be right for a pit lane.
+- **`pocket: 2` is a dock** and `environment: 'shadow'` is a well, because the
+  track module has no word for either. If the track module ever grows more
+  kinds of stretch, those two should move to real ones.

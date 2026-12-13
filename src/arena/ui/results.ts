@@ -6,7 +6,7 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById } from '../sim/augments';
-import { ARENA } from '../sim/circuit';
+import { ARENA, type Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
 import { PACING_LAPS, ROUNDS } from '../sim/tuning';
@@ -61,21 +61,22 @@ export function mountResults(
       const winner = race.reports.find((report) => report.place === 1);
       const pay = result.payouts[me];
 
-      // Which way each ship went: a mark for each fork, in the colour of the road it took.
+      // Which way each ship went: a mark for each outing it took, in that road's colour.
+      const taken = (ship: number): Arm[] =>
+        ARENA.forks.flatMap((fork) => {
+          const arm = fork.arms[race.plans[ship]?.[fork.sector] ?? 0];
+          return arm === undefined || arm.route === 0 ? [] : [arm];
+        });
+      const anyOut = race.plans.some((plan) => plan.some((route) => route !== 0));
       const wayOf = (ship: number): string =>
-        `<u class="way">${ARENA.forks
-          .map((fork) => {
-            const arm = fork.arms[race.plans[ship]?.[fork.sector] ?? 0] ?? fork.arms[0];
-            return arm === undefined ? '' : `<s style="--k:${colourOf(arm)}" title="${arm.name}"></s>`;
-          })
+        `<u class="way">${taken(ship)
+          .map((arm) => `<s style="--k:${colourOf(arm)}" title="${arm.name}"></s>`)
           .join('')}</u>`;
-      const myWay = ARENA.forks
-        .map((fork) => {
-          const arm = fork.arms[race.plans[me]?.[fork.sector] ?? 0] ?? fork.arms[0];
-          const end = fork.id.charAt(0).toUpperCase() + fork.id.slice(1);
-          return arm === undefined ? '' : `${end} <b style="color:${colourOf(arm)}">${shortName(arm)}</b>`;
-        })
-        .join(' · ');
+      const mine = taken(me);
+      const myWay =
+        mine.length === 0
+          ? 'the ring, all the way'
+          : mine.map((arm) => `<b style="color:${colourOf(arm)}">${shortName(arm)}</b>`).join(' · ');
 
       const order = race.order
         .map((ship) => {
@@ -120,6 +121,7 @@ export function mountResults(
               pay.place > 0 ? `${pay.place} for ${ordinal(debrief.place)}` : '',
               pay.interest > 0 ? `${pay.interest} interest` : '',
               pay.salvage > 0 ? `${pay.salvage} salvage` : '',
+              pay.road > 0 ? `${pay.road} off the road` : '',
             ]
               .filter((s) => s !== '')
               .join(' · ')}</span></div>`;
@@ -132,7 +134,7 @@ export function mountResults(
         <div class="cols">
           <ol class="order">${order}</ol>
           <div class="why">
-            <div class="myway">Your way round: ${myWay}<em>the marks by each name are theirs</em></div>
+            ${anyOut ? `<div class="myway">Your way round: ${myWay}<em>the marks by each name are the outings they took</em></div>` : ''}
             ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
             ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
             ${payLine}

@@ -30,6 +30,7 @@ import {
   BOOST_SPEED,
   COMPANY,
   DEBRIS_DAMAGE,
+  DOCK_MEND,
   DT,
   EMP_DRAIN,
   GRID_GAP,
@@ -45,6 +46,7 @@ import {
   PASS_FROM,
   RACE_LIMIT,
   REACTOR_PER_POINT,
+  SALVAGE_PAY,
   SHIELD_REGEN,
   SHIELD_REST,
   SPEED_PER_POINT,
@@ -55,7 +57,6 @@ import {
   TOW_NEAREST,
   TOW_RANGE,
   TOW_SPEED,
-  WELL_GRIP,
   WIDE_CHANCE,
   WIDE_REACH,
   WIDE_SPEED,
@@ -74,9 +75,12 @@ export interface Entrant {
    * pace ships of a pacing lap, which are there to be beaten; nobody else has one.
    */
   readonly handicap?: number;
-  /** Which way it goes at each fork, and the navigation it has to read them with. */
+  /**
+   * Which way it goes on each side, and how many stages of outing are open to
+   * it: one for every cut there has been, and one for each system it carries.
+   */
   readonly plan?: Plan;
-  readonly nav?: number;
+  readonly reach?: number;
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -95,6 +99,8 @@ export const FLAG = {
   slowed: 1024,
   /** In an ion storm, charging. */
   storm: 2048,
+  /** In a dock, being mended. */
+  dock: 4096,
 } as const;
 
 /** One ship at one tick. */
@@ -129,6 +135,8 @@ export type RaceEvent =
   | { readonly tick: number; readonly kind: 'wreck'; readonly ship: number; readonly other: number; readonly what: Cause }
   | { readonly tick: number; readonly kind: 'restart'; readonly ship: number }
   | { readonly tick: number; readonly kind: 'pass'; readonly ship: number; readonly other: number }
+  /** A ship flies a stretch of salvage, and is that many credits better off. */
+  | { readonly tick: number; readonly kind: 'salvage'; readonly ship: number; readonly amount: number }
   | { readonly tick: number; readonly kind: 'lap'; readonly ship: number; readonly amount: number }
   | { readonly tick: number; readonly kind: 'finish'; readonly ship: number; readonly amount: number };
 
@@ -174,6 +182,10 @@ export interface ShipReport {
   readonly worth: readonly number[];
   readonly passes: number;
   readonly passed: number;
+  /** Credits picked up on the road. */
+  readonly salvaged: number;
+  /** Hull a dock put back. */
+  readonly mended: number;
 }
 
 export interface Race {
@@ -220,8 +232,8 @@ export function speedLimit(reading: Reading, pace: Pace): Float32Array {
   const limit = new Float32Array(n);
   for (let i = 0; i < n; i += 1) {
     const r = reading.radius[i] as number;
-    // A gravity well holds a ship in the turn: the corner is taken as if with that much more grip.
-    limit[i] = r > 0 ? Math.sqrt(pace.grip * (reading.well[i] === 1 ? WELL_GRIP : 1) * r) : 1e6;
+    // A well, or a lane, holds a ship in the turn: the corner is taken as if with that much more grip.
+    limit[i] = r > 0 ? Math.sqrt(pace.grip * (reading.hold[i] as number) * r) : 1e6;
   }
   // Twice round, so the braking for the first corner reaches back over the line.
   for (let pass = 0; pass < 2; pass += 1) {
@@ -267,6 +279,9 @@ interface Ship {
   lapStart: number;
   finished: number | undefined;
   inDebris: number;
+  inSalvage: boolean;
+  salvaged: number;
+  mended: number;
   charge: number[];
   /** Two facts about this tick that only the frame wants. */
   towed: boolean;
@@ -313,7 +328,7 @@ export function runRace(
 
   // What each ship asked for, cut down to what its navigation can read.
   const plans: Plan[] = entrants.map((entrant) =>
-    entrant.plan === undefined ? ringPlan(layout) : legalPlan(layout, entrant.plan, entrant.nav ?? 0),
+    entrant.plan === undefined ? ringPlan(layout) : legalPlan(layout, entrant.plan, entrant.reach ?? 0),
   );
 
   const ships: Ship[] = entrants.map((entrant, index) => {
@@ -361,6 +376,9 @@ export function runRace(
       lapStart: 0,
       finished: undefined,
       inDebris: 0,
+      inSalvage: false,
+      salvaged: 0,
+      mended: 0,
       charge: stats.abilities.map(() => (stats.primed ? 1 : 0)),
       towed: false,
       slowing: false,
@@ -600,6 +618,7 @@ export function runRace(
       if (wrecked(ship)) flags |= FLAG.wrecked;
       if (lapOf(ship).debris[i] === 1 && running(ship)) flags |= FLAG.debris;
       if (lapOf(ship).storm[i] === 1 && running(ship)) flags |= FLAG.storm;
+      if (lapOf(ship).dock[i] === 1 && running(ship)) flags |= FLAG.dock;
       if (!running(ship)) flags |= FLAG.done;
       if (tick < ship.safeUntil) flags |= FLAG.safe;
       if (ship.towed) flags |= FLAG.tow;
@@ -697,8 +716,7 @@ export function runRace(
       if (ship.wideIn >= 0) {
         const r = lap.radius[i] as number;
         if (r > 0) {
-          const held = lap.well[i] === 1 ? WELL_GRIP : 1;
-          cap = Math.min(cap, Math.sqrt(ship.pace.grip * held * r) * WIDE_SPEED);
+          cap = Math.min(cap, Math.sqrt(ship.pace.grip * (lap.hold[i] as number) * r) * WIDE_SPEED);
         }
       }
       if (down) cap = LIMP_SPEED;
@@ -736,6 +754,22 @@ export function runRace(
         events.push({ tick, kind: 'hit', ship: ship.index, other: -1, what: 'debris', amount: ship.inDebris });
         ship.inDebris = 0;
       }
+
+      // A dock mends the hull for as long as the ship is in it and not already whole.
+      if (lap.dock[i] === 1 && !down && ship.hull < ship.stats.hull) {
+        const put = Math.min(ship.stats.hull - ship.hull, DOCK_MEND * DT);
+        ship.hull += put;
+        ship.healed += put;
+        ship.mended += put;
+      }
+
+      // Salvage pays once for each stretch of it flown, on the way in.
+      const onSalvage = lap.salvage[i] === 1 && ship.d > 0;
+      if (onSalvage && !ship.inSalvage && !down) {
+        ship.salvaged += SALVAGE_PAY;
+        events.push({ tick, kind: 'salvage', ship: ship.index, amount: SALVAGE_PAY });
+      }
+      ship.inSalvage = onSalvage;
 
       // Shields grow back when left alone.
       if (ship.stats.shield > 0 && tick - ship.lastHit > SHIELD_REST * TICK_HZ) {
@@ -882,6 +916,8 @@ export function runRace(
       worth: ship.worth,
       passes: ship.passes,
       passed: ship.passed,
+      salvaged: ship.salvaged,
+      mended: ship.mended,
     };
   });
 

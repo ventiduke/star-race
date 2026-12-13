@@ -143,7 +143,11 @@ describe('the numbers stay inside what they mean', () => {
           (event) => event.kind === 'restart' && event.ship === wreck.ship && event.tick > wreck.tick,
         );
         const finishedDown = (race.frames[race.ticks - 1]?.[wreck.ship]?.flags ?? 0) & FLAG.wrecked;
-        expect(restarted || finishedDown !== 0).toBe(true);
+        // Or it limped over the line before it could: a finished ship is not restarted.
+        const limpedHome = race.events.some(
+          (event) => event.kind === 'finish' && event.ship === wreck.ship && event.tick >= wreck.tick,
+        );
+        expect(restarted || finishedDown !== 0 || limpedHome).toBe(true);
       }
     }
   });

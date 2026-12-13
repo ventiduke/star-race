@@ -19,7 +19,7 @@ import {
   whyNot,
   type Garage,
 } from '../../src/arena/sim/garage';
-import { PARTS, partById } from '../../src/arena/sim/parts';
+import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import {
   BASE_HULL,
   BASE_INCOME,
@@ -30,7 +30,7 @@ import {
   PLACE_INCOME,
   REROLL_COST,
   SELL_LOSS,
-  SETS,
+  FACTION_SETS,
   SHOP_ODDS,
   SHOP_SIZE,
   SLOT_COST,
@@ -95,20 +95,36 @@ describe('stars and sets', () => {
     expect(stats.hull).toBe(BASE_HULL + (partById('hull-plating').stats?.hull?.[0] ?? 0));
   });
 
-  it('pays a set at two and at four, and the four replaces the two', () => {
-    const two = statsOf([{ id: 'ion-thruster', copies: 1 }, { id: 'torque-coil', copies: 1 }]);
-    const one = statsOf([{ id: 'ion-thruster', copies: 1 }]);
-    expect(two.speed - one.speed).toBe(SETS.drive[0].speed);
+  it('pays nothing for four of a type: a set is a faction, and a faction is one of each', () => {
+    // Four drives used to be a set. They are four parts, and what they add up to is the four parts.
+    const drives = ['ion-thruster', 'torque-coil', 'afterburner', 'fusion-drive'];
+    const four = statsOf(drives.map((id) => ({ id, copies: 1 })));
+    const raw = drives.reduce((sum, id) => sum + (partById(id).stats?.speed?.[0] ?? 0), 0);
+    expect(four.speed).toBe(raw);
+    expect(four.types.drive).toBe(4);
+    // One from each of four factions: no faction has two.
+    expect(four.leagues.every((league) => league.count === 1 && league.level === 0)).toBe(true);
+  });
 
-    const four = statsOf(
-      ['ion-thruster', 'torque-coil', 'afterburner', 'fusion-drive'].map((id) => ({ id, copies: 1 })),
-    );
-    const raw = ['ion-thruster', 'afterburner', 'fusion-drive'].reduce(
-      (sum, id) => sum + (partById(id).stats?.speed?.[0] ?? 0),
-      0,
-    );
-    expect(four.speed).toBe(raw + SETS.drive[1].speed);
-    expect(setsOf([{ id: 'ion-thruster', copies: 9 }]).sets.find((s) => s.key === 'drive')?.count).toBe(1);
+  it('builds every faction out of one part of each type', () => {
+    for (const faction of FACTIONS) {
+      const mine = PARTS.filter((part) => part.faction === faction);
+      expect(mine.map((part) => part.cls).sort()).toEqual([...CLASSES].sort());
+    }
+  });
+
+  it('pays a faction at two and at four, and the four replaces the two', () => {
+    // Aegis: a drive, a wing, armour and a weapon.
+    const aegis = ['ion-thruster', 'winglets', 'shield-cell', 'emp'];
+    const one = statsOf([{ id: aegis[2] as string, copies: 1 }]);
+    const two = statsOf(aegis.slice(1, 3).map((id) => ({ id, copies: 1 })));
+    expect(two.shield - one.shield).toBe(FACTION_SETS.aegis[0].shield);
+    const four = statsOf(aegis.map((id) => ({ id, copies: 1 })));
+    expect(four.shield - one.shield).toBe(FACTION_SETS.aegis[1].shield);
+    expect(four.shieldPace).toBe(FACTION_SETS.aegis[1].shieldPace);
+    expect(Object.values(four.types).filter((n) => n > 0)).toHaveLength(4);
+    // Stars are not parts: nine copies of one part is one part toward its set.
+    expect(setsOf([{ id: 'ion-thruster', copies: 9 }]).leagues.find((l) => l.key === 'aegis')?.count).toBe(1);
   });
 
   it('lets the best steadying part win rather than stacking them to zero', () => {
@@ -130,7 +146,7 @@ describe('the bench', () => {
     expect(garage.bench.map((p) => p.id)).toEqual(['gyro']);
     // The Gyro steadies a ship. On the bench it steadies nothing.
     expect(garageStats(garage).steady).toBe(1);
-    expect(garageStats(garage).sets.find((s) => s.key === 'aero')?.count).toBe(1);
+    expect(garageStats(garage).types.aero).toBe(1);
   });
 
   it('still takes copies, and a star earned on the bench is a star', () => {
@@ -281,8 +297,13 @@ describe('the garage', () => {
       place: PLACE_INCOME[0],
       interest: 2,
       salvage: 1,
+      road: 0,
       total: BASE_INCOME + PLACE_INCOME[0] + 3,
     });
     expect(payoutFor(garage, 6).place).toBe(0);
+    // And whatever was picked up on the road, on top.
+    const off = payoutFor(garage, 1, 3);
+    expect(off.road).toBe(3);
+    expect(off.total).toBe(first.total + 3);
   });
 });

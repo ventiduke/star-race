@@ -15,7 +15,7 @@ import './ui/arena.css';
 
 import { cssOf, lookOf } from '../render3d/livery';
 import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
-import { ARENA, TESSALY_RING } from './sim/circuit';
+import { ARENA, stretchOf, TESSALY_RING, type Stretch } from './sim/circuit';
 import {
   addSlot,
   buy,
@@ -37,13 +37,15 @@ import {
   type RoundResult,
   type Season,
 } from './sim/season';
-import { FIELD, ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, FIELD, ROAD_HALF_WIDTH, START_HOLD, TICK_HZ } from './sim/tuning';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
+import { createSound, type UiSound } from './ui/audio';
 import { mountGarage } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
+import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v6';
+const SAVE = 'star-race.arena.v7';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -66,6 +68,15 @@ const wantedQuality = query.get('q');
 const quality: Quality | undefined =
   wantedQuality === 'low' || wantedQuality === 'high' ? wantedQuality : undefined;
 
+/** The sign that stands over each kind of stretch. */
+const SIGNS: Record<Stretch, { text: string; colour: number }> = {
+  debris: { text: 'DEBRIS · HULL DAMAGE', colour: 0xff965a },
+  storm: { text: 'ION STORM · CHARGE', colour: 0xb48cff },
+  well: { text: 'GRAVITY WELL', colour: 0xff7ad9 },
+  dock: { text: 'PIT LANE · REPAIRS', colour: 0x5fe08f },
+  salvage: { text: 'SALVAGE', colour: 0xf5c542 },
+};
+
 let stage: Stage | undefined;
 try {
   if (Stage.supported()) stage = new Stage(canvas, quality);
@@ -78,15 +89,20 @@ stage?.setTrack(TESSALY_RING, {
   corridor: false,
   glow: 2.4,
   // What a stretch of this circuit is, in this game's words.
-  signs: (properties) =>
-    properties.environment === 'debris'
-      ? { text: 'DEBRIS · HULL DAMAGE', colour: 0xff965a }
-      : properties.environment === 'nebula'
-        ? { text: 'ION STORM · CHARGE', colour: 0xb48cff }
-        : (properties.pocket ?? 0) > 0
-          ? { text: 'GRAVITY WELL', colour: 0x5fe08f }
-          : undefined,
+  signs: (properties) => {
+    const kind = stretchOf(properties);
+    return kind === undefined ? undefined : SIGNS[kind];
+  },
+  // Rock kept close to the road it is on: there is another road beside it now.
+  debrisSpread: 12,
 });
+
+/** How many stages of outing anybody in a race could reach: what is drawn as a road. */
+const openTo = (result: RoundResult): number =>
+  Math.max(0, ...result.entrants.map((entrant) => entrant.reach ?? 0));
+/** The stage of one road of one sector. The ring is 0. */
+const stageOf = (sector: number, route: number): number =>
+  ARENA.forks.find((fork) => fork.sector === sector)?.arms[route]?.stage ?? 0;
 
 // ---------------------------------------------------------------------------
 // The season, and keeping it
@@ -129,6 +145,46 @@ function save(): void {
   } catch {
     // Private mode, or full: the season simply does not survive a reload.
   }
+}
+
+// ---------------------------------------------------------------------------
+// Sound. Nothing exists until the first tap: a browser will not let it.
+// ---------------------------------------------------------------------------
+
+const sound = createSound();
+app.classList.toggle('muted', !sound.on);
+window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+
+/** What a button sounds like, by what it does. Buying and selling are heard where the money moves. */
+const TAP: Record<string, UiSound> = {
+  openshop: 'open',
+  openroute: 'open',
+  closeshop: 'close',
+  closeroute: 'close',
+  offer: 'pick',
+  arm: 'pick',
+  slot: 'pick',
+  bench: 'pick',
+  racer: 'pick',
+  augment: 'pick',
+};
+document.addEventListener(
+  'click',
+  (event) => {
+    const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-do]');
+    if (hit === null || hit === undefined) return;
+    const what = hit.dataset['do'] ?? '';
+    // The race has a sound of its own, and the switch should not click itself off.
+    if (what === 'race' || what === 'sound') return;
+    sound.ui(TAP[what] ?? 'tap');
+  },
+  true,
+);
+
+function flipSound(): void {
+  const now = sound.toggle();
+  app.classList.toggle('muted', !now);
+  if (now) sound.unlock();
 }
 
 let season = load();
@@ -177,6 +233,7 @@ const garage = mountGarage(
     if (document.fullscreenElement !== null) void document.exitFullscreen();
     else root.requestFullscreen?.().then(lock, () => undefined);
   },
+  onSound: flipSound,
   },
 );
 
@@ -194,6 +251,7 @@ const hud = mountRaceHud($('hud'), {
     if (reel !== undefined) cursor = reel.race.ticks - 1;
     stage?.jump();
   },
+  onSound: flipSound,
 });
 
 const results = mountResults($('modal'), {
@@ -226,6 +284,7 @@ const results = mountResults($('modal'), {
     toGarage();
   },
   onAugment: (id) => {
+    sound.ui('augment');
     season = chooseAugment(season, id);
     save();
     results.hide();
@@ -234,12 +293,19 @@ const results = mountResults($('modal'), {
 });
 
 function setScreen(screen: 'garage' | 'race'): void {
+  sound.scene(screen);
   app.classList.toggle('garage', screen === 'garage');
   app.classList.toggle('race', screen === 'race');
 }
 
 function shop(change: (g: Garage) => Garage): void {
-  season = withPlayerGarage(season, change(playerOf(season).garage));
+  const before = playerOf(season).garage;
+  const after = change(before);
+  // Money going out is something bought; money coming in is something sold.
+  if (after.credits < before.credits) sound.ui('buy');
+  else if (after.credits > before.credits) sound.ui('sell');
+  else if (after === before) sound.ui('no');
+  season = withPlayerGarage(season, after);
   save();
   garage.render(season);
 }
@@ -286,6 +352,7 @@ function startRace(): void {
   if (mode !== 'garage' || season.over || season.offer !== undefined) return;
   // The whole race, now. What follows is only watching it.
   pending = playRound(season, ARENA);
+  sound.ui('race');
   beginFilm(pending);
 }
 
@@ -300,22 +367,15 @@ let previous = performance.now();
  * Every stretch of every road that is something — rock, storm, a well — and
  * where its label goes: the middle of it, on the road it is on.
  */
-const STRETCHES: readonly { at: number; route: number; text: string; kind: string }[] =
+const LABELS: readonly { at: number; route: number; sector: number; text: string; kind: string }[] =
   TESSALY_RING.sectors.flatMap((sector) =>
     sector.routes.flatMap((route, index) => {
       // A road in several pieces of the same thing is labelled once, in the middle of all of it.
       const spans = new Map<string, { from: number; to: number; text: string }>();
       for (const band of route.bands) {
-        const kind =
-          band.properties.environment === 'debris'
-            ? 'debris'
-            : band.properties.environment === 'nebula'
-              ? 'storm'
-              : (band.properties.pocket ?? 0) > 0
-                ? 'well'
-                : undefined;
+        const kind = stretchOf(band.properties);
         if (kind === undefined) continue;
-        const text = kind === 'debris' ? 'DEBRIS' : kind === 'storm' ? 'ION STORM' : 'GRAVITY WELL';
+        const text = STRETCH_NAME[kind].toUpperCase();
         const span = spans.get(kind);
         if (span === undefined) spans.set(kind, { from: band.start, to: band.end, text });
         else spans.set(kind, { from: Math.min(span.from, band.start), to: Math.max(span.to, band.end), text });
@@ -323,6 +383,7 @@ const STRETCHES: readonly { at: number; route: number; text: string; kind: strin
       return [...spans].map(([kind, span]) => ({
         at: sector.start + ((span.from + span.to) / 2 / route.length) * (sector.end - sector.start),
         route: index,
+        sector: sector.index,
         text: span.text,
         kind,
       }));
@@ -375,20 +436,34 @@ function frame(now: number): void {
   if (mode === 'race' && reel !== undefined && pending !== undefined) {
     const race = reel.race;
     const before = cursor;
+    const me = Math.max(0, pending.entrants.findIndex((entrant) => entrant.id === 'player'));
     if (!paused) cursor = Math.min(race.ticks - 1, cursor + elapsed * TICK_HZ * rate);
     // Events are told as the film reaches them, never ahead of it.
     // A jump — a skip, a seek — tells none of what it jumped over.
     if (cursor - before < TICK_HZ) {
-      for (const event of eventsBetween(reel, before, cursor)) hud.event(event);
+      for (const event of eventsBetween(reel, before, cursor)) {
+        hud.event(event);
+        sound.event(event, me);
+      }
+      // The lights: a beep every half second until they go out.
+      const half = TICK_HZ / 2;
+      if (cursor < START_HOLD * TICK_HZ - 1 && (before === 0 || Math.floor(before / half) !== Math.floor(cursor / half))) {
+        sound.ready();
+      }
     }
+    const flying = race.frames[Math.floor(cursor)]?.[me];
+    sound.engine(
+      paused || flying === undefined || cursor >= race.ticks - 1 ? undefined : flying.v / BASE_TOP_SPEED,
+      camera === 'chase',
+    );
 
-    const me = Math.max(0, pending.entrants.findIndex((entrant) => entrant.id === 'player'));
     const ships = shipsAt(reel, cursor);
     stage?.frame({
       ships,
       fixtures: minesAt(reel, cursor, me),
-      // Every road is drawn; the ones the player is flying run with light.
-      sight: { planned: race.plans[me] ?? TESSALY_RING.sectors.map(() => 0), nav: 3 },
+      // Every road that is open to anybody in the race is drawn, the next
+      // stage as a hint of itself; the ones the player is flying run with light.
+      sight: { planned: race.plans[me] ?? TESSALY_RING.sectors.map(() => 0), nav: openTo(pending) - 1 },
       filmSeconds: paused ? 0 : elapsed * rate,
       seconds: elapsed,
       width: box.width,
@@ -421,7 +496,7 @@ function frame(now: number): void {
       marks:
         stage === undefined || camera === 'chase'
           ? []
-          : STRETCHES.map((s) => {
+          : LABELS.filter((s) => s.route === 0 || stageOf(s.sector, s.route) <= openTo(pending as RoundResult)).map((s) => {
               const spot = stage.screenAt(s.at, 0, 2, s.route);
               // Not under the running order: a label there names nothing anybody can see.
               const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
@@ -437,6 +512,7 @@ function frame(now: number): void {
 
     if (done) {
       mode = 'results';
+      sound.scene('results');
       results.show(pending);
     }
   } else if (mode === 'results' && reel !== undefined && pending !== undefined) {
@@ -507,4 +583,6 @@ window.__arena = {
   camera: (next: View) => {
     camera = next;
   },
+  /** Whether sound is on, and how loud it is this instant. */
+  sound: () => ({ on: sound.on, level: sound.level() }),
 };

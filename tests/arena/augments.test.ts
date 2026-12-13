@@ -4,6 +4,7 @@ import { AUGMENTS, augmentById, dealAugments, perksOf } from '../../src/arena/si
 import { pickAugment, STYLES, type Style } from '../../src/arena/sim/bots';
 import { statsOf } from '../../src/arena/sim/build';
 import { ARENA } from '../../src/arena/sim/circuit';
+import { FACTIONS } from '../../src/arena/sim/parts';
 import {
   garageStats,
   interestOn,
@@ -32,7 +33,7 @@ import {
   MOST_SLOTS,
   PLACE_INCOME,
   REROLL_COST,
-  SETS,
+  FACTION_SETS,
 } from '../../src/arena/sim/tuning';
 
 /**
@@ -85,14 +86,16 @@ describe('what an augment does', () => {
     expect(statsOf([], ['second-wind']).stall).toBe(0.5);
   });
 
-  it('counts an emblem as a part toward its set, class or faction', () => {
+  it('counts an emblem as a part toward its faction, and there is one for each faction and no other', () => {
     const one = [{ id: 'ion-thruster', copies: 1 }];
-    expect(statsOf(one).sets.find((s) => s.key === 'drive')?.level).toBe(0);
-    const withEmblem = statsOf(one, ['emblem-drive']);
-    expect(withEmblem.sets.find((s) => s.key === 'drive')?.level).toBe(1);
-    expect(withEmblem.speed - statsOf(one).speed).toBe(SETS.drive[0].speed);
+    expect(statsOf(one).leagues.find((l) => l.key === 'aegis')?.level).toBe(0);
     // Ion Thruster is Aegis: an Aegis emblem makes two of those.
-    expect(statsOf(one, ['emblem-aegis']).leagues.find((l) => l.key === 'aegis')?.level).toBe(1);
+    const withEmblem = statsOf(one, ['emblem-aegis']);
+    expect(withEmblem.leagues.find((l) => l.key === 'aegis')?.level).toBe(1);
+    expect(withEmblem.shield - statsOf(one).shield).toBe(FACTION_SETS.aegis[0].shield);
+    // It is not a part of any type.
+    expect(withEmblem.types).toEqual(statsOf(one).types);
+    expect(AUGMENTS.filter((a) => a.kind === 'emblem').map((a) => a.emblem).sort()).toEqual([...FACTIONS].sort());
   });
 
   it('keeps a ship out of the debris with Clean Air', () => {

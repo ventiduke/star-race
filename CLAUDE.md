@@ -48,7 +48,7 @@ src/arena/     THE GAME.
                what a way round is worth to a ship; garage.ts the shop; season.ts
                the season; bots.ts the rivals; debrief.ts what a race said.
   ui/          The one-screen garage, the route screen, the race HUD, the results,
-               arena.css.
+               arena.css, and audio.ts: every sound, synthesised, no files.
   main.ts      Garage → race → results, and a cursor through a film.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
@@ -128,8 +128,9 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
 correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 `hold(bool)`, `camera('pack' | 'chase')`, and `ticksOf(kind)` with
-`seekTick(tick)` to go and look at a particular wreck or shot; `?seed=7` starts
-a known season. The classic page has `window.__race` with `state()`,
+`seekTick(tick)` to go and look at a particular wreck or shot; `sound()` says
+whether sound is on and how loud it is this instant, which is as near as a
+script gets to hearing it; `?seed=7` starts a known season. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.

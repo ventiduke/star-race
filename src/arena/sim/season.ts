@@ -18,15 +18,17 @@
 
 import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
-import { pickAugment, shopAs, type Style } from './bots';
-import type { Layout } from './circuit';
+import { pickAugment, shopAs, STYLES, type Style } from './bots';
+import type { Layout, Plan } from './circuit';
 import { garageStats, newGarage, payoutFor, reroll, takeAugment, type Garage, type Payout } from './garage';
 import { runRace, type Entrant, type Race } from './race';
 import { bestPlan } from './route';
 import {
   AUGMENT_CHOICES,
+  CREDIT_WORTH,
   CUT_AFTER,
   CUT_COUNT,
+  CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
   MOST_SLOTS,
@@ -127,18 +129,51 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
 
 /** The two ships a pacing lap is run against. Bare, and held back. */
 /**
- * A racer as the race wants it. A rival flies the best way round it can read,
+ * How many stages of outing are open in a round: one for each cut there has
+ * been. The circuit starts as the ring and grows.
+ */
+export const stagesOpen = (round: number): number => CUT_AFTER.filter((cut) => cut <= round).length;
+
+/** How many stages are open to one garage: a navigation system is a cut's head start. */
+export const reachOf = (garage: Garage, round: number): number => stagesOpen(round) + garage.nav;
+
+/**
+ * The way a rival goes in the race the season is waiting on: the best it can
+ * reach, for the ship it has and the money it wants.
+ *
+ * Money is worth what is left of the season to spend it in — and nothing at
+ * all to a racer who is near enough to the cut that the place it would give up
+ * for it might be the one that keeps it in. A rival that did not know that
+ * took the Salvage Lane straight out of the season.
+ */
+export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan {
+  const { garage } = racer;
+  const { round } = season;
+  const greed = racer.style === undefined ? 1 : (STYLES[racer.style].greed ?? 1);
+  const left = Math.max(0, ROUNDS - 1 - round);
+  const cutsToCome = CUT_AFTER.some((cut) => cut > round);
+  const table = standings(season).filter((r) => !r.out);
+  const rank = table.findIndex((r) => r.id === racer.id);
+  // Nobody has a place before anybody has raced: then everybody is at risk.
+  const raced = racer.places.length > 0;
+  const atRisk = cutsToCome && (!raced || rank >= table.length - CUT_COUNT - CUT_MARGIN);
+  const credit = atRisk ? 0 : CREDIT_WORTH * greed * left;
+  return bestPlan(layout, garageStats(garage), reachOf(garage, round), credit);
+}
+
+/**
+ * A racer as the race wants it. A rival flies the best way round open to it,
  * worked out for the ship it has; a person flies the way they planned.
  */
-function entrantOf(racer: Racer, layout: Layout): Entrant {
+function entrantOf(season: Season, racer: Racer, layout: Layout): Entrant {
   const { garage } = racer;
   return {
     id: racer.id,
     name: racer.name,
     parts: garage.parts,
     augments: garage.augments,
-    nav: garage.nav,
-    plan: racer.style === undefined ? garage.plan : bestPlan(layout, garageStats(garage), garage.nav),
+    reach: reachOf(garage, season.round),
+    plan: racer.style === undefined ? garage.plan : rivalPlan(season, racer, layout),
   };
 }
 
@@ -242,7 +277,7 @@ function playPacing(season: Season, layout: Layout): RoundResult {
     ),
   };
   const me = playerOf(ready);
-  const entrants: Entrant[] = [entrantOf(me, layout), ...PACE_SHIPS];
+  const entrants: Entrant[] = [entrantOf(ready, me, layout), ...PACE_SHIPS];
   // The player on pole: it is their lap.
   const race = runRace(
     layout,
@@ -254,7 +289,9 @@ function playPacing(season: Season, layout: Layout): RoundResult {
 
   const place = race.reports[0]?.place ?? 1;
   const payouts: Payout[] = entrants.map((_, ship) =>
-    ship === 0 ? payoutFor(me.garage, place) : { base: 0, place: 0, interest: 0, salvage: 0, total: 0 },
+    ship === 0
+      ? payoutFor(me.garage, place, race.reports[0]?.salvaged ?? 0)
+      : { base: 0, place: 0, interest: 0, salvage: 0, road: 0, total: 0 },
   );
   const racers = ready.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
@@ -291,7 +328,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
   };
 
   const active = activeRacers(ready);
-  const entrants: Entrant[] = active.map((racer) => entrantOf(racer, layout));
+  const entrants: Entrant[] = active.map((racer) => entrantOf(ready, racer, layout));
   const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), grid);
 
@@ -302,7 +339,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
     const place = race.reports[ship]?.place ?? entrants.length;
-    const payout = payoutFor(racer.garage, place);
+    const payout = payoutFor(racer.garage, place, race.reports[ship]?.salvaged ?? 0);
     const points = (POINTS[place - 1] ?? 0) * weight;
     payouts[ship] = payout;
     scored[ship] = points;
