@@ -389,6 +389,14 @@ export const CUT_AFTER = [8, 12] as const;
  * clock. No points: it pays, by place.
  */
 export const SOLO_AFTER = 2;
+/**
+ * How wide a lane of the strip is. Every ship flies the strip alone, and the
+ * runs are shown together, a lane each: wide enough that ten ships side by
+ * side are ten ships and not a heap.
+ */
+export const SOLO_LANE = 11;
+/** How far out of the middle of its lane a ship is ever drawn, when it has run wide. */
+export const SOLO_SWAY = 3.5;
 /** What a solo run pays, fastest first. Nothing below fifth. */
 export const SOLO_PRIZE = [5, 4, 3, 2, 1] as const;
 /** How many obstacles the strip has before the first cut, and how many more after each. */
@@ -411,95 +419,78 @@ export const FINAL_WEIGHT = 2;
 // ---------------------------------------------------------------------------
 // THE DASH
 //
-// At the end of every stage but the last, before the cut falls: one lap that
-// the player flies by hand. Everybody chooses a prize and goes for it, the
-// racers at the bottom of the table are let go first, and a prize is worth
-// less to each ship that reaches it after the first. It is a break from
-// watching, and a little help for whoever is behind.
+// At the end of every stage but the last: a different game for half a minute.
+// Seen from above, a road that forks, and forks again, into sixteen — and a
+// reward at the end of each. Everybody sets off up it, the bottom of the table
+// first, and a reward belongs to the first ship to reach it. The player's ship
+// is told left or right at each fork, and braked for the bends.
+//
+// It is meant to be easy. The one thing to work out is where to go.
 // ---------------------------------------------------------------------------
 
+/** How many times the road forks. Two to that many rewards: more than there are ships. */
+export const DASH_FORKS = 4;
+/** How wide the whole delta is at its far end, and how far it is from each fork to the next, nearest first. */
+export const DASH_WIDTH = 1600;
+export const DASH_RISE = [220, 200, 180, 160] as const;
 /**
- * What is on the roads: one prize to a fork. Each ship takes one — the first
- * it flies through. **Mostly credits and components**, as the owner asked:
- * two prizes are always credits, one is always a component, and the fourth
- * is a second component most of the time and now and then something else.
- *
- * A component is a part: the first ship to it has the part, and every ship
- * after is paid instead — what the part costs, less a step for each ship
- * that was there before it.
+ * What is at the ends of the roads, one each. **Mostly credits and
+ * components**, as the owner asked: of sixteen, eight are credits and six are
+ * parts — one dear, two middling, three cheap — and there is one of
+ * experience and one of points. Which is where is dealt for the stage.
  */
-export const DASH_PRIZES = [
-  { kind: 'credits', amount: 6, step: 2 },
-  { kind: 'credits', amount: 4, step: 1 },
-  { kind: 'part', tier: 3, step: 2 },
-] as const;
-/** The fourth prize: each with the chance it is the one dealt. */
-export const DASH_FOURTH = [
-  { kind: 'part', tier: 2, step: 1, chance: 0.6 },
-  { kind: 'xp', amount: 6, step: 2, chance: 0.25 },
-  { kind: 'points', amount: 2, step: 1, chance: 0.15 },
+export const DASH_REWARDS = [
+  { kind: 'credits', amount: 8 },
+  { kind: 'credits', amount: 6 },
+  { kind: 'credits', amount: 5 },
+  { kind: 'credits', amount: 4 },
+  { kind: 'credits', amount: 4 },
+  { kind: 'credits', amount: 3 },
+  { kind: 'credits', amount: 3 },
+  { kind: 'credits', amount: 2 },
+  { kind: 'part', tier: 3 },
+  { kind: 'part', tier: 2 },
+  { kind: 'part', tier: 2 },
+  { kind: 'part', tier: 1 },
+  { kind: 'part', tier: 1 },
+  { kind: 'part', tier: 1 },
+  { kind: 'xp', amount: 6 },
+  { kind: 'points', amount: 2 },
 ] as const;
 /**
- * How fast everything goes, as a share of what the same ship does in a race.
- * A dash is flown by a thumb on each side of a phone: at racing speed the
- * road was gone before it could be read. Speed is this much less, and
- * acceleration, braking and what a corner holds are all less to match — so a
- * lap is the same lap, taking this much longer.
+ * How fast everything goes, as a share of what the same ship does in a race:
+ * speed by this, and acceleration, braking and what a bend holds by the
+ * square of it, so that a bend is the same bend and there is longer to see it
+ * coming. A dash is steered by a thumb on each side of a phone.
  */
 export const DASH_PACE = 0.6;
 /** Seconds before the first ship is let go, and between one ship and the next: last in the table first. */
 export const DASH_HOLD = 2;
-export const DASH_STAGGER = 0.9;
-/** How far apart they wait, nose to tail, behind the line. */
-export const DASH_QUEUE = 13;
-/** How fast a ship moves across the road when it is steered, in units a second. */
-export const DASH_STEER = 36;
-/** Which side of the middle of the road a ship has to be, and by how much, to take the road that leaves on that side. */
-export const DASH_GATE = 5;
+export const DASH_STAGGER = 0.7;
 /**
- * Too fast for a corner, a ship slides to the outside of it: this many units a
- * second for each whole multiple of the corner's speed it is over. A little
- * over — this share — and that is all that happens, but for the speed easing
- * back to what the corner holds, this quickly.
+ * The clock. When it runs out, a ship that has not reached a reward nobody
+ * else has is given one at random from what is left — as is a ship that got
+ * to one too late.
  */
-export const DASH_SLIDE = 70;
-export const DASH_GRACE = 0.12;
+export const DASH_TIMER = 34;
+/**
+ * A bend taken a little too fast — up to this share over what it holds — only
+ * eases the ship back to what it holds, this quickly.
+ */
+export const DASH_GRACE = 0.15;
 export const DASH_EASE = 6;
 /**
- * More than a little over, or into the edge of the road, and it has lost it:
- * its speed comes off at this rate — a wall, near enough — until it is down
- * to this share of what the corner would have held, and for this long
- * afterwards it cannot pick speed up again. That is what the brakes are for.
- *
- * It has to be this hard. A gentler loss was tried twice and both times flat
- * out was the quick way round: a chicane's bends are fifty units long, a ship
- * is through one in a third of a second, and anything that takes speed off
- * slower than the brakes do is simply a later, better brake.
+ * Taken faster than that, the ship runs wide: it is knocked down to this share
+ * of what the bend holds and cannot pick speed up again for this long. Enough
+ * that braking is the quicker way; not enough to be what decides anything.
  */
-export const DASH_SCRUB = 1200;
-export const DASH_SCRAPE = 0.5;
-export const DASH_STUN = 1.2;
-/**
- * And longer the faster it went in: that long again for each whole multiple
- * of the corner's speed it was over, times this, up to this many times as
- * long. Without it the fastest ships had the least to lose.
- */
-export const DASH_STUN_MORE = 0.5;
-export const DASH_STUN_MOST = 2.5;
-/** How near the edge of the road a ship can get. */
-export const DASH_EDGE = 23;
-/** What rock does to a ship here: nothing to its hull, this to its top speed. */
-export const DASH_ROUGH = 0.85;
+export const DASH_SLIP = 0.7;
+export const DASH_STUN = 0.6;
 /** A rival brakes this early: a share of the speed a perfect driver would carry. */
-export const DASH_RIVAL = 0.93;
-/** Where a rival puts itself to take a road, and how far before a fork it starts to. */
-export const DASH_AIM = 14;
-export const DASH_LOOK = 320;
-/** It is over by now whatever anybody is doing. */
-export const DASH_LIMIT = 75;
+export const DASH_RIVAL = 0.94;
 /**
  * What a point, a credit and a unit of experience are worth to a rival
- * choosing a prize — and a component, for each credit it would have cost: a
+ * choosing a reward — and a component, for each credit it would have cost: a
  * little over one, because it is also a part the shop did not have to offer.
  * And a point to a rival near the cut.
  */
