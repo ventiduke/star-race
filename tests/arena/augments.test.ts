@@ -27,7 +27,7 @@ import {
 import {
   AUGMENT_CHOICES,
   BASE_INCOME,
-  CUT_AFTER,
+  STAGE_END,
   INTEREST_MOST,
   INTEREST_PER,
   MOST_SLOTS,
@@ -181,23 +181,24 @@ describe('augments in a season', () => {
     return { offers, season, cutRounds };
   }
 
-  it('offers the player three after each cut they survive, and nothing otherwise', () => {
+  it('offers the player three at the end of each stage they survive, and nothing otherwise', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const { offers, season, cutRounds } = playAsPerson(seed);
       for (const offer of offers) expect(offer).toHaveLength(AUGMENT_CHOICES);
-      for (const round of cutRounds) expect(CUT_AFTER as readonly number[]).toContain(round);
+      for (const round of cutRounds) expect(STAGE_END as readonly number[]).toContain(round);
       expect(playerOf(season).garage.augments).toHaveLength(offers.length);
-      expect(offers.length).toBeLessThanOrEqual(CUT_AFTER.length);
+      expect(offers.length).toBeLessThanOrEqual(STAGE_END.length);
     }
   });
 
-  it('gives every rival who survives a cut an augment too', () => {
+  it('gives every rival still in at the end of a stage an augment too', () => {
     let season = newSeason(12, 'allrounder');
     let cuts = 0;
     while (!season.over) {
       const result = playRound(season, ARENA);
       season = result.season;
-      if (result.cuts.length === 0 || season.over) continue;
+      // A stage has ended wherever a dash was flown, cut or no cut.
+      if (result.dash === undefined || season.over) continue;
       cuts += 1;
       for (const racer of season.racers) {
         if (!racer.out) expect(racer.garage.augments).toHaveLength(cuts);

@@ -6,6 +6,7 @@ import {
   dealDash,
   finishDash,
   forkAhead,
+  kindNow,
   NO_INPUT,
   planFor,
   shouldBrake,
@@ -18,6 +19,9 @@ import {
   type DashInput,
 } from '../../src/arena/sim/dash';
 import { ringPlan } from '../../src/arena/sim/circuit';
+import { gain, newGarage } from '../../src/arena/sim/garage';
+import { partById } from '../../src/arena/sim/parts';
+import { paceOf } from '../../src/arena/sim/race';
 import {
   activeRacers,
   dashDue,
@@ -35,9 +39,13 @@ import {
 import {
   CUT_AFTER,
   CUT_COUNT,
+  DASH_FOURTH,
+  STAGE_END,
+  TIER_COST,
   DASH_EDGE,
   DASH_GATE,
   DASH_HOLD,
+  DASH_PACE,
   DASH_PRIZES,
   DASH_QUEUE,
   DASH_STAGGER,
@@ -80,17 +88,27 @@ const steps = (dash: Dash, n: number, input: DashInput = NO_INPUT): Dash => {
 describe('the circuit and the prizes', () => {
   it('is the ring with a road off every side, and one prize on each of those roads', () => {
     for (let seed = 1; seed <= 30; seed += 1) {
-      for (let stage = 0; stage < CUT_AFTER.length; stage += 1) {
+      for (let stage = 0; stage < STAGE_END.length; stage += 1) {
         const { layout, prizes } = dealDash(seed, stage);
         expect(layout.length).toBe(1663);
         expect(layout.forks.map((fork) => fork.id)).toEqual(['south', 'east', 'north', 'west']);
         for (const fork of layout.forks) expect(fork.arms).toHaveLength(2);
         expect(prizes).toHaveLength(4);
         expect(prizes.map((prize) => prize.side)).toEqual(['south', 'east', 'north', 'west']);
-        // The whole deck, one to a fork.
-        expect(prizes.map((prize) => `${prize.kind}${prize.amount}`).sort()).toEqual(
-          DASH_PRIZES.map((prize) => `${prize.kind}${prize.amount}`).sort(),
-        );
+        // Mostly credits and components: both credit prizes, a component, and a fourth that is usually another.
+        const kinds = prizes.map((prize) => prize.kind);
+        expect(prizes.filter((prize) => prize.kind === 'credits').map((prize) => prize.amount).sort()).toEqual([4, 6]);
+        expect(kinds.filter((kind) => kind === 'part').length).toBeGreaterThanOrEqual(1);
+        expect(kinds.filter((kind) => kind === 'credits' || kind === 'part').length).toBeGreaterThanOrEqual(3);
+        for (const prize of prizes) {
+          if (prize.kind !== 'part') {
+            expect(prize.part).toBeUndefined();
+            continue;
+          }
+          // A component is a real part, and what it is worth is what it would have cost.
+          const part = partById(prize.part ?? '');
+          expect(prize.amount).toBe(TIER_COST[part.tier - 1]);
+        }
         prizes.forEach((prize, p) => {
           const fork = layout.forks[p];
           expect(prize.sector).toBe(fork?.sector);
@@ -117,12 +135,90 @@ describe('the circuit and the prizes', () => {
     expect(left).toBeGreaterThan(10);
   });
 
+  it('is mostly credits and components: two of the one always, one of the other always, and a fourth that is usually another', () => {
+    expect(DASH_PRIZES.map((prize) => prize.kind)).toEqual(['credits', 'credits', 'part']);
+    expect(DASH_FOURTH.reduce((sum, option) => sum + option.chance, 0)).toBeCloseTo(1, 9);
+    expect(DASH_FOURTH[0]?.kind).toBe('part');
+    expect(DASH_FOURTH[0]?.chance ?? 0).toBeGreaterThan(0.5);
+    // Over a lot of deals: credits and components are most of what there is, and points are rare.
+    const seen: Record<string, number> = { credits: 0, part: 0, xp: 0, points: 0 };
+    for (let seed = 1; seed <= 200; seed += 1) {
+      for (const prize of dealDash(seed, seed % 3).prizes) seen[prize.kind] = (seen[prize.kind] ?? 0) + 1;
+    }
+    const all = Object.values(seen).reduce((sum, n) => sum + n, 0);
+    expect(((seen['credits'] ?? 0) + (seen['part'] ?? 0)) / all).toBeGreaterThan(0.85);
+    expect(seen['part'] ?? 0).toBeGreaterThan(seen['xp'] ?? 0);
+    expect((seen['points'] ?? 0) / all).toBeLessThan(0.08);
+    expect(seen['points'] ?? 0).toBeGreaterThan(0);
+  });
+
+  it('gives a component to the first ship there, and pays the ships after it instead', () => {
+    const { layout, prizes } = dealDash(3, 0);
+    const p = prizes.findIndex((prize) => prize.kind === 'part');
+    const prize = prizes[p];
+    if (prize === undefined) throw new Error('no component dealt');
+    expect(kindNow(prize, 0)).toBe('part');
+    expect(kindNow(prize, 1)).toBe('credits');
+    const end = finishDash(startDash(layout, prizes, [entry('first', p), entry('second', p), entry('third', p)]));
+    const [first, second, third] = takesOf(end);
+    expect(first).toEqual({ id: 'first', kind: 'part', amount: prize.amount, side: prize.side, part: prize.part });
+    expect(second?.kind).toBe('credits');
+    expect(second?.part).toBeUndefined();
+    expect(second?.amount).toBe(Math.max(0, prize.amount - prize.step));
+    expect(third?.amount).toBe(Math.max(0, prize.amount - 2 * prize.step));
+    // Credits are credits to everybody: nothing turns into anything.
+    const c = prizes.findIndex((other) => other.kind === 'credits');
+    expect(kindNow(prizes[c] as (typeof prizes)[number], 3)).toBe('credits');
+  });
+
+  it('puts a component that is won where a bought one would go — and pays for it if there is nowhere', () => {
+    const empty = newGarage(1);
+    // A free slot: onto the ship.
+    const fitted = gain(empty, 'fusion-drive');
+    expect(fitted.parts).toEqual([{ id: 'fusion-drive', copies: 1 }]);
+    expect(fitted.credits).toBe(empty.credits);
+    // Owned already: a copy toward a star, wherever it is.
+    expect(gain(fitted, 'fusion-drive').parts).toEqual([{ id: 'fusion-drive', copies: 2 }]);
+    // A full ship: the bench.
+    const full = { ...empty, parts: [{ id: 'winglets', copies: 1 }, { id: 'gyro', copies: 1 }, { id: 'air-brake', copies: 1 }] };
+    expect(full.parts).toHaveLength(full.slots);
+    expect(gain(full, 'fusion-drive').bench).toEqual([{ id: 'fusion-drive', copies: 1 }]);
+    // Nowhere at all: what it costs, in credits.
+    const packed = { ...full, bench: Array.from({ length: full.benchSlots }, (_, i) => ({ id: ['emp', 'jammer', 'capacitor', 'tow-scoop', 'mine-layer', 'shield-cell'][i] as string, copies: 1 })) };
+    const paid = gain(packed, 'fusion-drive');
+    expect(paid.parts).toEqual(packed.parts);
+    expect(paid.bench).toEqual(packed.bench);
+    expect(paid.credits).toBe(packed.credits + (TIER_COST[2] as number));
+  });
+
   it('is worth less to each ship after the first, and never less than nothing', () => {
     const { prizes } = dealDash(3, 0);
     for (const prize of prizes) {
       expect(worthNow(prize, 0)).toBe(prize.amount);
       expect(worthNow(prize, 1)).toBe(prize.amount - prize.step);
       expect(worthNow(prize, 99)).toBe(0);
+    }
+  });
+});
+
+describe('the pace', () => {
+  it('is slower than a race, by the same share for every ship: the same lap, and longer to read it in', () => {
+    expect(DASH_PACE).toBeLessThan(0.7);
+    expect(DASH_PACE).toBeGreaterThan(0.4);
+    const { layout, prizes } = dealDash(5, 0);
+    for (const stats of [BARE, QUICK]) {
+      const dash = startDash(layout, prizes, [entry('a', -1, false, stats)]);
+      const raced = paceOf(stats);
+      const ship = dash.ships[0];
+      expect(ship?.pace.top).toBeCloseTo(raced.top * DASH_PACE, 6);
+      // What a corner holds is a speed too: the square root of grip by radius, so grip by the square.
+      expect(Math.sqrt((ship?.pace.grip ?? 0) * 40)).toBeCloseTo(Math.sqrt(raced.grip * 40) * DASH_PACE, 6);
+      expect(ship?.pace.brake).toBeCloseTo(raced.brake * DASH_PACE * DASH_PACE, 6);
+      // A lap is well over twenty seconds: time to see a fork coming.
+      const end = finishDash(dash);
+      const lap = ((end.ships[0]?.done ?? 0) - (end.ships[0]?.start ?? 0)) / TICK_HZ;
+      expect(lap).toBeGreaterThan(20);
+      expect(lap).toBeLessThan(40);
     }
   });
 });
@@ -373,7 +469,7 @@ describe('the end of a stage', () => {
   /** A bot's season up to the last race of a stage, handed to a person. */
   const lastOfStage = (seed: number, stage: number): Season => {
     let season = newSeason(seed, 'allrounder', 0);
-    while (season.round < (CUT_AFTER[stage] as number) - 1) season = { ...playRound(season).season, over: false };
+    while (season.round < (STAGE_END[stage] as number) - 1) season = { ...playRound(season).season, over: false };
     return {
       seed: season.seed,
       round: season.round,
@@ -385,7 +481,7 @@ describe('the end of a stage', () => {
   };
 
   it('is a race, then the dash, then the cut — and the season waits for a person to fly the dash', () => {
-    const season = lastOfStage(7, 0);
+    const season = lastOfStage(7, 1);
     const held = playRound(season, undefined, true);
     expect(held.cuts).toEqual([]);
     expect(held.season.round).toBe(CUT_AFTER[0]);
@@ -412,13 +508,36 @@ describe('the end of a stage', () => {
     expect(next.entrants).toHaveLength(activeRacers(season).length - CUT_COUNT);
   });
 
+  it('ends the first stage with a dash and no cut: everybody is still in for the second', () => {
+    const season = lastOfStage(7, 0);
+    const whole = playRound(season);
+    expect(whole.round).toBe(STAGE_END[0] - 1);
+    expect(whole.dash?.takes).toHaveLength(activeRacers(season).length);
+    expect(whole.cuts).toEqual([]);
+    expect(activeRacers(whole.season)).toHaveLength(activeRacers(season).length);
+    // And the rest of a stage's end happens all the same: plans gone with the circuit, a new one dealt, augments taken.
+    for (const racer of whole.season.racers) {
+      expect(racer.out).toBe(false);
+      expect(racer.garage.plan).toEqual([]);
+      if (!racer.isPlayer) expect(racer.garage.augments).toHaveLength(1);
+    }
+    expect(whole.season.offer?.length ?? 0).toBeGreaterThan(0);
+    expect(CUT_AFTER).toEqual([8, 12]);
+    expect(STAGE_END).toEqual([4, 8, 12]);
+    expect(CUT_COUNT).toBe(3);
+  });
+
   it('lets the bottom of the table go first, and sends a racer near the cut after the points', () => {
-    const held = playRound(lastOfStage(7, 0), undefined, true).season;
+    const held = playRound(lastOfStage(7, 1), undefined, true).season;
     const table = standings(held).filter((racer) => !racer.out);
     expect(dashOrder(held).map((racer) => racer.id)).toEqual([...table].reverse().map((racer) => racer.id));
-    const { prizes } = dashOf(held);
+    // Points are not always dealt: put some on the first road, so that there are.
+    const dealt = dashOf(held).prizes;
+    const prizes = dealt.map((prize, p) =>
+      p === 0 ? { sector: prize.sector, route: prize.route, side: prize.side, turn: prize.turn, at: prize.at, gate: prize.gate, kind: 'points' as const, amount: 2, step: 1 } : prize,
+    );
     const targets = dashTargets(held, prizes);
-    const points = prizes.findIndex((prize) => prize.kind === 'points');
+    const points = 0;
     // Last in the table, first away, and nobody ahead of it in the queue: it goes for the points.
     expect(targets.get(table[table.length - 1]?.id ?? '')).toBe(points);
     // Everybody goes for something, and not all for the same thing.
@@ -433,12 +552,12 @@ describe('the end of a stage', () => {
   });
 
   it('gives everybody what they took, and then cuts on the table as it stands after the prizes', () => {
-    const held = playRound(lastOfStage(7, 0), undefined, true).season;
+    const held = playRound(lastOfStage(7, 1), undefined, true).season;
     const table = standings(held).filter((racer) => !racer.out);
     const last = table[table.length - 1];
     const safe = table[table.length - CUT_COUNT - 1];
     if (last === undefined || safe === undefined) throw new Error('no table');
-    // With nothing taken, the bottom two go.
+    // With nothing taken, the bottom of the table goes.
     const plain = endStage(held, []);
     expect(plain.cuts).toContain(last.id);
     expect(plain.cuts).not.toContain(safe.id);
@@ -487,14 +606,14 @@ describe('the end of a stage', () => {
       const result = playRound(season);
       if (result.dash !== undefined) {
         dashes += 1;
-        expect(CUT_AFTER).toContain(result.round + 1);
+        expect(STAGE_END).toContain(result.round + 1);
         // One prize or none to a racer, and never more than the prize is.
         for (const take of result.dash.takes) expect(take.amount).toBeLessThanOrEqual(6);
       }
       last = result;
       season = { ...result.season, over: result.season.round >= ROUNDS };
     }
-    expect(dashes).toBe(CUT_AFTER.length);
+    expect(dashes).toBe(STAGE_END.length);
     expect(last?.round).toBe(ROUNDS - 1);
     expect(last?.dash).toBeUndefined();
   });

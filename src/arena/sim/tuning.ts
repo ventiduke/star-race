@@ -114,12 +114,16 @@ export const DEBRIS_DAMAGE = 30;
  */
 export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
 /**
- * And the ring itself grows. At every cut one pair of opposite sides — the
- * two straights, or the two ends — is made this much longer, each: a pair,
- * because a ring only closes if what is added to one side is added to the
- * one across from it. One of the two gets something on its new road; the
- * other is only longer. Nothing that is added is ever taken away.
+ * And the ring itself grows: **in the middle of a stage, after its solo run**,
+ * for the first this-many stages. The first time is half way through the
+ * first stage, so that it is seen before anything else has changed. One pair
+ * of opposite sides — the two straights, or the two ends — is made this much
+ * longer, each: a pair, because a ring only closes if what is added to one
+ * side is added to the one across from it. One of the two gets something on
+ * its new road; the other is only longer. Nothing that is added is ever
+ * taken away.
  */
+export const GROW_STAGES = 3;
 export const GROW_STRAIGHT = 110;
 export const GROW_END = 90;
 /** How much of a new stretch is rock, when rock is what it is: the rest is the way in and out. */
@@ -356,20 +360,28 @@ export const PACE_HANDICAP = 0.7;
 
 export const FIELD = 10;
 /**
- * Sixteen races: four, a cut, and four more after each. It was ten, with two
- * between one cut and the next, and the owner found that too fast — a circuit
- * was dealt and gone before a ship had been built for it.
+ * Sixteen races, in four stages of four. It was ten, with two between one cut
+ * and the next, and the owner found that too fast — a circuit was dealt and
+ * gone before a ship had been built for it.
  */
 export const ROUNDS = 16;
 export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
-/**
- * After these rounds (counted from one) the racers with the fewest points are
- * out. The first cut is after race four: long enough for a build to exist and
- * for one bad race not to be the whole story.
- */
-export const CUT_AFTER = [4, 8, 12] as const;
-/** How many races there are between one cut and the next, and before the first. */
+/** How many races there are in a stage. */
 export const STAGE_RACES = 4;
+/**
+ * After these rounds (counted from one) a stage ends: the dash is flown, the
+ * circuit is dealt new forks, and everybody takes an augment. The last stage
+ * ends the season instead.
+ */
+export const STAGE_END = [4, 8, 12] as const;
+/**
+ * After these rounds the racers with the fewest points are out. **Not after
+ * the first stage**: the owner wanted everybody to see one whole stage — the
+ * solo run, the ring growing, the dash — before anybody is cut. So two cuts,
+ * after the second stage and the third, and three racers at each: ten, seven,
+ * and a final four.
+ */
+export const CUT_AFTER = [8, 12] as const;
 
 /**
  * THE SOLO RUN. In the middle of every stage — after this many of its races —
@@ -389,9 +401,9 @@ export const SOLO_OBSTACLES_MORE = 1;
  */
 export const SIM_COST = 1;
 export const SIM_RACES = 10;
-/** How many go at each cut. Ten, eight, six, and a final four. */
-export const CUT_COUNT = 2;
-/** After a cut, everyone still in is offered this many augments and takes one. */
+/** How many go at each cut. Ten, seven, and a final four. */
+export const CUT_COUNT = 3;
+/** At the end of a stage, everyone still in is offered this many augments and takes one. */
 export const AUGMENT_CHOICES = 3;
 /** The last race counts for this many times the points. */
 export const FINAL_WEIGHT = 2;
@@ -406,16 +418,38 @@ export const FINAL_WEIGHT = 2;
 // watching, and a little help for whoever is behind.
 // ---------------------------------------------------------------------------
 
-/** What is on the roads: one prize to a fork. Each ship takes one — the first it flies through. */
+/**
+ * What is on the roads: one prize to a fork. Each ship takes one — the first
+ * it flies through. **Mostly credits and components**, as the owner asked:
+ * two prizes are always credits, one is always a component, and the fourth
+ * is a second component most of the time and now and then something else.
+ *
+ * A component is a part: the first ship to it has the part, and every ship
+ * after is paid instead — what the part costs, less a step for each ship
+ * that was there before it.
+ */
 export const DASH_PRIZES = [
-  { kind: 'points', amount: 3, step: 1 },
   { kind: 'credits', amount: 6, step: 2 },
-  { kind: 'xp', amount: 6, step: 2 },
   { kind: 'credits', amount: 4, step: 1 },
+  { kind: 'part', tier: 3, step: 2 },
 ] as const;
+/** The fourth prize: each with the chance it is the one dealt. */
+export const DASH_FOURTH = [
+  { kind: 'part', tier: 2, step: 1, chance: 0.6 },
+  { kind: 'xp', amount: 6, step: 2, chance: 0.25 },
+  { kind: 'points', amount: 2, step: 1, chance: 0.15 },
+] as const;
+/**
+ * How fast everything goes, as a share of what the same ship does in a race.
+ * A dash is flown by a thumb on each side of a phone: at racing speed the
+ * road was gone before it could be read. Speed is this much less, and
+ * acceleration, braking and what a corner holds are all less to match — so a
+ * lap is the same lap, taking this much longer.
+ */
+export const DASH_PACE = 0.6;
 /** Seconds before the first ship is let go, and between one ship and the next: last in the table first. */
 export const DASH_HOLD = 2;
-export const DASH_STAGGER = 0.5;
+export const DASH_STAGGER = 0.9;
 /** How far apart they wait, nose to tail, behind the line. */
 export const DASH_QUEUE = 13;
 /** How fast a ship moves across the road when it is steered, in units a second. */
@@ -460,9 +494,14 @@ export const DASH_ROUGH = 0.85;
 export const DASH_RIVAL = 0.93;
 /** Where a rival puts itself to take a road, and how far before a fork it starts to. */
 export const DASH_AIM = 14;
-export const DASH_LOOK = 170;
+export const DASH_LOOK = 320;
 /** It is over by now whatever anybody is doing. */
-export const DASH_LIMIT = 45;
-/** What a point, a credit and a unit of experience are worth to a rival choosing a prize; and a point to one near the cut. */
-export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9 } as const;
+export const DASH_LIMIT = 75;
+/**
+ * What a point, a credit and a unit of experience are worth to a rival
+ * choosing a prize — and a component, for each credit it would have cost: a
+ * little over one, because it is also a part the shop did not have to offer.
+ * And a point to a rival near the cut.
+ */
+export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
 export const DASH_WORTH_AT_RISK = 5;

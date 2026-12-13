@@ -57,7 +57,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v11';
+const SAVE = 'star-race.arena.v12';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -384,19 +384,26 @@ function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number):
   return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield };
 }
 
+/** Who is in the film being shown: everybody in a race; in a solo run, the player and nobody else. */
+let filmEntrants: RoundResult['entrants'] = [];
+
 function beginFilm(result: RoundResult): void {
   showCircuit(result.layout, result.solo !== undefined);
-  reel = reelOf(result.race, result.layout);
+  // A solo run is flown alone and is shown alone: one ship on the strip. The others' times are in the results.
+  const own = result.solo !== undefined ? result.alone : undefined;
+  const race = own ?? result.race;
+  filmEntrants = own === undefined ? result.entrants : result.entrants.filter((entrant) => entrant.id === 'player');
+  reel = reelOf(race, result.layout);
   cursor = 0;
   paused = false;
   mode = 'race';
   setScreen('race');
   stage?.setField(
-    result.entrants.map((entrant, i) => specOf(entrant.id, entrant.parts, result.race.stats[i]?.shield ?? 0)),
+    filmEntrants.map((entrant, i) => specOf(entrant.id, entrant.parts, race.stats[i]?.shield ?? 0)),
   );
-  const ships: HudShip[] = result.entrants.map((entrant, i) => {
+  const ships: HudShip[] = filmEntrants.map((entrant, i) => {
     const look = lookOf(entrant.id);
-    const stats = result.race.stats[i];
+    const stats = race.stats[i];
     return {
       name: entrant.name,
       tag: look.tag,
@@ -475,7 +482,7 @@ window.addEventListener('blur', () => {
 
 function drawBrief(): void {
   if (dash === undefined) return;
-  routeRoot.innerHTML = briefHtml(dash, dashMine);
+  routeRoot.innerHTML = briefHtml(season, dash, dashMine);
   routeRoot.classList.add('on');
 }
 
@@ -655,7 +662,7 @@ function frame(now: number): void {
   if (mode === 'race' && reel !== undefined && pending !== undefined) {
     const race = reel.race;
     const before = cursor;
-    const me = Math.max(0, pending.entrants.findIndex((entrant) => entrant.id === 'player'));
+    const me = Math.max(0, filmEntrants.findIndex((entrant) => entrant.id === 'player'));
     if (!paused) cursor = Math.min(race.ticks - 1, cursor + elapsed * TICK_HZ * rate);
     // Events are told as the film reaches them, never ahead of it.
     // A jump — a skip, a seek — tells none of what it jumped over.
@@ -769,8 +776,8 @@ function frame(now: number): void {
     stage?.frame({
       ships: dashShips(dash),
       fixtures: [],
-      // The way to the prize the player chose runs with light; every other road is there and plain.
-      sight: { planned: mine?.plan ?? [], nav: 3 },
+      // The way to the prize the player chose runs with light; every other road is there, and nearly dark.
+      sight: { planned: mine?.plan ?? [], nav: 3, dim: 0.1 },
       filmSeconds: elapsed,
       seconds: elapsed,
       width: box.width,

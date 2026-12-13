@@ -2748,3 +2748,45 @@ when everybody is done **and stopped**. `tests/arena/dash.test.ts` pins it.
 
 A stopped ship stays on the road where it stopped. Nothing collides with
 anything in this game, so it is only something to fly past.
+
+## A14 — notes from a first play: the solo run alone, a slower dash, component prizes, a later first cut, and the ring growing mid-stage
+
+_Landed 2026-12-13, on the owner's notes after playing A11–A13._ Five things:
+
+1. _The solo interlude showed all ships. It should just be one ship in a
+   lane._ → `RoundResult.alone` is the player's own run; `main.ts` shows that
+   film and one ship (`filmEntrants`). `together()` is still what the results
+   are made from.
+2. _The reward interlude — movement is too fast, and seeing the route I chose
+   was hard. Slow it down, make it easier to actually navigate._ →
+   `DASH_PACE = 0.6` (speed by the share; acceleration, braking and grip by
+   its square); `DASH_STAGGER` 0.9 to match; `DASH_LOOK` 320 so a fork is
+   called three seconds out; `RouteSight.dim` in `render3d/course.ts` so
+   every road but the chosen one is nearly dark; a gauge across the bottom
+   of the screen (`.d-bar`) showing where the ship is and where the fork
+   wants it.
+3. _Rewards should be mostly credits and components._ → `DASH_PRIZES` and
+   `DASH_FOURTH`; prize kind `part`; `kindNow`; `gain(garage, id)`. The first
+   ship to a component has the part; ships after it are paid.
+4. _The first cut should happen the second full circuit._ → `STAGE_END =
+   [4, 8, 12]` is where a stage ends (the dash, new forks, augments);
+   `CUT_AFTER = [8, 12]` is where anybody is cut; `CUT_COUNT = 3`.
+   `stageOf` goes by `STAGE_END`.
+5. _First track expansion should happen in the middle of circuit 1, after the
+   solo interlude._ → `grownBy(round)`, `GROW_STAGES`; `dealGrowth(seed,
+   pieces)` — piece k goes on a side with no fork in stage k − 1.
+
+### Balance
+
+200 seasons: 23 / 16 / 14 / 11 / 9 / 8 / 6 / 6 / 5 / 4. **Wider than it was**
+(5–16%). Not tuned. The dash now changes one cut in fifteen.
+
+### To look at
+
+- **Why Flat out went from 14% to 23%.** Candidates: eight races before
+  anybody is cut; three cut at once; the ring being longer from race three.
+  Run each change alone.
+- **The solo HUD still has a one-line running order** that says "1 YOU
+  LEADER". A clock would say more.
+- **Nothing here has been seen in motion**, again. The dash was flown by a
+  script at a frame or two a second; six tenths of racing speed is a guess.

@@ -31,7 +31,7 @@ import {
 import {
   BRANCH_FROM,
   BRANCH_HOLD,
-  CUT_AFTER,
+  STAGE_END,
   FORKS_BY_STAGE,
   LANE_HOLD,
   LOOP_HOLD,
@@ -204,7 +204,7 @@ describe('the ring, and the forks dealt onto it', () => {
 
 describe('the deal', () => {
   it('is nothing before the first cut, and more forks after each', () => {
-    expect(CUT_AFTER).toEqual([4, 8, 12]);
+    expect(STAGE_END).toEqual([4, 8, 12]);
     expect(Array.from({ length: ROUNDS }, (_, round) => stageOf(round))).toEqual([
       0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
     ]);
@@ -225,11 +225,16 @@ describe('the deal', () => {
       for (let stage = 0; stage < FORKS_BY_STAGE.length; stage += 1) {
         expect(dealSplits(seed, stage)).toEqual(dealSplits(seed, stage));
       }
-      expect(circuitFor(seed, 4)).toBe(circuitFor(seed, 7));
-      expect(circuitFor(seed, 8)).toBe(circuitFor(seed, 11));
+      // The same forks for all four races of a stage; the ring under them grows half way through.
+      for (const [from, to] of [[4, 7], [8, 11], [12, 15]] as const) {
+        expect(circuitFor(seed, from).forks.map((fork) => fork.arms.map((arm) => arm.name))).toEqual(
+          circuitFor(seed, to).forks.map((fork) => fork.arms.map((arm) => arm.name)),
+        );
+      }
+      expect(circuitFor(seed, 4)).toBe(circuitFor(seed, 5));
       expect(circuitFor(seed, 12)).toBe(circuitFor(seed, 15));
       expect(circuitFor(seed, 0)).toBe(ARENA);
-      expect(circuitFor(seed, 3)).toBe(ARENA);
+      expect(circuitFor(seed, 3).forks).toHaveLength(0);
     }
   });
 
@@ -966,7 +971,7 @@ describe('the season, with a route in it', () => {
       circuits.add(result.layout);
       result.entrants.forEach((_, s) => {
         const out = (result.race.plans[s] ?? []).some((route) => route !== 0);
-        if (result.round < CUT_AFTER[0]) before += out ? 1 : 0;
+        if (result.round < STAGE_END[0]) before += out ? 1 : 0;
         else after += out ? 1 : 0;
         // Nobody is on a road that is not there.
         expect(legalPlan(result.layout, result.race.plans[s])).toEqual(result.race.plans[s]);
@@ -975,15 +980,15 @@ describe('the season, with a route in it', () => {
     }
     expect(before).toBe(0);
     expect(after).toBeGreaterThan(10);
-    // The ring, and one circuit for each cut.
-    expect(circuits.size).toBe(CUT_AFTER.length + 1);
+    // The ring, and a new circuit at the end of every stage and in the middle of the first three.
+    expect(circuits.size).toBe(STAGE_END.length + 1 + 3);
   });
 
-  it('throws every plan away at a cut: the circuit it was made for is gone', () => {
-    const season = withPlayer(handedOver(23, CUT_AFTER[0] - 1), (garage) => planArm(garage, 3, 1));
+  it('throws every plan away at the end of a stage: the circuit it was made for is gone', () => {
+    const season = withPlayer(handedOver(23, STAGE_END[0] - 1), (garage) => planArm(garage, 3, 1));
     expect(season.racers.find((racer) => racer.isPlayer)?.garage.plan).toEqual([0, 0, 0, 1]);
     const result = playRound(season);
-    expect(result.cuts.length).toBeGreaterThan(0);
+    expect(result.dash).toBeDefined();
     for (const racer of result.season.racers) if (!racer.out) expect(racer.garage.plan).toEqual([]);
     // Between cuts a plan is kept: the circuit is the same one.
     const later = withPlayer({ ...result.season, over: false }, (garage) => planArm(garage, 3, 1));
@@ -1002,7 +1007,7 @@ describe('the season, with a route in it', () => {
   });
 
   it('sends a player with no Nav part wherever the fork sends them, and one with a Nav part where they planned', () => {
-    const season = chosen(handedOver(23, CUT_AFTER[0]));
+    const season = chosen(handedOver(23, STAGE_END[0]));
     const layout = circuitOf(season);
     expect(layout.forks.length).toBeGreaterThan(0);
     const first = layout.forks[0] as Layout['forks'][number];
@@ -1026,7 +1031,7 @@ describe('the season, with a route in it', () => {
   });
 
   it('gives a rival with a Nav part a plan, and one without none that anybody can know', () => {
-    const season = chosen(handedOver(31, CUT_AFTER[0]));
+    const season = chosen(handedOver(31, STAGE_END[0]));
     const layout = circuitOf(season);
     let withNav = 0;
     let without = 0;
@@ -1049,7 +1054,7 @@ describe('the season, with a route in it', () => {
     let steering = 0;
     let all = 0;
     for (const seed of [23, 31, 47, 59]) {
-      const season = handedOver(seed, CUT_AFTER[1]);
+      const season = handedOver(seed, STAGE_END[1]);
       for (const racer of season.racers) {
         if (racer.isPlayer || racer.out) continue;
         all += 1;
