@@ -4,12 +4,31 @@
 // rule. It has a type, which is what it does, and a faction, which is who
 // built it; the faction is the set (`FACTION_SETS` in tuning.ts). One part of
 // each type from each faction, so a set is always a mix of types.
+//
+// The sixth type is navigation. A ship with a navigation part fitted goes the
+// way its racer chooses at a fork, and its racer is shown what each road
+// would do for it; a ship with none takes whatever road it comes to. And each
+// of the four does one more thing, because a slot is a lot to pay for a map.
 
-export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech';
+export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech' | 'nav';
 export type Faction = 'helix' | 'forge' | 'aegis' | 'drift';
 export type StatKey = 'speed' | 'accel' | 'grip' | 'hull' | 'shield' | 'reactor';
 export type AbilityId = 'boost' | 'repair' | 'laser' | 'missile' | 'mine' | 'emp';
-export type PassiveId = 'brakes' | 'steady' | 'reflect' | 'scoop' | 'jam' | 'salvage';
+export type PassiveId =
+  | 'brakes'
+  | 'steady'
+  | 'reflect'
+  | 'scoop'
+  | 'jam'
+  | 'salvage'
+  /** Navigation: the chance that it threads a debris field without touching it. */
+  | 'scan'
+  /** Navigation: the chance that enemy fire of any kind misses it. */
+  | 'dodge'
+  /** Navigation: what an outing gives it is multiplied by this. */
+  | 'survey'
+  /** Navigation: its racer is shown where every rival means to go. */
+  | 'scout';
 
 /** A value at one, two and three stars. */
 export type ByStar = readonly [number, number, number];
@@ -38,7 +57,7 @@ export interface PartDef {
   readonly blurb: string;
 }
 
-export const CLASSES: readonly PartClass[] = ['drive', 'aero', 'bulwark', 'arms', 'tech'];
+export const CLASSES: readonly PartClass[] = ['drive', 'aero', 'bulwark', 'arms', 'tech', 'nav'];
 
 export const FACTIONS: readonly Faction[] = ['helix', 'forge', 'aegis', 'drift'];
 
@@ -63,6 +82,7 @@ export const CLASS_NAME: Record<PartClass, string> = {
   bulwark: 'Bulwark',
   arms: 'Arms',
   tech: 'Tech',
+  nav: 'Nav',
 };
 
 /** What each class is for, in a few words: the line under a set chip. */
@@ -72,6 +92,7 @@ export const CLASS_ROLE: Record<PartClass, string> = {
   bulwark: 'Staying in one piece',
   arms: 'Hurting the ship ahead',
   tech: 'Faster abilities, and tricks',
+  nav: 'Choosing your road, and one thing more',
 };
 
 export const STAT_NAME: Record<StatKey, string> = {
@@ -285,6 +306,46 @@ export const PARTS: readonly PartDef[] = [
     tier: 2,
     passive: { id: 'salvage', value: [1, 2, 3] },
     blurb: 'Pays credits after every race. Does nothing on the track.',
+  },
+  // --- Nav -----------------------------------------------------------------
+  // Every one of these lets its racer choose a road at each fork and measures
+  // the roads for them. What differs is the one thing more.
+  {
+    id: 'debris-scanner',
+    name: 'Debris Scanner',
+    cls: 'nav',
+    faction: 'drift',
+    tier: 1,
+    passive: { id: 'scan', value: [0.4, 0.6, 0.8] },
+    blurb: 'Finds a way through debris fields.',
+  },
+  {
+    id: 'race-uplink',
+    name: 'Race Uplink',
+    cls: 'nav',
+    faction: 'helix',
+    tier: 1,
+    stats: { reactor: [12, 22, 40] },
+    passive: { id: 'scout', value: [1, 1, 1] },
+    blurb: 'Listens in on where every rival is going.',
+  },
+  {
+    id: 'evasion-plotter',
+    name: 'Evasion Plotter',
+    cls: 'nav',
+    faction: 'aegis',
+    tier: 2,
+    passive: { id: 'dodge', value: [0.18, 0.28, 0.42] },
+    blurb: 'Plots round enemy fire: some of it misses.',
+  },
+  {
+    id: 'prospector',
+    name: 'Prospector',
+    cls: 'nav',
+    faction: 'forge',
+    tier: 2,
+    passive: { id: 'survey', value: [1.5, 1.75, 2] },
+    blurb: 'Gets more out of every outing.',
   },
 ];
 

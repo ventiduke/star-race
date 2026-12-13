@@ -12,7 +12,6 @@
 
 import { starsOf } from '../src/arena/sim/build';
 import { STYLES, type Style } from '../src/arena/sim/bots';
-import { ARENA } from '../src/arena/sim/circuit';
 import { PARTS } from '../src/arena/sim/parts';
 import { newSeason, playRound, standings, type Season } from '../src/arena/sim/season';
 import { CUT_AFTER, FIELD, ROUNDS } from '../src/arena/sim/tuning';
@@ -39,8 +38,10 @@ interface Tally {
   stars: number;
 }
 const tally = new Map<string, Tally>();
-/** Which way each style went: per style, per fork, how many races on each arm, and the navigation it had. */
-const ways = new Map<string, { arms: number[][]; nav: number; races: number }>();
+/** Navigation, per style: races flown on a circuit with forks, how many of them with a Nav part fitted, and outings taken. */
+const ways = new Map<string, { forked: number; nav: number; outings: number; forks: number }>();
+/** Each road: how often it was dealt to a ship, how often a ship that chose took it, and one that did not. */
+const roads = new Map<string, { chosenOf: number; chosen: number; lostOf: number; lost: number; place: number; ringPlace: number; ringOf: number }>();
 const partWins = new Map<string, number>();
 const partSeen = new Map<string, number>();
 let raceTime = 0;
@@ -60,7 +61,7 @@ for (let s = 0; s < seasons; s += 1) {
   let leaderAtThree = '';
   const earned = new Map<string, number>();
   while (!season.over) {
-    const result = playRound(season, ARENA);
+    const result = playRound(season);
     // A pacing lap is not a race: it moves the season on and is not counted.
     if (result.pacing !== undefined) {
       pacingWins += result.race.reports[0]?.place === 1 ? 1 : 0;
@@ -90,14 +91,37 @@ for (let s = 0; s < seasons; s += 1) {
       row.wide += report?.wide ?? 0;
       tally.set(key, row);
       if (result.cuts.includes(entrant.id)) row.cut.push(result.round + 1);
-      const way = ways.get(key) ?? { arms: ARENA.forks.map((fork) => fork.arms.map(() => 0)), nav: 0, races: 0 };
-      ARENA.forks.forEach((fork, f) => {
-        const route = result.race.plans[ship]?.[fork.sector] ?? 0;
-        (way.arms[f] as number[])[route] = ((way.arms[f] as number[])[route] ?? 0) + 1;
-      });
-      way.nav += racer?.garage.nav ?? 0;
-      way.races += 1;
-      ways.set(key, way);
+      const { forks } = result.layout;
+      if (forks.length > 0 && result.pacing === undefined) {
+        const way = ways.get(key) ?? { forked: 0, nav: 0, outings: 0, forks: 0 };
+        const steers = (result.race.stats[ship]?.nav ?? 0) > 0;
+        way.forked += 1;
+        way.nav += steers ? 1 : 0;
+        for (const fork of forks) {
+          const route = result.race.plans[ship]?.[fork.sector] ?? 0;
+          way.forks += 1;
+          if (route !== 0) way.outings += 1;
+          for (const arm of fork.arms) {
+            if (arm.route === 0) continue;
+            const road = roads.get(arm.name) ?? { chosenOf: 0, chosen: 0, lostOf: 0, lost: 0, place: 0, ringPlace: 0, ringOf: 0 };
+            if (steers) {
+              road.chosenOf += 1;
+              if (route === arm.route) {
+                road.chosen += 1;
+                road.place += (report?.place ?? 0) / result.entrants.length;
+              } else if (route === 0) {
+                road.ringOf += 1;
+                road.ringPlace += (report?.place ?? 0) / result.entrants.length;
+              }
+            } else {
+              road.lostOf += 1;
+              if (route === arm.route) road.lost += 1;
+            }
+            roads.set(arm.name, road);
+          }
+        }
+        ways.set(key, way);
+      }
     });
     // A bot in the player's seat is never "out" in the sense that ends a season
     // for a person; here the season runs on regardless so every style is measured.
@@ -137,17 +161,17 @@ for (const [key, row] of [...tally].sort((a, b) => b[1].titles - a[1].titles)) {
   );
 }
 
-console.log('\nthe way each style went (share of its races), and the navigation it carried on average');
-console.log(
-  `style        nav   ${ARENA.forks
-    .map((fork) => fork.arms.map((arm) => arm.name.replace('The ', '').slice(0, 8).padEnd(8)).join(' '))
-    .join(' | ')}`,
-);
+console.log('\nnavigation, on the races with forks: how often each style had a Nav part fitted, and how many forks it left the ring at');
+console.log('style        with nav   left the ring');
 for (const [key, way] of ways) {
+  console.log(`${key.padEnd(12)} ${pct(way.nav, way.forked).padEnd(10)} ${pct(way.outings, way.forks)}`);
+}
+
+console.log('\neach road: taken by a ship that could choose, by one that could not, and where the choosers finished (share of the field, lower is better) against choosers who stayed on the ring there');
+console.log('road               dealt   chosen   at random   place on it   place on the ring');
+for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) {
   console.log(
-    `${key.padEnd(12)} ${(way.nav / way.races).toFixed(2)}  ${way.arms
-      .map((arms) => arms.map((n) => pct(n, way.races).padEnd(8)).join(' '))
-      .join(' | ')}`,
+    `${name.padEnd(18)} ${String(road.chosenOf + road.lostOf).padEnd(7)} ${pct(road.chosen, road.chosenOf).padEnd(8)} ${pct(road.lost, road.lostOf).padEnd(11)} ${(road.chosen === 0 ? '—' : (road.place / road.chosen).toFixed(2)).padEnd(13)} ${road.ringOf === 0 ? '—' : (road.ringPlace / road.ringOf).toFixed(2)}`,
   );
 }
 

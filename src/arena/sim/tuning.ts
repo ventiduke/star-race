@@ -103,34 +103,43 @@ export const DEBRIS_DAMAGE = 30;
 // ---------------------------------------------------------------------------
 // THE ROUTE
 //
-// Every side of the circuit has outings off the ring. They open as the season
-// goes: one stage after each cut. Which way a ship goes is chosen in the
-// garage and flown all race.
+// In the middle of each side of the circuit the road can fork. Which forks
+// there are, and what is on them, is dealt again after every cut.
 // ---------------------------------------------------------------------------
 
 /**
- * Navigation, in three steps, and what each costs. With none a ship takes a
- * road at random at every fork. The first lets its racer choose. The second
- * opens the outings a cut early. The third makes every outing give more.
+ * How many sides have a fork at each stage of the season: before the first
+ * cut, and after each of the three. None to begin with: the circuit starts as
+ * the ring, and grows — and each time it grows it is dealt afresh.
  */
-export const NAV_COST = [2, 4, 6] as const;
-/** The step at which the outings open a cut early, and the step at which they give more. */
-export const NAV_OPENS = 2;
-export const NAV_KEEN = 3;
-/** What an outing gives a ship with the third system: this many times the mending and the charge, a sling that lasts this many times as long... */
-export const KEEN = 1.5;
-/** ...and this many times the salvage, which only comes in whole credits. */
-export const KEEN_PAY = 2;
+export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
+/** A loop round a chicane goes into the infield instead of out this often. */
+export const INSIDE_CHANCE = 0.35;
+/** From this stage a loop may have a second road that splits off it; and how often one does. */
+export const BRANCH_FROM = 2;
+export const BRANCH_CHANCE = 0.6;
+
 /**
  * Every outing is banked: a bend on one is taken as if the ship had this many
  * times its grip. A lane beside a straight is on rails — for most ships its
  * bends are not bends at all — and what it costs is the little further it is
- * and the tow it is out of. The loops round the chicanes each have their own.
+ * and the tow it is out of. A loop round a chicane is banked by what it is
+ * made of: the rock hard, because it is the quick way and the hull pays for
+ * it; a plain one enough to be about as quick as the chicane; a well less,
+ * because the well does the rest; and the ones that pay in something else
+ * least, because those are meant to cost about what a lane does.
  */
 export const LANE_HOLD = 5;
-export const BOW_HOLD = 4.5;
-export const BREAKERS_HOLD = 6;
-export const ION_HOLD = 6;
+export const LOOP_HOLD = {
+  plain: 4,
+  debris: 6,
+  well: 4.2,
+  storm: 2.8,
+  dock: 2.8,
+  salvage: 2.8,
+} as const;
+/** The road that splits off a loop is the long way already: it is banked as hard as anything. */
+export const BRANCH_HOLD = 6;
 /** A dock: hull mended a second, for as long as a ship is in one. */
 export const DOCK_MEND = 12;
 /**
@@ -157,16 +166,14 @@ export const CUT_MARGIN = 2;
  * of them fires until the ship is out of it. It is where a ship reloads.
  */
 export const STORM_CHARGE = 5;
-/** A gravity well: the hold on the Sling. Enough that the only limit on it is the engine. */
-export const WELL_GRIP = 6;
 /**
- * And what a well does besides: it pulls a ship through faster than its engine
- * could go, and slings it out the other side. This much more top speed and
- * acceleration inside the well, and for this many seconds after the last of
- * it. The Sling is the long way round; this is what it is the long way round for.
+ * A gravity well pulls a ship through faster than its engine could go, and
+ * slings it out the other side. This much more top speed and acceleration
+ * inside the well, and for this many seconds after the last of it. The Sling
+ * is the long way round; this is what it is the long way round for.
  */
 export const WELL_WHIP = 0.5;
-export const WELL_WHIP_TIME = 7;
+export const WELL_WHIP_TIME = 3.5;
 /**
  * How much of the debris a rival counts when it chooses a way round, as a share
  * of the wreck it would add up to. Under one, because it mostly does not add up

@@ -86,9 +86,9 @@ three pacing laps  →  garage → race → results → garage → …  ten race
 **A season opens with three pacing laps.** Each is the player alone against
 two pace ships, for one lap of the circuit, and the pace ships are held to
 seven-tenths of what a bare hull can do: **the player wins every one**, with
-nothing fitted at all and whichever way round they go — every one of the
-thirty-six plans the circuit allows is flown in the tests. (It was four-fifths
-until there were outings: a bare hull on every slow road at once lost.) A pacing lap pays a winner's money and scores nothing. Between
+nothing fitted at all. A pacing lap is flown on the ring, which is all the
+circuit there is until the first cut, so there is one way round it. A pacing
+lap pays a winner's money and scores nothing. Between
 them the shop is open as usual.
 
 Every rival is paid the same three times and shops the same three times, off
@@ -105,9 +105,10 @@ race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
 title is the most points at the end. **After each cut, everyone still in is
 offered three augments and takes one.**
 
-**The circuit grows with the cuts.** A season starts on the ring alone. After
-the first cut an outing opens on every side of it; after the second and the
-third, a longer one. See _The route_.
+**The circuit changes with the cuts.** A season starts on the ring alone.
+After the first cut it is dealt two forks, after the second three, after the
+third four — **and each cut deals them again from nothing**, so the two races
+after a cut are flown on a circuit nobody has seen. See _The route_.
 
 It was six racers, eight races and one cut at a time from race three. The
 owner asked for ten and a later first cut: four races is long enough for a
@@ -151,154 +152,168 @@ two abreast.
 
 ## The route
 
-**The circuit has four sides — north, south, east, west. In the middle of
-each, the road forks, and comes back together before the corner. Which way a
-ship goes is chosen in the garage — if it has the navigation to choose. The
-forks are not all there from the start: the circuit grows.**
+**The circuit has four sides — north, south, east, west. A season starts on
+the ring alone. After every cut the circuit is dealt forks — more of them each
+time, and different ones — and comes back together before each corner. Which
+way a ship goes at a fork is chosen in the garage, if it has a navigation part
+fitted to choose with.**
 
-It has been the owner's three times over. First: _I do miss the positioning
-aspect — maybe before the race I can pick sections, arms of a track._ Then:
-_routes should be top, bottom, left, right; we incrementally add outings to
-each section after each cut, so that the track grows longer._ Then, having
-flown that: _the routes that split the track should fall in the middle of
-each side, not take up the whole edge; and the third can split off later, not
-all at the same point._
+It has been the owner's five times over. _I do miss the positioning aspect —
+maybe before the race I can pick sections, arms of a track._ Then: _routes
+should be top, bottom, left, right; we incrementally add outings after each
+cut, so that the track grows longer._ Then: _the routes that split the track
+should fall in the middle of each side; and the third can split off later._
+Then: _no navigation should lead to random pathing._ And then, having flown
+all of that: _**navigation shouldn't be a separate system, it should be
+something in the shop and take up mod slots** — and the navigation mods should
+do something else too, like a chance at missing debris, a chance at missing
+enemy fire. **Initially there are no route splits. As the game progresses we
+add track extensions via adding splits. What type of split (shape, effect)
+changes** — placing more importance on at least basic navigation._ He first
+said the splits should change each race, and then: _**let's do changes after
+every cut, not after every race.**_
 
-The ring is cut into nine: **a fork in the middle of each side, and a stretch
-of plain ring between one fork and the next.** The corners of the circuit —
-the two sweeps, the two hairpins, the ends of the straights — are one road,
-where everybody is together again. A straight's fork is its middle 260 units,
-with 60 of plain straight at each end; an end's fork is the chicane and the
-short straights either side of it, with the sweep before and the hairpin
-after left alone.
+### The ring, and where it can fork
+
+The ring is cut into nine: **a place for a fork in the middle of each side,
+and a stretch of plain ring between one and the next.** The corners of the
+circuit — the two sweeps, the two hairpins, the ends of the straights — are
+one road, where everybody is together again. A straight's fork is its middle
+260 units, with 60 of plain straight at each end; an end's fork is the chicane
+and the short straights either side of it.
 
 An **outing** leaves the ring at the gate into a fork and is back on it at
-the gate out. **The second outing at each end does not leave the ring at
-all**: it splits off the first, further out, and comes back to it before the
-first comes back to the ring. A plan is one road for each fork. It is made
-before the race and **flown every lap**; the grid stands on the ring whatever
-the plan.
+the gate out. A plan is one road for each fork. It is made before the race and
+**flown every lap**; the grid stands on the ring whatever the plan.
 
-| Side  | Road                 | Opens       | What it is                                                                                            |
-| ----- | -------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| South | The Straight         | —           | The ring. Nothing is quicker.                                                                          |
-| South | **The Salvage Lane** | after cut 1 | A lane beside the straight. **Pays a credit every lap it is flown.** A few tenths slower.              |
-| East  | The Chicane          | —           | The ring: short and slow, and two tight corners to run wide in.                                        |
-| East  | **The Long Bow**     | after cut 1 | A banked loop out round the chicane. Longer, steadier: nobody runs wide on it.                         |
-| East  | **The Sling**        | after cut 3 | **Splits off the Bow**, further out, round a **gravity well** that pulls the ship through and slings it out. |
-| North | The Field            | —           | The ring: straight through the debris. Quick, and about 20 hull.                                       |
-| North | **The Pit Lane**     | after cut 1 | A lane round the debris, and **the hull is mended on the way**: 12 a second, about 20 a lap.           |
-| West  | The Chicane          | —           | The ring, as at the east end.                                                                          |
-| West  | **The Breakers**     | after cut 1 | The quick way round the chicane, through a **debris field**: about 27 hull a lap on top of the Field's. |
-| West  | **The Ion Lane**     | after cut 2 | **Splits off the Breakers** into an **ion storm**: nothing fires inside, and every ability charges 5× as fast. |
+### The deal
 
-**It grows.** For the pacing laps and the first four races there is the ring
-and nothing else — one road, the same for everybody, while a build is still
-three parts and a guess. After the first cut **one outing opens on every
-side**. After the second the Ion Lane opens off the Breakers, and after the
-third the Sling off the Bow. The roads not yet open are drawn on the map as
-dotted lines with the cut that opens them, so a player can see what is coming
-and buy for it.
+| Stage of the season              | Races   | Forks | What may be dealt                                    |
+| -------------------------------- | ------- | ----- | ---------------------------------------------------- |
+| The pacing laps, and to cut 1    | 1 – 4   | **0** | The ring. One road, the same for everybody.          |
+| After the first cut              | 5 – 6   | **2** | A lane or a loop on each of two sides.               |
+| After the second cut             | 7 – 8   | **3** | And a loop may have a **second road that splits off it**. |
+| After the third cut              | 9 – 10  | **4** | Every side.                                          |
 
-**Every outing goes round the outside, and every outing is banked.** The
-infield is right there, and a road across it is forty per cent shorter than
-the lap it skips; no price makes that a choice. And a road that leaves in the
-middle of a side and is back before the corner has four bends in it where the
-ring has two, or none — so its bends hold a ship harder than open road does,
-by an amount that is the outing's own (`LANE_HOLD`, `BOW_HOLD` and the rest).
-That is what lets a loop of four corners be about as quick as the chicane it
-goes round, and what makes a banked corner one that nobody runs wide in.
+**Every cut deals the circuit again from nothing** (`dealSplits` in
+`sim/circuit.ts`, from the season's seed): which sides have a fork, what
+shape each road is, and what it is made of. The fork that was on the east end
+before the cut may be gone after it, or be there as something else. A circuit
+lasts the two races between one cut and the next, so a way round is chosen
+**three times a season**, each time for a circuit nobody has flown — and
+**every plan is thrown away at a cut**, because the circuit it was made for is
+gone. A season's deal is its own: two seasons are not dealt the same.
 
-**Beside a straight, an outing is a lane.** Nothing is quicker than a
-straight, so a lane cannot pay in time; it pays in hull, or in money. On
-rails, it costs a quarter of a second a lap for being further, and the tow it
-is out of.
+**The shape** is decided by the side. Beside a straight an outing is a
+**lane**: it swings out, runs alongside, and swings back. Round a chicane it
+is a **loop** — out round the outside, or, a third of the time, **into the
+infield** — and from the second cut a loop that goes outward may have a
+**second road that splits off it** further out and comes back to it before it
+comes back to the ring.
 
-**Round the chicane, an outing is a loop**: out to the side, round two
-corners, and home. The chicane is 257 units at about 85 a second; a loop is
-430, and a bare hull gets round the Bow a twentieth of a second slower than
-it gets through the chicane. A ship with speed is two tenths quicker on the
-Bow, and one built for corners three tenths slower.
+**The effect** is what the road is made of, and no two roads on one circuit
+are made of the same thing while there is something left that is not used:
+
+| Made of           | As a lane         | As a loop           | What it does                                                                          |
+| ----------------- | ----------------- | ------------------- | ------------------------------------------------------------------------------------- |
+| nothing           | —                 | **The Long Bow**    | Longer and steadier than the chicane: nobody runs wide on it. A tenth a lap quicker for most ships. |
+| **debris**        | —                 | **The Breakers**    | The quick way round the chicane — two tenths a lap — for about 18 hull a lap.         |
+| **an ion storm**  | The Ion Lane      | The Ion Loop        | Nothing fires inside, and every ability charges 5× as fast. A quarter second a lap.   |
+| **a gravity well**| —                 | **The Sling**       | Pulls the ship through half as fast again as its engine could go, and slings it out for three and a half seconds after. Half a second a lap, for anybody. |
+| **repairs**       | The Pit Lane      | The Pit Loop        | The hull is mended, 12 a second: about 16 a lap. A quarter second a lap.              |
+| **salvage**       | The Salvage Lane  | The Salvage Run     | **Pays a credit every lap it is flown.** A quarter second a lap.                      |
+
+A lane on the north side is also the way round the Field, the one debris
+field the ring has. A road that splits off a loop is never made of rock: a
+longer road that also hurts is nobody's choice.
+
+**Every outing is banked.** A road that leaves in the middle of a side and is
+back before the corner has four bends in it where the ring has two, or none —
+so its bends hold a ship harder than open road does, by an amount that goes
+with what the road is (`LANE_HOLD`, `LOOP_HOLD`, `BRANCH_HOLD`). A lane is on
+rails and costs only the little further it is. A loop made of rock is banked
+hardest, because it is the quick way and the hull pays for it; a plain one
+enough to be about as quick as the chicane; and the ones that pay in
+something else least, so that they cost about what a lane does. A banked
+corner is one nobody runs wide in.
 
 **Distance is always the ring's.** A ship on an outing twice as long as the
 stretch of ring it replaces covers the ring's distance at half its speed, and
 that is the whole of how an outing is longer: laps, gaps, the running order
-and the finish never have to know which way anybody went.
+and the finish never have to know which way anybody went. The lap is 1663
+units on every circuit that can be dealt.
 
 **Ships on different roads through the same fork cannot reach each other.**
 No tow, no laser, no EMP, and a mine on one road is flown straight past on
 another. **A missile is the exception**: it finds its own way. This is the
 positioning: a road is not only a time, it is who you are with. **A road that
-splits off another is that other road until it does** — on the Bow's way out
-and its way home, a ship bound for the Sling is with the ships on the Bow.
+splits off another is that other road until it does.**
 
-Five things a road can be made of, and a sign over each:
+### Navigation is a part
 
-- **Debris** — 30 hull a second.
-- **An ion storm** — abilities charge five times as fast, and **none fires
-  until the ship is out of it**. It is where a ship reloads.
-- **A gravity well** — it pulls a ship through half as fast again as its
-  engine could go, and **slings it out**: the same again for seven seconds
-  after, which is the hairpin and the whole of the next straight.
-- **Repairs** — the hull is mended, 12 a second, for as long as the ship is in
-  the lane and not already whole. Hull only: a shield looks after itself.
-- **Salvage** — a credit, once, on the way in. It is paid with the race, as
-  its own line.
+**A ship with a navigation part fitted goes the way its racer chooses at every
+fork, and its racer is shown each road measured for that ship. A ship with
+none takes a road at random at every fork** — the ring as likely as any other,
+the same road every lap, a different one every race — and whatever was
+planned in the garage is not looked at.
 
-### The Salvage Lane is the bet the game is about
+Navigation is the sixth type of part. It is bought in the shop like any
+other, **it takes a slot**, it is worth nothing on the bench, and it has stars
+and a faction like any other. There are four, one from each faction, and
+**each does one thing more**, because a slot is a lot to pay for a map:
 
-It costs about a place and pays three credits, half again what a race pays.
-**It is a place now for more later, and the cut is what makes that a risk**:
-the same trade as banking for interest, made on the track, where everybody
-can see it being made.
+| Part                | Faction | Cost | The one thing more                                                                                         |
+| ------------------- | ------- | ---- | ---------------------------------------------------------------------------------------------------------- |
+| **Debris Scanner**  | Drift   | 2    | **A chance at missing debris**: it threads 40 / 60 / 80% of the debris fields it enters, untouched.        |
+| **Race Uplink**     | Helix   | 2    | +12 / 22 / 40 Reactor, and **the route screen shows which way every rival is going**.                      |
+| **Evasion Plotter** | Aegis   | 3    | **A chance at missing enemy fire**: 18 / 28 / 42% of everything sent at it misses — mines and pulses too.  |
+| **Prospector**      | Forge   | 3    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
 
-### Navigation: none, choose, open, enhance
+One fitted is all the steering there is: a second adds only its one thing
+more. The threading is decided once for each field, on the way in, and the
+ship is told (_THREADED_). The Evasion Plotter is not the Jammer: a jammer
+throws off what is aimed, a laser or a missile, more often; the plotter is a
+smaller chance against anything at all. A ship can carry both, and each has
+its own roll.
 
-The owner's rule: _no navigation mod should lead to random pathing; level 1
-lets you pick, level 2 unlocks options, level 3 enhances._ Navigation is
-bought, not fitted — it takes no slot — in three steps, for 2, 4 and 6
-credits.
-
-| Navigation  | What the ship does at a fork                                                             | And on the route screen                                   |
-| ----------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| **none**    | **Takes a road at random**, from the ones that are open: the same road every lap, a different one every race. | The roads, and that it will take whichever it comes to.   |
-| **Nav I**   | **Goes where it is told.**                                                                | Every road measured for the ship in the garage.           |
-| **Nav II**  | And the outings are **open to it a cut early**.                                           |                                                           |
-| **Nav III** | And **every outing gives it more**: double the salvage, half again the repairs and the storm's charge, a sling that lasts half as long again. | Which way every rival is going.                           |
-
-With no navigation the ring is as likely as anything else, so a ship is not
-punished for having none — it is simply not flown. It may find itself in the
-Breakers with no hull to spare, or picking up a credit it did not ask for. A
-plan made in the garage is not looked at. Before the first cut there is only
-the ring and nothing to be random about, which is when most of the field buys
-the first step.
-
-So the roads a ship can plan are the stages the cuts have opened, plus one
-with Nav II — its **reach**. A racer with Nav II is on the Salvage Lane in the
-pacing laps.
+Before the first cut there is only the ring, and a navigation part is only
+its one thing more — which is when to buy one, because the shop does not
+always have one to sell.
 
 The measurement is a sum, not a simulation: the lap flown alone, flat out, on
-that plan, with running wide averaged in. It knows nothing about the tow or
-about who is shooting at whom — that part is the player's to judge, and Nav
-III is what lets them.
+that plan, with running wide and the scanner's threading averaged in. It
+knows nothing about the tow or about who is shooting at whom — that part is
+the player's to judge, and the Race Uplink is what lets them.
 
-**The rule lives in the simulation, not in the screen.** A plan is cut down to
-what the ship can reach before the race runs; a road that is not open to it is
-flown as the ring; and a ship with no navigation is sent by the race's own
-seeded dice, not by anything the garage said.
+**The rule lives in the simulation, not in the screen.** Whether a ship keeps
+to its plan is decided by the race, from the parts it is carrying; a plan is
+cut down to the roads the circuit has before the race runs; and a ship with
+no navigation is sent by the race's own seeded dice.
 
-### The rivals choose too
+### The Salvage Lane is still the bet the game is about
 
-A rival with navigation flies, at each fork, the road open to it that costs it
+When it is dealt. It pays three credits a race, half again what a race pays —
+six, with a Prospector — for a quarter of a second a lap and the tow it is out
+of. (As a fixed road it was measured at about a place; dealt, it has not been
+measured on its own.) **A place now for more later, and
+the cut is what makes that a risk**: the same trade as banking for interest,
+made on the track, where everybody can see it being made.
+
+### The rivals choose too, if they can
+
+A rival with a navigation part flies, at each fork, the road that costs it
 least: the same sum, plus the debris as a share of the wreck it would add up
 to (less a third of what a pit lane could mend), less what a storm's charge is
 worth to a ship with abilities to charge, less what the road pays. **Money is
 worth what is left of the season to spend it in — and nothing at all to a
-rival within two places of the cut.** Every rival buys the first step for the
-race the circuit first forks in — until then there is nothing to choose — and
-the ones with a use for the outings go on: the Reactor build and Helix early,
-the gunners a race later, Flat out all three. A rival that has been cut
-before it bought any is the only one that ever wanders.
+rival within two places of the cut.**
+
+A navigation part is a part like any other to a rival until the visit before
+the first cut. From then, one with none fitted wants its first two and a half
+times as much as its leaning says; and a second, hardly at all. The shop does
+not always oblige, and a full ship has nowhere to put one — **so a little
+over half the rivals are steering in any race with forks, and the rest
+wander.** That is on purpose: the field shows a player both.
 
 ## The six stats
 
@@ -349,10 +364,10 @@ be near somebody to matter; a leader with mines punishes whoever is chasing.
 ## Parts: a type, a faction, stars and sets
 
 A ship is a row of **slots** — three to start, seven at most, the rest earned
-(see _Experience_) — and a part in each. Twenty parts. **Every part is two things**: a **type**, which says what
+(see _Experience_) — and a part in each. Twenty-four parts. **Every part is two things**: a **type**, which says what
 it does and gives it its colour, and a **faction**, which says who built it
-and gives it its shape. Five types by four factions is twenty: one part in
-every square.
+and gives it its shape. Six types by four factions is twenty-four: one part in
+every square. The sixth type is navigation, and it is under _The route_.
 
 |             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       |
 | ----------- | ------------ | -------------- | ------------ | ------------- |
@@ -361,6 +376,7 @@ every square.
 | **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  |
 | **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    |
 | **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     |
+| **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner |
 
 **A set is a faction, and only a faction.** Two of one pay, and four of one
 pay more; a set counts each part once whatever its stars, and the four-piece
@@ -452,6 +468,10 @@ of into a new slot. Three copies is two stars; nine is three. A star is roughly
 | Tow Scoop       | Tech    | Drift   | 3    | +8 Accel, tow twice as strong from further back |
 | Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
 | Salvage Rig     | Tech    | Forge   | 3    | +1 credit after every race; nothing on track    |
+| Debris Scanner  | Nav     | Drift   | 2    | steers; threads 40% of debris fields untouched  |
+| Race Uplink     | Nav     | Helix   | 2    | steers; +12 Reactor, shows every rival's road   |
+| Evasion Plotter | Nav     | Aegis   | 3    | steers; 18% of all enemy fire misses            |
+| Prospector      | Nav     | Forge   | 3    | steers; outings give ×1.5, salvage pays double  |
 
 ## Augments
 
@@ -482,7 +502,6 @@ they are tapped in the standings.
 | A reroll                     | 1. A fresh shop is free after every race.            |
 | Experience                   | 4 for 4 credits; 2 for nothing after every race      |
 | A 4th, 5th, 6th bench place  | 2, 3, 4 — or a level                                 |
-| Navigation, three steps      | 2, 4, 6                                              |
 | Selling a part               | what was paid for it, less 1                         |
 | Every race                   | 6                                                    |
 | Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
@@ -494,9 +513,10 @@ The shop shows five offers. A bigger ship sees better ones: with three slots
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
 or **buy experience** so the ship is bigger sooner than it would be anyway. A
-season earns about ninety credits; a ship of two-star parts, the experience
-to be first to seven slots and all three steps of navigation cost well over a
-hundred. Nobody gets everything.
+season earns about ninety credits; a ship of two-star parts and the experience
+to be first to seven slots cost well over a hundred. Nobody gets everything.
+**Navigation is not on this list any more: it is a part, and what it costs is
+the slot.**
 
 **The cut is the risk that makes saving a decision.** It does not care why a
 racer is last.
@@ -532,7 +552,7 @@ anything. Tapping a racer in the standings shows what they carry.
 
 Every rival banks five credits for interest from the second race to the
 fourth, and nothing before the first: six credits banked is a bare hull on the
-grid. Which of them buy a navigation system, and which way they then go, is
+grid. Which of them fit a navigation part, and which way they then go, is
 under _The route_. One short of a faction's set is worth reaching for, to all
 of them; nobody reaches for four of a type any more, because it pays nothing.
 
@@ -550,10 +570,10 @@ of them; nobody reaches for four of a type any more, because it pays nothing.
   level is waiting. Above the ship: the level, a bar toward the next, and a
   button that buys experience.
 - **Down the left, what the ship adds up to**: its six numbers, or — one tap —
-  its factions. Each of the four has its count toward the next set and **five
+  its factions. Each of the four has its count toward the next set and **six
   pips, one for each type of part it makes**, in that type's colour: lit when
   that part is on the ship, outlined when it is on the bench. A faction is a
-  row of five different colours, and a set is any four of them lit.
+  row of six different colours, and a set is any four of them lit.
 - **Down the right, the field**: ten lines in championship order. Tap one and
   the diagram in the middle becomes _that_ racer's ship, in their colour;
   the player's own line is the way back.
@@ -590,18 +610,25 @@ ship ★_ or _On your bench ★_ — so a copy toward a star is the first card t
 eye finds in a new shop.
 
 **The route is a button too, and opens the same way.** The circuit from above
-in the middle, drawn from the same geometry the race is flown on — a bump in
-the middle of each side, and at each end a second road peeling off the first
-— and **each side's roads on the side of the map they are on**: north along
-the top, south along the bottom, west down the left, east down the right.
-Each card is the colour of its road. Tap a card, or the road itself, and that
-is the way the ship goes. A road that is not open yet is there, dimmed, with
-the cut that opens it — and, if Nav II would open it now, that. **With no
-navigation nothing can be tapped**: every open road is drawn dashed, each
-card says _At random_, and the bar along the top says why and offers the
-first step, lit. With Nav I every card carries the road measured for this
-ship; with Nav III, the tags of the rivals going that way. The button for the
-next step is in the bar along the top, with what it would add.
+in the middle, drawn from the same geometry the race is flown on, and **each
+side's roads on the side of the map they are on**: north along the top, south
+along the bottom, west down the left, east down the right. Each card is the
+colour of what its road is made of. Tap a card, or the road itself, and that
+is the way the ship goes. A side with no fork this stage says so. The bar
+along the top names the navigation part that is fitted, how many forks there
+are and when they are dealt again.
+
+**With no navigation part fitted nothing can be tapped**: every road is drawn
+dashed, each card says _At random_ and carries no numbers, and the bar says
+why — and, if there is a navigation part on the bench, that it is there to be
+fitted. With one fitted every card carries the road measured for this ship;
+with a Race Uplink, the tags of the rivals going that way, and how many
+rivals have no navigation and so no way anybody can know.
+
+Before the first cut the screen is the ring and a sentence: when the forks
+come, and that a ship without a navigation part will take them at random. On
+the first visit after a cut the Route button is lit and says _new forks ·
+choose_, until something has been chosen.
 
 This is the fourth arrangement, and each was the owner's read of the one
 before. First a row of small cards beside everything else, tap to look and
@@ -638,9 +665,10 @@ a road made of light still reads across it; beyond the edge, the galaxy edge
 on — a band of dust and far stars right round the sky — and a small moon.
 From the Follow camera the same planet is the horizon under the ship.
 
-Every road that is open to anybody in the race is drawn — the next stage as a
-faint hint of itself — and the ones the player planned run with light. Each
-debris field, storm, well, pit lane and salvage lane has its name over it.
+Every road the circuit has this stage is drawn, and the ones the player's
+ship is flying run with light. Each debris field, storm, well, dock and
+stretch of salvage has its name over it. The stage is rebuilt when the
+circuit is dealt again: three times a season.
 
 **From behind the ship, what is said is said at the side.** The owner's note
 on the Follow camera: _notifications come up centred and block the ship; they
@@ -697,83 +725,97 @@ time.
 ## What has been measured
 
 `npm run arena:parts` — each part alone on the track, seconds a race gained on
-a bare hull (44.1s), 24 seeds:
+a bare hull (44.2s), 24 seeds:
 
 | Part          | ★    | ★★   | ★★★  |
 | ------------- | ---- | ---- | ---- |
-| Ion Thruster  | 0.80 | 1.25 | 1.62 |
-| Torque Coil   | 0.73 | 1.14 | 1.61 |
-| Afterburner   | 0.76 | 1.11 | 1.64 |
-| Fusion Drive  | 2.03 | 3.13 | 4.45 |
-| Winglets      | 0.89 | 1.56 | 2.77 |
-| Air Brake     | 0.69 | 1.16 | 1.85 |
-| Gyro          | 1.11 | 1.84 | 2.94 |
-| Ground Effect | 1.82 | 3.07 | 5.12 |
-| Tow Scoop     | 0.46 | 0.70 | 1.09 |
+| Ion Thruster  | 0.82 | 1.28 | 1.67 |
+| Torque Coil   | 0.73 | 1.12 | 1.58 |
+| Afterburner   | 0.79 | 1.14 | 1.68 |
+| Fusion Drive  | 2.01 | 3.12 | 4.46 |
+| Winglets      | 0.81 | 1.47 | 2.58 |
+| Air Brake     | 0.68 | 1.11 | 1.76 |
+| Gyro          | 0.82 | 1.43 | 2.27 |
+| Ground Effect | 1.72 | 2.92 | 4.90 |
+| Tow Scoop     | 0.43 | 0.66 | 1.06 |
 
-Armour, weapons, the reactor and the jammer read zero there by construction:
-they need company. They are judged by seasons.
+Armour, weapons, the reactor, the jammer and all four navigation parts read
+zero there by construction: they need company, or a fork. They are judged by
+seasons. (The corner parts read a little lower than they did; the rules for
+them have not changed. A ship with no navigation now draws for its road
+before it draws for running wide, so the same 24 seeds are different dice.)
 
 `npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
-player's seat; pacing laps, faction-only sets, experience, three steps of
-navigation and the circuit with a fork in the middle of each side. A fair
-share of titles is 10%. The last four columns are the share of a style's races
-on each outing of that side — every race, including the four before anything
-is open:
+player's seat; navigation as parts, and a circuit dealt again at every cut. A
+fair share of titles is 10%. _With nav_ is the share of a style's races on a
+circuit with forks in which it had a navigation part fitted; _left the ring_
+is the share of forks it took an outing at.
 
-| Style         | Titles | Cut | Nav  | Slots | South: Salvage | East: Bow / Sling | North: Pit Lane | West: Breakers / Ion |
-| ------------- | ------ | --- | ---- | ----- | -------------- | ----------------- | --------------- | -------------------- |
-| All-rounder   | 14%    | 46% | 0.51 | 6.8   | 17             | 41 / 8            | 7               | 34 / 8               |
-| Late braker   | 14%    | 64% | 0.37 | 6.6   | 14             | 34 / 6            | 18              | 31 / 1               |
-| Aegis works   | 13%    | 53% | 0.43 | 6.8   | 18             | 37 / 5            | 4               | 35 / 6               |
-| Unbreakable   | 12%    | 36% | 0.45 | 6.8   | 21             | 41 / 6            | 5               | 33 / 11              |
-| Flat out      | 12%    | 50% | 1.11 | 6.7   | 7              | 28 / 22           | 10              | 39 / 7               |
-| Forge works   | 12%    | 67% | 0.75 | 6.6   | 11             | 26 / 13           | 12              | 24 / 9               |
-| Drift works   | 9%     | 64% | 0.58 | 6.8   | 16             | 29 / 12           | 9               | 29 / 8               |
-| Gunship       | 8%     | 77% | 0.78 | 6.5   | 10             | 28 / 8            | 17              | 13 / 19              |
-| Helix works   | 5%     | 68% | 1.00 | 6.7   | 12             | 29 / 11           | 12              | 8 / 29               |
-| Reactor build | 3%     | 78% | 1.13 | 6.7   | 12             | 20 / 15           | 12              | 8 / 25               |
+| Style         | Titles | Cut | Slots | With nav | Left the ring |
+| ------------- | ------ | --- | ----- | -------- | ------------- |
+| Flat out      | 16%    | 45% | 6.8   | 59%      | 43%           |
+| Late braker   | 15%    | 49% | 6.7   | 56%      | 49%           |
+| Forge works   | 13%    | 71% | 6.7   | 61%      | 48%           |
+| All-rounder   | 12%    | 49% | 6.8   | 62%      | 47%           |
+| Unbreakable   | 11%    | 44% | 6.9   | 52%      | 48%           |
+| Aegis works   | 10%    | 60% | 6.8   | 59%      | 44%           |
+| Gunship       | 8%     | 76% | 6.7   | 58%      | 49%           |
+| Drift works   | 7%     | 67% | 6.8   | 57%      | 43%           |
+| Helix works   | 6%     | 69% | 6.8   | 59%      | 53%           |
+| Reactor build | 6%     | 73% | 6.8   | 46%      | 50%           |
 
-Nav is the step a style carried, averaged over all its races: low, because
-nobody buys the first until the race the circuit forks in. **Eight styles are
-between 8% and 14%**, which is the flattest this table has been. Flat out,
-27% four changes ago, is at 12%. The Reactor build and Helix are still at the
-bottom.
+**All ten styles are between 6% and 16%.** The Reactor build was at 3%. A
+little over half the field is steering in any race with forks; the rest
+wander, and a wandering ship leaves the ring at about half the forks it comes
+to, which is what a coin would do.
 
-**Experience made every ship bigger.** A rival finished a season with 5.5 to
-6 slots when a slot cost 5, 7, 9 and 12 credits; it finishes with 6.5 to 6.8
-now that three of the four come for nothing. The credits that used to buy
-slots buy parts, and the winner's race is about a second quicker for it.
+**What choosing is worth.** Every race with forks in 60 seasons, run again
+once for each ship that had a navigation part, with that ship made to wander
+and everything else as it was:
 
-**What an outing is really worth** — the same race run again with one ship
-sent a different way, everything else as it was: seconds a race against
-staying on the ring (negative is quicker) and places gained. Race six, 60
-seasons, every ship given every road for the test:
+| Stage             | Forks | Places lost by wandering | Seconds a race |
+| ----------------- | ----- | ------------------------ | -------------- |
+| After cut 1       | 2     | 0.30                     | 0.3            |
+| After cut 2       | 3     | 0.48                     | 0.7            |
+| After cut 3       | 4     | 0.59                     | 1.2            |
 
-| Style       | Salvage Lane | Long Bow     | Sling        | Pit Lane     | Breakers     | Ion Lane     |
-| ----------- | ------------ | ------------ | ------------ | ------------ | ------------ | ------------ |
-| Flat out    | +0.8s, −0.4  | −1.1s, +1.2  | −0.8s, +0.9  | +0.7s, −0.3  | −0.8s, +1.2  | 0.0s, +0.2   |
-| Late braker | +1.3s, −1.3  | −0.7s, +0.4  | −0.2s, +0.1  | +1.0s, −0.9  | −0.1s, 0.0   | +0.6s, −0.4  |
-| Unbreakable | +0.7s, −0.5  | −0.6s, +0.5  | −0.8s, +0.8  | 0.0s, +0.1   | −0.6s, +0.7  | +0.2s, −0.1  |
-| Aegis works | +0.9s, −0.9  | −0.5s, +0.6  | +0.1s, 0.0   | +0.8s, −0.8  | 0.0s, 0.0    | +1.0s, −1.0  |
-| Helix works | +1.6s, −1.3  | −0.2s, +0.2  | +0.4s, −0.1  | +0.8s, −0.6  | −0.5s, +0.4  | +0.7s, −0.7  |
-| Gunship     | +1.5s, −1.6  | 0.0s, 0.0    | −0.2s, +0.1  | +0.8s, −0.7  | +0.5s, −0.7  | +1.1s, −0.9  |
+So a navigation part is worth about a third of what a two-credit engine part
+is after the first cut and about as much as one by the last — before its one
+thing more, which is the rest of what it is for. **This was tuned, and the
+lever is how different the roads are**: with every road within a quarter
+second of the ring, choosing was worth 0.18, 0.28 and 0.42 places; with the
+Sling at three quarters of a second, 0.44, 1.0 and 0.74, and one road was the
+answer for everybody. It sits between.
 
-Read across. The Salvage Lane is about a place for three credits, for
-everybody. **The Long Bow is a gain for nearly everybody at race six** — half
-a place, more for a ship with an engine — which is more than its numbers on
-the route screen say, and most of it is being off the chicane when somebody
-runs wide in it. The Breakers pays the ships that can take it. The Pit Lane
-costs a little more than it saves on average, and is there for the race in
-which a ship is the one being shot at. **The Ion Lane costs every style time
-and places**: it is the weakest road on the circuit, and the one a rival
-built round abilities takes most.
+**What each road is, for the ships rivals actually have at race six** (96 of
+them): seconds a lap against the ring through the same fork, for the quickest
+ship, the median and the slowest:
+
+| Road                       | Least  | Median | Most   | And                      |
+| -------------------------- | ------ | ------ | ------ | ------------------------ |
+| A lane (any)               | +0.21  | +0.24  | +0.41  | 17 hull, 5.6s of charge, or a credit |
+| The Long Bow               | −0.14  | −0.09  | +0.22  | no tight corners         |
+| The Breakers               | −0.42  | −0.21  | +0.21  | −18 hull                 |
+| The Sling                  | −0.63  | −0.47  | −0.32  |                          |
+| A loop that pays           | +0.18  | +0.24  | +0.34  | 15 hull, 5.1s, or a credit |
+| The Sling, as a second road| −0.25  | −0.12  | +0.03  |                          |
+| A second road that pays    | +0.18  | +0.40  | +0.92  | 17 hull, 5.7s, or a credit |
+
+Into the infield a loop is nine units longer and three or four hundredths
+slower. **Which roads the rivals who could choose did choose**, 200 seasons:
+the Long Bow and the Sling 79% of the time they were dealt; the Breakers 62%;
+the Ion Lane 41%; the Salvage Lane 27%; the Ion Loop 22%; the Salvage Run 16%;
+the Pit Lane 11%; **the Pit Loop never**.
+
+**Carried by a champion**, same run, as a share of the times it was carried:
+Debris Scanner 14%, Evasion Plotter 15%, Race Uplink 10%, Prospector 10%. Ten
+per cent is what a part that did nothing would score.
 
 **Snowballing**, same run, by credits a race against where a racer finished
-the season: 8.8 for the champion, about 7.5 for anybody from fifth down — the
-Salvage Lane is in that, and it is the racers who are safe who take it. The
-winner of race one takes the title 25% of the time, and the leader at the
-first cut 37%.
+the season: 8.9 for the champion, about 7.5 for anybody from sixth down —
+salvage is in that, and it is the racers who are safe who take it. The winner
+of race one takes the title 25% of the time, and the leader at the first cut
+42%.
 
 ## Open calls — these are the owner's
 
@@ -801,28 +843,34 @@ first cut 37%.
    That is generous; a cost, or a limit, is one number away.
 8. **Nothing for the player to do during a race.**
 9. **One circuit.**
-10. **The route is flown every lap.** One choice for each side, made in the
+10. **The route is flown every lap.** One choice for each fork, made in the
     garage. A system that lets a ship change its mind between laps was the
     classic game's top rung and is not here.
-11. **Nothing to choose for the first four races.** The circuit starts as the
-    ring, as asked, and the route screen says so. Nav II is the way round
-    that. One outing open from the start is one number in `circuit.ts`.
-12. **Four outings at the first cut, one at each of the others.** Every side
-    gets something at the first cut; the second and third each open the road
-    that splits off an end's first.
-13. **The Long Bow is too good in the middle of a season**: half a place for
-    nearly everybody, and the rivals only take it a third of the time because
-    their sum says it is about even. Less banking on it (`BOW_HOLD`) is the
-    number. **The Ion Lane is too weak**, as it has been since it was built.
-14. **The Sling is not the engine's road any more.** Inside a fork in the
-    middle of a side there is not the room for a road that pays for top
-    speed, so the well pulls and slings instead — which is worth most to a
-    ship with *no* engine. It is about even for everybody, and alone.
-15. **Random pathing is gentle.** A ship with no navigation is as likely to
-    stay on the ring as to leave it, and nobody is wandering for long: the
-    first step costs 2 credits. It could cost more, or wandering could be
-    lap by lap rather than race by race, which would be livelier and harder
-    to read.
+11. **Nothing to choose for the first four races**, as asked: the circuit
+    starts as the ring. Then **two, three and four forks** (`FORKS_BY_STAGE`).
+    One fork from the start, or four from the first cut, is one number each.
+12. **How much the deal changes.** Everything is dealt again at a cut: sides,
+    shapes, what the roads are made of. A gentler deal — keep what was there
+    and add to it — would let a player learn a road over four races instead
+    of two. The owner asked for change; how much is his.
+13. **The Sling is the road to take whenever it is dealt**: nearly half a
+    second a lap for every ship there is. That is deliberate — it is what
+    makes steering worth a slot (see _What has been measured_) — but it is a
+    road that asks nothing of the build. **The Pit Loop is the opposite**: no
+    rival ever chose it in 200 seasons. It is there for the race a ship is
+    being shot to pieces in, and a wandering ship ends up on it.
+14. **What a navigation part is worth against the slot it takes.** Choosing
+    over wandering is 0.3 of a place after the first cut and 0.6 after the
+    third. Before the first cut it is nothing but its one thing more. Whether
+    that is "important" enough is a number of levers: how different the roads
+    are, how many forks, and whether a wandering ship is as likely to stay on
+    the ring as it is now.
+15. **Random pathing is per race, and the ring is one of the roads.** It could
+    be lap by lap, which would be livelier and harder to read. And **the shop
+    does not promise a navigation part**: four of twenty-four, so a racer can
+    want one and not be offered it. A guaranteed one in the first shop after
+    a cut is the obvious fix, if that turns out to be a frustration and not a
+    risk.
 16. **Is a set of one-of-each too strict?** A faction makes exactly one part
     of each type, so its set of four cannot hold two of anything.
 17. **Three of the four ship slots come for nothing**, by race six, to
@@ -832,8 +880,9 @@ first cut 37%.
 18. **A level spent on the bench is rarely right** while there is a ship slot
     to unlock: a bench place is 2 to 4 credits and a slot is not for sale.
     The choice is real only at the end, or for a racer holding copies.
-19. **Nav III shows the rivals' plans exactly**, because they are worked out
-    from ships that are already built.
+19. **The Race Uplink shows the rivals' plans exactly**, because they are
+    worked out from ships that are already built. And **the four "one thing
+    more"s are first guesses**: which faction makes which, and the numbers.
 20. **The sound has not been heard by anybody.**
 
 ## Later

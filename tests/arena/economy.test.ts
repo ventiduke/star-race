@@ -57,14 +57,14 @@ const rich = (garage: Garage, credits = 99): Garage => ({ ...garage, credits });
 const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
 
 describe('the catalogue', () => {
-  it('has four parts in each of five classes, every one with something to say', () => {
+  it('has four parts in each of six classes, every one with something to say', () => {
     const byClass = new Map<string, number>();
     for (const part of PARTS) {
       byClass.set(part.cls, (byClass.get(part.cls) ?? 0) + 1);
       expect(part.blurb.length).toBeGreaterThan(5);
       expect(part.stats !== undefined || part.ability !== undefined || part.passive !== undefined).toBe(true);
     }
-    expect([...byClass.values()]).toEqual([4, 4, 4, 4, 4]);
+    expect([...byClass.values()]).toEqual([4, 4, 4, 4, 4, 4]);
     expect(new Set(PARTS.map((part) => part.id)).size).toBe(PARTS.length);
   });
 

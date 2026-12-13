@@ -2544,3 +2544,75 @@ _Landed 2026-12-13, on the owner's ninth read._ Four things:
 - **Two gates stand sixty units apart** at the line and the south fork. From
   above they read as one thing with two frames.
 - **Nobody has seen any of it move, or heard it.**
+
+## A10 — navigation is a part, and the circuit is dealt again at every cut
+
+_Landed 2026-12-13, on the owner's tenth read._ Two things, and a correction:
+
+1. _Navigation shouldn't be a separate system, it should be something in the
+   shop and take up mod slots. The navigation mods should do something else
+   too — a chance at missing debris, a chance at missing enemy fire._ → a
+   sixth part type, `nav`, and four parts in `parts.ts`: the Debris Scanner
+   (`scan`: threads a debris field, decided on the way in), the Evasion
+   Plotter (`dodge`: any weapon can miss, a mine and an EMP included), the
+   Prospector (`survey`: what an outing gives is multiplied) and the Race
+   Uplink (`scout`: the route screen shows the rivals). `ShipStats` has
+   `nav`, `thread`, `dodge`, `keen`, `scout`. **`garage.nav`, `buyNav`,
+   `NAV_COST`, `reach` and `keen` on an `Entrant` are gone**: a ship wanders
+   when `stats.nav === 0`, decided in `runRace`.
+2. _Initially there are no route splits. As the game progresses we add track
+   extensions via adding splits. What type of split (shape, effect) changes._
+   → `buildCircuit(splits)` authors a circuit from a list of forks;
+   `dealSplits(seed, stage)` deals one; `circuitFor(seed, round)` and
+   `circuitOf(season)` are what a race is flown on. `ARENA` is the ring alone.
+   A loop can go into the infield (`inside`), and a loop can have a second
+   road off it (`branch`). `Arm.stage` is gone: every road on the circuit is
+   open. `RoundResult.layout` is the circuit a race used.
+3. _Let's do changes after every cut, not after every race._ → the deal is by
+   stage (`stageOf(round)`, `FORKS_BY_STAGE = [0, 2, 3, 4]`), and every plan is
+   emptied at a cut.
+
+The save key is `v9`: an old save has a `nav` number and no such part.
+
+### Dead ends worth keeping
+
+- **Every road within a quarter second of the ring** makes each fork a real
+  question and navigation worth 0.2 to 0.4 of a place — not enough to give a
+  slot to. **One road three quarters of a second quicker than anything**
+  makes navigation worth a whole place and the question one with a single
+  answer. `LOOP_HOLD` and `WELL_WHIP_TIME` are where it sits now, between.
+- **A plain lane round the Field** was dealt and no rival took it in 100
+  seasons: a quarter second a lap to save a scratch. A north lane is always
+  made of something now.
+- **Dealing the sides in shuffled order** put the same thing on both
+  straights when the loops had used the rest. Lanes are dealt first.
+- **The debrief called a ship that took two lanes "slow in the corners — 7.5s
+  behind"**, because a lane is all bend. The pace findings compare only ships
+  that went the same way round now; with four forks that is often nobody,
+  and then nothing is said.
+- **The build cache threw the ring away** when it filled, and `ARENA` stopped
+  being the circuit a new season starts on. It keeps the ring.
+
+### Balance
+
+200 seasons: 16 / 15 / 13 / 12 / 11 / 10 / 8 / 7 / 6 / 6. Every style between
+6% and 16%. 46% to 62% of a style's races on a forked circuit are flown with
+a navigation part.
+
+### To look at
+
+- **The Pit Loop was never chosen** by a rival that could choose. Either it
+  mends more, or it is banked harder, or it is only ever a second road.
+- **The Sling is everybody's road.** If that reads as no choice at all, bank
+  it less and make the Breakers the quick one that costs.
+- **Rivals never swap a part out for a navigation part.** A rival with a full
+  ship and none fitted wanders for the rest of the season. Selling the part
+  it wants least is the missing move in `bots.ts`.
+- **A Debris Scanner makes the Breakers very good**, and a rival does not buy
+  one for that reason: it values a scanner as any navigation part.
+- **The route screen's cards overflow** on a side with three roads at phone
+  height: the text is cut with an ellipsis. A shorter `what` for a second
+  road would fit.
+- **Nothing here has been seen in motion or heard.** Software GL draws a
+  frame or two a second. The THREADED call, the scanner's two notes and a
+  stage that is rebuilt after a cut were looked at as stills and as numbers.

@@ -16,12 +16,13 @@
   --red: #ff5a5a;
   --green: #5bd38c;
 
-  /* The five classes. A part, a set chip and an ability bar all take theirs. */
+  /* The six classes. A part, a set chip and an ability bar all take theirs. */
   --drive: #f5a623;
   --aero: #38d9ff;
   --bulwark: #5bd38c;
   --arms: #ff5a5a;
   --tech: #b48cff;
+  --nav: #f2e86d;
 
   --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --body: 'Barlow', system-ui, sans-serif;
@@ -1003,6 +1004,14 @@ svg {
 }
 .shopbtn.fresh em {
   color: #4a2e00;
+}
+/* A circuit just dealt, and nothing chosen on it yet. */
+.routebtn.fresh {
+  background: var(--green);
+  color: #052414;
+}
+.routebtn.fresh em {
+  color: #0b3a22;
 }
 .go {
   flex: 1.5;

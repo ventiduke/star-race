@@ -19,7 +19,7 @@
 import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, STYLES, type Style } from './bots';
-import type { Layout, Plan } from './circuit';
+import { circuitFor, type Layout, type Plan } from './circuit';
 import {
   gainXp,
   garageStats,
@@ -40,10 +40,7 @@ import {
   CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
-  KEEN,
   MOST_SLOTS,
-  NAV_KEEN,
-  NAV_OPENS,
   PACE_HANDICAP,
   PACING_LAPS,
   PACING_LENGTH,
@@ -140,21 +137,15 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
   return rivalsShop({ seed, round: 0, racers, over: false, pacing });
 }
 
-/** The two ships a pacing lap is run against. Bare, and held back. */
 /**
- * How many stages of outing are open in a round: one for each cut there has
- * been. The circuit starts as the ring and grows.
+ * The circuit the race the season is waiting on is flown on. The ring alone
+ * until the first cut; after every cut, forks — more of them each time, and
+ * dealt afresh.
  */
-export const stagesOpen = (round: number): number => CUT_AFTER.filter((cut) => cut <= round).length;
+export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round);
 
-/** How many stages are open to one garage: the second step of navigation is a cut's head start. */
-export const reachOf = (garage: Garage, round: number): number =>
-  stagesOpen(round) + (garage.nav >= NAV_OPENS ? 1 : 0);
-
-/** With no navigation a ship takes whatever road it comes to. */
-export const wanders = (garage: Garage): boolean => garage.nav <= 0;
-/** With the third step, every outing gives it more: what its gifts are multiplied by. */
-export const keenOf = (garage: Garage): number => (garage.nav >= NAV_KEEN ? KEEN : 1);
+/** With no navigation part fitted a ship takes whatever road it comes to. */
+export const wanders = (garage: Garage): boolean => garageStats(garage).nav <= 0;
 
 /**
  * The way a rival goes in the race the season is waiting on: the best it can
@@ -165,10 +156,10 @@ export const keenOf = (garage: Garage): number => (garage.nav >= NAV_KEEN ? KEEN
  * for it might be the one that keeps it in. A rival that did not know that
  * took the Salvage Lane straight out of the season.
  *
- * Undefined for a rival with no navigation: it has no plan, and nobody —
- * itself included — knows which way it will go until it has gone.
+ * Undefined for a rival with no navigation part fitted: it has no plan, and
+ * nobody — itself included — knows which way it will go until it has gone.
  */
-export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan | undefined {
+export function rivalPlan(season: Season, racer: Racer, layout: Layout = circuitOf(season)): Plan | undefined {
   const { garage } = racer;
   if (wanders(garage)) return undefined;
   const { round } = season;
@@ -181,7 +172,7 @@ export function rivalPlan(season: Season, racer: Racer, layout: Layout): Plan | 
   const raced = racer.places.length > 0;
   const atRisk = cutsToCome && (!raced || rank >= table.length - CUT_COUNT - CUT_MARGIN);
   const credit = atRisk ? 0 : CREDIT_WORTH * greed * left;
-  return bestPlan(layout, garageStats(garage), reachOf(garage, round), credit, keenOf(garage));
+  return bestPlan(layout, garageStats(garage), credit);
 }
 
 /**
@@ -195,9 +186,6 @@ function entrantOf(season: Season, racer: Racer, layout: Layout): Entrant {
     name: racer.name,
     parts: garage.parts,
     augments: garage.augments,
-    reach: reachOf(garage, season.round),
-    wander: wanders(garage),
-    keen: garage.nav >= NAV_KEEN,
     plan: racer.style === undefined ? garage.plan : (rivalPlan(season, racer, layout) ?? []),
   };
 }
@@ -264,6 +252,8 @@ export interface RoundResult {
   /** Who the cut took after this race: nobody, most races. */
   readonly cuts: readonly string[];
   readonly round: number;
+  /** The circuit it was flown on. */
+  readonly layout: Layout;
   /** Which pacing lap this was, from 1 — and so that it was not a race. */
   readonly pacing?: number;
 }
@@ -334,11 +324,12 @@ function playPacing(season: Season, layout: Layout): RoundResult {
     scored: entrants.map(() => 0),
     cuts: [],
     round: season.round,
+    layout,
     pacing: lap,
   };
 }
 
-export function playRound(season: Season, layout: Layout): RoundResult {
+export function playRound(season: Season, layout: Layout = circuitOf(season)): RoundResult {
   if (season.pacing > 0) return playPacing(season, layout);
   // A bot in the player's seat shops now; a person already has.
   const ready: Season = {
@@ -382,7 +373,10 @@ export function playRound(season: Season, layout: Layout): RoundResult {
   if (cutAfter(season.round)) {
     const table = standings(after).filter((racer) => !racer.out);
     cuts = table.slice(-CUT_COUNT).map((racer) => racer.id);
-    racers = racers.map((racer) => (cuts.includes(racer.id) ? { ...racer, out: true } : racer));
+    // The circuit is dealt again after a cut: a plan made for the old one is a plan for nothing.
+    racers = racers.map((racer) =>
+      cuts.includes(racer.id) ? { ...racer, out: true } : { ...racer, garage: { ...racer.garage, plan: [] } },
+    );
   }
 
   const round = season.round + 1;
@@ -433,6 +427,7 @@ export function playRound(season: Season, layout: Layout): RoundResult {
     scored,
     cuts,
     round: season.round,
+    layout,
   };
 }
 
