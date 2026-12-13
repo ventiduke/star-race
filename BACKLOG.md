@@ -2616,3 +2616,68 @@ a navigation part.
 - **Nothing here has been seen in motion or heard.** Software GL draws a
   frame or two a second. The THREADED call, the scanner's two notes and a
   stage that is rebuilt after a cut were looked at as stills and as numbers.
+
+## A11 — four races to a stage, a solo run in the middle, a ring that grows, and a simulator
+
+_Landed 2026-12-13, on the owner's eleventh read._ Four things:
+
+1. _We need probably 2 more races between each cut, right now it's too fast._
+   → `ROUNDS = 16`, `CUT_AFTER = [4, 8, 12]`, `STAGE_RACES`. A rival's credit
+   is worth no more for the season being longer (`CREDIT_HORIZON`).
+2. _In the middle of a circuit, there should be a solo race. Everyone races
+   separate, in a straight track, with obstacles. Extra money for higher
+   placements._ → `sim/strip.ts` (`buildStrip`, `dealObstacles`, `stripFor`);
+   `soloDue`, `stripOf` and `playSolo` in `season.ts`; `Season.solos`;
+   `RoundResult.solo` and `.strip`. Each ship is `runRace` alone with a
+   `distance` to finish at; `together()` lays the runs side by side as one
+   film. `SOLO_AFTER`, `SOLO_PRIZE`, `SOLO_OBSTACLES`.
+3. _Portions of another track section should also expand, adding a longer
+   straight, debris, gravity, ion… making the track get bigger and bigger._ →
+   `GrowSpec`, `dealGrowth`, `growthOf` and `grownRing` in `circuit.ts`;
+   `buildCircuit(splits, grown)`; `Layout.grown`. The ring reads wells now as
+   well as rock and storms. `GROW_STRAIGHT`, `GROW_END`, `GROW_ROUGH`.
+4. _A high-end navigation should provide a "simulation" option: pay a small
+   credit amount to simulate 10 races… adjust your route, simulate again._ →
+   the Race Uplink is tier 3; `paySim`, `canSimulate`, `Garage.sims`;
+   `rehearse(season, turn)` in `season.ts`; `SIM_COST`, `SIM_RACES`.
+
+The save key is `v10`.
+
+### What would not go the way it was first drawn
+
+- **A track here is a closed loop** (`assemblePlan` throws on anything else),
+  so there is no such thing as a straight strip. The strip is one side of a
+  long thin loop with the finish part-way round, and `runRace` was given a
+  distance to stop at. The way back is drawn and never raced.
+- **One side of a ring cannot grow alone.** Whatever is added to a straight
+  has to be added to the straight across from it. So growing is by pairs, one
+  of the pair with something on it.
+- **The strip was too short twice.** A ship does 170 units a second, not 85:
+  the first strip was a nine-second run in which nothing could wreck. It is
+  2,200 to 3,900 units now, with rock enough that two fields wreck a bare hull.
+- **Ten separate runs drawn in one lane** were ten ships on top of each
+  other. `together()` moves each into a lane of its own.
+- **The same dice for every solo run** means every ship is offered the same
+  corners to run wide in. That is on purpose: the clock is comparing ships,
+  not luck.
+
+### Balance
+
+200 seasons: 14 / 14 / 14 / 11 / 11 / 11 / 9 / 7 / 6 / 5. Every style between
+5% and 14%. The leader at the first cut wins 28% of the time, from 42%.
+Ships end a season with 11 to 13 stars, from 9 to 11.
+
+### To look at
+
+- **The solo run is the fast ship's money**: Flat out 3.6 credits a run, the
+  Gunship 1.4. The champion now earns 40% more a race than the last racer.
+- **Nobody wrecks on the strip.** `ROCK` up, or a field that a scanner is the
+  only way through.
+- **The rivals carry the Race Uplink more than any other navigation** and
+  never simulate. They could be given a cheaper preference, or a use for it.
+- **Experience was not retuned.** Nineteen outings give 38 for nothing, so
+  every ship has seven slots by about race eleven of sixteen.
+- **A season is long now**: three pacing laps, sixteen races, four solo runs.
+  Nobody has sat through one.
+- **Nothing here has been seen in motion or heard**, again: stills and state
+  from a headless browser, a frame or two a second.

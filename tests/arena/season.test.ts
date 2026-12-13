@@ -132,7 +132,8 @@ describe('a season', () => {
       const player = playerOf(last);
       expect(last.over).toBe(true);
       if (player.out) expect(results[results.length - 1]?.cuts).toContain('player');
-      else expect(results).toHaveLength(ROUNDS);
+      // Every race, and the solo runs between them, which are not races.
+      else expect(results.filter((result) => result.solo === undefined)).toHaveLength(ROUNDS);
     }
   });
 

@@ -31,6 +31,9 @@ import {
   BRANCH_HOLD,
   CUT_AFTER,
   FORKS_BY_STAGE,
+  GROW_END,
+  GROW_ROUGH,
+  GROW_STRAIGHT,
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
@@ -66,19 +69,25 @@ const LANE_SPAN = STRAIGHT - 2 * APRON;
 const FIELD = 118;
 const FIELD_APRON = (LANE_SPAN - FIELD) / 2;
 
-const RING = [
+/**
+ * The ring, with whatever has been added to it. What is added to a straight
+ * goes on the end of it, before the sweep; what is added to an end goes after
+ * the sweep, before the chicane. Never inside a fork: a fork is the same
+ * place on every circuit.
+ */
+const ringOf = (more: Record<Side, readonly Piece[]>) => [
   sector('south-in', 'The line', [S(APRON)]),
   sector('south', 'South', [S(LANE_SPAN)]),
-  sector('south-east', 'The first sweep', [S(APRON), SWEEP]),
+  sector('south-east', 'The first sweep', [S(APRON), ...more.south, SWEEP, ...more.east]),
   sector('east', 'East', ESSES),
   sector('north-east', 'The east hairpin', [HAIRPIN, S(APRON)]),
   sector('north', 'North', [
     S(FIELD_APRON),
-    // The one stretch of the ring that hurts.
+    // The one stretch of the ring that hurts, to begin with.
     P(S(FIELD), { environment: 'debris' }),
     S(FIELD_APRON),
   ]),
-  sector('north-west', 'The second sweep', [S(APRON), SWEEP]),
+  sector('north-west', 'The second sweep', [S(APRON), ...more.north, SWEEP, ...more.west]),
   sector('west', 'West', ESSES),
   sector('south-west', 'The west hairpin', [HAIRPIN]),
 ];
@@ -112,6 +121,16 @@ const RING = [
 export type Side = 'south' | 'east' | 'north' | 'west';
 /** What an outing is made of. Plain is nothing: a road that is only a road. */
 export type Effect = Stretch | 'plain';
+
+/**
+ * One piece of growing: the side whose new road has something on it, and what.
+ * The side across from it grows by as much, and has nothing on it — that is
+ * what closes the ring.
+ */
+export interface GrowSpec {
+  readonly side: Side;
+  readonly effect: 'plain' | 'debris' | 'storm' | 'well';
+}
 
 /** One fork of one race's circuit, as it is dealt. */
 export interface SplitSpec {
@@ -175,7 +194,7 @@ export function stretchOf(properties: Properties | undefined): Stretch | undefin
 }
 
 /** A piece made of something, or left as it is when the something is nothing. */
-const made = (piece: Piece, effect: Effect): Piece => (effect === 'plain' ? piece : P(piece, WRITTEN[effect]));
+export const made = (piece: Piece, effect: Effect): Piece => (effect === 'plain' ? piece : P(piece, WRITTEN[effect]));
 
 /**
  * A lane beside a straight: swing out to the right of travel — the outside of
@@ -307,8 +326,34 @@ const MAIN_NAMES: Record<Side, string> = {
 
 export const SIDES: readonly Side[] = ['south', 'east', 'north', 'west'];
 const isSide = (id: string | undefined): id is Side => SIDES.includes(id as Side);
+const ACROSS: Record<Side, Side> = { south: 'north', north: 'south', east: 'west', west: 'east' };
+const NOTHING: Record<Side, readonly Piece[]> = { south: [], east: [], north: [], west: [] };
+/** The ring as a season starts on it. Its sectors are the same on every circuit; only how long they are changes. */
+const RING = ringOf(NOTHING);
 /** The ring's sector a side's fork is. */
 const at = (side: Side): number => RING.findIndex((part) => part.id === side);
+
+/** How much longer one piece of growing makes each of its two sides. */
+export const growthOf = (side: Side): number =>
+  side === 'south' || side === 'north' ? GROW_STRAIGHT : GROW_END;
+
+/** The ring with everything that has been added to it. */
+function grownRing(grown: readonly GrowSpec[]): ReturnType<typeof ringOf> {
+  const more: Record<Side, Piece[]> = { south: [], east: [], north: [], west: [] };
+  for (const spec of grown) {
+    const length = growthOf(spec.side);
+    // Rock is the middle of the new road, with clear road into it and out: it is on the way to a corner.
+    const rough = Math.round(length * GROW_ROUGH);
+    const edge = (length - rough) / 2;
+    more[spec.side].push(
+      ...(spec.effect === 'debris'
+        ? [S(edge), made(S(rough), 'debris'), S(edge)]
+        : [made(S(length), spec.effect)]),
+    );
+    more[ACROSS[spec.side]].push(S(length));
+  }
+  return ringOf(more);
+}
 
 /** What the builder knows about a road that the track does not carry: for the arm it becomes. */
 interface ArmMeta {
@@ -320,7 +365,10 @@ interface ArmMeta {
 }
 
 /** A race's circuit as it is authored: the track, and what each outing on it is. */
-function author(splits: readonly SplitSpec[]): { track: Track; meta: Map<number, ArmMeta[]> } {
+function author(
+  splits: readonly SplitSpec[],
+  grown: readonly GrowSpec[],
+): { track: Track; meta: Map<number, ArmMeta[]> } {
   const meta = new Map<number, ArmMeta[]>();
   const roads: { from: number; grade: Grade; sector: ReturnType<typeof sector> }[] = [];
   for (const spec of splits) {
@@ -365,7 +413,7 @@ function author(splits: readonly SplitSpec[]): { track: Track; meta: Map<number,
     name: 'Tessaly Ring',
     shape: 'short · two straights, two chicanes, two hairpins',
     par: 0,
-    ring: RING,
+    ring: grownRing(grown),
     splits: roads,
   });
   return { track, meta };
@@ -461,6 +509,8 @@ export interface Layout extends Reading {
   readonly forks: readonly Fork[];
   /** How many sectors a plan has to speak for. */
   readonly sectors: number;
+  /** What has been added to the ring, a piece for every cut so far. */
+  readonly grown: readonly GrowSpec[];
   /** Share of the lap that is straight, corner and debris: what the ring asks for. */
   readonly makeup: { readonly straight: number; readonly corner: number; readonly debris: number };
 }
@@ -525,7 +575,11 @@ function unitsOf(sector: Sector, length: number): [number, number] {
   return [Math.ceil(sector.start), Math.min(length, Math.ceil(sector.end))];
 }
 
-export function layoutOf(track: Track, meta: ReadonlyMap<number, readonly ArmMeta[]> = new Map()): Layout {
+export function layoutOf(
+  track: Track,
+  meta: ReadonlyMap<number, readonly ArmMeta[]> = new Map(),
+  grown: readonly GrowSpec[] = [],
+): Layout {
   const length = Math.round(track.length);
   const radius = new Float32Array(length);
   const turn = new Int8Array(length);
@@ -547,12 +601,12 @@ export function layoutOf(track: Track, meta: ReadonlyMap<number, readonly ArmMet
       turn[i] = bend.turn;
     }
   }
+  // What the ring itself is made of: rock, a storm, a well. A dock and salvage are only ever a choice.
   for (const band of track.bands) {
-    const kind = band.properties.environment;
-    if (kind !== 'debris' && kind !== 'nebula') continue;
-    for (let u = Math.ceil(band.start); u < band.end; u += 1) {
-      (kind === 'debris' ? debris : storm)[((u % length) + length) % length] = 1;
-    }
+    const kind = stretchOf(band.properties);
+    if (kind !== 'debris' && kind !== 'storm' && kind !== 'well') continue;
+    const into = kind === 'debris' ? debris : kind === 'storm' ? storm : well;
+    for (let u = Math.ceil(band.start); u < band.end; u += 1) into[((u % length) + length) % length] = 1;
   }
   for (const sector of track.sectors) {
     const [from, to] = unitsOf(sector, length);
@@ -623,6 +677,7 @@ export function layoutOf(track: Track, meta: ReadonlyMap<number, readonly ArmMet
     road,
     forks,
     sectors: track.sectors.length,
+    grown,
     makeup: {
       straight: (length - bent) / length,
       corner: bent / length,
@@ -731,15 +786,18 @@ export function readingOf(layout: Layout, plan: Plan): Reading {
 
 const BUILT = new Map<string, Layout>();
 
-/** The circuit with these forks on it. Built once for each way of dealing it, and kept. */
-export function buildCircuit(splits: readonly SplitSpec[]): Layout {
-  const key = splits
-    .map((s) => `${s.side}:${s.effect}:${s.inside === true ? 'in' : 'out'}:${s.branch ?? ''}`)
-    .join('|');
+/**
+ * The circuit with these forks on it, on a ring grown by this much. Built once
+ * for each way of dealing it, and kept.
+ */
+export function buildCircuit(splits: readonly SplitSpec[], grown: readonly GrowSpec[] = []): Layout {
+  const key =
+    splits.map((s) => `${s.side}:${s.effect}:${s.inside === true ? 'in' : 'out'}:${s.branch ?? ''}`).join('|') +
+    (grown.length === 0 ? '' : `+${grown.map((g) => `${g.side}:${g.effect}`).join('|')}`);
   const known = BUILT.get(key);
   if (known !== undefined) return known;
-  const { track, meta } = author(splits);
-  const layout = layoutOf(track, meta);
+  const { track, meta } = author(splits, grown);
+  const layout = layoutOf(track, meta, grown);
   // Kept few: the oldest goes when there are too many. Never the ring, which is the first and is everybody's.
   if (BUILT.size > 200) {
     for (const old of BUILT.keys()) {
@@ -812,8 +870,39 @@ export function dealSplits(seed: number, stage: number): SplitSpec[] {
   return dealt.sort((a, b) => SIDES.indexOf(a.side) - SIDES.indexOf(b.side));
 }
 
-/** The circuit one race of one season is flown on: the one dealt for the stage that race is in. */
-export const circuitFor = (seed: number, round: number): Layout => buildCircuit(dealSplits(seed, stageOf(round)));
+const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm', 'well'];
+
+/**
+ * How the ring has grown by a stage of a season: one piece at every cut so
+ * far, and each of them kept. At each cut a side is chosen that was not dealt
+ * a fork at that cut, while there is one — the forks go on some sides and the
+ * new road on another — and what its new road has on it is something the ring
+ * has not been given before.
+ */
+export function dealGrowth(seed: number, stage: number): GrowSpec[] {
+  const grown: GrowSpec[] = [];
+  const used = new Set<GrowSpec['effect']>();
+  for (let s = 1; s <= Math.min(stage, FORKS_BY_STAGE.length - 1); s += 1) {
+    const rng = makeRng(seed).fork(1213 + s * 17);
+    const forked = new Set(dealSplits(seed, s).map((spec) => spec.side));
+    const free = SIDES.filter((side) => !forked.has(side));
+    const from = free.length > 0 ? free : SIDES;
+    const side = from[Math.floor(rng.unitInterval() * from.length)] as Side;
+    const left = GROW_EFFECTS.filter((effect) => !used.has(effect));
+    const pool = left.length > 0 ? left : GROW_EFFECTS;
+    const effect = pool[Math.floor(rng.unitInterval() * pool.length)] as GrowSpec['effect'];
+    used.add(effect);
+    grown.push({ side, effect });
+  }
+  return grown;
+}
+
+/**
+ * The circuit one race of one season is flown on: the forks dealt for the
+ * stage that race is in, on the ring as it has grown by then.
+ */
+export const circuitFor = (seed: number, round: number): Layout =>
+  buildCircuit(dealSplits(seed, stageOf(round)), dealGrowth(seed, stageOf(round)));
 
 /** The ring alone: the circuit a season starts on, and the one a pacing lap is. */
 export const ARENA: Layout = buildCircuit([]);

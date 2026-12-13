@@ -80,7 +80,8 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 ## The loop
 
 ```
-three pacing laps  →  garage → race → results → garage → …  ten races, three cuts
+three pacing laps  →  garage → race → results → garage → …  sixteen races, three cuts
+each stage of four:   race · race · SOLO RUN · race · race · cut
 ```
 
 **A season opens with three pacing laps.** Each is the player alone against
@@ -97,18 +98,28 @@ to the shop, and nobody — the player least of all — is lining up for somethi
 that counts with two parts and a guess. That is what the laps are for: the
 owner asked for them as a way to **start a season warm**.
 
-A season is **ten racers and ten races**. Everybody races everybody, every
+A season is **ten racers and sixteen races**. Everybody races everybody, every
 round: one grid, one race. Between races each racer visits the shop. After
-races **four, six and eight** the **two** racers with the fewest points are
-out — ten, eight, six, and a final four — and the last race counts double. A
-race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
+races **four, eight and twelve** the **two** racers with the fewest points are
+out — ten, eight, six, and a final four — and the last race counts double.
+**Four races to a stage**: it was two between one cut and the next, and the
+owner found that too fast — _we need probably two more races between each
+cut_ — a circuit was dealt and gone before a ship had been built for it.
+
+**In the middle of every stage there is a solo run**: after two of its four
+races, everybody flies a straight strip of obstacles alone, against the
+clock, for money and no points. See _The solo run_.
+
+A race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
 title is the most points at the end. **After each cut, everyone still in is
 offered three augments and takes one.**
 
-**The circuit changes with the cuts.** A season starts on the ring alone.
-After the first cut it is dealt two forks, after the second three, after the
-third four — **and each cut deals them again from nothing**, so the two races
-after a cut are flown on a circuit nobody has seen. See _The route_.
+**The circuit changes with the cuts, and it gets bigger.** A season starts on
+the ring alone. After the first cut it is dealt two forks, after the second
+three, after the third four — **and each cut deals them again from nothing**
+— and at every cut **the ring itself is made longer on a side the forks did
+not go to**, for good. The four races after a cut are flown on a circuit
+nobody has seen, and a longer one than the last. See _The route_.
 
 It was six racers, eight races and one cut at a time from race three. The
 owner asked for ten and a later first cut: four races is long enough for a
@@ -191,15 +202,15 @@ the gate out. A plan is one road for each fork. It is made before the race and
 | Stage of the season              | Races   | Forks | What may be dealt                                    |
 | -------------------------------- | ------- | ----- | ---------------------------------------------------- |
 | The pacing laps, and to cut 1    | 1 – 4   | **0** | The ring. One road, the same for everybody.          |
-| After the first cut              | 5 – 6   | **2** | A lane or a loop on each of two sides.               |
-| After the second cut             | 7 – 8   | **3** | And a loop may have a **second road that splits off it**. |
-| After the third cut              | 9 – 10  | **4** | Every side.                                          |
+| After the first cut              | 5 – 8   | **2** | A lane or a loop on each of two sides.               |
+| After the second cut             | 9 – 12  | **3** | And a loop may have a **second road that splits off it**. |
+| After the third cut              | 13 – 16 | **4** | Every side.                                          |
 
 **Every cut deals the circuit again from nothing** (`dealSplits` in
 `sim/circuit.ts`, from the season's seed): which sides have a fork, what
 shape each road is, and what it is made of. The fork that was on the east end
 before the cut may be gone after it, or be there as something else. A circuit
-lasts the two races between one cut and the next, so a way round is chosen
+lasts the four races between one cut and the next, so a way round is chosen
 **three times a season**, each time for a circuit nobody has flown — and
 **every plan is thrown away at a cut**, because the circuit it was made for is
 gone. A season's deal is its own: two seasons are not dealt the same.
@@ -240,8 +251,42 @@ corner is one nobody runs wide in.
 **Distance is always the ring's.** A ship on an outing twice as long as the
 stretch of ring it replaces covers the ring's distance at half its speed, and
 that is the whole of how an outing is longer: laps, gaps, the running order
-and the finish never have to know which way anybody went. The lap is 1663
-units on every circuit that can be dealt.
+and the finish never have to know which way anybody went. The lap is as long
+as the ring is, whatever has been dealt onto it: 1663 units to begin with.
+
+### The ring grows
+
+The owner: _when we change the track between cuts, in addition to extra
+routes and splits, portions of another track section should also expand,
+adding a longer straight, debris, gravity, ion, whatever. So we add splits to
+one side, then actually increase length and environment things in another —
+making the track get bigger and bigger._
+
+**At every cut one side of the ring is given more road, and something on
+it.** The side is one the cut did not deal a fork to, while there is one. What
+is on the new road is one of four things, and no two pieces of a season's
+growing are the same thing:
+
+| On the new road   | What it does to everybody who flies the ring there                    |
+| ----------------- | --------------------------------------------------------------------- |
+| nothing           | A longer straight: more of what an engine is for.                     |
+| **debris**        | A second field of rock on the ring — about 60 units of it. Hull.      |
+| **an ion storm**  | Nothing fires in it, and every ability charges 5× as fast.            |
+| **a gravity well**| It pulls every ship through and slings it out the other side.         |
+
+A straight gets **110** more units, on the end of it before the sweep; an end
+gets **90**, after the sweep and before the chicane. **The side across from
+it gets the same length and nothing on it**, because a ring only closes if
+what is added to one side is added to the other — so each cut makes the lap
+220 or 180 units longer. Never inside a fork: a fork is the same place, and
+the same roads, on every circuit.
+
+**What is added is kept.** Forks are dealt again at every cut; the ring only
+ever grows. By the last stage it is about a third longer than it began —
+2,200 to 2,300 units. And
+because this is the ring and not a road off it, **nobody chooses it**: a
+storm on the south straight is a storm for every ship, every lap, which is
+what makes a build that was right for the last stage wrong for this one.
 
 **Ships on different roads through the same fork cannot reach each other.**
 No tow, no laser, no EMP, and a mine on one road is flown straight past on
@@ -265,7 +310,7 @@ and a faction like any other. There are four, one from each faction, and
 | Part                | Faction | Cost | The one thing more                                                                                         |
 | ------------------- | ------- | ---- | ---------------------------------------------------------------------------------------------------------- |
 | **Debris Scanner**  | Drift   | 2    | **A chance at missing debris**: it threads 40 / 60 / 80% of the debris fields it enters, untouched.        |
-| **Race Uplink**     | Helix   | 2    | +12 / 22 / 40 Reactor, and **the route screen shows which way every rival is going**.                      |
+| **Race Uplink**     | Helix   | **5** | +20 / 36 / 64 Reactor; **the route screen shows which way every rival is going**; and **the simulator**.   |
 | **Evasion Plotter** | Aegis   | 3    | **A chance at missing enemy fire**: 18 / 28 / 42% of everything sent at it misses — mines and pulses too.  |
 | **Prospector**      | Forge   | 3    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
 
@@ -279,6 +324,32 @@ its own roll.
 Before the first cut there is only the ring, and a navigation part is only
 its one thing more — which is when to buy one, because the shop does not
 always have one to sell.
+
+### The simulator
+
+The owner: _a high-end navigation, or at least one option of one, should
+provide a "simulation" option: pay a small credit amount to simulate ten
+races using existing choices and info on track and other ships. Adjust your
+route, simulate again. It's another planning action in between races, but
+costly._
+
+**The Race Uplink is the high-end one**: five credits, the only navigation
+that knows anything about anybody else. With it fitted the route screen has a
+**Simulate** button. **One credit** runs the race the season is waiting on
+**ten times** — this ship as it is fitted now, this route as it is chosen
+now, the rivals' ships as they are, the grid as it will be, the rivals that
+steer going where they mean to and the ones that do not wandering — and says:
+
+- where the ship finished each time, and on average;
+- how far behind the winner, wrecks and times run wide a race;
+- points, and credits off the road;
+- who won, how often.
+
+Change a road or a part and what it said is marked as being about something
+else; pay again and it is run again, on other dice. **Never on the dice the
+real race will use**: it is a rehearsal, not a look at the answer, and the
+race can still go another way. It has nothing to say about a pacing lap or a
+solo run. The rivals do not use it.
 
 The measurement is a sum, not a simulation: the lap flown alone, flat out, on
 that plan, with running wide and the scanner's threading averaged in. It
@@ -314,6 +385,51 @@ times as much as its leaning says; and a second, hardly at all. The shop does
 not always oblige, and a full ship has nowhere to put one — **so a little
 over half the rivals are steering in any race with forks, and the rest
 wander.** That is on purpose: the field shows a player both.
+
+## The solo run
+
+The owner: _in the middle of a circuit, there should be a solo race. Everyone
+races separate, in a straight track, with obstacles. Extra money for higher
+placements._
+
+**After two of a stage's four races, everybody still in flies the strip: one
+at a time, alone, against the clock.** Four times a season, before races 3, 7,
+11 and 15. It is not a race: **no points, nobody is cut for it, and it does
+not use up a race**. It pays by place — **5, 4, 3, 2, 1 to the fastest five
+and nothing below** — and everybody is dealt a new shop after it, as after a
+race.
+
+**The strip is a straight with things in the way**, dealt for the stage like
+everything else: three of them to begin with and one more after every cut,
+no two alike until there has been one of each, and never the same thing
+twice running.
+
+| In the way         | What it asks of a ship                                                          |
+| ------------------ | ------------------------------------------------------------------------------- |
+| **Debris**         | 420 units of rock: most of a bare hull. Two of them wreck a ship with no armour. |
+| **A slalom**       | Three tight kinks, nine corners to run wide in: grip, and a Gyro.                |
+| **An ion storm**   | Nothing fires inside; an afterburner comes out of it charged.                    |
+| **A gravity well** | Slings the ship. Free speed, for everybody.                                      |
+
+Between them, clear road: 300 units from the line, 260 between one thing and
+the next, 340 to the gate. A run is 2,200 units at the start of a season and
+about 3,900 at the end of one — thirteen to twenty-six seconds.
+
+**Alone is the point of it.** No tow, nobody to shoot and nobody shooting:
+weapons, a jammer and an Evasion Plotter are worth nothing here, and an
+engine, grip, a hull and a Debris Scanner are worth what they are worth with
+nobody to hide behind. Every ship flies it on the same dice, so if the
+slalom catches one it would have caught any ship no steadier. And **the
+bench is free**, so a ship can be refitted for the run and put back for the
+race after it.
+
+Each run is flown by the same rules as a race — it is `runRace` with one
+ship in it and a finish gate part-way round — and then **the ten runs are
+shown as one film**: every ship in a lane of its own on the same strip, so
+that separate runs can be watched as ten ships side by side. Nothing in that
+film is anything one ship did to another. A track in this game is a closed
+loop, so the strip is one side of a long thin one: the road goes on past the
+gate and back to the line, and nobody races the way back.
 
 ## The six stats
 
@@ -469,7 +585,7 @@ of into a new slot. Three copies is two stars; nine is three. A star is roughly
 | Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
 | Salvage Rig     | Tech    | Forge   | 3    | +1 credit after every race; nothing on track    |
 | Debris Scanner  | Nav     | Drift   | 2    | steers; threads 40% of debris fields untouched  |
-| Race Uplink     | Nav     | Helix   | 2    | steers; +12 Reactor, shows every rival's road   |
+| Race Uplink     | Nav     | Helix   | 5    | steers; +20 Reactor, rivals' roads, the simulator |
 | Evasion Plotter | Nav     | Aegis   | 3    | steers; 18% of all enemy fire misses            |
 | Prospector      | Nav     | Forge   | 3    | steers; outings give ×1.5, salvage pays double  |
 
@@ -505,6 +621,8 @@ they are tapped in the standings.
 | Selling a part               | what was paid for it, less 1                         |
 | Every race                   | 6                                                    |
 | Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
+| A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
+| A simulation                 | 1, with a Race Uplink fitted                         |
 | Interest                     | +1 for every 5 held when the race starts, up to +3   |
 
 The shop shows five offers. A bigger ship sees better ones: with three slots
@@ -513,8 +631,9 @@ The shop shows five offers. A bigger ship sees better ones: with three slots
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
 or **buy experience** so the ship is bigger sooner than it would be anyway. A
-season earns about ninety credits; a ship of two-star parts and the experience
-to be first to seven slots cost well over a hundred. Nobody gets everything.
+season earns about a hundred and fifty credits; seven two-star parts are
+sixty or seventy of them, and a third star on one part is eighteen to
+forty-five more. Nobody gets everything.
 **Navigation is not on this list any more: it is a part, and what it costs is
 the slot.**
 
@@ -628,7 +747,22 @@ rivals have no navigation and so no way anybody can know.
 Before the first cut the screen is the ring and a sentence: when the forks
 come, and that a ship without a navigation part will take them at random. On
 the first visit after a cut the Route button is lit and says _new forks ·
-choose_, until something has been chosen.
+choose_, until something has been chosen. Under the map, in small type, is
+what the season has done to the circuit: how many forks and since when, and
+every piece the ring has grown by.
+
+**With a Race Uplink fitted there is a Simulate button in the bar**, with its
+price. What it says is a line under the bar: the places it finished in, the
+average, the gap to the winner, wrecks, points, credits off the road and who
+won. Change the ship or the route and the line dims and says so.
+
+**Before a solo run the garage says so in three places**: the top bar reads
+_Solo run · before race 7_, the big button reads _Solo run_, and the panel
+under the ship names what is in the way. The Route screen, with nothing to
+choose, is a card for each obstacle in the order it comes, and what each asks
+of a ship. The run itself is watched like a race — the same two cameras, the
+same order down the side — with a gate marked FINISH where it ends; the
+results give times, and credits where points would be.
 
 This is the fourth arrangement, and each was the owner's read of the one
 before. First a row of small cards beside everything else, tap to look and
@@ -746,46 +880,59 @@ them have not changed. A ship with no navigation now draws for its road
 before it draws for running wide, so the same 24 seeds are different dice.)
 
 `npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
-player's seat; navigation as parts, and a circuit dealt again at every cut. A
-fair share of titles is 10%. _With nav_ is the share of a style's races on a
-circuit with forks in which it had a navigation part fitted; _left the ring_
-is the share of forks it took an outing at.
+player's seat; sixteen races, a solo run in the middle of each stage, a ring
+that grows and forks dealt again at every cut. A fair share of titles is 10%.
+_With nav_ is the share of a style's races on a circuit with forks in which
+it had a navigation part fitted. _Solo_ is where it finished its solo runs as
+a share of the field — lower is better — and what a run paid it.
 
-| Style         | Titles | Cut | Slots | With nav | Left the ring |
-| ------------- | ------ | --- | ----- | -------- | ------------- |
-| Flat out      | 16%    | 45% | 6.8   | 59%      | 43%           |
-| Late braker   | 15%    | 49% | 6.7   | 56%      | 49%           |
-| Forge works   | 13%    | 71% | 6.7   | 61%      | 48%           |
-| All-rounder   | 12%    | 49% | 6.8   | 62%      | 47%           |
-| Unbreakable   | 11%    | 44% | 6.9   | 52%      | 48%           |
-| Aegis works   | 10%    | 60% | 6.8   | 59%      | 44%           |
-| Gunship       | 8%     | 76% | 6.7   | 58%      | 49%           |
-| Drift works   | 7%     | 67% | 6.8   | 57%      | 43%           |
-| Helix works   | 6%     | 69% | 6.8   | 59%      | 53%           |
-| Reactor build | 6%     | 73% | 6.8   | 46%      | 50%           |
+| Style         | Titles | Cut | Slots | Stars | With nav | Solo | Credits a run |
+| ------------- | ------ | --- | ----- | ----- | -------- | ---- | ------------- |
+| Forge works   | 14%    | 66% | 6.8   | 11.4  | 56%      | 0.64 | 1.7           |
+| Flat out      | 14%    | 41% | 6.9   | 12.5  | 61%      | 0.34 | 3.6           |
+| Late braker   | 14%    | 49% | 6.9   | 12.0  | 62%      | 0.47 | 2.7           |
+| Unbreakable   | 11%    | 44% | 6.9   | 12.6  | 58%      | 0.53 | 2.4           |
+| Helix works   | 11%    | 71% | 6.9   | 11.8  | 56%      | 0.62 | 1.8           |
+| All-rounder   | 11%    | 53% | 6.9   | 13.2  | 75%      | 0.51 | 2.5           |
+| Gunship       | 9%     | 74% | 6.8   | 11.0  | 55%      | 0.66 | 1.4           |
+| Drift works   | 7%     | 64% | 6.9   | 11.8  | 64%      | 0.70 | 1.4           |
+| Aegis works   | 6%     | 64% | 6.9   | 12.3  | 67%      | 0.65 | 1.6           |
+| Reactor build | 5%     | 75% | 6.9   | 11.3  | 66%      | 0.67 | 1.5           |
 
-**All ten styles are between 6% and 16%.** The Reactor build was at 3%. A
-little over half the field is steering in any race with forks; the rest
-wander, and a wandering ship leaves the ring at about half the forks it comes
-to, which is what a coin would do.
+**All ten styles are between 5% and 14%**, the flattest this table has been.
+A longer season is a longer time for a build that starts badly to come good:
+the leader at the first cut takes the title **28%** of the time, from 42%
+when there were ten races. Ships are more finished — 11 to 13 stars across
+seven slots, from 9 to 11 — because sixteen races and four solo runs pay
+about 150 credits where ten races paid 85.
 
-**What choosing is worth.** Every race with forks in 60 seasons, run again
+**The solo run pays the fast.** Flat out is paid 3.6 credits a run and the
+Gunship 1.4: a ship built to be quick alone is quick alone. Nobody in the
+field wrecked on the strip — every rival carries enough hull by then — so in
+practice it is a test of engine and grip. And it is money to the racers who
+were already ahead: the champion earns 10.7 credits a race and the last
+racer 7.6, forty per cent more, where it was twenty.
+
+**The winner's race is 40.6 seconds on average**, from 37.8: the ring is a
+third longer by the last stage, and ships are faster by then.
+
+**What choosing is worth.** Every race with forks in 40 seasons, run again
 once for each ship that had a navigation part, with that ship made to wander
 and everything else as it was:
 
 | Stage             | Forks | Places lost by wandering | Seconds a race |
 | ----------------- | ----- | ------------------------ | -------------- |
-| After cut 1       | 2     | 0.30                     | 0.3            |
-| After cut 2       | 3     | 0.48                     | 0.7            |
-| After cut 3       | 4     | 0.59                     | 1.2            |
+| After cut 1       | 2     | 0.32                     | 0.4            |
+| After cut 2       | 3     | 0.53                     | 1.0            |
+| After cut 3       | 4     | 0.59                     | 1.7            |
 
-So a navigation part is worth about a third of what a two-credit engine part
-is after the first cut and about as much as one by the last — before its one
-thing more, which is the rest of what it is for. **This was tuned, and the
-lever is how different the roads are**: with every road within a quarter
-second of the ring, choosing was worth 0.18, 0.28 and 0.42 places; with the
-Sling at three quarters of a second, 0.44, 1.0 and 0.74, and one road was the
-answer for everybody. It sits between.
+So a navigation part is worth about half of what a two-credit engine part
+is after the first cut and more than one by the last — before its one thing
+more, which is the rest of what it is for. **This was tuned, and the lever
+is how different the roads are**: with every road within a quarter second of
+the ring, choosing was worth 0.18, 0.28 and 0.42 places; with the Sling at
+three quarters of a second, 0.44, 1.0 and 0.74, and one road was the answer
+for everybody. It sits between.
 
 **What each road is, for the ships rivals actually have at race six** (96 of
 them): seconds a lap against the ring through the same fork, for the quickest
@@ -802,20 +949,22 @@ ship, the median and the slowest:
 | A second road that pays    | +0.18  | +0.40  | +0.92  | 17 hull, 5.7s, or a credit |
 
 Into the infield a loop is nine units longer and three or four hundredths
-slower. **Which roads the rivals who could choose did choose**, 200 seasons:
-the Long Bow and the Sling 79% of the time they were dealt; the Breakers 62%;
-the Ion Lane 41%; the Salvage Lane 27%; the Ion Loop 22%; the Salvage Run 16%;
-the Pit Lane 11%; **the Pit Loop never**.
+slower. (Those are from before the season was lengthened; the roads have not
+changed.) **Which roads the rivals who could choose did choose**, 200 seasons:
+the Sling 86% of the time it was dealt; the Breakers 66%; the Long Bow 53%;
+the Salvage Lane 36%; the Ion Lane 32%; the Salvage Run 24%; the Ion Loop
+18%; the Pit Lane 8%; **the Pit Loop never**.
 
 **Carried by a champion**, same run, as a share of the times it was carried:
-Debris Scanner 14%, Evasion Plotter 15%, Race Uplink 10%, Prospector 10%. Ten
-per cent is what a part that did nothing would score.
+Debris Scanner 11%, Evasion Plotter 15%, Race Uplink 9%, Prospector 12%. Ten
+per cent is what a part that did nothing would score. The Race Uplink is the
+navigation the rivals carry most, at five credits, and they never press its
+button.
 
 **Snowballing**, same run, by credits a race against where a racer finished
-the season: 8.9 for the champion, about 7.5 for anybody from sixth down —
-salvage is in that, and it is the racers who are safe who take it. The winner
-of race one takes the title 25% of the time, and the leader at the first cut
-42%.
+the season: 10.7 for the champion, about 7.6 for the last two — salvage and
+the solo runs are both in that. The winner of race one takes the title 28%
+of the time, and so does the leader at the first cut.
 
 ## Open calls — these are the owner's
 
@@ -884,6 +1033,37 @@ of race one takes the title 25% of the time, and the leader at the first cut
     worked out from ships that are already built. And **the four "one thing
     more"s are first guesses**: which faction makes which, and the numbers.
 20. **The sound has not been heard by anybody.**
+21. **Sixteen races, four to a stage.** "Two more between each cut" was read
+    as four everywhere, the stretch before the first cut included (it was
+    already four) and the final stretch too (it was two). Six before the
+    first cut, or a shorter final stage, is `CUT_AFTER` and `ROUNDS`. A
+    season is now about twenty-three things to watch, pacing laps and solo
+    runs included: it may be too long the other way.
+22. **The solo run pays the racers who were already winning**, because the
+    same ship is quick alone and quick in company. It could pay everybody a
+    little and the fastest a little more; it could score a point or two; or
+    the strip could ask for things a race does not — more rock, more slalom
+    — so that a different ship wins it. As built, weapons and the Evasion
+    Plotter are worth nothing on it, on purpose.
+23. **Nobody in the field wrecks on the strip.** Two fields of rock wreck a
+    bare hull, but no rival has one by the first solo run. Longer fields
+    (`ROCK` in `strip.ts`) would make armour a decision there.
+24. **The ring grows by a pair of sides**, because a ring has to close: the
+    side with something on it, and the side across from it with nothing.
+    "Expand one side" was asked for; one side with a feature and its
+    opposite merely longer is the nearest a closed loop comes. A bulge —
+    one side bowing outward — would grow one side alone, and is not built.
+25. **What grows on the ring is for everybody**, every lap: there is no
+    choosing it. A second debris field makes armour dearer for the whole
+    field; a storm makes every ability build better. That is meant to be
+    what makes a build stale between stages. Whether it reads as "the track
+    changed" or as "the rules changed under me" is the owner's to say.
+26. **The simulator is exact about the rivals**: it knows their ships and
+    where the ones that steer will go. It costs one credit and can be pressed
+    as often as there are credits; two or three a visit is a part not bought.
+    It is the Race Uplink at every star — a second or third star adds only
+    Reactor. A cheaper, blurrier one on another navigation part ("at least
+    one option of one") is not built: there is one simulator.
 
 ## Later
 

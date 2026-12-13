@@ -45,7 +45,20 @@ import {
   type StatKey,
 } from '../sim/parts';
 import { stageOf } from '../sim/circuit';
-import { circuitOf, cutAfter, isFinal, playerOf, standings, type Racer, type Season } from '../sim/season';
+import {
+  circuitOf,
+  cutAfter,
+  isFinal,
+  playerOf,
+  rehearse,
+  soloDue,
+  standings,
+  stripOf,
+  type Racer,
+  type Rehearsal,
+  type Season,
+} from '../sim/season';
+import { OBSTACLE_ASKS, OBSTACLE_NAME } from '../sim/strip';
 import {
   BASE_INCOME,
   BENCH_MOST,
@@ -60,12 +73,15 @@ import {
   PLACE_INCOME,
   ROUNDS,
   SET_SIZES,
+  SIM_COST,
+  SIM_RACES,
+  SOLO_PRIZE,
   XP_BUY,
   XP_COST,
   XP_PER_RACE,
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
-import { routeHtml, routeLine } from './route';
+import { grownLine, routeHtml, routeLine } from './route';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -84,6 +100,8 @@ export interface GarageHooks {
   /** Plan a way through one fork. */
   readonly onArm: (sector: number, route: number) => void;
   readonly onRace: () => void;
+  /** Pay for a simulation of the race to come. */
+  readonly onSimulate: () => void;
   /** Fill the screen and, where the device lets a page ask, turn it on its side. */
   readonly onFull: () => void;
   /** Sound on, or off. */
@@ -162,7 +180,7 @@ export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
       scan: `threads ${Math.round(v * 100)}% of debris fields untouched`,
       dodge: `${Math.round(v * 100)}% of all enemy fire misses — mines and pulses too`,
       survey: `outings give ×${v} — repairs, charge, the sling — and salvage pays double`,
-      scout: 'the Route screen shows where every rival is going',
+      scout: `the Route screen shows where every rival is going, and can simulate the race: ${SIM_RACES} runs for ${CREDIT} ${SIM_COST}`,
     };
     facts.push(text[part.passive.id] ?? '');
   }
@@ -348,6 +366,12 @@ export function mountGarage(
   let tab: 'stats' | 'sets' = 'stats';
   let shopOpen = false;
   let routeOpen = false;
+  /** What the simulator last said, and the ship, route and race it said it about. */
+  let rehearsal: { said: Rehearsal | undefined; about: string } | undefined;
+  const aboutOf = (now: Season): string => {
+    const garage = playerOf(now).garage;
+    return `${now.round}|${garage.parts.map((owned) => `${owned.id}${owned.copies}`).join(',')}|${garage.plan.join('')}`;
+  };
   /** The shop the player last looked at, by its deal number: a newer one is news. */
   let seenShop = -1;
   /** The card in the shop that has been tapped once. Tapped again, it is bought. */
@@ -447,6 +471,17 @@ export function mountGarage(
       case 'arm':
         hooks.onArm(Number(target.dataset['s']), Number(target.dataset['r']));
         break;
+      case 'simulate': {
+        const before = playerOf(season).garage.sims;
+        hooks.onSimulate();
+        // Paid for: run it, and keep what it said next to what it was said about.
+        const after = playerOf(season).garage.sims;
+        if (after > before) {
+          rehearsal = { said: rehearse(season, after), about: aboutOf(season) };
+          draw();
+        }
+        break;
+      }
       case 'reroll':
         offerPick = undefined;
         hooks.onReroll();
@@ -505,8 +540,11 @@ export function mountGarage(
     const cutDue = cutAfter(now.round);
     const nextCut = CUT_AFTER.find((round) => round > now.round);
     const pacing = now.pacing > 0;
+    const solo = soloDue(now);
     const note = pacing
       ? 'A warm-up against two pace ships — nothing is scored'
+      : solo
+      ? `No points — the fastest are paid ${SOLO_PRIZE.join(' / ')}`
       : isFinal(now.round)
       ? 'Final — double points'
       : cutDue
@@ -522,12 +560,14 @@ export function mountGarage(
         <div class="round">${
           pacing
             ? `<b>Pacing lap ${PACING_LAPS - now.pacing + 1}</b><span>of ${PACING_LAPS}</span>`
-            : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
+            : solo
+              ? `<b>Solo run</b><span>before race ${now.round + 1}</span>`
+              : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
         }</div>
-        <div class="note ${cutDue && !pacing ? 'warn' : ''}">${note}</div>
+        <div class="note ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
         <a class="classic" href="classic.html">classic</a>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank">
-          <b>${CREDIT} ${me.garage.credits}</b><span>+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}</span>
+          <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}</span>
         </button>
       </div>`;
   }
@@ -634,9 +674,13 @@ export function mountGarage(
       <div class="acts">
         <button class="shopbtn ${fresh ? 'fresh' : ''}" data-do="openshop">Shop<em>${fresh ? `${offers} new` : `${offers} left`}</em></button>
         <button class="shopbtn routebtn ${redealt(now, garage) ? 'fresh' : ''}" data-do="openroute">Route<em>${
-          redealt(now, garage) && garageStats(garage).nav > 0 ? 'new forks · choose' : routeLine(circuitOf(now), garageStats(garage), garage)
+          soloDue(now)
+            ? 'the strip · no forks'
+            : redealt(now, garage) && garageStats(garage).nav > 0
+              ? 'new forks · choose'
+              : routeLine(circuitOf(now), garageStats(garage), garage)
         }</em></button>
-        <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
+        <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : soloDue(now) ? 'Solo run' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
 
@@ -765,6 +809,14 @@ export function mountGarage(
         ${slot ? '<button class="act" data-do="unlock" data-k="slot">Ship slot</button>' : ''}
         ${bench ? '<button class="act quiet" data-do="unlock" data-k="bench">Bench place</button>' : ''}`;
     }
+    if (pick === undefined && soloDue(now)) {
+      const strip = stripOf(now);
+      return `<div class="info"><b>Solo run — the strip</b>
+        <p>Alone, against the clock: no tow, nobody to shoot. In the way: ${strip.obstacles
+          .map((obstacle) => `<b title="${OBSTACLE_ASKS[obstacle]}">${OBSTACLE_NAME[obstacle]}</b>`)
+          .join(' · ')}. No points; the fastest ${SOLO_PRIZE.length} are paid ${SOLO_PRIZE.join(' / ')}.</p>
+        <p class="dim">Route says what each asks of a ship. The bench is free: fit for it.</p></div>`;
+    }
     if (pick === undefined) {
       const circuit = circuitOf(now);
       const m = circuit.makeup;
@@ -774,7 +826,7 @@ export function mountGarage(
           forks === 0
             ? `No forks yet: the circuit is dealt some after every cut, different each time.`
             : `${forks} ${forks === 1 ? 'fork' : 'forks'} this stage — see Route. A ship needs a Nav part fitted to choose its road.`
-        } ${
+        } ${grownLine(circuit)} ${
           now.pacing > 0
             ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
             : 'Three laps, all ten at once.'
@@ -910,7 +962,16 @@ export function mountGarage(
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats) : '';
     route.classList.toggle('on', routeOpen);
-    route.innerHTML = routeOpen ? routeHtml(circuitOf(season), season, garage, stats) : '';
+    route.innerHTML = routeOpen
+      ? routeHtml(
+          circuitOf(season),
+          season,
+          garage,
+          stats,
+          { said: rehearsal?.said, stale: rehearsal !== undefined && rehearsal.about !== aboutOf(season) },
+          soloDue(season) ? stripOf(season) : undefined,
+        )
+      : '';
   }
 
   return {
@@ -924,6 +985,7 @@ export function mountGarage(
       draw();
     },
     clear() {
+      rehearsal = undefined;
       pick = undefined;
       shopOpen = false;
       routeOpen = false;

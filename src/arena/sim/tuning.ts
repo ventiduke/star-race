@@ -113,6 +113,17 @@ export const DEBRIS_DAMAGE = 30;
  * the ring, and grows — and each time it grows it is dealt afresh.
  */
 export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
+/**
+ * And the ring itself grows. At every cut one pair of opposite sides — the
+ * two straights, or the two ends — is made this much longer, each: a pair,
+ * because a ring only closes if what is added to one side is added to the
+ * one across from it. One of the two gets something on its new road; the
+ * other is only longer. Nothing that is added is ever taken away.
+ */
+export const GROW_STRAIGHT = 110;
+export const GROW_END = 90;
+/** How much of a new stretch is rock, when rock is what it is: the rest is the way in and out. */
+export const GROW_ROUGH = 0.55;
 /** A loop round a chicane goes into the infield instead of out this often. */
 export const INSIDE_CHANCE = 0.35;
 /** From this stage a loop may have a second road that splits off it; and how often one does. */
@@ -156,6 +167,8 @@ export const SALVAGE_PAY = 1;
  * Salvage Lane is worth its half second — early, and not late.
  */
 export const CREDIT_WORTH = 0.12;
+/** And how many races ahead that counting stops at: a credit is not worth more for a season being long. */
+export const CREDIT_HORIZON = 5;
 /**
  * How near the cut a rival has to be before it stops trading places for
  * money: this many places clear of the ones that go, or nearer.
@@ -342,14 +355,40 @@ export const PACING_LENGTH = 1;
 export const PACE_HANDICAP = 0.7;
 
 export const FIELD = 10;
-export const ROUNDS = 10;
+/**
+ * Sixteen races: four, a cut, and four more after each. It was ten, with two
+ * between one cut and the next, and the owner found that too fast — a circuit
+ * was dealt and gone before a ship had been built for it.
+ */
+export const ROUNDS = 16;
 export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
 /**
  * After these rounds (counted from one) the racers with the fewest points are
  * out. The first cut is after race four: long enough for a build to exist and
  * for one bad race not to be the whole story.
  */
-export const CUT_AFTER = [4, 6, 8] as const;
+export const CUT_AFTER = [4, 8, 12] as const;
+/** How many races there are between one cut and the next, and before the first. */
+export const STAGE_RACES = 4;
+
+/**
+ * THE SOLO RUN. In the middle of every stage — after this many of its races —
+ * everybody flies a straight strip of obstacles, one at a time, against the
+ * clock. No points: it pays, by place.
+ */
+export const SOLO_AFTER = 2;
+/** What a solo run pays, fastest first. Nothing below fifth. */
+export const SOLO_PRIZE = [5, 4, 3, 2, 1] as const;
+/** How many obstacles the strip has before the first cut, and how many more after each. */
+export const SOLO_OBSTACLES = 3;
+export const SOLO_OBSTACLES_MORE = 1;
+
+/**
+ * THE SIMULATOR. A ship carrying one may pay this much to have the race it is
+ * about to fly run this many times on other dice, and be told how it went.
+ */
+export const SIM_COST = 1;
+export const SIM_RACES = 10;
 /** How many go at each cut. Ten, eight, six, and a final four. */
 export const CUT_COUNT = 2;
 /** After a cut, everyone still in is offered this many augments and takes one. */

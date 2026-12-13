@@ -2859,3 +2859,104 @@ svg {
   line-height: 1.2;
   color: var(--soft);
 }
+
+/* --- The simulator: a button in the route's bar, and what it said under it --- */
+.simbtn {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: clamp(3px, 1vh, 6px) 10px;
+  border: 1px solid var(--nav);
+  background: rgba(242, 232, 109, 0.1);
+  color: var(--nav);
+  font-family: var(--display);
+  cursor: pointer;
+}
+.simbtn b {
+  font-size: clamp(11px, 3.2vh, 14px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.simbtn em {
+  font-style: normal;
+  font-size: clamp(8px, 2.3vh, 10px);
+  letter-spacing: 0.08em;
+  color: var(--soft);
+}
+.simbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.simsaid {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: clamp(3px, 1vh, 6px) 10px;
+  border-left: 3px solid var(--nav);
+  background: rgba(242, 232, 109, 0.07);
+  font-size: clamp(9px, 2.7vh, 12px);
+  color: var(--soft);
+}
+.simsaid b {
+  color: var(--nav);
+  font-family: var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.simsaid .spread {
+  display: inline-flex;
+  gap: 6px;
+}
+.simsaid .spread i {
+  font-style: normal;
+  font-family: var(--display);
+  font-size: 1.15em;
+  color: #dfe7ee;
+}
+.simsaid .spread i.top {
+  color: var(--green);
+}
+.simsaid .spread s {
+  text-decoration: none;
+  color: var(--soft);
+  font-size: 0.85em;
+  margin-left: 1px;
+}
+.simsaid em {
+  font-style: normal;
+  color: var(--amber);
+}
+.simsaid.stale {
+  opacity: 0.6;
+}
+
+/* --- Before a solo run: what is in the way, in the order it comes --- */
+.solostrip {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+/* What the cuts have done to the circuit so far, written under the map of it. */
+.routesheet .map {
+  flex-direction: column;
+}
+.routesheet .map svg {
+  flex: 1;
+  min-height: 0;
+}
+.mapsay {
+  flex: none;
+  text-align: center;
+  font-size: clamp(8px, 2.3vh, 10.5px);
+  line-height: 1.2;
+  color: var(--soft);
+  pointer-events: none;
+}
