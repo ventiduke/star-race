@@ -115,8 +115,8 @@ runs with the same `--from` and `--seasons` are about the same seasons.
 
 - **Cores.** Seasons are flown in child processes, one a core, and added up in
   season order, so the output is the same whatever `--jobs` is
-  (`scripts/arena/pool.ts`). 200 census seasons: 43 s on one core, 23 s on four
-  with the machine half busy.
+  (`scripts/arena/pool.ts`). 200 census seasons: 48 s on one core, 25 s on two and 18 s
+  on four, measured on a machine busy with other work.
 - **Changing a number for a run.** `--set WIDE_CHANCE=0.1`,
   `--set RIVAL_WEIGHTS.styles.racer.rerolls=3`,
   `--set PARTS.ion-thruster.stats.speed=[16,26,40]`: any `export const` of
