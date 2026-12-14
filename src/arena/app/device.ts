@@ -66,12 +66,16 @@ interface Sentinel {
 export function createWake(): Wake {
   let wanted = false;
   let sentinel: Sentinel | undefined;
+  /** Whether a lock has been asked for and not yet answered: a second asking then would be a second lock, and nothing would ever let it go. */
+  let asking = false;
   const lock = (navigator as Navigator & { wakeLock?: { request(kind: 'screen'): Promise<Sentinel> } }).wakeLock;
 
   const ask = (): void => {
-    if (lock === undefined || !wanted || sentinel !== undefined || document.visibilityState !== 'visible') return;
+    if (lock === undefined || !wanted || asking || sentinel !== undefined || document.visibilityState !== 'visible') return;
+    asking = true;
     lock.request('screen').then(
       (got) => {
+        asking = false;
         // It may have stopped being wanted while it was being asked for.
         if (!wanted) {
           void got.release().catch(() => undefined);
@@ -82,7 +86,9 @@ export function createWake(): Wake {
           if (sentinel === got) sentinel = undefined;
         });
       },
-      () => undefined,
+      () => {
+        asking = false;
+      },
     );
   };
   document.addEventListener('visibilitychange', ask);
