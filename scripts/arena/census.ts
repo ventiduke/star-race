@@ -18,7 +18,7 @@ import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
 import { newSeason, playRound, soloDue, standings, type Season } from '../../src/arena/sim/season';
-import { CUT_AFTER, FIELD, KIT, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
+import { CUT_AFTER, FIELD, KIT, PACING_LAPS, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
 import { foldSums, meanSe, share, type Est } from './stats';
 
 export interface CensusParams {
@@ -49,6 +49,8 @@ type RacerSums = {
 type EconSums = {
   ships: number; credits: number; mods: number; stars: number; slots: number; bench: number; loose: number;
   steering: number; lap: number; fields: number; lapBest: number; lapWorst: number; paid: number;
+  /** Rivals with nothing fitted at all. */
+  bare: number;
 };
 type PartSums = { carried: number; carried3: number; place: number; end: number; end3: number; champion: number };
 type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number };
@@ -95,6 +97,8 @@ export function hullAsked(hull: string | undefined): HullId | undefined {
 }
 
 const eventKey = (round: number): string => `race ${String(round + 1).padStart(2, '0')}`;
+/** A pacing lap's row: 'lap 1' sorts before 'race 01', which is the order they are flown in. */
+const lapKey = (lap: number): string => `lap ${lap}`;
 /** A place as a share of the way down the field: 0 is first, 1 is last. */
 const share01 = (place: number, n: number): number => (n <= 1 ? 0 : (place - 1) / (n - 1));
 
@@ -132,22 +136,24 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
   while (!season.over) {
     const before = season;
     const racing = before.pacing === 0 && !soloDue(before);
-    const key = eventKey(before.round);
-    if (racing) {
-      // The rivals shopped when the round before ended: this is what they take to the grid.
+    const pacing = before.pacing > 0;
+    const key = pacing ? lapKey(PACING_LAPS - before.pacing + 1) : eventKey(before.round);
+    if (racing || pacing) {
+      // The rivals shopped when the round before ended: this is what they take to the grid — and, on a
+      // pacing lap they do not fly, what they would have.
       const row: EconSums = {
         ships: 0, credits: 0, mods: 0, stars: 0, slots: 0, bench: 0, loose: 0, steering: 0,
-        lap: 0, fields: 1, lapBest: Infinity, lapWorst: -Infinity, paid: 0,
+        lap: 0, fields: 1, lapBest: Infinity, lapWorst: -Infinity, paid: 0, bare: 0,
       };
       for (const r of before.racers) {
         if (r.out) continue;
         const mine = racer[r.id] as RacerSums;
-        if (before.round === SIGNATURE_AT && r.style !== undefined) {
+        if (racing && before.round === SIGNATURE_AT && r.style !== undefined) {
           const signature = signatureOf(r.style);
           mine.sigShips += 1;
           mine.sig2 += r.garage.parts.filter((p) => signature.includes(p.id)).length >= 2 ? 1 : 0;
         }
-        if (before.round === MIX_AT) {
+        if (racing && before.round === MIX_AT) {
           mine.mixShips += 1;
           for (const p of r.garage.parts) (mine.mix as number[])[CLASSES.indexOf(partById(p.id).cls)]! += 1;
         }
@@ -158,6 +164,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         row.ships += 1;
         row.credits += g.credits;
         row.mods += g.parts.length;
+        row.bare += g.parts.length === 0 ? 1 : 0;
         row.stars += g.parts.reduce((sum, p) => sum + starsOf(p.copies), 0);
         row.slots += g.slots;
         row.bench += benchUsed(g);
@@ -321,6 +328,8 @@ export interface CensusSummary {
   readonly economy: readonly {
     event: string; ships: number; credits: number; mods: number; stars: number; slots: number; bench: number;
     loose: number; steering: number; paid: number; lap: number; lapBest: number; lapWorst: number;
+    /** The share of rivals with nothing fitted. */
+    bare: number;
   }[];
   readonly parts: readonly {
     id: string; name: string; tier: number; cost: number;
@@ -413,6 +422,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
         event, ships: e.ships / e.fields, credits: e.credits / e.ships, mods: e.mods / e.ships, stars: e.stars / e.ships,
         slots: e.slots / e.ships, bench: e.bench / e.ships, loose: e.loose / e.ships, steering: e.steering / e.ships,
         paid: e.paid / e.ships, lap: e.lap / e.ships, lapBest: e.lapBest / e.fields, lapWorst: e.lapWorst / e.fields,
+        bare: e.bare / e.ships,
       };
     });
 

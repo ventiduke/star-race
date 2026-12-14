@@ -157,11 +157,11 @@ ${tbl(
   }
 
   parts.push(`<h2 id="economy">Race by race</h2>
-<p>What a rival holds going into each race, after it has shopped; and the field's pace, as the sim's own estimate of a lap of the bare ring.</p>
+<p>What a rival holds going into each race, after it has shopped; and the field's pace, as the sim's own estimate of a lap of the bare ring. A "lap" is a pacing lap: the rivals shop before it and do not fly it. Bare is the share of rivals with nothing fitted.</p>
 ${tbl(
-  ['Event', 'Rivals', 'Credits', 'Mods', 'Stars', 'Slots', 'On the bench', 'Steering', 'Paid after', 'Ring lap', 'Best', 'Worst'],
+  ['Event', 'Rivals', 'Credits', 'Mods', 'Bare', 'Stars', 'Slots', 'On the bench', 'Steering', 'Paid after', 'Ring lap', 'Best', 'Worst'],
   c.economy.map((e) => [
-    esc(e.event), num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), num(e.stars, 1), num(e.slots, 1), num(e.bench, 1),
+    esc(e.event), num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), pct(e.bare ?? NaN), num(e.stars, 1), num(e.slots, 1), num(e.bench, 1),
     pct(e.steering), num(e.paid, 1), num(e.lap), num(e.lapBest), num(e.lapWorst),
   ]),
 )}`);
