@@ -2060,8 +2060,8 @@ of the time, and so does the leader at the first cut.
    **Three pacing laps of one lap each** is the owner's number and the first
    guess at a length; they could as easily be where an opening augment goes.
 7. **Swapping is free.** A mod goes on and off the ship for nothing, every
-   race. A place on the bench is no longer free, though: a component waiting
-   for its third takes one, and that is the cost the bench did not have.
+   race. A place on the bench is no longer free, though: a spare waiting
+   for its star takes one, and that is the cost the bench did not have.
 8. **Nothing for the player to do during a race.**
 9. **One circuit.**
 10. **The route is flown every lap.** One choice for each fork, made in the
@@ -2098,11 +2098,15 @@ of the time, and so does the leader at the first cut.
     everybody. That is what "slowly gain xp" was read as; it also means the
     slot race — who is first to five — is now only a few credits' difference.
     Slower experience, or dearer levels, would bring it back.
-18. **A level spent on the bench is often right now**, early: a ship with
-    slots empty is short of kits, not slots, and a fourth place is a second
-    pair in waiting. It is still 2 to 4 credits where a slot is not for
-    sale. The rivals spend a level on the bench whenever the ship is not
-    full, which is a guess.
+18. **A level spent on the bench is seldom right now.** While three alike
+    made a mod a ship with slots empty was short of bench to collect on, and
+    the rivals put a level there whenever the ship was not full. One copy is
+    a mod: the one bench place left to open is 3 credits, a slot is not for
+    sale at any price, and a level on the bench is a slot that waits for the
+    next one. **The rivals spend a level on a slot while there is a slot to
+    have**, in every league (`brain.ts`), and on the bench place only after.
+    Whether the sixth place belongs among the things a level opens at all is
+    the call.
 19. **The Race Uplink shows the rivals' plans exactly**, because they are
     worked out from ships that are already built. And **the four "one thing
     more"s are first guesses**: which faction makes which, and the numbers.

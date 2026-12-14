@@ -50,7 +50,6 @@ import {
 import { PARTS, partById, partsOfTier, type Faction } from './parts';
 import { bestPlan, costOf as lapCost, estimateLap } from './route';
 import {
-  BENCH_MOST,
   COPIES_FOR,
   DASH_RIVAL,
   DEFAULT_LEAGUE,
@@ -352,17 +351,12 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     };
 
     const tidy = (): void => {
-      // A level: a slot when a mod is waiting for one or the bench is as long as it gets, else the bench.
+      // A level: a slot, while there is a slot to have — the bench place can be bought, a slot is only ever a
+      // level. (While three alike made a mod a ship with slots to spare took the bench place first, to collect on.)
       while (g.unlocks > 0) {
-        const wantSlot = g.slots < MOST_SLOTS && (g.parts.length + g.bench.length >= g.slots || g.benchSlots >= BENCH_MOST);
-        const next = wantSlot ? unlockSlot(g) : unlockBench(g);
-        if (next !== g) {
-          g = next;
-          continue;
-        }
-        const other = wantSlot ? unlockBench(g) : unlockSlot(g);
-        if (other === g) break;
-        g = other;
+        const next = g.slots < MOST_SLOTS ? unlockSlot(g) : unlockBench(g);
+        if (next === g) break;
+        g = next;
       }
       // Fit what is waiting for a slot; swap a benched mod in where the ship is better for it; sell one that will never race.
       for (let guard = 0; guard < 12 && g.bench.length > 0; guard += 1) {

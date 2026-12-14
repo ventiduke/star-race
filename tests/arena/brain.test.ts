@@ -28,7 +28,18 @@ import {
   type Brains,
   type Season,
 } from '../../src/arena/sim/season';
-import { COPIES_FOR, DEFAULT_LEAGUE, ECONOMIES, LEAGUES, MOST_SLOTS, RIVAL_MINDS, RIVAL_WORTH, ROUNDS } from '../../src/arena/sim/tuning';
+import {
+  BENCH_MOST,
+  BENCH_START,
+  COPIES_FOR,
+  DEFAULT_LEAGUE,
+  ECONOMIES,
+  LEAGUES,
+  MOST_SLOTS,
+  RIVAL_MINDS,
+  RIVAL_WORTH,
+  ROUNDS,
+} from '../../src/arena/sim/tuning';
 
 const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
 const visit = (round: number, more: Partial<Visit> = {}): Visit => ({ round, seed: 1, layout: ARENA, risk: false, ...more });
@@ -174,6 +185,20 @@ describe('a rival managing its ship', () => {
       expect(LEAGUES[league].levels).toBe(1);
       expect(mindBrain('racer', league).shop(full, visit(1)).slots, league).toBeGreaterThan(full.slots);
     }
+  });
+
+  it('spends a level on a slot while there is a slot to have, in every league: the bench place is the last thing a level opens', () => {
+    // A level waiting, one mod on a ship of three, nothing to buy and no money. While three alike made a mod
+    // a ship with slots to spare was short of bench, to collect on, and the level went there. One copy is a
+    // mod now: the sixth bench place is three credits, and a slot is only ever a level.
+    const waiting: Garage = { ...newGarage(1), credits: 0, unlocks: 1, level: 1, parts: [mod('ion-thruster')], shop: [null, null, null, null, null] };
+    for (const league of LEAGUE_IDS) {
+      const after = mindBrain('racer', league).shop(waiting, visit(1));
+      expect([after.slots, after.benchSlots, after.unlocks], league).toEqual([waiting.slots + 1, BENCH_START, 0]);
+    }
+    // With every slot had, the bench place is what is left for it.
+    const grown = works('racer').shop({ ...waiting, slots: MOST_SLOTS }, visit(1));
+    expect([grown.slots, grown.benchSlots, grown.unlocks]).toEqual([MOST_SLOTS, BENCH_MOST, 0]);
   });
 
   it('spends down before the end: in the last visit it keeps nothing back that would build something', () => {
