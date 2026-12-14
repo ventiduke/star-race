@@ -20,7 +20,7 @@ import { PATH_HALF_WIDTH, SPEED_PER_THRUST } from '../sim/tuning';
 import { Course, puffTexture, type Pose, type RoadOptions, type RouteSight } from './course';
 import { Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
 import { INK } from './kit';
-import { lookOf, type ShipLook } from './livery';
+import { lookKey, lookOf, type ShipLook } from './livery';
 import { buildShip, type KitItem, type Mounted, type ShipModel } from './ships';
 import { Sky } from './sky';
 
@@ -34,6 +34,8 @@ export interface ShipSpec {
   readonly build: readonly KitItem[];
   /** What its shields hold when full, so what is left can be drawn as a share. */
   readonly shieldMax: number;
+  /** How many slots its hull has, which is how much hull is drawn. As many as it has parts, if not said. */
+  readonly slots?: number;
 }
 
 /** One ship at the instant being drawn. All of it is read off the film. */
@@ -145,7 +147,7 @@ class Actor {
   ) {
     this.look = lookOf(spec.id);
     this.signature = signatureOf(spec);
-    this.model = buildShip(this.look, spec.build);
+    this.model = buildShip(this.look, spec.build, spec.slots ?? spec.build.length);
     this.holder.rotation.order = 'YZX';
     this.holder.add(this.model.root);
     for (const nozzle of this.model.nozzles) {
@@ -260,9 +262,14 @@ class Actor {
   }
 }
 
+/**
+ * Everything that decides what a ship's model is: who it is, the look it
+ * flies under (so a change of paint rebuilds it), how much hull it has grown,
+ * and what is bolted on.
+ */
 function signatureOf(spec: ShipSpec): string {
-  return `${spec.id}|${spec.shieldMax > 0 ? 's' : ''}|${spec.build
-    .map((item) => `${item.componentId}:${item.level}`)
+  return `${spec.id}|${lookKey(lookOf(spec.id))}|${spec.slots ?? spec.build.length}|${spec.shieldMax > 0 ? 's' : ''}|${spec.build
+    .map((item) => `${item.componentId}:${item.level}:${item.shape ?? ''}`)
     .join(',')}`;
 }
 
@@ -510,7 +517,7 @@ export class Stage {
     }
 
     if (studio) {
-      this.frameStudio(seconds, input.inset?.bottom ?? 0);
+      this.frameStudio(seconds, input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 });
     } else if (course !== undefined) {
       course.setSight(input.sight);
       course.update(this.time, this.camera.position);
@@ -551,23 +558,52 @@ export class Stage {
     return this.quality;
   }
 
-  private frameStudio(seconds: number, lift = 0): void {
+  /**
+   * Turn the turntable to an angle and hold it there — for a finger dragging
+   * it, or a script that wants one side. With no angle it turns by itself again.
+   */
+  poseStudio(angle?: number): void {
+    this.studioHeld = angle !== undefined;
+    if (angle !== undefined) this.studioSpin = angle;
+  }
+
+  private studioHeld = false;
+
+  /**
+   * The turntable. The ship is fitted to the part of the view the screen's
+   * own furniture leaves free — `inset`, as shares of each edge — and stands
+   * in the middle of it, so a panel down one side or along the bottom moves
+   * the ship over rather than covering it.
+   */
+  private frameStudio(seconds: number, inset: { top: number; right: number; bottom: number; left: number }): void {
     const actor = this.studioActor as Actor;
-    this.studioSpin += seconds * 0.22;
+    if (!this.studioHeld) this.studioSpin += seconds * 0.22;
     const centre = this.studio.position;
-    // A narrow view stands further back; so does one whose lower part is covered.
-    const radius = (this.camera.aspect < 1 ? 16.5 : 12.5) * (1 + lift * 0.55);
-    this.camera.fov = 34;
-    this.camera.position.set(
-      centre.x + Math.cos(this.studioSpin) * radius,
-      centre.y + 4.1,
-      centre.z + Math.sin(this.studioSpin) * radius,
+    const fov = 34;
+    const tanV = Math.tan((fov * Math.PI) / 360);
+    const tanH = tanV * this.camera.aspect;
+    const freeW = Math.max(0.15, 1 - inset.left - inset.right);
+    const freeH = Math.max(0.15, 1 - inset.top - inset.bottom);
+    // Far enough back that the ship fits whichever way it is turned: its length across, about half that up.
+    const reach = actor.model.radius * 1.5;
+    const distance = Math.max(reach / (tanH * freeW), (reach * 0.7) / (tanV * freeH));
+    const lift = 0.32;
+    const eye = new THREE.Vector3(
+      centre.x + Math.cos(this.studioSpin) * distance * Math.cos(lift),
+      centre.y + 1.75 + distance * Math.sin(lift),
+      centre.z + Math.sin(this.studioSpin) * distance * Math.cos(lift),
     );
+    const at = new THREE.Vector3(centre.x, centre.y + 1.75, centre.z);
+    this.camera.fov = fov;
+    this.camera.position.copy(eye);
     this.camera.up.set(0, 1, 0);
-    // Looking lower puts the ship higher: clear of whatever is drawn over the
-    // bottom of the view.
-    const drop = 2 * radius * Math.tan((34 * Math.PI) / 360) * lift * 0.5;
-    this.camera.lookAt(centre.x, centre.y + 1.7 - drop, centre.z);
+    this.camera.lookAt(at);
+    // Slid sideways and up, without turning, until the ship is in the middle of what is free.
+    const across = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    this.camera.position
+      .addScaledVector(across, -(inset.left - inset.right) * tanH * distance)
+      .addScaledVector(up, -(inset.bottom - inset.top) * tanV * distance);
     this.camera.updateProjectionMatrix();
     this.placeRim();
     // Idle on the stand: engines ticking over, shields up.

@@ -25,6 +25,8 @@ export interface KitItem {
   readonly level: number;
   /** The family, when it is not a part `componentById` knows. */
   readonly category?: string;
+  /** What it looks like, for a ruleset whose parts are its own. Nothing is drawn from it yet. */
+  readonly shape?: string;
 }
 import {
   Kit,
@@ -711,7 +713,9 @@ function mountUtility(kit: Kit, id: string, level: number, at: V3): void {
 // ---------------------------------------------------------------------------
 
 /** Build a ship: who it is, and everything fitted to it. */
-export function buildShip(look: ShipLook, build: readonly KitItem[]): ShipModel {
+export function buildShip(look: ShipLook, build: readonly KitItem[], slots: number = build.length): ShipModel {
+  // How many slots the hull has is known here; the hull does not grow with them yet.
+  void slots;
   const materials = shipMaterials(look.primary, look.accent);
   const kit = new Kit();
   const nozzles: Nozzle[] = [];

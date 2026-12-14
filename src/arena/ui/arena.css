@@ -164,6 +164,14 @@ svg {
 #app.garage #stage {
   display: none;
 }
+/* The turntable, where something asks for it: the stage over the whole screen, and nothing else. */
+#app.studio #stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--space, #06090f);
+}
 #app.garage #view {
   /* A drawing board: a faint grid, and a little light behind the ship. */
   background:

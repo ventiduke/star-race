@@ -8,6 +8,18 @@
 
 export type Chassis = 'apex' | 'solaris' | 'twin';
 
+/** How the paint takes the light. */
+export const FINISHES = ['satin', 'gloss', 'matte', 'metal'] as const;
+export type Finish = (typeof FINISHES)[number];
+
+/** How the second colour is laid over the first. */
+export const PATTERNS = ['solid', 'stripe', 'split', 'chevron', 'band'] as const;
+export type Pattern = (typeof PATTERNS)[number];
+
+/** The marks a ship can wear beside its number. Each is a few strokes: nothing is loaded. */
+export const EMBLEMS = ['none', 'star', 'bolt', 'ring', 'chevron', 'diamond', 'wing', 'hex', 'cross', 'crescent', 'arrow', 'crown'] as const;
+export type Emblem = (typeof EMBLEMS)[number];
+
 export interface ShipLook {
   readonly chassis: Chassis;
   readonly primary: number;
@@ -16,6 +28,12 @@ export interface ShipLook {
   readonly team: string;
   /** A short tag for a timing tower: three letters, like a broadcast. */
   readonly tag: string;
+  /** The finish of the body's paint. Satin, if not said. */
+  readonly body?: Finish;
+  /** How the accent is laid over the primary on the hull. Solid — no accent on it — if not said. */
+  readonly pattern?: Pattern;
+  /** The mark beside the number. None, if not said. */
+  readonly emblem?: Emblem;
 }
 
 const LOOKS: Record<string, ShipLook> = {
@@ -26,6 +44,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '07',
     team: 'Apex Racing',
     tag: 'YOU',
+    pattern: 'stripe',
+    emblem: 'star',
   },
   // The rivals, in the order the roster names them (`RIVALS` in `src/arena/sim/season.ts`):
   // a team is called after its pilot, so the tag on the tower is the name in the table.
@@ -37,6 +57,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '44',
     team: 'Ardo Corse',
     tag: 'ARD',
+    pattern: 'chevron',
+    emblem: 'bolt',
   },
   'rival-2': {
     chassis: 'twin',
@@ -45,6 +67,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '90',
     team: 'Rook Black',
     tag: 'ROO',
+    pattern: 'band',
+    emblem: 'hex',
   },
   'rival-3': {
     chassis: 'apex',
@@ -53,6 +77,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '19',
     team: 'Kest Grand Prix',
     tag: 'KES',
+    pattern: 'stripe',
+    emblem: 'crown',
   },
   'rival-4': {
     chassis: 'solaris',
@@ -61,6 +87,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '88',
     team: 'Crane Heavy',
     tag: 'CRA',
+    pattern: 'band',
+    emblem: 'cross',
   },
   'rival-5': {
     chassis: 'solaris',
@@ -69,6 +97,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '63',
     team: 'Rell Dynamics',
     tag: 'REL',
+    pattern: 'band',
+    emblem: 'ring',
   },
   'rival-6': {
     chassis: 'apex',
@@ -77,6 +107,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '05',
     team: 'Delune Orbital',
     tag: 'DEL',
+    pattern: 'split',
+    emblem: 'wing',
   },
   'rival-7': {
     chassis: 'apex',
@@ -85,6 +117,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '31',
     team: 'Vale Haulage',
     tag: 'VAL',
+    pattern: 'chevron',
+    emblem: 'arrow',
   },
   'rival-8': {
     chassis: 'solaris',
@@ -93,6 +127,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '12',
     team: 'Solaris Works',
     tag: 'KYR',
+    pattern: 'solid',
+    emblem: 'crescent',
   },
   'rival-9': {
     chassis: 'twin',
@@ -101,6 +137,8 @@ const LOOKS: Record<string, ShipLook> = {
     number: '27',
     team: 'Tarrow Voidworks',
     tag: 'TAR',
+    pattern: 'stripe',
+    emblem: 'diamond',
   },
   // The two ships a pacing lap is run against: plain, and the same as each other.
   'pace-1': {
@@ -123,13 +161,47 @@ const LOOKS: Record<string, ShipLook> = {
 
 const FALLBACK: readonly ShipLook[] = Object.values(LOOKS);
 
+/** The look the player has before choosing one: the game's own. */
+export const PLAYER_LOOK: ShipLook = LOOKS['player'] as ShipLook;
+
+let mine: ShipLook | undefined;
+
+/**
+ * The look the player chose, or undefined for the one the game comes with.
+ * Presentation only: the simulation never hears of it. Everything that draws
+ * the player — the stage, the tower, the garage's diagram, the route sheet,
+ * the dash, the results — asks `lookOf('player')` and gets this.
+ */
+export function setPlayerLook(look: ShipLook | undefined): void {
+  mine = look;
+}
+
 /** The look a racer flies under. Stable for an id, whatever the roster does. */
 export function lookOf(id: string): ShipLook {
+  if (id === 'player' && mine !== undefined) return mine;
   const known = LOOKS[id];
   if (known !== undefined) return known;
   let h = 0;
   for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return FALLBACK[1 + (h % (FALLBACK.length - 1))] as ShipLook;
+}
+
+/**
+ * Everything about a look that changes what its model is, as one string: two
+ * looks with the same key are the same ship to draw, and a model is rebuilt
+ * when its key changes and not before.
+ */
+export function lookKey(look: ShipLook): string {
+  return [
+    look.chassis,
+    look.primary.toString(16),
+    look.accent.toString(16),
+    look.body ?? 'satin',
+    look.pattern ?? 'solid',
+    look.emblem ?? 'none',
+    look.number,
+    look.team,
+  ].join('|');
 }
 
 /** A team colour as CSS, for the parts of the screen that are not WebGL. */

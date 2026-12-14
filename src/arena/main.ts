@@ -15,7 +15,7 @@ import './ui/arena.css';
 import './ui/sheets.css';
 import './ui/shop.css';
 
-import { cssOf, lookOf } from '../render3d/livery';
+import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
@@ -23,7 +23,7 @@ import { momentOf, runRound } from './app/run';
 import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
-import { hullFrom } from './sim/hulls';
+import { DEFAULT_HULL, hullFrom, type HullId } from './sim/hulls';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
 import {
   buy,
@@ -56,11 +56,12 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
 import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
+import { lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
@@ -195,16 +196,34 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
+/**
+ * What the player has chosen to look like, beyond the hull: paint, finish,
+ * pattern, mark, number. Nothing chooses any of it yet — the screen that will
+ * sets this and calls `dress` — so it is the game's own livery.
+ */
+let paint: Partial<Omit<ShipLook, 'chassis'>> = {};
+
+/**
+ * The player's ship is the hull the season is flown on, in that paint. Said
+ * to the one place every screen asks (`lookOf('player')`), whenever a season
+ * is started, picked up or put in place.
+ */
+function dress(of: Season): void {
+  setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint));
+}
+
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
 function startSeason(seed: number, setup: SeasonChoice): Season {
   const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
   store.saveRun({ season: fresh });
+  dress(fresh);
   return fresh;
 }
 
 /** The season moved: keep it. Every change to it goes through here. */
 function commit(next: Season): void {
   season = next;
+  dress(season);
   store.saveRun({ season });
 }
 
@@ -295,6 +314,7 @@ let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFr
  */
 const asking = resumed === undefined && wanted === undefined;
 let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
+dress(season);
 /**
  * What is on screen. `setup` is the sheet a season starts from; `loading` is a
  * race that has been run and is waiting for the stage to arrive; `results` and
@@ -503,8 +523,10 @@ function toGarage(): void {
   }
 }
 
+/** A ship as the stage builds it: what is fitted, and how many slots its hull has grown to hold. */
 function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number): ShipSpec {
-  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield };
+  const slots = season.racers.find((racer) => racer.id === id)?.garage.slots;
+  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield, ...(slots === undefined ? {} : { slots }) };
 }
 
 /** Put a race on the stage: its circuit, its ships, and the film of it. Nothing moves yet. */
@@ -705,6 +727,14 @@ function showDashDone(takes: readonly DashTake[], end: StageEnd): void {
 
 let previous = performance.now();
 
+/**
+ * The turntable: a ship stood on the stage's stand and looked at, where there
+ * is no race. Nothing in the game shows it yet; the screen a season will start
+ * from does, and until then a script can (`__arena.studio`). While it is set
+ * the stage draws the stand, fitted to the part of the view `inset` leaves free.
+ */
+let turntable: { spec: ShipSpec; inset: { top: number; right: number; bottom: number; left: number } } | undefined;
+
 type Spot = { x: number; y: number; visible: boolean };
 
 /**
@@ -882,6 +912,22 @@ function frame(now: number): void {
     if (dashStarted && ((mine?.done ?? -1) >= 0 || dash.over)) dashAfter += elapsed;
     if (dashAfter > 1.8) endDash();
   }
+  if (turntable !== undefined && stage !== undefined && mode !== 'race') {
+    const size = canvas.getBoundingClientRect();
+    stage.setStudio(turntable.spec);
+    stage.frame({
+      ships: [],
+      fixtures: [],
+      sight: { planned: [], nav: 0 },
+      filmSeconds: 0,
+      seconds: elapsed,
+      width: size.width,
+      height: size.height,
+      camera: 'orbit',
+      studio: true,
+      inset: turntable.inset,
+    });
+  }
   // The garage draws nothing here: its ship is a diagram, and the page draws that.
   // While something is playing the screen stays on; a film that is paused may sleep.
   wake.hold((mode === 'race' && !paused) || (mode === 'dash' && dashStarted));
@@ -1022,6 +1068,40 @@ window.__arena = {
   },
   release: () => {
     scripted = undefined;
+  },
+  /**
+   * The turntable, for a script: a hull, a build as `[part, stars]` pairs, how
+   * many slots, a look, the part of the view to leave free, and an angle to
+   * hold it at. `false` puts it away. The page shows the stage over the garage
+   * while it is up.
+   */
+  studio: (
+    what:
+      | false
+      | {
+          hull?: HullId;
+          parts?: readonly (readonly [string, number])[];
+          slots?: number;
+          look?: Partial<Omit<ShipLook, 'chassis'>>;
+          inset?: { top: number; right: number; bottom: number; left: number };
+          angle?: number;
+        },
+  ) => {
+    app.classList.toggle('studio', what !== false);
+    if (what === false) {
+      turntable = undefined;
+      paint = {};
+      dress(season);
+      return;
+    }
+    paint = what.look ?? {};
+    setPlayerLook(lookFor(what.hull ?? hullFrom(playerOf(season).garage.augments) ?? DEFAULT_HULL, paint));
+    const parts = (what.parts ?? []).map(([id, stars]) => ({ id, copies: COPIES_FOR[Math.max(0, Math.min(2, stars - 1))] ?? 1 }));
+    turntable = {
+      spec: { id: 'player', isPlayer: true, build: kitOf(parts), shieldMax: 0, slots: what.slots ?? parts.length },
+      inset: what.inset ?? { top: 0, right: 0, bottom: 0, left: 0 },
+    };
+    void wantStage().then(() => stage?.poseStudio(what.angle));
   },
   /** Whether sound is on, how loud it is this instant, and the last few sounds a tap or a purchase made. */
   sound: () => ({ on: sound.on, level: sound.level(), heard: [...heard] }),
