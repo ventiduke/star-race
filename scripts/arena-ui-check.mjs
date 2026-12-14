@@ -517,8 +517,11 @@ for (const a of ALLOW) {
   console.log(`  ${String(row.count).padStart(4)}× in ${String(row.screens).padStart(3)} screens  ${a.rule.padEnd(7)} ${a.selector}  — ${a.why}`);
 }
 if (errors.length > 0) {
+  // The same line a hundred times is one thing wrong, and it should not bury the others.
+  const told = new Map();
+  for (const error of errors) told.set(error, (told.get(error) ?? 0) + 1);
   console.log(`\n${errors.length} errors while driving the page:`);
-  for (const error of errors) console.log(`  ${error}`);
+  for (const [error, times] of told) console.log(`  ${times > 1 ? `${times}× ` : ''}${error}`);
 }
 if (JSON_OUT !== '') {
   writeFileSync(
