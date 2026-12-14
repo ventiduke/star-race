@@ -36,7 +36,6 @@ import {
   DASH_TIMER,
   DASH_WIDTH,
   DT,
-  KIT,
   TICK_HZ,
   TIER_COST,
 } from './tuning';
@@ -46,9 +45,9 @@ export type PrizeKind = 'points' | 'credits' | 'xp' | 'part';
 /** What is at the end of a road. */
 export interface Reward {
   readonly kind: PrizeKind;
-  /** How much of it; for a component, what the part would have cost. */
+  /** How much of it; for a part, what one copy would have cost. */
   readonly amount: number;
-  /** The component, when that is what it is. */
+  /** The part, when that is what it is: one copy of it. */
   readonly part?: string;
 }
 
@@ -165,8 +164,8 @@ export function dealRewards(seed: number, stage: number): Reward[] {
     if (dealt.kind !== 'part') return { kind: dealt.kind, amount: dealt.amount };
     const pool = partsOfTier(dealt.tier);
     const part = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
-    // A mod, built: three components' worth, and it works the moment it is won.
-    return { kind: 'part', amount: KIT * (TIER_COST[dealt.tier - 1] as number), part: part?.id ?? '' };
+    // One copy, as the shop would sell it: a mod to a ship without one, a spare toward a star to a ship with.
+    return { kind: 'part', amount: TIER_COST[dealt.tier - 1] as number, part: part?.id ?? '' };
   });
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng.unitInterval() * (i + 1));
@@ -200,6 +199,13 @@ export interface DashShip {
    * it never changes its mind.
    */
   readonly worth: readonly number[];
+  /**
+   * It has the nerve to race for a reward somebody further up the road is
+   * heading for: it turns off only when the reward has actually been taken.
+   */
+  readonly bold?: boolean;
+  /** How late it brakes: a share of the speed a perfect driver would carry. `DASH_RIVAL`, if not said. */
+  readonly brakes?: number;
   /** The way it means to go: left or right at each fork. What it has passed is what it did. */
   readonly turns: Turns;
   /** How many forks it has passed: -1 on the grid, then 0 on the first road, and so on. */
@@ -250,6 +256,10 @@ export interface DashEntry {
   /** What each reward is worth to it. Nothing, if not said: then it never changes its mind. */
   readonly worth?: readonly number[];
   readonly human?: boolean;
+  /** It goes for its reward although somebody ahead wants it too: see `DashShip.bold`. */
+  readonly bold?: boolean;
+  /** How late it brakes. `DASH_RIVAL`, if not said. */
+  readonly brakes?: number;
 }
 
 /** Line them up. `entries` is the order they are let go in: the first is the first away. */
@@ -264,6 +274,8 @@ export function startDash(rewards: readonly Reward[], entries: readonly DashEntr
       human: entry.human === true,
       start: Math.round((DASH_HOLD + k * DASH_STAGGER) * TICK_HZ),
       worth: entry.worth ?? [],
+      ...(entry.bold === true ? { bold: true } : {}),
+      ...(entry.brakes === undefined ? {} : { brakes: entry.brakes }),
       turns: turnsTo(Math.max(0, Math.min(rewards.length - 1, entry.target))),
       level: -1,
       s: 0,
@@ -396,7 +408,10 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
 
     // A ship that steers itself, heading for a reward that somebody has or is going to beat it to, turns off
     // for the best it can still be first to.
-    if (!now.human && now.worth.length > 0 && gone({ ...dash, claimed }, now, index, leafOf(now.turns))) {
+    // One with the nerve for it holds on until the reward is actually somebody's.
+    const lost =
+      now.bold === true ? (claimed[leafOf(now.turns)] ?? -1) >= 0 : gone({ ...dash, claimed }, now, index, leafOf(now.turns));
+    if (!now.human && now.worth.length > 0 && lost) {
       const instead = bestLeft({ ...dash, claimed }, now, index);
       if (instead >= 0) {
         const want = turnsTo(instead);
@@ -410,7 +425,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     let s = now.level < 0 ? 0 : now.s;
     let edge = edgeOf(now.turns, level);
     const here = pointAt(edge, s);
-    const braking = now.human ? both : shouldBrake({ ...now, level, s }, DASH_RIVAL);
+    const braking = now.human ? both : shouldBrake({ ...now, level, s }, now.brakes ?? DASH_RIVAL);
     const { pace } = now;
     let v = now.v;
     let stun = now.stun;

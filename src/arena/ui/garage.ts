@@ -15,8 +15,9 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById, perksOf } from '../sim/augments';
+import { personaOf } from '../sim/brain';
 import { STYLES } from '../sim/bots';
-import { starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
+import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
 import {
   benchUsed,
   builtOf,
@@ -26,7 +27,6 @@ import {
   waitingOf,
   sellValue,
   sureIncome,
-  whyNot,
   xpNeeded,
   type Garage,
 } from '../sim/garage';
@@ -42,6 +42,7 @@ import {
   type StatKey,
 } from '../sim/parts';
 import { stageOf } from '../sim/circuit';
+import { hullFrom, HULL_NAME } from '../sim/hulls';
 import {
   circuitOf,
   cutAfter,
@@ -62,9 +63,11 @@ import {
   CUT_AFTER,
   CUT_COUNT,
   FACTION_SETS,
+  HULL_TRAITS,
   INTEREST_MOST,
   INTEREST_PER,
   KIT,
+  LEAGUES,
   MOST_SLOTS,
   PACING_LAPS,
   PLACE_INCOME,
@@ -78,7 +81,8 @@ import {
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
 import { routeHtml, routeLine } from './route';
-import { shopHtml } from './shop';
+import { handicapLine, leagueLine } from './setup';
+import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -140,6 +144,7 @@ type Pick =
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augments' }
+  | { readonly kind: 'hull' }
   | { readonly kind: 'racer'; readonly id: string }
   | { readonly kind: 'bank' }
   | { readonly kind: 'addslot' };
@@ -167,7 +172,7 @@ const redealt = (season: Season, garage: Garage): boolean =>
  * star — a pip each, of three — and nothing at all for a ship that is not the
  * player's, whose bench is nobody's business.
  */
-function partFace(owned: Owned, waiting?: number): string {
+function partFace(owned: Owned, waiting?: number, news = ''): string {
   const part = partById(owned.id);
   const star = starsOf(owned.copies);
   const pips =
@@ -177,17 +182,39 @@ function partFace(owned: Owned, waiting?: number): string {
   return `<span class="fac">${FACTION_ICON[part.faction]}</span>
     <span class="ico">${CLASS_ICON[part.cls]}</span>
     <span class="nm">${part.name}</span>
-    ${stars(star)}${pips}`;
+    ${stars(star)}${pips}${news}`;
 }
 
-/** A component waiting on the bench: what it will be, and how many of the three there are. */
-function looseFace(id: string, alike: number): string {
+/** The word on something that has just come from the shop: said in the highlight, and for anybody who has asked for no motion. */
+const newsOf = (arrival: Arrival | undefined): string =>
+  arrival === undefined ? '' : `<span class="news">${arrival.to !== 'wait' && arrival.starred ? '+★' : 'new'}</span>`;
+
+/**
+ * A spare waiting on the bench: what it is a spare of, how many of the kit
+ * there are, and the star they are for — a pip each, and the same in words.
+ * `star` is the star the mod will be when the kit is whole. It has no picture:
+ * a spare is not yet a thing, and a place 44 px wide has room for its name
+ * and its count or for an icon, not both.
+ */
+function looseFace(id: string, alike: number, star: number): string {
   const part = partById(id);
-  return `<span class="fac">${FACTION_ICON[part.faction]}</span>
-    <span class="ico">${CLASS_ICON[part.cls]}</span>
-    <span class="nm">${part.name}</span>
-    <span class="wait">${alike} of ${KIT}</span>`;
+  const pips = `<span class="pips">${Array.from({ length: KIT }, (_, i) => `<i class="${i < alike ? 'on' : ''}"></i>`).join('')}</span>`;
+  return `<span class="nm">${part.name}</span>
+    <span class="wait"><b>${alike} of ${KIT}</b> <i>→ ${'★'.repeat(star)}</i></span>${pips}`;
 }
+
+/** The star a waiting spare is for: the next one of the mod it is a spare of — the first, of a mod not yet built. */
+const spareStar = (garage: Garage, id: string): 1 | 2 | 3 => {
+  const held = builtOf(garage, id);
+  return (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
+};
+
+/** The augments a racer chose: the hull's rule rides among them, and is said as the hull, not counted as one. */
+const chosen = (augments: readonly string[]) => augments.map((id) => augmentById(id)).filter((augment) => augment.kind !== 'hull');
+
+/** A few names as a phrase: "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 // ---------------------------------------------------------------------------
 // The ship, as a diagram
@@ -254,6 +281,7 @@ function shipHtml(
   mine: boolean,
   colour: string,
   waiting: (id: string) => number | undefined,
+  news: (id: string) => string = () => '',
 ): string {
   // One place turns a point in cells into a point on the page, either way up.
   const W = tall ? BOX.y1 - BOX.y0 : BOX.x1 - BOX.x0;
@@ -289,7 +317,7 @@ function shipHtml(
       const part = partById(owned.id);
       const tag = mine ? 'button' : 'div';
       modules.push(
-        `<${tag} class="mod part ${picked(i)}" ${mine ? `data-do="slot" data-i="${i}"` : ''} ${box};--k:var(--${part.cls})">${partFace(owned, waiting(owned.id))}</${tag}>`,
+        `<${tag} class="mod part ${picked(i)}" ${mine ? `data-do="slot" data-i="${i}"` : ''} ${box};--k:var(--${part.cls})">${partFace(owned, waiting(owned.id), news(owned.id))}</${tag}>`,
       );
     } else if (i < slots) {
       modules.push(
@@ -355,8 +383,15 @@ export function mountGarage(
   };
   /** The shop the player last looked at, by its deal number: a newer one is news. */
   let seenShop = -1;
-  /** The card in the shop that has been tapped once. Tapped again, it is bought. */
-  let offerPick: number | undefined;
+  /** The card in the shop last touched: the one the strip under the cards is about. */
+  let touched: number | undefined;
+  /** What became of each offer bought from the window that is open, by its place in it; and which deal that window is. */
+  let sold = new Map<number, string>();
+  let soldIn = -1;
+  /** A purchase on its way through the hooks: what the garage was before it. */
+  let buying: { offer: number; id: string; before: Garage } | undefined;
+  /** Where what was bought in the shop went, for the garage to show when the shop is put away. */
+  let arrived = new Map<string, Arrival>();
 
   const same = (a: Pick | undefined, b: Pick): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -423,29 +458,31 @@ export function mountGarage(
         shopOpen = true;
         seenShop = garage.rolls;
         pick = undefined;
-        offerPick = undefined;
+        touched = undefined;
+        arrived = new Map();
         draw();
         break;
       case 'closeshop':
         shopOpen = false;
-        offerPick = undefined;
+        touched = undefined;
         draw();
+        // Said once: the next thing drawn is the garage as it simply is.
+        arrived = new Map();
         break;
       case 'offer':
-        // Once to choose it, and once more to buy it: the shortcut. A tile
-        // that cannot be bought can still be chosen: that is how it says why not.
-        if (offerPick === index && whyNot(garage, index) === undefined) {
-          offerPick = undefined;
-          hooks.onBuy(index);
-        } else {
-          offerPick = index;
-          draw();
-        }
+        // Touching a card buys nothing: it is what the strip under the cards is then about.
+        touched = index;
+        draw();
         break;
-      case 'buy':
-        offerPick = undefined;
+      case 'buy': {
+        const id = garage.shop[index];
+        if (id === null || id === undefined) break;
+        // One tap, and it is bought. Where it went is read off the garage that comes back.
+        buying = { offer: index, id, before: garage };
         hooks.onBuy(index);
+        buying = undefined;
         break;
+      }
       case 'hint':
         hooks.onHint(target.dataset['k'] ?? '');
         break;
@@ -474,7 +511,7 @@ export function mountGarage(
         break;
       }
       case 'reroll':
-        offerPick = undefined;
+        touched = undefined;
         hooks.onReroll();
         // A reroll is a shop the player asked for and is looking at.
         seenShop = garage.rolls + 1;
@@ -492,6 +529,9 @@ export function mountGarage(
         break;
       case 'augments':
         look({ kind: 'augments' });
+        break;
+      case 'hull':
+        look({ kind: 'hull' });
         break;
       case 'racer':
         // The player's own line is the way back from looking at somebody else.
@@ -633,27 +673,32 @@ export function mountGarage(
         </button>`;
       })
       .join('');
-    return `${tabs}<div class="setlist">${factions}<p class="setsay">A set is a faction: one part of each type. 2 and 4 pay.</p></div>`;
+    return `${tabs}<div class="setlist">${factions}<p class="setsay">A set is a faction: one part of each type. ${listed(SET_SIZES.map(String))} pay.</p></div>`;
   }
+
+  /** Whether what was just bought in the shop went there: said once, as the shop is put away. */
+  const landed = (id: string, to: Arrival['to']): boolean => arrived.get(id)?.to === to;
 
   /** The bottom: the bench, and the two things there are to do. */
   function deckHtml(now: Season, garage: Garage): string {
-    // Mods first, then the components that are waiting, alike together; then what is left of the bench.
+    // Mods first, then the spares that are waiting, alike together; then what is left of the bench.
     const cells: string[] = [];
     garage.bench.forEach((owned, i) => {
       const picked = pick?.kind === 'bench' && pick.index === i ? 'picked' : '';
       cells.push(
-        `<button class="cell part ${picked}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned, waitingOf(garage, owned.id))}</button>`,
+        `<button class="cell part ${picked} ${landed(owned.id, 'bench') ? 'arrived' : ''}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned, waitingOf(garage, owned.id), landed(owned.id, 'bench') ? newsOf(arrived.get(owned.id)) : '')}</button>`,
       );
     });
     garage.loose.forEach((id, i) => {
       const picked = pick?.kind === 'loose' && pick.index === i ? 'picked' : '';
       cells.push(
-        `<button class="cell part loose ${picked}" data-do="loose" data-i="${i}" ${classStyle(partById(id).cls)}>${looseFace(id, waitingOf(garage, id))}</button>`,
+        `<button class="cell part loose ${picked} ${landed(id, 'wait') && garage.loose.lastIndexOf(id) === i ? 'arrived' : ''}" data-do="loose" data-i="${i}" ${classStyle(partById(id).cls)} aria-label="${partById(id).name}: spare ${waitingOf(garage, id)} of ${KIT}">${looseFace(id, waitingOf(garage, id), spareStar(garage, id))}${landed(id, 'wait') && garage.loose.lastIndexOf(id) === i ? newsOf(arrived.get(id)) : ''}</button>`,
       );
     });
     for (let i = cells.length; i < garage.benchSlots; i += 1) {
-      cells.push(`<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}"></button>`);
+      cells.push(
+        `<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}" aria-label="${pick?.kind === 'slot' ? 'Empty bench place: move the part here' : 'Empty bench place'}"></button>`,
+      );
     }
     // One more place, where the next would go: free with a level, or for credits.
     const place = benchPrice(garage);
@@ -661,7 +706,7 @@ export function mountGarage(
       cells.push(
         garage.unlocks > 0
           ? '<button class="cell more ready" data-do="unlock" data-k="bench"><span>+</span><b>Level up</b></button>'
-          : `<button class="cell more" data-do="buybench" ${place > garage.credits ? 'disabled' : ''}><span>+</span><b>${CREDIT} ${place}</b></button>`,
+          : `<button class="cell more" data-do="buybench" aria-label="Buy a bench place for ${place} credits" ${place > garage.credits ? 'disabled' : ''}><span>+</span><b>${CREDIT} ${place}</b></button>`,
       );
     }
     for (let i = cells.length; i < BENCH_MOST; i += 1) cells.push('<span class="cell locked"></span>');
@@ -669,7 +714,7 @@ export function mountGarage(
     const fresh = garage.rolls !== seenShop && offers > 0;
     return `
       <div class="benchbox">
-        <div class="benchhead">Bench<em>${KIT} alike build a mod</em></div>
+        <div class="benchhead">Bench<em>${KIT} spares add a star</em></div>
         <div class="bench">${cells.join('')}</div>
       </div>
       <div class="acts">
@@ -694,7 +739,7 @@ export function mountGarage(
     const next =
       star === 3
         ? 'As good as it gets.'
-        : `${KIT} more alike for ${'★'.repeat(star + 1)}${waiting > 0 ? ` — ${waiting} waiting on the bench` : ''}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
+        : `${copiesToNext(owned.copies)} spares make it ${'★'.repeat(star + 1)}${waiting > 0 ? ` — ${waiting} of ${KIT} on the bench` : ''}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
     const room = garage.parts.length < garage.slots;
     const move =
       where === 'ship'
@@ -743,11 +788,12 @@ export function mountGarage(
         const part = partById(id);
         const alike = waitingOf(garage, id);
         const held = builtOf(garage, id);
-        const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
+        const star = spareStar(garage, id);
+        const where = held === undefined ? undefined : garage.parts.some((owned) => owned.id === id) ? 'on your ship' : 'on your bench';
         return `<div class="info" ${classStyle(part.cls)}>
-            <b>${part.name} · component</b><span class="cls">${tiesOf(part)}<i class="off">${alike} of ${KIT} — waiting, not racing</i></span>
-            <p class="facts">${held === undefined ? `${KIT} alike build it` : `${KIT} alike make yours ${'★'.repeat(star)}`}: ${factsOf(part, star).join(' · ')}</p>
-            <p class="dim">Does nothing yet. ${KIT - alike} more to find.</p>
+            <b>${part.name} · spare</b><span class="cls">${tiesOf(part)}<i class="off">${alike} of ${KIT}</i></span>
+            <p class="facts">${KIT} spares make ${where === undefined ? 'it' : `the one ${where}`} ${'★'.repeat(star)}: ${factsOf(part, star).join(' · ')}</p>
+            <p class="dim">Does nothing while it waits, and holds a bench place. ${KIT - alike} more to find.</p>
           </div>
           <button class="act sell" data-do="sell" data-k="loose" data-i="${pick.index}">Sell<b>+${CREDIT} ${costOf(id)}</b></button>`;
       }
@@ -773,9 +819,17 @@ export function mountGarage(
         return `<div class="info"><b><i class="fi">${FACTION_ICON[faction]}</i>${FACTION_NAME[faction]}</b><span class="cls">Faction · ${FACTION_ROLE[faction]}</span>
           <p class="bonus">${lines}</p></div>`;
       }
+      case 'hull': {
+        const hull = hullFrom(garage.augments);
+        const held = handicapLine(now.league);
+        return `<div class="info"><b>${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b><span class="cls">${
+          hull === undefined ? '' : `${HULL_TRAITS[hull].name} · `
+        }chosen for the season</span>
+          ${hull === undefined ? '' : `<p>${HULL_TRAITS[hull].text}</p>`}
+          <p class="dim"><b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p></div>`;
+      }
       case 'augments': {
-        const lines = garage.augments
-          .map((id) => augmentById(id))
+        const lines = chosen(garage.augments)
           .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augment.blurb}</span>`)
           .join('');
         return `<div class="info"><b>Augments</b><span class="cls">Yours for the season</span>
@@ -797,11 +851,19 @@ export function mountGarage(
         const livery = lookOf(racer.id);
         const stats = garageStats(racer.garage);
         const style = racer.style === undefined ? '' : STYLES[racer.style].label;
-        const augments = racer.garage.augments.map((a) => `✦ ${augmentById(a).name}`).join(' · ');
+        const augments = chosen(racer.garage.augments).map((augment) => `✦ ${augment.name}`).join(' · ');
+        // Who it is: the hull it flies and that hull's rule, the parts it is known by, and its way with money.
+        const hull = hullFrom(racer.garage.augments);
+        const persona = racer.style === undefined ? undefined : personaOf(racer.style);
+        const known =
+          persona === undefined
+            ? ''
+            : `${persona.signature.length === 0 ? '' : `Known for ${listed(persona.signature)}. `}${persona.money}${persona.bold ? '. Will race you for a dash reward' : ''}.`;
         return `<div class="info" style="--k:${cssOf(livery.primary)}">
-          <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${racer.out ? ' · out' : ''}</span>
+          <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${hull === undefined ? '' : ` · ${HULL_NAME[hull]} hull`}${racer.out ? ' · out' : ''}</span>
           <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>
-          ${augments === '' ? '' : `<p class="dim">${augments}</p>`}
+          ${known === '' ? '' : `<p class="who">${known}</p>`}
+          ${hull === undefined && augments === '' ? '' : `<p class="dim">${[hull === undefined ? '' : `${HULL_NAME[hull]}: ${HULL_TRAITS[hull].text}`, augments].filter((line) => line !== '').join(' · ')}</p>`}
         </div>
         <button class="act quiet" data-do="back">My ship</button>`;
       }
@@ -836,7 +898,12 @@ export function mountGarage(
     const livery = lookOf(shown.id);
     // The augments are one button, not a row of chips: a row of them lay over the
     // ship's modules and took the taps meant for the parts underneath.
-    const held = shown.garage.augments.length;
+    const held = chosen(shown.garage.augments).length;
+    // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
+    const hull = hullFrom(shown.garage.augments);
+    const title = mine
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b>Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0
         ? ''
@@ -851,14 +918,15 @@ export function mountGarage(
         : undefined,
       tall,
       (slot) =>
-        mine && ((slot >= 0 && pick?.kind === 'slot' && pick.index === slot) || (slot < 0 && pick?.kind === 'addslot'))
+        (mine && ((slot >= 0 && pick?.kind === 'slot' && pick.index === slot) || (slot < 0 && pick?.kind === 'addslot'))
           ? 'picked'
           : mine && pick?.kind === 'bench' && slot >= 0
             ? 'drop'
-            : '',
+            : '') + (mine && slot >= 0 && landed(garage.parts[slot]?.id ?? '', 'ship') ? ' arrived' : ''),
       mine,
       cssOf(livery.primary),
       (id) => (mine ? waitingOf(garage, id) : undefined),
+      (id) => (mine && landed(id, 'ship') ? newsOf(arrived.get(id)) : ''),
     );
 
     top.innerHTML = topHtml(season, me);
@@ -868,7 +936,7 @@ export function mountGarage(
     over.innerHTML = `
       <div class="shipbox">${diagram}
         <div class="shiphead" style="--c:${cssOf(livery.primary)}">
-          <b>${mine ? 'Your ship' : shown.name}</b>
+          ${title}
           <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
           ${mine ? xpHtml(garage) : ''}
           ${augments}
@@ -877,7 +945,7 @@ export function mountGarage(
       ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
-    shop.innerHTML = shopOpen ? shopHtml(garage, stats, offerPick) : '';
+    shop.innerHTML = shopOpen ? shopHtml(garage, stats, { touched, sold }) : '';
     route.classList.toggle('on', routeOpen);
     route.innerHTML = routeOpen
       ? routeHtml(
@@ -900,11 +968,26 @@ export function mountGarage(
       if (pick?.kind === 'bench' && garage.bench[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'loose' && garage.loose[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'addslot' && (xpNeeded(garage) === undefined || garage.unlocks > 0)) pick = undefined;
+      // A window dealt since the last one was drawn has had nothing bought from it.
+      if (garage.rolls !== soldIn) {
+        sold = new Map();
+        soldIn = garage.rolls;
+      }
+      // Something was bought on the way here: where it went is said where its card was, and on the ship when the shop shuts.
+      if (buying !== undefined) {
+        const how = arrivalOf(buying.before, garage, buying.id);
+        if (how !== undefined) {
+          sold.set(buying.offer, arrivalText(buying.id, how));
+          arrived.set(buying.id, how);
+        }
+      }
       draw();
     },
     clear() {
       rehearsal = undefined;
       pick = undefined;
+      touched = undefined;
+      arrived = new Map();
       shopOpen = false;
       routeOpen = false;
       for (const root of all) root.innerHTML = '';

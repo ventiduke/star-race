@@ -1,6 +1,6 @@
-/* The shop: over everything. Five offers as five tiles, and one panel that
-   says everything about the one that is chosen, beside a button that buys it.
-   Designed at 640 by 340: nothing in it is cut at 667x375 or 740x320. */
+/* The shop: over everything. Five offers as five cards, side by side, each
+   with everything on it and a button that buys it at one tap. Designed at
+   640 by 320: nothing in it is cut at 667x375, 740x320 or 844x390 with a notch. */
 
 #shop {
   position: absolute;
@@ -16,7 +16,7 @@
 }
 .s-sheet {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--s3);
   height: 100%;
   padding: var(--s3);
@@ -97,291 +97,401 @@
   text-transform: uppercase;
 }
 
-/* --- The tiles: what tells one offer from another, and no more -------------- */
+/* --- The cards ---------------------------------------------------------------
 
-.s-tiles {
+   Seven rows, and the five cards share them: each card is a column of one
+   grid and takes its rows from it, so a fact is on the same line on every
+   card and can be read straight across. What it does is the row that
+   stretches; the button is the foot. */
+
+.s-cards {
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s3);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+  column-gap: 6px;
+  row-gap: 0;
 }
-.s-tile {
+.s-card {
+  grid-row: 1 / -1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--s1);
-  min-height: 72px;
-  padding: var(--s2) var(--s3);
-  text-align: left;
+  grid-template-rows: subgrid;
+  row-gap: 3px;
+  min-width: 0;
+  padding: var(--s2) 6px 6px;
   background: var(--plate);
   border: 1px solid var(--rule);
   border-top: 3px solid var(--k);
+  cursor: pointer;
 }
-.s-tile.owned {
-  background: color-mix(in srgb, var(--green) 9%, var(--plate));
+/* A browser without subgrid: each card lays out its own rows, and the lines no longer meet across. */
+@supports not (grid-template-rows: subgrid) {
+  .s-card {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+  }
 }
-.s-tile.sel {
-  background: var(--plate-2);
-  border-color: var(--ink);
+/* Something of it is owned already: this one is a step toward a star. */
+.s-card.owned {
+  background: color-mix(in srgb, var(--green) 8%, var(--plate));
+}
+.s-card.touched {
+  border-color: var(--soft);
   border-top-color: var(--k);
 }
-.s-tile.owned.sel {
-  background: color-mix(in srgb, var(--green) 14%, var(--plate-2));
+.s-card p,
+.s-card h3 {
+  margin: 0;
+  min-width: 0;
 }
-.s-tile.sold {
-  place-items: center;
-  grid-template-rows: 1fr;
-  border: 1px dashed var(--rule);
-  background: none;
-  font: 600 var(--t-label) var(--display);
-  letter-spacing: var(--ls-wide);
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.s-top {
+
+/* What kind of part, and what it costs. */
+.c-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s2);
+  min-width: 0;
 }
-.s-top .ico {
-  font-size: 18px;
+.c-head .ico {
+  flex: none;
+  font-size: 16px;
+  line-height: 1;
   color: var(--k);
 }
-.s-cost {
+.c-cls {
+  flex: 1;
+  min-width: 0;
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--k);
+}
+.c-cost {
+  flex: none;
   font: 700 var(--t-title) / 1 var(--display);
   color: var(--amber);
   white-space: nowrap;
 }
-/* It cannot be bought as things stand: the price says so before the panel says why. */
-.s-tile.no .s-cost {
-  color: var(--soft);
-  text-decoration: line-through;
+/* More than there is to spend: the price says so before the button does. */
+.s-card.dear .c-cost {
+  color: var(--faint);
 }
-.s-name {
-  align-self: center;
-  font: 700 var(--t-label) / 1.1 var(--display);
+.c-name {
+  font: 700 var(--t-title) / 1.05 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
   color: var(--ink);
+  overflow-wrap: break-word;
 }
-.s-bot {
+
+/* What it does: its numbers as chips, and anything else in a short line each. */
+.c-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px var(--s2);
+  min-width: 0;
+  /* Never over the line below: a card that has more to say than it has room for is cut here, where the screen check will see it. */
+  min-height: 0;
+  overflow: hidden;
+  padding-top: var(--s1);
+}
+/* The star these are the numbers of, on a card that is a step toward it. */
+.c-at {
+  align-self: center;
+  font-style: normal;
+  font-size: var(--t-micro);
+  letter-spacing: 1px;
+  color: var(--amber);
+}
+.c-chip {
+  padding: 1px var(--s2);
+  background: var(--plate-2);
+  border-left: 2px solid var(--k);
+  font: 600 13px / 1.2 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.c-chip b {
+  font-weight: 700;
+  font-size: var(--t-body);
+  color: var(--ink);
+}
+/* What its type does, in words: a chip that may take two lines on a narrow card. */
+.c-tag {
+  white-space: normal;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.c-line {
+  flex-basis: 100%;
+  font: 500 var(--t-label) / 1.17 var(--body);
+  color: var(--ink);
+}
+
+/* Its faction, and where that set stands. */
+.c-set {
   display: flex;
   align-items: center;
-  gap: var(--s2);
-  min-height: 11px;
-}
-.s-fac {
-  width: 10px;
-  height: 10px;
+  flex-wrap: wrap;
+  gap: 0 var(--s2);
+  font: 600 var(--t-micro) / 1.2 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
   color: var(--soft);
 }
-.s-fac svg {
+.c-set .fi {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+.c-set .fi svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
-/* Built and fitted, this one would take its faction's set up a level. */
-.s-fac.lift {
+.c-set b {
+  font: inherit;
+  font-weight: 700;
+}
+/* Buying this takes the set up a step, there and then. */
+.c-set.hit {
   color: var(--green);
-  filter: drop-shadow(0 0 3px var(--green));
 }
-.s-has {
+.c-set em {
+  padding: 0 var(--s2);
+  background: var(--green);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
   font-style: normal;
-  font-size: var(--t-micro);
-  line-height: 1;
-  color: var(--amber);
+  letter-spacing: var(--ls-name);
 }
-/* Three pips: the components already waiting, and this one. */
-.s-pips {
+
+/* What is owned of it: where the mod is, its stars, and the spares toward the next. */
+.c-own {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 13px;
+  font: 600 var(--t-micro) / 1.2 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--green);
+}
+.c-own b {
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* A pip for each spare of the kit: the ones waiting, and this one. */
+.c-pips {
   margin-left: auto;
   display: flex;
   gap: var(--s1);
 }
-.s-pips i {
-  width: 10px;
+.c-pips i {
+  width: 9px;
   height: 5px;
   background: var(--rule);
 }
-.s-pips i.on {
+.c-pips i.on {
   background: var(--amber);
 }
-.s-pips i.next {
+.c-pips i.next {
   background: none;
   box-shadow: inset 0 0 0 1px var(--amber);
 }
-.s-pips.is-full i.on,
-.s-pips.is-full i.next {
+.c-pips.is-full i.on,
+.c-pips.is-full i.next {
   background: var(--green);
   box-shadow: none;
 }
 
-/* --- The panel: everything about the chosen one ----------------------------- */
-
-.s-detail {
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(132px, 0.55fr);
-  gap: var(--s4);
-  padding: var(--s3) var(--s4);
-  background: var(--plate);
-  border-left: 3px solid var(--k, var(--rule));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.s-detail.empty {
-  grid-template-columns: 1fr;
-  place-items: center;
-}
-.s-detail p {
-  margin: 0;
-  font-size: var(--t-body);
-  line-height: 1.25;
-}
-.s-what h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin: 0;
-  font: 700 var(--t-head) / 1.1 var(--display);
+/* What buying it does, this instant. */
+.c-does {
+  font: 700 var(--t-body) / 1.1 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
 }
-.s-what h3 .ico {
-  flex: none;
-  color: var(--k);
-}
-.s-star {
-  color: var(--amber);
-  letter-spacing: 1px;
-}
-.s-detail .s-kind {
-  margin-top: var(--s1);
-  font: 600 var(--t-micro) var(--display);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.s-detail .s-blurb {
-  margin-top: var(--s2);
-  color: var(--soft);
-}
-.s-detail .s-facts {
-  margin-top: var(--s2);
-  font-weight: 600;
-}
-.s-then {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-.s-detail .s-own {
-  font: 600 var(--t-label) var(--display);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
+.c-does.t-go {
   color: var(--green);
 }
-.s-step {
+.c-does.t-hold {
   color: var(--amber);
 }
-.s-step.up {
-  color: var(--green);
-  font-weight: 600;
+.c-does.t-stop {
+  color: var(--red);
 }
-.s-detail .s-tie {
-  font-size: var(--t-label);
+.c-does.t-done {
   color: var(--soft);
 }
-.s-tie b {
-  margin-right: var(--s2);
-  font: 700 var(--t-label) var(--display);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.s-tie.hit {
-  padding: var(--s2) var(--s3);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--green) 14%, var(--plate));
-  border-left: 2px solid var(--green);
-}
-.s-tie.hit b {
-  color: var(--green);
-}
-.s-act {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--s3);
-}
-.s-buy {
+
+/* The foot: one tap buys it. */
+.c-buy {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   align-content: center;
   justify-content: center;
-  column-gap: var(--s3);
-  min-height: 56px;
-  padding: var(--s2) var(--s3);
+  gap: 0 var(--s3);
+  min-width: 0;
+  min-height: var(--tap);
+  margin-top: var(--s1);
+  padding: var(--s1) var(--s2);
   background: var(--cyan);
   color: var(--on-accent);
-  font: 700 var(--t-head) var(--display);
+  font: 700 var(--t-title) / 1.05 var(--display);
   letter-spacing: var(--ls-wide);
   text-transform: uppercase;
 }
-.s-buy b {
+.c-buy b {
   font: inherit;
   letter-spacing: var(--ls-name);
   white-space: nowrap;
 }
-.s-buy em {
+.c-buy em {
   flex-basis: 100%;
   text-align: center;
-  font: 600 var(--t-micro) / 1.2 var(--display);
+  font: 600 var(--t-micro) / 1.1 var(--display);
   font-style: normal;
   letter-spacing: var(--ls-label);
 }
-/* The tile has been tapped once: one more tap on it, or this, and it is bought. */
-.s-buy.armed {
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.s-buy:active {
+.c-buy:active {
   filter: brightness(1.15);
 }
-/* The way out of a full bench: not the purchase, the thing that allows it. */
-.s-buy.way {
+/* It cannot be bought as things stand: the button is the reason. */
+.c-buy.no {
   background: var(--plate-2);
-  color: var(--ink);
-  border: 1px solid var(--amber);
-  font-size: var(--t-body);
+  border: 1px solid var(--rule);
+  color: var(--soft);
+  font-size: var(--t-label);
   letter-spacing: var(--ls-label);
+  cursor: default;
 }
-.s-buy.way b {
+/* The way out of a full bench: not the purchase, the thing that allows it. */
+.c-buy.way {
+  background: var(--plate-2);
+  border: 1px solid var(--amber);
+  color: var(--ink);
+  font-size: var(--t-label);
+  letter-spacing: var(--ls-name);
+}
+.c-buy.way b {
   color: var(--amber);
 }
-.s-buy.way em {
+.c-buy.way em {
   color: var(--soft);
-}
-.s-detail .s-cant {
-  font-size: var(--t-label);
-  color: var(--soft);
-}
-.s-cant b {
-  font: 700 var(--t-body) var(--display);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--red);
 }
 
-/* A short phone: the tiles give a little of their height to the panel. */
-@media (max-height: 340px) {
-  .s-tile {
-    min-height: 62px;
+/* Where an offer was: what was bought from it, and where that went. */
+.s-card.sold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  background: none;
+  border: 1px dashed var(--rule);
+  cursor: default;
+  text-align: center;
+}
+.s-card.sold span {
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.s-card.sold em {
+  font: 500 var(--t-label) / 1.25 var(--body);
+  font-style: normal;
+  color: var(--green);
+  text-wrap: balance;
+}
+/* Every one of them bought: the window says what to do about it, over the five places. */
+.s-cards.none {
+  position: relative;
+}
+.s-none {
+  position: absolute;
+  inset: auto 0 var(--s4);
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-body);
+  color: var(--soft);
+}
+
+/* --- The strip: the sentences a card has no room for --------------------------
+
+   A bonus, for the card last touched, and gone on a phone too short to spare
+   it: every card can be chosen without it. */
+
+.s-strip {
+  display: none;
+  margin: 0;
+  min-height: calc(2 * 15px);
+  padding-left: var(--s3);
+  border-left: 3px solid var(--k, var(--rule));
+  font: 400 var(--t-label) / 15px var(--body);
+  color: var(--soft);
+  text-wrap: pretty;
+}
+.s-strip b {
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.s-strip .fac {
+  margin-left: var(--s3);
+  white-space: nowrap;
+}
+.s-strip .fi {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--s2);
+}
+.s-strip .fi svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.s-strip span i {
+  padding: 0 var(--s2);
+  background: var(--plate-2);
+  font: 700 var(--t-micro) var(--display);
+  font-style: normal;
+  color: var(--ink);
+}
+.s-strip span + span {
+  margin-left: var(--s3);
+}
+.s-strip span.got {
+  color: var(--green);
+}
+@media (min-height: 370px) {
+  .s-strip {
+    display: block;
   }
 }
 
-/* Upright: the same five tiles, three and two — five abreast would be narrower
-   than a part's name — and the panel as one column that scrolls. */
+/* A short phone: the sheet gives its own margins to the cards. */
+@media (max-height: 340px) {
+  .s-sheet {
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+  }
+}
+
+/* Upright: five abreast would be narrower than a part's name. Two abreast, each
+   card its own rows, and the window scrolls. */
 @media (max-aspect-ratio: 1/1) {
-  .s-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .s-sheet {
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .s-head {
     flex-wrap: wrap;
@@ -392,11 +502,19 @@
   .s-done {
     margin-left: auto;
   }
-  .s-tile {
-    padding: var(--s2);
+  .s-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    gap: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .s-detail {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
+  .s-card {
+    grid-row: auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+  }
+  .s-strip {
+    display: none;
   }
 }

@@ -205,7 +205,14 @@ entry with its reason. `--shots <dir>` keeps a screenshot of every state: look
 at them. It wants a dev server on port 5191 (`npm run dev -- --port 5191
 --strictPort`) and Playwright, which the repository does not depend on — a
 global install is found by itself — so it is not part of `npm test`; run it
-after any change to `src/arena/ui`. It takes about six minutes.
+after any change to `src/arena/ui`. It takes about six minutes on an idle
+machine, and waits up to ninety seconds for the stage on a busy one. It also
+fails if a tap it makes finds nothing to tap, and if the game's own type did
+not load — which is what happens in a git worktree whose `node_modules` is a
+link: Vite will not serve the font files from outside the project, the page
+falls back to Arial with nothing said, and every box is measured wrong. There,
+start the server with a small config that sets `server.fs.allow` to the
+worktree and the real `node_modules`, or check a `vite preview` of a build.
 `node scripts/arena-icons.mjs` renders `public/icons` again from the mark.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.

@@ -25,6 +25,7 @@ A difference more than two of its standard errors from nothing is marked *.
 NAME is anything --set takes (see below). Values are separated by commas; a list value is
 written with its brackets: SOLO_PRIZE=[5,4,3,2,1],[0,0,0,0,0]
 
+  --league L      how well the rivals shop, in every arm: rookie, club or works (default club).
   --set NAME=v    here, a number changed for every arm of the sweep, the stock arm included.`;
 
 interface Arm {
@@ -35,14 +36,15 @@ interface Arm {
 }
 
 tool(async () => {
-  const cli = readCli(HELP, 60, { seat: 'allrounder' });
+  const cli = readCli(HELP, 60, { seat: 'allrounder', league: '' });
   if (cli.rest.length < 1 || cli.rest.length > 2) throw new Error(`Name one or two numbers to sweep, as NAME=v1,v2 (see --help). Got ${cli.rest.length}.`);
   const sweeps = cli.rest.map(parseSweep);
   const seat = cli.own.seat as string;
+  const league = cli.own.league as string;
 
   const fly = async (overrides: readonly Override[], name: string): Promise<Arm> => {
     const records = await runSeasons<CensusRecord>({
-      task: 'census', params: { seat }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs,
+      task: 'census', params: { seat, league }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs,
       overrides: [...cli.set, ...overrides], tick: ticker(name),
     });
     const metrics: Record<string, number[]> = {};
@@ -57,7 +59,7 @@ tool(async () => {
   const arms: Arm[] = [];
   for (const overrides of armsOf(sweeps)) arms.push(await fly(overrides, overrides.map(sayOverride).join(' ')));
 
-  console.log(`arena:sweep — ${sayRun(cli)}; ${arms.length} arms against the stock numbers, the same seasons each.\n`);
+  console.log(`arena:sweep — ${sayRun(cli)}${league === '' ? '' : `; the ${league} league`}; ${arms.length} arms against the stock numbers, the same seasons each.\n`);
   const short = (arm: Arm): string => arm.overrides.map((o) => `${o.path.split('.').slice(-1)[0]}=${JSON.stringify(o.value)}`).join(' ');
   const mark = (est: Est): string => `${delta(est)}${Math.abs(est.mean) > 2 * est.se ? ' *' : '  '}`;
   const keys = Object.keys(stock.metrics);

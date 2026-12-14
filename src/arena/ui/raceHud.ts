@@ -39,9 +39,23 @@ export interface HudFrame {
   readonly phase: 'hold' | 'racing' | 'done';
   readonly rate: number;
   readonly paused: boolean;
+  /**
+   * How the race is being looked at this instant: from above, where words are
+   * said at the ships, or from among them, where they are said down the side.
+   */
   readonly camera: 'pack' | 'chase';
+  /** The view the player has chosen, which is what the camera button says: a cut to the finish does not change it. */
+  readonly setting?: 'pack' | 'chase';
   /** 0 to 1 through the film. */
   readonly progress: number;
+}
+
+/** A rectangle of the view, in its own CSS pixels. */
+export interface Box {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
 }
 
 export interface HudHooks {
@@ -57,7 +71,39 @@ export interface RaceHud {
   update(frame: HudFrame): void;
   /** Something happened; `names` are ship names for the ticker. */
   event(event: RaceEvent): void;
+  /**
+   * What this layer has standing on the view: the running order, the buttons
+   * and the player's panel. Anything that rides on the picture — a ship's tag,
+   * a stretch's label — keeps out of these.
+   */
+  furniture(): readonly Box[];
   stop(): void;
+}
+
+/** Whether a point is inside any of some boxes, each grown by a margin. */
+export function inside(x: number, y: number, boxes: readonly Box[], margin = 0): Box | undefined {
+  return boxes.find((box) => x > box.x0 - margin && x < box.x1 + margin && y > box.y0 - margin && y < box.y1 + margin);
+}
+
+/**
+ * A point moved out of every box it is in, by the shortest way: a tag whose
+ * ship is beside the running order stands beside it and not on it.
+ */
+export function clearOf(x: number, y: number, boxes: readonly Box[], margin: number): { x: number; y: number } {
+  let at = { x, y };
+  for (let round = 0; round < 3; round += 1) {
+    const box = inside(at.x, at.y, boxes, margin);
+    if (box === undefined) return at;
+    const ways = [
+      { x: box.x0 - margin, y: at.y, far: at.x - (box.x0 - margin) },
+      { x: box.x1 + margin, y: at.y, far: box.x1 + margin - at.x },
+      { x: at.x, y: box.y0 - margin, far: at.y - (box.y0 - margin) },
+      { x: at.x, y: box.y1 + margin, far: box.y1 + margin - at.y },
+    ];
+    const best = ways.reduce((a, b) => (b.far < a.far ? b : a));
+    at = { x: best.x, y: best.y };
+  }
+  return at;
 }
 
 const gapText = (gap: number, place: number): string =>
@@ -71,6 +117,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
   let last: HudFrame | undefined;
   let tickerTimer = 0;
   const cache = new Map<string, string>();
+  /** Where the furniture is, measured now and then: it moves only when the screen does. */
+  let boxes: readonly Box[] = [];
+  let measured = -1;
 
   /** Write only what changed: most of this screen is the same from frame to frame. */
   const put = (key: string, value: string, write: () => void): void => {
@@ -184,8 +233,8 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         </div>
         <div class="r-ctl">
           <button data-do="pause" class="pause" aria-label="Pause">❚❚</button>
-          <button data-do="rate" class="rate" aria-label="Film speed">×1</button>
-          <button data-do="cam" class="cam" aria-label="Camera">Top down</button>
+          <button data-do="rate" class="rate" aria-label="Film speed: 1 times">×1</button>
+          <button data-do="cam" class="cam" aria-label="Camera: Top down">Top down</button>
           <button data-do="skip" aria-label="Skip to the finish">Skip</button>
           <button data-do="sound" class="snd" title="Sound on or off" aria-label="Sound on or off">♪</button>
         </div>
@@ -193,7 +242,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           ${ships
             .map(
               (ship) => `<div class="r-tag ${ship.isPlayer ? 'me' : ''}" style="--c:${ship.colour}">
-                <b></b><u><s class="h"></s><s class="s"></s></u>
+                <b></b><u><s class="h"></s><s class="s"></s></u><i></i>
               </div>`,
             )
             .join('')}
@@ -342,23 +391,34 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         q('.r-marks').innerHTML = marks;
       });
 
+      // A label takes the place of what is written on a button, so it has to say what the button says.
       put('rate', `${frame.rate}`, () => {
         q('.rate').textContent = `×${frame.rate}`;
+        q('.rate').setAttribute('aria-label', `Film speed: ${frame.rate} times`);
       });
       put('pause', `${frame.paused}`, () => {
         q('.pause').textContent = frame.paused ? '▶' : '❚❚';
         q('.pause').setAttribute('aria-label', frame.paused ? 'Play' : 'Pause');
       });
-      put('cam', frame.camera, () => {
+      put('cam', frame.setting ?? frame.camera, () => {
         // Says what is showing, not what the next press would show.
-        q('.cam').textContent =
-          frame.camera === 'pack' ? 'Top down' : 'Follow';
+        const showing = (frame.setting ?? frame.camera) === 'pack' ? 'Top down' : 'Follow';
+        q('.cam').textContent = showing;
+        q('.cam').setAttribute('aria-label', `Camera: ${showing}`);
       });
       (q('.r-film').firstElementChild as HTMLElement).style.width = `${(frame.progress * 100).toFixed(1)}%`;
       put('big', frame.phase, () => {
         const big = q('.r-big');
         big.textContent = frame.phase === 'hold' ? 'READY' : frame.phase === 'racing' ? 'GO' : '';
         big.className = `r-big ${frame.phase}`;
+        // Said in the gap between the running order and the buttons, where there is one beside the other.
+        const view = root.getBoundingClientRect();
+        const tower = q('.r-tower').getBoundingClientRect();
+        const buttons = q('.r-ctl').getBoundingClientRect();
+        const gap = buttons.left - tower.right;
+        const abreast = tower.bottom > buttons.top && gap > 0;
+        big.style.left = abreast ? `${((tower.right + buttons.left) / 2 - view.left).toFixed(0)}px` : '';
+        big.style.fontSize = abreast && gap < 230 ? `${Math.max(16, Math.floor(gap / 7))}px` : '';
       });
     },
 
@@ -414,7 +474,21 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
       }
     },
 
+    furniture() {
+      const now = performance.now();
+      if (measured >= 0 && now - measured < 400) return boxes;
+      measured = now;
+      const frame = root.getBoundingClientRect();
+      boxes = ['.r-tower', '.r-ctl', '.r-me', '.r-state']
+        .map((selector) => root.querySelector<HTMLElement>(selector)?.getBoundingClientRect())
+        .filter((box): box is DOMRect => box !== undefined && box.width > 0 && box.height > 0)
+        .map((box) => ({ x0: box.left - frame.left, y0: box.top - frame.top, x1: box.right - frame.left, y1: box.bottom - frame.top }));
+      return boxes;
+    },
+
     stop() {
+      measured = -1;
+      boxes = [];
       window.clearTimeout(tickerTimer);
       root.innerHTML = '';
       rows = [];

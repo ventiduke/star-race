@@ -310,6 +310,21 @@ export const FACTION_SETS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// THE HULLS
+//
+// Chosen before a season and kept for all of it: what the ship is before a
+// single part is fitted. Three, one line each, and each one a bonus in the
+// same terms a set's is. Every rival flies one too — three of each
+// (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+// ---------------------------------------------------------------------------
+
+export const HULL_TRAITS = {
+  needle: { name: 'Slipstream', tow: 0.5, text: 'The tow pulls it half again as hard.' },
+  lantern: { name: 'Shielded', shield: 25, text: 'Starts with a 25 Shield that grows back.' },
+  anvil: { name: 'Plated', hull: 40, text: '+40 Hull before a single part is fitted.' },
+} as const;
+
+// ---------------------------------------------------------------------------
 // THE ECONOMY
 // ---------------------------------------------------------------------------
 
@@ -320,15 +335,17 @@ export const MOST_SLOTS = 9;
 /**
  * The bench: what is owned and not on the ship. It does nothing in a race —
  * no stats, no sets, no abilities. Two kinds of thing stand on it, a place
- * each: a mod that has been built and is not fitted, and a **component**
- * that is waiting for two more like it (see `KIT`). Three places to start
- * with, six at most — and since a pair in waiting takes two of them, how long
- * the bench is says how many things a racer can be collecting at once.
+ * each: a mod that is not fitted, and a **spare** — another copy of a mod the
+ * racer already has, waiting until there are `KIT` of them to make a star.
+ * An upgrade in progress holds two places, so how long the bench is says how
+ * many stars a racer can be working on at once. Five places to start with —
+ * the owner's number, 2026-12-14 — and six at most: six 44 px places is what
+ * the deck of the narrowest phone holds.
  */
-export const BENCH_START = 3;
+export const BENCH_START = 5;
 export const BENCH_MOST = 6;
-/** What the fourth, fifth and sixth places on the bench cost, bought outright. */
-export const BENCH_COST = [2, 3, 4] as const;
+/** What each place past the first five costs, bought outright: there is one. */
+export const BENCH_COST = [3] as const;
 
 /**
  * Experience. Every race and every pacing lap is worth some, to everybody,
@@ -337,47 +354,80 @@ export const BENCH_COST = [2, 3, 4] as const;
  * racer's choice. A ship slot is not for sale any other way.
  */
 export const XP_PER_RACE = 2;
-/** What each level takes, in order. There are as many as there are things to unlock. */
-export const XP_FOR = [4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
+/** What each level takes, in order. There are as many as there are things to unlock: six slots and a bench place. */
+export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
 /** Bought: this much experience, for this many credits. */
 export const XP_BUY = 4;
 export const XP_COST = 4;
 
 /**
- * What the shop sells is a **component**, and a component alone does nothing:
- * it waits on the bench, taking a place, until there are this many alike.
- * Then they are built into the mod, one star, and that is what goes on the
- * ship. The owner's rule, 2026-12-14: a part that worked the moment it was
- * bought left the bench with nothing to do.
+ * **One copy is a mod; a star takes three spares.** The owner's rule,
+ * 2026-12-14, after playing the build in which three alike were needed before
+ * anything went onto the ship: "Requiring 3 copies to add something to the
+ * ship was not my intention and felt bad. A single copy can immediately go
+ * onto the ship, and should auto slot if there's a free slot. Upgrading is
+ * where we want to think about some kind of 'need multiple' mechanic, so that
+ * you have to 'hold' some things on the bench."
+ *
+ * So the first copy of a part is the mod, one star, on the ship at once. A
+ * copy of a mod the racer already has is a **spare**: it waits on the bench,
+ * a place each, doing nothing, and the `KIT`-th spare folds them all into the
+ * mod for another star. `KIT` is spares to a star.
+ *
+ * Two to a star was measured and is not it (200 seasons, seeds 1000 on,
+ * `--set KIT=2`): a rival ends on 21.9 stars with six of its nine mods at
+ * three, and the race-one winner and the stage-one leader take the title 29%
+ * and 44% of the time against 18% and 32% — who stars first, keeps it. At
+ * three, three stars are reachable and scarce: 2.7 mods a finalist.
  */
 export const KIT = 3;
 /**
- * What a component costs, by tier. A mod is three, so these are a third of
- * what a part used to be, near enough: it was 2, 3, 5 a part.
+ * What one copy costs, by tier. It was 1, 2, 3 a component when a mod was
+ * three of them; a one-star mod is one copy now, and a star three more.
+ *
+ * Swept on the same 200 seasons (seeds 1000 on, Club, `npm run arena:sweep --
+ * TIER_COST=…`), a rival's ship at race sixteen and who takes the title:
+ *
+ *   1, 2, 3   19.2 stars, 4.4 mods at three stars; stage-one leader 24%
+ *   2, 3, 4   16.1 stars, 2.7 at three; race-one winner 18%, leader 32%
+ *   2, 3, 5   15.4 stars, 2.3 at three; 23%, 30%
+ *   3, 4, 5   13.7 stars, 1.5 at three; 23%, 36%
+ *
+ * Nobody is bare on the first pacing lap at any of them, and everybody ends
+ * on nine mods and nine credits. Two, three, four is the one inside every
+ * band it was asked to meet (15 to 19 stars at the end, under 15 credits
+ * unspent, the snowball no worse than the 24% and 43% it was), and six
+ * credits at the start is exactly three first-tier parts for three slots.
+ * One, two, three has the smaller snowball and is the other candidate: the
+ * whole table is in DESIGN.md.
  */
-export const TIER_COST = [1, 2, 3] as const;
+export const TIER_COST = [2, 3, 4] as const;
 export const REROLL_COST = 1;
 export const SHOP_SIZE = 5;
-/** Selling a built mod gives back what was paid, less this. A component not yet built sells for what it cost. */
+/** Selling a mod gives back what its copies cost, less this. A spare still waiting sells for what it cost. */
 export const SELL_LOSS = 1;
 
 /**
- * Components in a mod of one star, two and three: every `KIT` more alike is
- * another star. Nine for three stars, as it always was.
+ * Copies in a mod of one star, two and three: one, and `KIT` more for each
+ * star after. Seven for three stars.
  */
-export const COPIES_FOR = [KIT, KIT * 2, KIT * 3] as const;
+export const COPIES_FOR = [1, 1 + KIT, 1 + 2 * KIT] as const;
 
 /**
  * Chance of each tier in a shop offer, by how many slots the ship has.
  *
- * **A ship of three slots is offered the first tier and nothing else.** It
- * was 72/28, and with three alike to a mod that made the opening a lottery:
- * nineteen different components in the window, so who had a kit built by
- * race one was luck, and the luck kept — over 200 seasons the winner of race
- * one took the title 36% of the time, where it had been 22%. Nine components
- * to collect from instead of nineteen (the first tier is nine of the
- * twenty-four parts, the second ten), and everybody builds their first mods
- * at about the same rate: 23%.
+ * **A ship of three slots is offered the first tier and nothing else.** That
+ * was decided when three alike made a mod — nineteen different components in
+ * the opening window made who had a kit by race one a lottery — and on a
+ * number that turned out to be wrong, so it was measured again under the rule
+ * as it is, on 200 seasons (seeds 1000 on, Club): with 72/28, 85/15 or
+ * 60/32/8 in the opening shop, the race-one winner takes the title +3 ±4,
+ * -2 ±3 and +7 ±4 points more often and the stage-one leader -4 ±4, -5 ±5 and
+ * -2 ±5: nothing that is not noise. What does move is the first lap: a rival
+ * goes into it with 2.7 mods on first-tier-only and 2.4, 2.5 and 2.2 on the
+ * others, because six credits is three first-tier parts and not three of
+ * anything dearer. So it stays, for a different reason: the first shop fills
+ * the ship.
  */
 export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
   3: [1, 0, 0],
@@ -527,10 +577,17 @@ export const DASH_FORKS = 4;
 export const DASH_WIDTH = 1600;
 export const DASH_RISE = [220, 200, 180, 160] as const;
 /**
- * What is at the ends of the roads, one each. **Mostly credits and
- * components**, as the owner asked: of sixteen, eight are credits and six are
- * parts — one dear, two middling, three cheap — and there is one of
- * experience and one of points. Which is where is dealt for the stage.
+ * What is at the ends of the roads, one each. **Mostly credits and parts**,
+ * as the owner asked: of sixteen, eight are credits and six are parts, and
+ * there is one of experience and one of points. Which is where is dealt for
+ * the stage.
+ *
+ * A part here is **one copy**, as the shop would sell it (2026-12-14): a mod
+ * to a ship without one, a spare toward a star to a ship with. It used to be
+ * a mod of three, and the cheap ones were worth the having; one copy of a
+ * first-tier part is two credits' worth, the smallest thing on the table. So
+ * the six are three dear and three middling — a third-tier copy is one a
+ * small ship's shop will not show it for half a season.
  */
 export const DASH_REWARDS = [
   { kind: 'credits', amount: 8 },
@@ -542,11 +599,11 @@ export const DASH_REWARDS = [
   { kind: 'credits', amount: 3 },
   { kind: 'credits', amount: 2 },
   { kind: 'part', tier: 3 },
+  { kind: 'part', tier: 3 },
+  { kind: 'part', tier: 3 },
   { kind: 'part', tier: 2 },
   { kind: 'part', tier: 2 },
-  { kind: 'part', tier: 1 },
-  { kind: 'part', tier: 1 },
-  { kind: 'part', tier: 1 },
+  { kind: 'part', tier: 2 },
   { kind: 'xp', amount: 6 },
   { kind: 'points', amount: 2 },
 ] as const;
@@ -587,15 +644,16 @@ export const DASH_BRAKE_FLOOR = 0.12;
 export const DASH_QUEUE_GAP = 26;
 /**
  * What a point, a credit and a unit of experience are worth to a rival
- * choosing a reward — and a mod, for each credit its components would have
- * cost: a little over one, because it is also three offers the shop did not
- * have to make. And a point to a rival who would be near the next cut. That
- * was above anything while the cut fell straight after the dash; now the cut
- * is four races off, and the dearest mod is worth a little more to it.
+ * choosing a reward — and a copy of a part, for each credit it would have
+ * cost: half as much again, because a copy in the hand is one that did not
+ * have to be found, and the shop charges a credit a look. And a point to a
+ * rival who would be near the next cut. That was above anything while the cut
+ * fell straight after the dash; now the cut is four races off, and the
+ * dearest copy, of a mod it flies, is worth a little more to it.
  */
-export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
+export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.5 } as const;
 export const DASH_WORTH_AT_RISK = 5;
-/** A mod a rival already flies is a star, not a slot to find: worth this much more to it than a mod it does not have. */
+/** A copy of a mod a rival already has is a third of a star on it: worth this much more than a copy of something new. */
 export const DASH_WORTH_OWNED = 1.3;
 
 // ---------------------------------------------------------------------------
@@ -646,10 +704,9 @@ export const RIVAL_WEIGHTS = {
    * forks come at race five — a rival with none fitted wants its first `need`
    * times as much; and a second, when it has one, `spare` times.
    *
-   * A navigation part is three components like any other mod, so wanting one
-   * from race four is not having one at race five: over 200 seasons 27% of
-   * rivals steer at race five, 45% at six, 65% at seven, 75% at eight, and 84%
-   * to 99% from then on. `from` was set when a part was bought whole.
+   * (These are the weights the rivals shopped by until 2026-12-14, kept to be
+   * measured against: `RIVAL_BRAIN.values`. The brain's own timing is
+   * `LEAGUES.navFrom`.)
    */
   nav: { from: STAGE_END[0] - 1, need: 2.6, spare: 0.5 },
   /** What an offer has to be worth to be bought at all. */
@@ -665,7 +722,7 @@ export const RIVAL_WEIGHTS = {
   lovedPull: 1.8,
   /** What a part of each tier is worth to it, before its price is taken into account. */
   tierWorth: [1, 1.45, 2.1],
-  /** A third component is the one that does something; a second is most of the way to it. */
+  /** A spare toward a star: the first, the second, and the third, which is the one that does something. */
   kitPull: [1, 1.6, 2.6],
   /** A star on a mod already racing, against a mod there is a slot for. */
   starPull: 0.85,
@@ -687,6 +744,309 @@ export const RIVAL_WEIGHTS = {
    */
   augment: { plain: 1, rule: 1.1, finishes: 1.6, idle: 0.4, moneyFloor: 0.8, moneySeason: 1.6 },
 } as const;
+
+// ---------------------------------------------------------------------------
+// THE RIVALS' BRAIN
+//
+// A rival manages a ship. It values what the shop offers by what it would do
+// for the ship it has — seconds a race — per credit it would still have to
+// pay to have it built, and it buys, rerolls, sells, swaps and levels by that
+// one number. Two things go into "what it would do":
+//
+//   - what the lap estimate can see (`estimateLap` in route.ts): speed,
+//     acceleration, grip, running wide, the roads it could take; and
+//   - what it cannot: armour, a tow, an ability, a set. Those are
+//     `RIVAL_WORTH`, **measured, not guessed**: `npm run arena:worth` flies a
+//     race with and without each thing in a full field and reports the places
+//     and the seconds a race it was worth. The table below is that run (60
+//     seasons from seed 1000, 2026-12-14): its **seconds a race**, less what
+//     the lap estimate already sees. When a part is retuned, run the tool and
+//     restate it: a rival is wrong about the game exactly as far as this
+//     table is.
+//
+// **Seconds, not places.** A weapon wins its carrier places by what it costs
+// the ships around it and gains it no time at all (a Pulse Laser: +0.56 of a
+// place, -0.07 s). A field that buys by places shoots itself slower, and is
+// easier to beat, not harder: against nine rivals valuing by the places
+// column a pace-per-credit searcher took 33% of titles, against nine that
+// believed none of the table 23% (60 seasons each, seeds 1000 on). So what a
+// rival counts is the time a thing gains the ship that carries it — and a
+// rival carries a gun because it is who that rival is (`RIVAL_MINDS`), not
+// because the sums say to.
+//
+// No race is ever flown inside a visit to the shop.
+// ---------------------------------------------------------------------------
+
+export const RIVAL_WORTH = {
+  /**
+   * What a mod is worth that a lap estimate does not show, in seconds a race
+   * gained by the ship that carries it, at one, two and three stars. A part
+   * not named is worth what its lap says.
+   */
+  parts: {
+    afterburner: [0.5, 0.65, 0.8],
+    'hull-plating': [0.36, 0.5, 0.64],
+    'shield-cell': [0.3, 0.45, 0.6],
+    'repair-drone': [0.5, 0.7, 0.9],
+    'reactive-armor': [0.4, 0.45, 0.5],
+    emp: [0.1, 0.1, 0.1],
+    capacitor: [0.04, 0.1, 0.16],
+    'tow-scoop': [0.37, 0.6, 0.8],
+    jammer: [0.4, 0.4, 0.4],
+    'debris-scanner': [0.1, 0.13, 0.16],
+    'race-uplink': [0, 0.1, 0.2],
+    'evasion-plotter': [0.15, 0.45, 0.75],
+  } as Readonly<Record<string, readonly [number, number, number]>>,
+  /**
+   * A set at its two levels, to a ship that can use it: a Helix set does
+   * nothing for a ship with no ability, and a Forge set gains its ship no
+   * time whatever it is armed with.
+   */
+  sets: {
+    helix: [0.05, 0.17],
+    forge: [0, 0],
+    aegis: [0.87, 1.66],
+    drift: [0.57, 0.91],
+  },
+  /** An augment that changes the ship. */
+  augments: {
+    downforce: 1.06,
+    'launch-control': 0.88,
+    overtuned: 0.63,
+    'second-wind': 0.57,
+    reinforced: 0.54,
+    deflectors: 0.52,
+    'steady-hands': 0.5,
+    slipstreamer: 0.46,
+    'clean-air': 0.33,
+    overclock: 0.03,
+  } as Readonly<Record<string, number>>,
+  /**
+   * What a credit in hand is worth, in seconds a race for as long as it is
+   * held: a credit a race from the first lap was worth 0.46 of a place a race
+   * over a season (`proposal-prematch-1.md` 6.1), and a racer paid that holds
+   * nine or ten more on average.
+   */
+  creditPace: 0.04,
+  /** A slot handed over, to a ship with a mod waiting for one; and to a ship with none waiting. */
+  slot: [0.8, 0.3],
+  /** Steering at all, on a circuit with forks, against taking whatever road comes. */
+  steer: 0.6,
+} as const;
+
+/**
+ * How the brain turns worth into a visit to the shop. Every league and every
+ * rival shops by these; what differs between them is `LEAGUES` and
+ * `RIVAL_MINDS`.
+ */
+export const RIVAL_BRAIN = {
+  /**
+   * 1: the rivals shop by worth (`brain.ts`). 0: by the weights they shopped
+   * by until 2026-12-14 (`shopAs` in bots.ts), which are kept so that one can
+   * be measured against the other on the same seasons:
+   * `npm run arena:census -- --set RIVAL_BRAIN.values=0`.
+   */
+  values: 1,
+  /**
+   * Seconds a race, for each credit still to be paid, that a thing must be worth to be bought. It was
+   * 0.075 when a mod was three components; with one copy a mod, a star is the dear thing — six to
+   * twelve credits for half a second to a second — and at 0.075 a Works field hardly started one:
+   * 14.0 stars a ship at race sixteen. Swept in Works over 100 seasons (seeds 1000 on): at 0.05 the
+   * race is won 0.94 ±0.12 s sooner with 15.9 stars, at 0.03 1.01 ±0.11 s sooner with 16.6, and at
+   * 0.11 1.15 s later. The quicker field is the better-shopping one.
+   */
+  bar: 0.05,
+  /**
+   * For a rival that spends down, the bar falls away over its last visits — a credit kept past the
+   * end bought nothing: with this many visits still to come after this one it is the whole bar, with
+   * none it is nothing.
+   */
+  barFades: 3,
+  /** Rerolls a rival that spends down will pay for on its last visit, while it has the money. */
+  lastRolls: 20,
+  /**
+   * The first spare toward a star holds a bench place for as long as the other two take to find: on top
+   * of the chance they are found at all (worked out from the shop's odds), it is marked down to this.
+   */
+  firstSpare: 0.8,
+  /**
+   * Paid rerolls a visit a rival counts on when it works out the chance that the rest of a star turns
+   * up: its own, but no more than this — the money for thirty is not there every visit.
+   */
+  rollsCounted: 3,
+  /**
+   * A mod for a slot the ship does not have yet, while there are slots to come: its worth, times this —
+   * and times this again for every mod already on the bench waiting for one.
+   */
+  slotToCome: 0.7,
+  /** A benched mod goes onto a full ship in place of another when the ship is this many seconds a race better for it. */
+  swapBar: 0.03,
+  /** Credits a rival must have beyond the price of a reroll before it pays for one. */
+  rerollFloor: 2,
+  /** With money and nothing to buy, it buys experience when it holds this much more than the price. */
+  xpSpare: 6,
+  /**
+   * In the last `spendFrom` visits a rival keeps nothing back, and a star
+   * it could not see finished in the visits left is not started.
+   */
+  spendFrom: 2,
+  /**
+   * A rival with this many credits or more in hand gives up no time on the
+   * road for money: it has more than it is spending already.
+   */
+  flush: 12,
+  /**
+   * A part of the faction a works team builds is worth this share of what a
+   * signature mod is (`LEAGUES.pride`) to it, on top of what it does.
+   */
+  housePride: 0.4,
+  /** A works team values its own set this much more than it is worth. */
+  houseSet: 1.4,
+};
+
+/** How a rival handles money. */
+export type Economy = 'spender' | 'saver' | 'roller' | 'leveller';
+
+/**
+ * The four ways with money. `keep` credits are held back from visit `from` up
+ * to but not including visit `until` (a visit is named by the race it comes
+ * before, from 0), unless the rival is near the cut. `rolls` is how many more
+ * rerolls a visit it will pay for than its league allows; `xpFirst`, whether
+ * the visit from which spare money goes on experience before it goes on rerolls.
+ *
+ *   spender   everything, every visit: quick early, and nothing in reserve.
+ *   saver     banks five for the interest through the first stage, and
+ *             spends it when the circuit forks.
+ *   roller    rerolls for the third spare: stars on cheap mods, early.
+ *   leveller  from the visit `xpFirst` on (0 is never), buys experience a mod
+ *             early — once a visit, as soon as its ship is one mod short of
+ *             full: a bigger ship and dearer offers, sooner.
+ */
+export const ECONOMIES: Record<Economy, { keep: number; from: number; until: number; rolls: number; xpFirst: number }> = {
+  spender: { keep: 0, from: 0, until: 0, rolls: 0, xpFirst: 0 },
+  saver: { keep: 5, from: 1, until: 5, rolls: 0, xpFirst: 0 },
+  roller: { keep: 0, from: 0, until: 0, rolls: 3, xpFirst: 0 },
+  leveller: { keep: 0, from: 0, until: 0, rolls: 0, xpFirst: 4 },
+};
+
+/**
+ * Who each rival is: the parts it reaches for (its **signature** — wanted
+ * more than they are worth, never sold, and what a player learns to expect
+ * from it), its way with money, how much it gives up on the road for credits
+ * (`greed`, 1 the ordinary amount), and its **nerve** in the dash: the chance
+ * that it goes for the reward it wants most although somebody let go before
+ * it wants that one too, and how late it brakes (a share of the speed a
+ * perfect driver would carry into a bend; `DASH_RIVAL` is the ordinary one).
+ */
+export const RIVAL_MINDS: Record<
+  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift',
+  { signature: readonly string[]; economy: Economy; greed: number; nerve: number; brakes: number }
+> = {
+  racer: { signature: ['ion-thruster', 'torque-coil', 'fusion-drive'], economy: 'spender', greed: 0.5, nerve: 0.25, brakes: 0.97 },
+  cornerer: { signature: ['air-brake', 'winglets', 'ground-effect'], economy: 'leveller', greed: 1, nerve: 0.1, brakes: 0.98 },
+  tank: { signature: ['hull-plating', 'shield-cell', 'repair-drone'], economy: 'saver', greed: 1, nerve: 0.05, brakes: 0.92 },
+  gunner: { signature: ['pulse-laser', 'missile-rack', 'emp'], economy: 'roller', greed: 1, nerve: 0.3, brakes: 0.95 },
+  engineer: { signature: ['capacitor', 'afterburner', 'repair-drone'], economy: 'leveller', greed: 1.5, nerve: 0.15, brakes: 0.93 },
+  allrounder: { signature: [], economy: 'spender', greed: 1, nerve: 0.12, brakes: 0.94 },
+  helix: { signature: ['pulse-laser', 'gyro', 'afterburner'], economy: 'roller', greed: 1, nerve: 0.18, brakes: 0.94 },
+  forge: { signature: ['air-brake', 'missile-rack', 'fusion-drive'], economy: 'spender', greed: 1, nerve: 0.22, brakes: 0.95 },
+  aegis: { signature: ['shield-cell', 'ion-thruster', 'emp'], economy: 'saver', greed: 1, nerve: 0.08, brakes: 0.93 },
+  drift: { signature: ['torque-coil', 'debris-scanner', 'tow-scoop'], economy: 'roller', greed: 1, nerve: 0.2, brakes: 0.96 },
+};
+
+// ---------------------------------------------------------------------------
+// THE LEAGUES
+//
+// Chosen before a season. **A league is how well the rivals shop** — never
+// what they are paid, because a rival that is paid more cannot be learned
+// from. Every rival in every league has the same income, the same shop odds
+// and the same parts as the player.
+//
+//   rerolls   paid rerolls a visit, at most.
+//   spread    how much of `RIVAL_WORTH.parts` and `.sets` it believes: what
+//             the lap estimate cannot see — armour, a tow, an afterburner, a
+//             set. 0 is a rival that buys only what makes its own lap quicker
+//             (and the parts it is known by); 1 is one that believes the
+//             whole table. While three alike made a mod, believing it was
+//             the worse shopping — a rival that wanted everything collected
+//             eight things on a bench with room for five and finished few.
+//             Now there is nothing to finish, and it cuts both ways: a Works
+//             field at 1 wins its races 0.78 ±0.09 s sooner than the same
+//             field at 0 (100 seasons, seeds 1000 on) — and is *easier* for
+//             a player who buys for pace alone, because it has spent on
+//             armour what it would have spent on the guns that slow that
+//             player down (half the wrecks). That is the difference
+//             between Club and Works: the pace-per-credit searcher takes 14%
+//             of titles from a field at 0.3, 15% at 0.6 and 28% at 1 (100 to
+//             200 seasons each) — where three rerolls for thirty, or Rookie-
+//             sized misjudgement, hardly move it.
+//   pride     seconds a race a **signature** mod is worth to its rival on top
+//             of what it does, for each star: how far it will go to be itself.
+//             A rival with none is nine of the same shopper; one with a lot
+//             flies its guns whether or not they are good. In a Club field,
+//             on the same 100 seasons (seeds 1000 on): at 0.4, 0.7 and 1.1 a
+//             ship is wrecked 0.31, 0.48 and 0.74 times a race, a rival has
+//             two of its signature mods fitted by race six 72%, 87% and 97%
+//             of the time, and the race is won 0.4 s sooner, then 0.4 s
+//             later. 0.7 it is: near the game the owner played for wrecks
+//             (0.64), and a rival is itself nearly nine times in ten. (It
+//             was being raised to 1.1 when three alike made a mod and a
+//             signature was hard to come by; one copy a mod made it easy,
+//             and 1.1 is now only more guns.)
+//   misjudge  how wrong it is about what things are worth: each rival, each
+//             season, likes each part more or less than it should by a factor
+//             drawn from its own dice, e^(misjudge × a normal draw).
+//   sells     1: a weak mod is swapped out for a better one and sold.
+//   spends    1: it spends down before the end; 0: it banks to the last.
+//   idle      credits it leaves in its pocket every visit and never spends.
+//   levels    1: it buys experience. 0: it never does, and its ship grows only
+//             as fast as racing grows it — two experience an outing, which is
+//             a sixth slot by race eight and a seventh by the end. Since one
+//             copy became a mod this is most of what shopping well is: a
+//             one-star mod in a new slot is the best thing a credit buys.
+//   navFrom   the visit (named by the race it comes before, from 0) from which
+//             it wants a navigation mod. The circuit first forks at race five.
+//   pace      a share of speed, acceleration and grip every rival is held to in
+//             a race and a solo run. 1 is none. **This is not shopping, and a
+//             league that has it must say so on its card**: `handicapOf`.
+//   renown    what a season in it multiplies the pass's Renown by.
+// ---------------------------------------------------------------------------
+
+export interface LeagueDef {
+  readonly name: string;
+  readonly rerolls: number;
+  readonly spread: number;
+  readonly pride: number;
+  readonly misjudge: number;
+  readonly sells: number;
+  readonly spends: number;
+  readonly idle: number;
+  readonly levels: number;
+  readonly navFrom: number;
+  readonly pace: number;
+  readonly renown: number;
+}
+
+export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
+  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
+  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
+};
+
+/** The league a season is in when nobody has said. */
+export const DEFAULT_LEAGUE: 'rookie' | 'club' | 'works' = 'club';
+
+/**
+ * The league the new-season sheet has chosen the first time anybody sees it:
+ * not `DEFAULT_LEAGUE`. Measured on 200 seasons a script (seeds 1000 on,
+ * 2026-12-14, `npm run arena:ladder`): a player who fits what is new,
+ * collects spares, rerolls and buys experience when the ship is full is cut
+ * at race eight in 88% of Club seasons and takes no title; in Rookie it is
+ * cut in 17% and takes a third of them. A first season has to be one that can
+ * be survived. Club and Works are on the same sheet, and what was last chosen
+ * is remembered.
+ */
+export const FIRST_LEAGUE: 'rookie' | 'club' | 'works' = 'rookie';
 
 // ---------------------------------------------------------------------------
 // WHAT IS WORTH SAYING

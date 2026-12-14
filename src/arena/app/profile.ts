@@ -5,12 +5,37 @@
 // version and is migrated rather than dropped. Today it holds the settings and
 // which one-time hints have been shown; what a player has earned, chosen and
 // done goes beside them, each as a new field with a default below, and an old
-// profile gains it by passing through `migrateProfile`.
+// profile gains it by passing through `migrateProfile`. The first of those is
+// `setup`: the hull and the league last chosen for a season, so the sheet that
+// asks opens on them.
 //
 // Pure: no page, no storage. `store.ts` is the only thing that reads or
 // writes it anywhere.
 
+import type { League } from '../sim/brain';
+import { DEFAULT_HULL, HULL_IDS, type HullId } from '../sim/hulls';
+import { DEFAULT_LEAGUE, FIRST_LEAGUE, LEAGUES } from '../sim/tuning';
+
 export const PROFILE_VERSION = 1;
+
+/** The leagues there are, in the order they are offered: gentlest first. */
+export const LEAGUE_IDS = Object.keys(LEAGUES) as readonly League[];
+
+/** What is chosen before a season, and kept for all of it. Only what changes play: a ship's paint goes elsewhere. */
+export interface SeasonChoice {
+  readonly hull: HullId;
+  readonly league: League;
+}
+
+/** What the new-season sheet has chosen the first time anybody sees it. */
+export const DEFAULT_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: FIRST_LEAGUE };
+
+/**
+ * What a season asked for by its seed alone is flown as: the sim's own
+ * defaults, so a seed is one season for everybody and the one the balance
+ * tools fly.
+ */
+export const STOCK_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: DEFAULT_LEAGUE };
 
 /** How fast a film plays. */
 export const RATES = [1, 2, 4] as const;
@@ -40,17 +65,28 @@ export interface Profile {
   readonly settings: Settings;
   /** The hints that have been shown and put away. */
   readonly seen: readonly Hint[];
+  /** The hull and the league last chosen for a season: what the next one is offered on. */
+  readonly setup: SeasonChoice;
 }
 
 export const DEFAULT_SETTINGS: Settings = { sound: true, rate: 1, camera: 'pack', quality: 'auto' };
 
-export const defaultProfile = (): Profile => ({ v: PROFILE_VERSION, settings: DEFAULT_SETTINGS, seen: [] });
+export const defaultProfile = (): Profile => ({ v: PROFILE_VERSION, settings: DEFAULT_SETTINGS, seen: [], setup: DEFAULT_CHOICE });
 
 const HINTS: readonly Hint[] = ['howto', 'install'];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const oneOf = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
   (allowed as readonly unknown[]).includes(value) ? (value as T) : fallback;
+
+/**
+ * A choice for a season out of anything at all — a stored profile, the words
+ * of an address: a hull or a league this game does not have is the usual one.
+ */
+export const choiceFrom = (hull: unknown, league: unknown, fallback: SeasonChoice = DEFAULT_CHOICE): SeasonChoice => ({
+  hull: oneOf(HULL_IDS, hull, fallback.hull),
+  league: oneOf(LEAGUE_IDS, league, fallback.league),
+});
 
 /**
  * Any profile ever written, as the profile of today. Never throws and never
@@ -66,6 +102,7 @@ export function migrateProfile(stored: unknown): Profile {
   if (!isRecord(stored)) return defaultProfile();
   const settings = isRecord(stored['settings']) ? stored['settings'] : {};
   const seen = Array.isArray(stored['seen']) ? stored['seen'] : [];
+  const setup = isRecord(stored['setup']) ? stored['setup'] : {};
   return {
     v: PROFILE_VERSION,
     settings: {
@@ -75,6 +112,7 @@ export function migrateProfile(stored: unknown): Profile {
       quality: oneOf(QUALITIES, settings['quality'], DEFAULT_SETTINGS.quality),
     },
     seen: HINTS.filter((hint) => seen.includes(hint)),
+    setup: choiceFrom(setup['hull'], setup['league']),
   };
 }
 
@@ -87,3 +125,7 @@ export const hasSeen = (profile: Profile, hint: Hint): boolean => profile.seen.i
 
 export const withSeen = (profile: Profile, hint: Hint): Profile =>
   hasSeen(profile, hint) ? profile : { ...profile, seen: [...profile.seen, hint] };
+
+/** Remember what was chosen for a season. The same profile back when it is what was chosen last time. */
+export const withSetup = (profile: Profile, choice: SeasonChoice): Profile =>
+  profile.setup.hull === choice.hull && profile.setup.league === choice.league ? profile : { ...profile, setup: { hull: choice.hull, league: choice.league } };

@@ -84,6 +84,7 @@ function handedOver(seed: number, round: number, beforeSolo = false): Season {
   while (season.round < round || (!beforeSolo && soloDue(season))) season = { ...playRound(season).season, over: false };
   return {
     seed: season.seed,
+    league: season.league,
     round: season.round,
     over: false,
     pacing: 0,

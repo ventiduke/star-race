@@ -1,21 +1,29 @@
-// The shop: five offers as five tiles, and one panel that says everything
-// about the tile that is chosen.
+// The shop: five offers as five cards, side by side, and everything needed to
+// choose between them on the cards themselves.
 //
-// Five cards with all their words on them do not fit across a phone, and they
-// did not: a card 124 px wide cut its own text and printed the price over the
-// name. A tile carries only what tells one offer from another at a glance —
-// what kind of part, its name, its price, how many of the three there are —
-// and the words are said once, at a size that can be read, for the one being
-// looked at, beside a button that says Buy.
+// It has been two other things. Five cards of prose, which did not fit across
+// a phone: a card 124 px wide cut its own sentences and printed the price over
+// the name. Then five small tiles and one panel for the tile that was tapped —
+// which fitted, and which the owner could not shop from (2026-12-14): "Not
+// seeing all the info on the cards made it impossible to scan my five options
+// quickly, I had to tap each one."
 //
-// Tapping a tile chooses it. Tapping the chosen tile again buys it: the
-// shortcut for a player who has read enough.
+// So a card is facts, not sentences, and the same facts in the same place on
+// every card: what kind of part and what it costs; its name; what it does, in
+// numbers; its faction and where that set stands; what the racer already has
+// of it; what buying it does this instant, in two or three words; and a button
+// that buys it at one tap. The five are rows of one grid, so the same fact is
+// on the same line all the way across and the eye can run along it.
+//
+// Nothing is said only somewhere else. Under the cards, where the phone is
+// tall enough to spare the room, a strip gives the sentences a card has no
+// room for — the blurb and the whole text of the set — for the card last
+// touched. It is a bonus: every card can be chosen without it.
 
 import { starsOf, statsOf, type ShipStats } from '../sim/build';
 import {
   benchUsed,
   builtOf,
-  completes,
   costOf,
   landsOn,
   rerollPrice,
@@ -24,25 +32,90 @@ import {
   xpNeeded,
   type Garage,
 } from '../sim/garage';
-import { CLASS_NAME, FACTION_NAME, partById } from '../sim/parts';
-import { COPIES_FOR, KIT, SET_SIZES, XP_BUY, XP_COST } from '../sim/tuning';
+import { CLASS_NAME, FACTION_NAME, partById, STAT_NAME, type PartDef } from '../sim/parts';
+import { COPIES_FOR, FACTION_SETS, KIT, SET_SIZES, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON } from './icons';
-import { classStyle, factsOf } from './partText';
+import { cardFactsOf, classStyle, RULE_LINE, wordOf } from './partText';
 
-/** The offer the panel is about: the one tapped, or else the first there is to buy. */
-export function shownOffer(garage: Garage, picked: number | undefined): number | undefined {
-  if (picked !== undefined && garage.shop[picked] !== null && garage.shop[picked] !== undefined) return picked;
-  const first = garage.shop.findIndex((id) => id !== null);
-  return first < 0 ? undefined : first;
+type Star = 1 | 2 | 3;
+const MOST_STARS = COPIES_FOR.length as Star;
+const starred = (n: number): string => '★'.repeat(n);
+
+/**
+ * What stands between an offer and buying it, sorted into the few kinds a card
+ * has a different thing to say about. Whether it *can* be bought is the sim's
+ * to say (`whyNot`); which kind of no it is, is read from the same things the
+ * sim reads, so that the words on the button are this screen's and short.
+ */
+export type Refusal =
+  | { readonly kind: 'sold' }
+  | { readonly kind: 'credits'; readonly short: number }
+  | { readonly kind: 'maxed' }
+  | { readonly kind: 'room' }
+  | { readonly kind: 'other'; readonly text: string };
+
+export function refusalOf(garage: Garage, offer: number): Refusal | undefined {
+  const said = whyNot(garage, offer);
+  if (said === undefined) return undefined;
+  const id = garage.shop[offer];
+  if (id === null || id === undefined) return { kind: 'sold' };
+  if (costOf(id) > garage.credits) return { kind: 'credits', short: costOf(id) - garage.credits };
+  if ((builtOf(garage, id)?.copies ?? 0) >= (COPIES_FOR[MOST_STARS - 1] as number)) return { kind: 'maxed' };
+  if (landsOn(garage, id) === undefined) return { kind: 'room' };
+  return { kind: 'other', text: said };
+}
+
+/** What buying a copy of this part does this instant, in a word or two, and whether that is good news. */
+export interface Outcome {
+  readonly lands: ReturnType<typeof landsOn>;
+  readonly text: string;
+  /** `go`: the ship is better for it now. `hold`: it waits. `stop`: it cannot be taken. `done`: there is nothing more of it to have. */
+  readonly tone: 'go' | 'hold' | 'stop' | 'done';
+}
+
+export function outcomeOf(garage: Garage, id: string): Outcome {
+  const held = builtOf(garage, id);
+  if (held !== undefined && starsOf(held.copies) >= MOST_STARS) return { lands: undefined, text: 'Has every star', tone: 'done' };
+  const lands = landsOn(garage, id);
+  switch (lands) {
+    case 'ship':
+      return { lands, text: 'Fits now', tone: 'go' };
+    case 'bench':
+      return { lands, text: 'To the bench', tone: 'hold' };
+    case 'wait':
+      return { lands, text: `Spare ${waitingOf(garage, id) + 1} of ${KIT}`, tone: 'hold' };
+    case 'star':
+      return { lands, text: 'Adds a star', tone: 'go' };
+    default:
+      return { lands, text: 'No room', tone: 'stop' };
+  }
 }
 
 /**
- * The way out of a full bench: the component it costs least to let go. One
- * with no more like it in this shop before one that could be added to now; one
- * that stands alone before one of a pair; the cheaper before the dearer. Never
- * one of the part being bought — that would be selling what the purchase is
- * for. Undefined when the bench holds only built mods.
+ * The way out of a full bench, for the card that wants a place on it: the one
+ * thing to do that costs least. A mod standing on the bench with a slot free
+ * for it is fitted — that costs nothing. Otherwise a spare is sold: one with
+ * no more like it in this shop before one that could be added to now; one that
+ * stands alone before one of a pair; the cheaper before the dearer; and never
+ * one of the part being bought, which would be selling what the purchase is
+ * for. Nothing, when the bench holds only built mods and the ship is full:
+ * which of those to part with is not a thing to decide from a shop card.
  */
+export type WayOut =
+  | { readonly kind: 'fit'; readonly index: number; readonly id: string }
+  | { readonly kind: 'sell'; readonly index: number; readonly id: string };
+
+export function wayOut(garage: Garage, wanted: string): WayOut | undefined {
+  if (garage.parts.length < garage.slots) {
+    const index = garage.bench.findIndex((owned) => owned.id !== wanted);
+    const owned = garage.bench[index];
+    if (owned !== undefined) return { kind: 'fit', index, id: owned.id };
+  }
+  const spare = spareComponent(garage, wanted);
+  return spare === undefined ? undefined : { kind: 'sell', ...spare };
+}
+
+/** The spare it costs least to let go: see `wayOut`. */
 export function spareComponent(garage: Garage, wanted: string): { index: number; id: string } | undefined {
   let best: { index: number; id: string; rank: readonly number[] } | undefined;
   garage.loose.forEach((id, index) => {
@@ -62,127 +135,184 @@ function lower(a: readonly number[], b: readonly number[]): boolean {
 }
 
 /**
- * What buying a component of this part leads to: the star the mod would be,
- * and the ship's sets with that mod built and fitted, whether or not it would
- * be yet.
+ * Where something bought went, read off the garage before and after: onto the
+ * ship or the bench as a mod — new, or a star better — or onto the bench as a
+ * spare, to wait. Read from what changed and not from what was expected to,
+ * so it is true whatever the rule of the day is. Undefined when nothing came
+ * of it.
+ */
+export type Arrival =
+  | { readonly to: 'ship' | 'bench'; readonly stars: number; /** A star onto a mod that was there, not a new mod. */ readonly starred: boolean }
+  | { readonly to: 'wait'; /** How many spares of it wait now. */ readonly held: number };
+
+export function arrivalOf(before: Garage, after: Garage, id: string): Arrival | undefined {
+  const was = builtOf(before, id);
+  const is = builtOf(after, id);
+  if (is !== undefined && (was === undefined || is.copies > was.copies)) {
+    return { to: after.parts.some((owned) => owned.id === id) ? 'ship' : 'bench', stars: starsOf(is.copies), starred: was !== undefined };
+  }
+  const held = waitingOf(after, id);
+  return held > waitingOf(before, id) ? { to: 'wait', held } : undefined;
+}
+
+/** An arrival, in the few words there is room for where the card was. */
+export function arrivalText(id: string, arrival: Arrival): string {
+  const name = partById(id).name;
+  if (arrival.to === 'wait') return `${name}: spare ${arrival.held} of ${KIT}, on the bench`;
+  if (arrival.starred) return `${name} is now ${starred(arrival.stars)}`;
+  return arrival.to === 'ship' ? `${name}: fitted to your ship` : `${name}: on the bench, no slot free`;
+}
+
+/** The size a set has to reach for its next step, or the last step when it has them all. */
+const goalOf = (level: number): number => SET_SIZES[Math.min(level, SET_SIZES.length - 1)] as number;
+
+/**
+ * What a copy of this part would be and do: the star the mod would stand at
+ * once this copy has counted — one, for a mod the racer does not have; the
+ * next, for one they do — and where its faction's set stands. The set is
+ * counted with this mod on the ship only when buying it puts it there:
+ * anything else leaves the set where it is, and the card says where that is.
  */
 function prospectOf(garage: Garage, stats: ShipStats, id: string) {
   const part = partById(id);
   const held = builtOf(garage, id);
-  const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
-  const copies = COPIES_FOR[star - 1] as number;
-  const onShip = garage.parts.some((owned) => owned.id === id);
-  const after = statsOf(
-    onShip ? garage.parts.map((owned) => (owned.id === id ? { ...owned, copies } : owned)) : [...garage.parts, { id, copies }],
-    garage.augments,
-  );
+  const now = held === undefined ? 0 : starsOf(held.copies);
+  // Of a mod with every star there is no next one: the card says what it is.
+  const star = Math.min(MOST_STARS, now + 1) as Star;
+  const outcome = outcomeOf(garage, id);
   const fi = stats.leagues.findIndex((league) => league.key === part.faction);
   const before = stats.leagues[fi];
-  const then = after.leagues[fi];
-  return { part, held, star, onShip, before, then, lifts: before !== undefined && then !== undefined && then.level > before.level };
-}
-
-/** One offer, small: enough to tell it from the other four. */
-function tileHtml(garage: Garage, stats: ShipStats, id: string | null, i: number, shown: number | undefined, armed: boolean): string {
-  if (id === null) return '<div class="s-tile sold"><span>Sold</span></div>';
-  // `lifts`: having this built and fitted would take its faction's set up a level.
-  const { part, held, lifts } = prospectOf(garage, stats, id);
-  const no = whyNot(garage, i);
-  const waiting = waitingOf(garage, id);
-  const third = completes(garage, id);
-  const pips = Array.from({ length: KIT }, (_, k) => `<i class="${k < waiting ? 'on' : k === waiting ? 'next' : ''}"></i>`).join('');
-  const state = [i === shown ? 'sel' : '', i === shown && armed ? 'armed' : '', no === undefined ? '' : 'no', third ? 'third' : '', held !== undefined || waiting > 0 ? 'owned' : '']
-    .filter((c) => c !== '')
-    .join(' ');
-  return `<button class="s-tile ${state}" data-do="offer" data-i="${i}" ${classStyle(part.cls)} aria-pressed="${i === shown}">
-      <span class="s-top"><span class="ico">${CLASS_ICON[part.cls]}</span><b class="s-cost">${CREDIT} ${costOf(id)}</b></span>
-      <span class="s-name">${part.name}</span>
-      <span class="s-bot"><i class="s-fac ${lifts ? 'lift' : ''}">${FACTION_ICON[part.faction]}</i>${
-        held === undefined ? '' : `<em class="s-has">${'★'.repeat(starsOf(held.copies))}</em>`
-      }<span class="s-pips ${third ? 'is-full' : ''}">${pips}</span></span>
-    </button>`;
-}
-
-/** Everything about one offer, and the button that buys it. */
-function detailHtml(garage: Garage, stats: ShipStats, i: number, armed: boolean): string {
-  const id = garage.shop[i];
-  if (id === null || id === undefined) return '';
-  // What this is a component of: the mod at one star, or the one the racer has, a star better.
-  const { part, held, star, onShip, before, then, lifts: hit } = prospectOf(garage, stats, id);
-  const no = whyNot(garage, i);
-  const lands = landsOn(garage, id);
-  const waiting = waitingOf(garage, id);
-  const third = completes(garage, id);
-  // Whether buying this changes the ship there and then: only the third does, and only onto the ship.
-  const now = third && (lands === 'ship' || (lands === 'star' && onShip));
-
-  let tie = '';
-  if (before !== undefined && then !== undefined) {
-    const goal = then.level === 2 ? SET_SIZES[1] : SET_SIZES[then.level];
-    // A set this would finish is finished when the mod is built and on the ship, and a card that is not the third says so.
-    tie = `<p class="s-tie ${hit ? 'hit' : ''}"><i class="fi">${FACTION_ICON[part.faction]}</i><b>${FACTION_NAME[part.faction]} ${then.count}/${hit ? SET_SIZES[then.level - 1] : goal}</b>${
-      hit ? ` ${now ? '' : 'Once built and fitted: '}${then.text}` : ''
-    }</p>`;
-  }
-
-  // The one thing a card has to say: this is a third of something, and which third.
-  const progress = third
-    ? `<p class="s-step up">The third — ${
-        held !== undefined ? `makes yours ${'★'.repeat(star)}` : lands === 'ship' ? 'builds it, onto your ship' : 'builds it, onto the bench: no slot free'
-      }.</p>`
-    : `<p class="s-step">Component ${waiting + 1} of ${KIT}. ${
-        waiting === 0 ? 'One does nothing yet: it waits on the bench' : 'It waits on the bench'
-      }${held === undefined ? `; ${KIT} alike build the mod` : `; ${KIT} make yours ${'★'.repeat(star)}`}.</p>`;
-  const owned =
-    held !== undefined
-      ? `<p class="s-own">${onShip ? 'On your ship' : 'On your bench'} ${'★'.repeat(starsOf(held.copies))}${waiting > 0 ? ` · ${waiting} of ${KIT} waiting` : ''}</p>`
-      : waiting > 0
-        ? `<p class="s-own">${waiting} of ${KIT} on your bench</p>`
-        : '';
-
-  // The button, or why there is not one — and, where the bench is what is in the way, the way out of it.
-  let buy: string;
-  if (no === undefined) {
-    buy = `<button class="s-buy ${armed ? 'armed' : ''}" data-do="buy" data-i="${i}" data-primary>Buy<b>${CREDIT} ${costOf(id)}</b><em>${
-      third ? (lands === 'bench' ? 'builds it · to the bench' : 'builds it') : 'to the bench'
-    }</em></button>`;
-  } else if (no === 'Bench is full') {
-    const spare = spareComponent(garage, id);
-    buy =
-      `<p class="s-cant"><b>Bench is full</b> — ${benchUsed(garage)} of ${garage.benchSlots} places taken. A component needs one to wait in.</p>` +
-      (spare === undefined
-        ? '<p class="s-cant">Fit or sell a mod from the bench, in the garage, to make room.</p>'
-        : `<button class="s-buy way" data-do="sell" data-k="loose" data-i="${spare.index}">Sell ${partById(spare.id).name}<b>+${CREDIT} ${costOf(spare.id)}</b><em>the odd component · makes room</em></button>`);
-  } else {
-    buy = `<p class="s-cant"><b>${no}</b>${
-      no === 'Not enough credits' ? ` — it costs ${CREDIT} ${costOf(id)} and you have ${CREDIT} ${garage.credits}.` : '.'
-    }</p>`;
-  }
-
-  return `<div class="s-detail" ${classStyle(part.cls)}>
-      <div class="s-what">
-        <h3><span class="ico">${CLASS_ICON[part.cls]}</span>${part.name} <span class="s-star">${'★'.repeat(star)}</span></h3>
-        <p class="s-kind"><i class="typ">${CLASS_NAME[part.cls]}</i><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</p>
-        <p class="s-blurb">${part.blurb}</p>
-        <p class="s-facts">${factsOf(part, star).join(' · ')}</p>
-      </div>
-      <div class="s-then">
-        ${owned}${progress}${tie}
-      </div>
-      <div class="s-act">${buy}</div>
-    </div>`;
+  const after =
+    outcome.lands === 'ship'
+      ? statsOf([...garage.parts, { id, copies: COPIES_FOR[0] }], garage.augments).leagues[fi]
+      : before;
+  return {
+    part,
+    held,
+    /** The stars it has now: none, when it is not owned. */
+    now,
+    star,
+    onShip: garage.parts.some((owned) => owned.id === id),
+    outcome,
+    set: after,
+    /** Buying this takes its faction's set up a step, there and then. */
+    lifts: before !== undefined && after !== undefined && after.level > before.level,
+  };
 }
 
 /**
- * The shop. `picked` is the tile that has been tapped, if one has: it is the
- * one a second tap buys. With none tapped the panel shows the first offer, so
- * that nothing needs a tap to be read.
+ * A part's numbers as chips, its other effects as short lines, and what its
+ * type does as a tag. `mark` goes in front of the first of them: the star
+ * these numbers are the numbers of, on a card that is a step toward one.
  */
-export function shopHtml(garage: Garage, stats: ShipStats, picked: number | undefined): string {
-  const shown = shownOffer(garage, picked);
-  const armed = picked !== undefined && picked === shown;
+function factsHtml(part: PartDef, star: Star, mark: string): string {
+  const { chips, lines, tags } = cardFactsOf(part, star);
+  const facts = [
+    ...chips.map((chip) => ({ cls: 'c-chip', text: `<b>+${chip.value}</b> ${STAT_NAME[chip.key]}` })),
+    ...lines.map((line) => ({ cls: 'c-line', text: line })),
+    ...tags.map((tag) => ({ cls: 'c-chip c-tag', text: tag })),
+  ];
+  // Before a chip the mark stands by itself, so that a narrow card can put the chip on the next line; a line of words takes it in.
+  const lone = mark !== '' && facts[0]?.cls === 'c-chip';
+  return (lone ? mark : '') + facts.map((fact, k) => `<span class="${fact.cls}">${k === 0 && !lone ? `${mark} ` : ''}${fact.text}</span>`).join('');
+}
+
+/** `KIT` pips: the spares already waiting, and the one this card is. */
+const pipsHtml = (waiting: number, full: boolean): string =>
+  `<span class="c-pips ${full ? 'is-full' : ''}" aria-hidden="true">${Array.from(
+    { length: KIT },
+    (_, k) => `<i class="${k < waiting ? 'on' : k === waiting ? 'next' : ''}"></i>`,
+  ).join('')}</span>`;
+
+/** A place in the window where an offer was: what was bought from it, and where that went. */
+function soldHtml(note: string | undefined): string {
+  return `<div class="s-card sold"><span>Sold</span>${note === undefined ? '' : `<em>${note}</em>`}</div>`;
+}
+
+/** One offer, whole: everything there is to know about it, and the button that buys it. */
+function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touched: boolean): string {
+  const { part, held, now, star, onShip, outcome, set, lifts } = prospectOf(garage, stats, id);
+  const no = refusalOf(garage, i);
+  const waiting = waitingOf(garage, id);
+  const cost = costOf(id);
+
+  // What it does. Of a mod the racer has, the card is a step toward its next star: that is the star shown.
+  const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">${starred(star)}</em>`);
+
+  // Its faction, and where the set stands — with this aboard, when buying it puts it aboard.
+  const tie =
+    set === undefined
+      ? ''
+      : `<i class="fi">${FACTION_ICON[part.faction]}</i><b>${FACTION_NAME[part.faction]} ${set.count}/${
+          lifts ? SET_SIZES[set.level - 1] : goalOf(set.level)
+        }</b>${lifts ? '<em>set bonus</em>' : ''}`;
+
+  // What the racer already has of it: the mod and its stars, and the spares toward the next.
+  const own =
+    held !== undefined
+      ? `<b>${onShip ? 'On ship' : 'On bench'} ${starred(now)}</b>${now >= MOST_STARS ? '' : pipsHtml(waiting, outcome.lands === 'star')}`
+      : waiting > 0
+        ? `<b>${waiting} of ${KIT} held</b>${pipsHtml(waiting, outcome.lands !== 'wait' && outcome.lands !== undefined)}`
+        : '';
+
+  // The one button: it buys, or it says why not — and where the bench is what is in the way, it is the way out.
+  let foot: string;
+  if (no === undefined) {
+    foot = `<button class="c-buy" data-do="buy" data-i="${i}" data-primary aria-label="Buy ${part.name} for ${cost} credits: ${outcome.text}">Buy<b>${CREDIT} ${cost}</b></button>`;
+  } else if (no.kind === 'room') {
+    const way = wayOut(garage, id);
+    foot =
+      way === undefined
+        ? '<button class="c-buy no" disabled>Bench is full</button>'
+        : way.kind === 'fit'
+          ? `<button class="c-buy way" data-do="fit" data-i="${way.index}">Fit ${partById(way.id).name}<em>makes room</em></button>`
+          : `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}">Sell ${partById(way.id).name}<b>+${CREDIT} ${costOf(way.id)}</b><em>makes room</em></button>`;
+  } else {
+    const why = no.kind === 'credits' ? `Need ${CREDIT} ${no.short} more` : no.kind === 'maxed' ? 'Has every star' : no.kind === 'other' ? no.text : 'Sold';
+    foot = `<button class="c-buy no" disabled>${why}</button>`;
+  }
+
+  const state = [touched ? 'touched' : '', no === undefined ? '' : 'no', no?.kind === 'credits' ? 'dear' : '', held !== undefined || waiting > 0 ? 'owned' : '', lifts ? 'lift' : '']
+    .filter((c) => c !== '')
+    .join(' ');
+  return `<article class="s-card ${state}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+      <header class="c-head"><span class="ico">${CLASS_ICON[part.cls]}</span><i class="c-cls">${CLASS_NAME[part.cls]}</i><b class="c-cost">${CREDIT} ${cost}</b></header>
+      <h3 class="c-name">${part.name}</h3>
+      <div class="c-facts">${facts}</div>
+      <p class="c-set ${lifts ? 'hit' : ''}">${tie}</p>
+      <p class="c-own">${own}</p>
+      <p class="c-does t-${outcome.tone}">${outcome.text}</p>
+      ${foot}
+    </article>`;
+}
+
+/** The sentences a card has no room for, about the card last touched; with none touched, the rule of the shop. */
+function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined): string {
+  const id = touched === undefined ? undefined : garage.shop[touched];
+  if (id === null || id === undefined) {
+    return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. Touch a card for its set.</p>`;
+  }
+  const part = partById(id);
+  const level = stats.leagues.find((league) => league.key === part.faction)?.level ?? 0;
+  const steps = FACTION_SETS[part.faction]
+    .map((bonus, k) => `<span class="${level > k ? 'got' : ''}"><i>${SET_SIZES[k]}</i> ${bonus.text}</span>`)
+    .join('');
+  return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${part.blurb} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
+}
+
+/** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */
+export interface ShopView {
+  /** The offer last touched: the one the strip is about. */
+  readonly touched?: number | undefined;
+  /** For an offer that has been bought from this window, where it went, in a few words. */
+  readonly sold?: ReadonlyMap<number, string>;
+}
+
+/** The shop: the bar, the five cards, and the strip. */
+export function shopHtml(garage: Garage, stats: ShipStats, view: ShopView = {}): string {
   const need = xpNeeded(garage);
   const price = rerollPrice(garage);
+  const left = garage.shop.some((id) => id !== null);
   return `<div class="s-sheet">
       <header class="s-head">
         <b class="s-title">Shop</b>
@@ -196,7 +326,9 @@ export function shopHtml(garage: Garage, stats: ShipStats, picked: number | unde
         <span class="s-room">${garage.parts.length}/${garage.slots} slots · bench ${benchUsed(garage)}/${garage.benchSlots}</span>
         <button class="s-done" data-do="closeshop">Done</button>
       </header>
-      <div class="s-tiles">${garage.shop.map((id, i) => tileHtml(garage, stats, id, i, shown, armed)).join('')}</div>
-      ${shown === undefined ? '<div class="s-detail empty"><p class="s-cant">Nothing left on offer. Reroll for five more.</p></div>' : detailHtml(garage, stats, shown, armed)}
+      <div class="s-cards ${left ? '' : 'none'}">${garage.shop
+        .map((id, i) => (id === null ? soldHtml(view.sold?.get(i)) : cardHtml(garage, stats, id, i, view.touched === i)))
+        .join('')}${left ? '' : `<p class="s-none">Nothing left on offer. Reroll for ${wordOf(SHOP_SIZE)} more.</p>`}</div>
+      ${stripHtml(garage, stats, view.touched)}
     </div>`;
 }

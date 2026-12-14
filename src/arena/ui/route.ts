@@ -321,17 +321,21 @@ export function routeHtml(
     ? `Only the ring until race ${nextCut ?? STAGE_END[0]} is run. At the end of every stage the circuit is dealt forks: new roads, different each time.`
     : `${layout.forks.length} ${layout.forks.length === 1 ? 'fork' : 'forks'} this stage. ${again}`;
   const onBench = benched[0];
+  // What the circuit is made of, which is what a ship is built for: it is said on this sheet and nowhere else.
+  const made = `${layout.track.name}: ${Math.round(layout.makeup.straight * 100)}% straights, ${Math.round(layout.makeup.corner * 100)}% corners.`;
+  // Before the first forks are dealt there is one road and nothing to choose: the ring has the sheet to
+  // itself, and what is coming is said under it.
+  const coming = `${grows} ${steers ? 'Your Nav part will let you choose your roads when it is.' : 'A ship with no Nav part fitted will take each fork at random.'}`;
   const says = lost
     ? `<b class="lost">No Nav part fitted: at every fork your ship takes a road at random — a different way each race.</b> ${
         onBench === undefined ? 'Buy a Nav part in the shop and fit it to choose.' : `Your ${onBench.name} is on the bench: fit it to choose.`
       }`
     : !forked
-      ? `${grows} ${steers ? 'Your Nav part will let you choose your roads when it is.' : 'A ship with no Nav part fitted will take each fork at random.'}`
-      : 'Tap a road to fly it.';
+      ? made
+      : `Tap a road to fly it. ${made}`;
   // What the season has done to the circuit: said on the map, where it can be seen.
-  // And what the circuit is made of, which is what a ship is built for: it is said here and nowhere else.
-  const made = `${layout.track.name}: ${Math.round(layout.makeup.straight * 100)}% straights, ${Math.round(layout.makeup.corner * 100)}% corners.`;
-  const mapSays = `${made} ${forked ? grows : ''} ${grownLine(layout)}`.replace(/\s+/g, ' ').trim();
+  // (With no Nav part the bar has something more urgent to say, and the circuit's make-up goes here instead.)
+  const mapSays = `${lost ? made : ''} ${forked ? grows : coming} ${grownLine(layout)}`.replace(/\s+/g, ' ').trim();
 
   const wandering = rivals.filter((rival) => rival.plan === undefined).length;
   const note =
@@ -355,7 +359,7 @@ export function routeHtml(
       <button class="x" data-do="closeroute">Done</button>
     </header>
     ${simLine(sim)}
-    <div class="routebody">
+    <div class="routebody${forked ? '' : ' ring'}">
       ${side('west')}
       <div class="mid">
         ${side('north')}

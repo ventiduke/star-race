@@ -24,20 +24,21 @@ import {
   type PrizeKind,
   type Reward,
 } from '../sim/dash';
-import { starsOf } from '../sim/build';
-import { costOf, type Garage } from '../sim/garage';
+import { copiesToNext, starsOf } from '../sim/build';
+import { builtOf, type Garage } from '../sim/garage';
 import { partById } from '../sim/parts';
 import { playerOf, type Season } from '../sim/season';
 import { DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, KIT, TICK_HZ } from '../sim/tuning';
 import { CREDIT } from './icons';
 import type { SheetSpec } from './sheet';
+import { arrivalOf } from './shop';
 
 const KIND_SHORT: Record<PrizeKind, string> = { points: 'PTS', credits: CREDIT, xp: 'XP', part: '' };
 export const KIND_COLOUR: Record<PrizeKind, string> = { points: '#38d9ff', credits: '#f5a623', xp: '#b6e86a', part: '#ff7ad9' };
 
-const partName = (id: string | undefined): string => (id === undefined || id === '' ? 'Component' : partById(id).name);
+const partName = (id: string | undefined): string => (id === undefined || id === '' ? 'Part' : partById(id).name);
 
-/** What a reward is, in a few characters: so much of something, or a component by its name. */
+/** What a reward is, in a few characters: so much of something, or a part by its name. */
 export const rewardText = (reward: { kind: PrizeKind; amount: number; part?: string }): string =>
   reward.kind === 'part' ? partName(reward.part) : `+${reward.amount} ${KIND_SHORT[reward.kind]}`;
 
@@ -106,7 +107,7 @@ function road(ctx: CanvasRenderingContext2D, view: View, points: readonly { x: n
   ctx.stroke();
 }
 
-/** A component's name, on as many lines as it has words: a reward's box is narrow. */
+/** A part's name, on as many lines as it has words: a reward's box is narrow. */
 const linesOf = (reward: Reward): string[] =>
   reward.kind === 'part' ? partName(reward.part).toUpperCase().split(' ') : [rewardText(reward)];
 
@@ -370,38 +371,40 @@ export function mountDashHud(root: HTMLElement): DashHud {
 // Afterwards
 // ---------------------------------------------------------------------------
 
-/** How many components of a part a garage holds built into a mod, on the ship or the bench. */
-const builtCopies = (garage: Garage, id: string): number =>
-  [...garage.parts, ...garage.bench].filter((owned) => owned.id === id).reduce((sum, owned) => sum + owned.copies, 0);
-
 /**
  * What became of a part the dash gave the player, read from the garage before
- * and after: a mod with nowhere to go is paid out in credits instead, and the
- * sheet has to say which of the two happened.
+ * and after — never from what the rule of the day says should have happened:
+ * it is on the ship, or on the bench, or it added a star, or it is a spare
+ * that waits; and when there was nowhere for it, it was paid out in credits
+ * instead, and the sheet has to say which.
  */
 export function prizeLanding(before: Garage, after: Garage, id: string): { text: string; cashed: number } {
-  const had = builtCopies(before, id);
-  if (builtCopies(after, id) <= had) {
-    const cashed = KIT * costOf(id);
+  const arrival = arrivalOf(before, after, id);
+  if (arrival === undefined) {
+    const cashed = Math.max(0, after.credits - before.credits);
+    const held = builtOf(before, id);
     return {
       cashed,
       text:
-        had > 0
-          ? `Yours already has three stars, so there was nothing to add: it was paid out instead, ${CREDIT} ${cashed}.`
-          : `No free slot and no room on the bench, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`,
+        held !== undefined && copiesToNext(held.copies) === 0
+          ? `Yours already has every star, so there was nothing to add: it was paid out instead, ${CREDIT} ${cashed}.`
+          : `No room for it on the ship or the bench, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`,
     };
   }
-  const now = [...after.parts, ...after.bench].find((owned) => owned.id === id);
-  const stars = '★'.repeat(now === undefined ? 1 : starsOf(now.copies));
-  const onShip = after.parts.some((owned) => owned.id === id);
+  if (arrival.to === 'wait') {
+    const held = builtOf(after, id);
+    const next = '★'.repeat(held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1));
+    return { cashed: 0, text: `A spare for yours: ${arrival.held} of ${KIT} toward ${next}, waiting on the bench.` };
+  }
+  const stars = '★'.repeat(arrival.stars);
+  const onShip = arrival.to === 'ship';
   return {
     cashed: 0,
-    text:
-      had > 0
-        ? `A whole mod, added to yours: it is ${stars} now${onShip ? '' : ', on the bench'}.`
-        : onShip
-          ? 'A mod, built and working: it is on your ship.'
-          : 'A mod, built — on the bench, because no slot is free. Fit it in the garage.',
+    text: arrival.starred
+      ? `It added a star to yours: it is ${stars} now${onShip ? '' : ', on the bench'}.`
+      : onShip
+        ? 'A mod, working at once: it is on your ship.'
+        : 'A mod — on the bench, because no slot is free. Fit it in the garage.',
   };
 }
 
