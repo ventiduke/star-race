@@ -1,7 +1,7 @@
 /**
  * The ladder: scripted players of rising skill in the player's seat.
  *
- *   npm run arena:ladder -- [--seasons 200] [--scripts novice,casual,...] [--hull needle] [--jobs 4] [--set NAME=v] [--json out.json]
+ *   npm run arena:ladder -- [--seasons 200] [--scripts novice,casual,...] [--hull needle] [--league club] [--jobs 4] [--set NAME=v] [--json out.json]
  *
  * See `scripts/arena/ladder.ts` for what each script does.
  */
@@ -20,11 +20,12 @@ it shops through the garage, is out when it is cut, and takes an augment when on
 
 ${LADDER.map((script) => `  ${script.padEnd(15)} ${SCRIPT_SAYS[script]}`).join('\n')}
 
-  --scripts A,B   which of them to run (default: all six, in that order)
-  --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle)`;
+  --scripts A,B   which of them to run (default: all of them, in that order)
+  --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle)
+  --league L      how well the rivals shop: rookie, club or works (default club)`;
 
 tool(async () => {
-  const cli = readCli(HELP, 200, { scripts: LADDER.join(','), hull: '' });
+  const cli = readCli(HELP, 200, { scripts: LADDER.join(','), hull: '', league: '' });
   const scripts = (cli.own.scripts as string).split(',').map((s) => s.trim()).filter((s) => s.length > 0);
   for (const script of scripts) {
     if (!(LADDER as readonly string[]).includes(script)) {
@@ -35,11 +36,11 @@ tool(async () => {
   const rows: LadderRow[] = [];
   for (const script of scripts) {
     const records = await runSeasons<LadderRecord>({
-      task: 'ladder', params: { script, hull: cli.own.hull as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
+      task: 'ladder', params: { script, hull: cli.own.hull as string, league: cli.own.league as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
     });
     rows.push(summariseLadder(script, records));
   }
-  console.log(`arena:ladder — ${sayRun(cli)}; each script in the player's seat against the nine rivals.\n`);
+  console.log(`arena:ladder — ${sayRun(cli)}${cli.own.league === "" ? "" : `; the ${cli.own.league as string} league`}; each script in the player's seat against the nine rivals.\n`);
   console.log(sayLadder(rows));
   writeJson(cli.json, rows);
 });

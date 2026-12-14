@@ -1,7 +1,7 @@
 /**
  * The census of the arena game: whole seasons, nobody watching, everything counted.
  *
- *   npm run arena:census -- [--seasons 200] [--from 0] [--seat allrounder] [--hull needle] [--jobs 4] [--set NAME=v] [--json out.json]
+ *   npm run arena:census -- [--seasons 200] [--from 0] [--seat allrounder] [--hull needle] [--league club] [--jobs 4] [--set NAME=v] [--json out.json]
  *
  * See `scripts/arena/census.ts` for what is counted and `--help` for the rest.
  */
@@ -23,17 +23,19 @@ every part, set and augment — how often it was flown and where the ships flyin
   --seat STYLE    who shops for the player's seat (default allrounder). Any other style puts
                   two of it in the field and no All-rounder.
   --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle). The
-                  rivals fly theirs whatever is said here.`;
+                  rivals fly theirs whatever is said here.
+  --league L      how well the rivals shop: rookie, club or works (default club).`;
 
 tool(async () => {
-  const cli = readCli(HELP, 200, { seat: 'allrounder', hull: '' });
+  const cli = readCli(HELP, 200, { seat: 'allrounder', hull: '', league: '' });
   const seat = cli.own.seat as string;
   const hull = cli.own.hull as string;
+  const league = cli.own.league as string;
   const records = await runSeasons<CensusRecord>({
-    task: 'census', params: { seat, hull }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker('census'),
+    task: 'census', params: { seat, hull, league }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker('census'),
   });
   const summary = summariseCensus(records, cli.from, seat);
-  console.log(`arena:census — ${sayRun(cli)}; '${seat}' in the player's seat${hull === '' ? '' : `, on the ${hull}`}.\n`);
+  console.log(`arena:census — ${sayRun(cli)}; '${seat}' in the player's seat${hull === '' ? '' : `, on the ${hull}`}${league === '' ? '' : `; the ${league} league`}.\n`);
   console.log(sayCensus(summary));
   writeJson(cli.json, summary);
 });

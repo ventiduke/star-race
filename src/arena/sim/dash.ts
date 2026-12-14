@@ -200,6 +200,13 @@ export interface DashShip {
    * it never changes its mind.
    */
   readonly worth: readonly number[];
+  /**
+   * It has the nerve to race for a reward somebody further up the road is
+   * heading for: it turns off only when the reward has actually been taken.
+   */
+  readonly bold?: boolean;
+  /** How late it brakes: a share of the speed a perfect driver would carry. `DASH_RIVAL`, if not said. */
+  readonly brakes?: number;
   /** The way it means to go: left or right at each fork. What it has passed is what it did. */
   readonly turns: Turns;
   /** How many forks it has passed: -1 on the grid, then 0 on the first road, and so on. */
@@ -250,6 +257,10 @@ export interface DashEntry {
   /** What each reward is worth to it. Nothing, if not said: then it never changes its mind. */
   readonly worth?: readonly number[];
   readonly human?: boolean;
+  /** It goes for its reward although somebody ahead wants it too: see `DashShip.bold`. */
+  readonly bold?: boolean;
+  /** How late it brakes. `DASH_RIVAL`, if not said. */
+  readonly brakes?: number;
 }
 
 /** Line them up. `entries` is the order they are let go in: the first is the first away. */
@@ -264,6 +275,8 @@ export function startDash(rewards: readonly Reward[], entries: readonly DashEntr
       human: entry.human === true,
       start: Math.round((DASH_HOLD + k * DASH_STAGGER) * TICK_HZ),
       worth: entry.worth ?? [],
+      ...(entry.bold === true ? { bold: true } : {}),
+      ...(entry.brakes === undefined ? {} : { brakes: entry.brakes }),
       turns: turnsTo(Math.max(0, Math.min(rewards.length - 1, entry.target))),
       level: -1,
       s: 0,
@@ -396,7 +409,10 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
 
     // A ship that steers itself, heading for a reward that somebody has or is going to beat it to, turns off
     // for the best it can still be first to.
-    if (!now.human && now.worth.length > 0 && gone({ ...dash, claimed }, now, index, leafOf(now.turns))) {
+    // One with the nerve for it holds on until the reward is actually somebody's.
+    const lost =
+      now.bold === true ? (claimed[leafOf(now.turns)] ?? -1) >= 0 : gone({ ...dash, claimed }, now, index, leafOf(now.turns));
+    if (!now.human && now.worth.length > 0 && lost) {
       const instead = bestLeft({ ...dash, claimed }, now, index);
       if (instead >= 0) {
         const want = turnsTo(instead);
@@ -410,7 +426,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     let s = now.level < 0 ? 0 : now.s;
     let edge = edgeOf(now.turns, level);
     const here = pointAt(edge, s);
-    const braking = now.human ? both : shouldBrake({ ...now, level, s }, DASH_RIVAL);
+    const braking = now.human ? both : shouldBrake({ ...now, level, s }, now.brakes ?? DASH_RIVAL);
     const { pace } = now;
     let v = now.v;
     let stun = now.stun;

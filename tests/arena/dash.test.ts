@@ -31,6 +31,7 @@ import {
   dashDue,
   dashOf,
   dashOrder,
+  dashAims,
   dashTargets,
   dashWorth,
   endStage,
@@ -469,6 +470,7 @@ describe('the end of a stage', () => {
     while (season.round < (STAGE_END[stage] as number) - 1) season = { ...playRound(season).season, over: false };
     return {
       seed: season.seed,
+      league: season.league,
       round: season.round,
       over: false,
       pacing: 0,
@@ -542,9 +544,12 @@ describe('the end of a stage', () => {
     const table = standings(held).filter((racer) => !racer.out);
     expect(dashOrder(held).map((racer) => racer.id)).toEqual([...table].reverse().map((racer) => racer.id));
     const rewards = dashOf(held);
-    const targets = dashTargets(held, rewards);
-    // Everybody for something different.
-    expect(new Set(targets.values()).size).toBe(table.length);
+    const { targets, bold } = dashAims(held, rewards);
+    expect(dashTargets(held, rewards)).toEqual(targets);
+    // Everybody for something different — but for a rival with the nerve to race somebody ahead of it for theirs.
+    const plain = table.filter((racer) => !bold.has(racer.id));
+    expect(new Set(plain.map((racer) => targets.get(racer.id))).size).toBe(plain.length);
+    for (const id of bold) expect(plain.map((racer) => targets.get(racer.id))).toContain(targets.get(id));
     // Last in the table chooses first, and has the pick of them all. With another cut still to come,
     // points are worth more to it than to anybody safe — though no longer more than the dearest mod,
     // now that the cut is four races off and not the next thing that happens.
@@ -565,10 +570,15 @@ describe('the end of a stage', () => {
     expect(dash.ships.filter((ship) => ship.human).map((ship) => ship.id)).toEqual(['player']);
     expect(dash.ships.map(targetOf)).toEqual(dashOrder(held).map((racer) => targets.get(racer.id)));
     expect(targetOf(newDash(held, 3).ships.find((ship) => ship.id === 'player') as (typeof dash.ships)[number])).toBe(3);
-    // Flown with nobody's hands on it, everybody has what they set off for.
+    // Flown with nobody's hands on it, everybody who went for a reward of their own has it; only a rival that
+    // raced somebody for theirs can have come away with a leftover.
     const takes = takesOf(finishDash(dash));
-    expect(takes.every((take) => !take.leftover)).toBe(true);
+    for (const take of takes) expect(take.leftover && !bold.has(take.id), take.id).toBe(false);
     expect(new Set(takes.map((take) => take.leaf)).size).toBe(takes.length);
+    // With no brain that has any nerve, nobody races anybody, and everybody has what they set off for.
+    const meek = { brains: () => undefined };
+    expect(dashAims(held, rewards, meek.brains).bold.size).toBe(0);
+    expect(takesOf(finishDash(newDash(held, undefined, meek))).every((take) => !take.leftover)).toBe(true);
   });
 
   it('gives everybody what they took, and cuts nobody: points won in a dash count toward the next cut', () => {
