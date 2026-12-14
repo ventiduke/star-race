@@ -238,7 +238,7 @@ export function rivalPlan(season: Season, racer: Racer, layout: Layout = circuit
  * A racer as the race wants it. A rival flies the best way round open to it,
  * worked out for the ship it has; a person flies the way they planned.
  */
-function entrantOf(season: Season, racer: Racer, layout: Layout): Entrant {
+export function entrantOf(season: Season, racer: Racer, layout: Layout): Entrant {
   const { garage } = racer;
   return {
     id: racer.id,
