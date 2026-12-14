@@ -269,7 +269,7 @@ export const FACTION_SETS = {
   ],
   aegis: [
     { shield: 25, regen: 2, shieldPace: 0.03, text: '+25 Shield that grows back twice as fast, and +3% pace while any shield is up' },
-    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield, and +8% pace while any shield is up' },
+    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield that still grows back twice as fast, and +8% pace while any shield is up' },
   ],
   drift: [
     { sling: 0.12, slingTime: 2, tow: 0.5, text: 'Passing a ship: +12% top speed for 2s. Tow 50% stronger' },

@@ -651,7 +651,7 @@ This is where one mod is a reason to want another:
 | --------- | -------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | **Helix** | abilities and speed  | firing _any_ ability: +10% top speed for 2s; +15 Reactor                  | the surge is +20% for 2.5s; +30 Reactor, abilities charge 25% faster and start charged |
 | **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s, and hit 20% harder         | 40% for 2.5s; weapons hit 45% harder and reach 30% further                          |
-| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield, and +8% pace while any shield is up                                     |
+| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield that still grows back twice as fast, and +8% pace while any shield is up |
 | **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger                   | the slingshot is +24% for 3s, and the tow is twice as strong                        |
 
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
@@ -1149,6 +1149,46 @@ About as uneven as it was (21% to 5% the day before), and not tuned. Slots
 and stars here are averaged over every race a style ran, so they are lower
 than a ship's last race.
 
+**That table was measured with four things wrong in the rivals, and one of
+them was the table's own.** The style in the player's seat — the All-rounder
+— was visiting the shop twice a round where every rival went once, so its
+row was not a rival's row; a rival collecting a star for a mod it already
+flew counted that star as a new mod, found no slot for it, and stopped
+buying; a rival went after dash mods it already had at three stars, and kept
+components that could never become anything; and the shop dealt components
+for mods that were finished. All four are fixed. The same 200 seeds, after
+(and, in brackets, the table above):
+
+| Style         | Titles    | Avg rank    | Cut       | Slots     | Stars       |
+| ------------- | --------- | ----------- | --------- | --------- | ----------- |
+| Flat out      | 23% (20%) | 3.95 (3.75) | 36% (34%) | 8.2 (7.9) | 16.3 (15.7) |
+| Late braker   | 17% (18%) | 4.39 (4.69) | 42% (48%) | 8.0 (7.4) | 15.9 (14.6) |
+| Unbreakable   | 12% (7%)  | 5.13 (5.57) | 56% (61%) | 8.0 (7.2) | 15.4 (13.8) |
+| Drift works   | 11% (12%) | 5.29 (5.33) | 61% (58%) | 8.0 (7.4) | 14.6 (13.8) |
+| Forge works   | 11% (11%) | 5.38 (5.55) | 59% (62%) | 7.8 (7.3) | 14.3 (13.6) |
+| All-rounder   | 10% (13%) | 5.07 (4.72) | 53% (47%) | 8.1 (7.7) | 14.3 (14.1) |
+| Aegis works   | 9% (6%)   | 5.29 (5.38) | 60% (61%) | 7.9 (7.3) | 15.0 (14.0) |
+| Gunship       | 7% (8%)   | 6.18 (5.93) | 71% (70%) | 7.5 (7.1) | 13.6 (13.3) |
+| Reactor build | 3% (4%)   | 6.67 (6.70) | 78% (77%) | 7.7 (7.4) | 12.7 (12.5) |
+| Helix works   | 0% (4%)   | 7.65 (7.36) | 87% (84%) | 7.2 (6.7) | 12.2 (12.3) |
+
+With the seat fixed and nothing else, the All-rounder took **6%** of titles
+at an average rank of 5.64: that is what its 13% and 4.72 were worth. The
+other three fixes bring it back to 10%, because they help every rival that
+is not built on pace alone. The spread is no narrower — 0% to 23% — and
+Helix works, cut at race eight in 124 seasons of 200, did not win one. That
+is the catalogue's doing, not the shop's, and nothing here was tuned for it.
+One standard error on a share of titles at 200 seasons is about two and a
+half points.
+
+**The snowball is worse than the table below it says.** On these 200 seasons
+the winner of race one takes the title 24% of the time (it read 23%) and
+**the leader after the first stage 43%** (it read 34%). Most of that moved
+with the seat fix alone — 27% and 42% — so the 34% was partly the seat
+shopping twice; one standard error on it is three and a half points. The
+choice of a first-tier-only shop for a three-slot ship was made on the 34%.
+It has not been measured again against the alternatives.
+
 **What a rival's ship is, on the way there** (100 seasons; the day before in
 brackets):
 
@@ -1167,6 +1207,12 @@ longer slots but kits. Nearly half the field flies the first pacing lap on a
 bare hull (it was nobody), and nobody the first race. A rival holds two or
 three components in waiting all season, on a bench that grows from three
 places to five. It ends with about 22 credits it found nothing to spend on.
+
+Part of that was the slot miscount. After the rival fixes above, on the same
+100 seasons: 3.1 mods in 3.9 slots at race one and 17% of ships full; 5.9 in
+6.5 and 33% at race eight; 7.4 in 8.0 and 44% at race twelve; **8.6 in 8.9,
+18.9 stars and 70% full at race sixteen**. A rival goes into the last race
+holding about 14 credits where it held 22.
 
 **The snowball, and the one number changed for it.** With three alike to a
 mod and the shop as it was — 72% first tier and 28% second for a three-slot
@@ -1238,16 +1284,17 @@ ship, the median and the slowest:
 
 Into the infield a loop is nine units longer and three or four hundredths
 slower. (Those are from before the season was lengthened; the roads have not
-changed.) **Which roads the rivals who could choose did choose**, 200 seasons:
-the Sling 86% of the time it was dealt; the Breakers 66%; the Long Bow 53%;
-the Salvage Lane 36%; the Ion Lane 32%; the Salvage Run 24%; the Ion Loop
-18%; the Pit Lane 8%; **the Pit Loop never**.
+changed.) **Which roads the rivals who could choose did choose**, 200 seasons
+after the rival fixes: the Breakers 81% of the time it was dealt; the Sling
+79%; the Long Bow 49%; the Salvage Lane 31%; the Salvage Run 25%; the Ion
+Lane 13%; the Ion Loop 8%; the Pit Lane 4%; **the Pit Loop never**.
 
 **Carried by a champion**, same run, as a share of the times it was carried:
-Debris Scanner 11%, Evasion Plotter 15%, Race Uplink 9%, Prospector 12%. Ten
-per cent is what a part that did nothing would score. The Race Uplink is the
-navigation the rivals carry most, at five credits, and they never press its
-button.
+Debris Scanner 13%, Evasion Plotter 12%, Race Uplink 8%, Prospector 13%. Ten
+per cent is what a part that did nothing would score. The Debris Scanner is
+the navigation most often on a ship at the end of a season (716 of 2,000,
+then the Prospector on 516 and the Race Uplink on 508); the Uplink is three
+credits a component, nine the mod, and the rivals never press its button.
 
 **Snowballing**, same run, by credits a race against where a racer finished
 the season: 10.7 for the champion, about 7.6 for the last two — salvage and
@@ -1407,8 +1454,9 @@ of the time, and so does the leader at the first cut.
     Which was meant is the owner's to say; this one makes the bench the
     thing a racer is short of, where it used to be slots.
 39. **Ships are thinner early and are seldom full.** Three mods at race one
-    where there were five parts; about five at the first cut where there
-    were seven; a rival has every slot filled about a fifth of the time. The
+    where there were five parts; about six at the first cut where there
+    were seven; a rival has every slot filled a sixth of the time at race
+    one, a third at race eight and seven times in ten by the last. The
     levers, none pulled: a longer bench to start with, a bigger shop window,
     more to spend before race one.
 40. **A component sells for what it cost**, so holding one is free but for
@@ -1416,9 +1464,10 @@ of the time, and so does the leader at the first cut.
 41. **A three-slot ship's shop is the first tier only.** It is there for the
     snowball, on a measurement, not because anybody asked for it; it also
     means the first second-tier component cannot be seen until a fourth slot.
-42. **The rivals finish a season with about 22 credits unspent**, where it
-    was about the same before — but now it is the bench that stops them, not
-    a full ship. A better rival would sell a mod it has outgrown.
+42. **The rivals go into the last race with about 14 credits unspent** — it
+    was 22 while a rival collecting a star refused new mods — and it is the
+    bench that stops them, not a full ship. A better rival would sell a mod
+    it has outgrown.
 43. **A person who is cut does not fly the dash that follows that race.**
     The season ends on the results sheet.
 
