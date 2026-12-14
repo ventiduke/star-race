@@ -8,8 +8,9 @@ import { FIELD, ROAD_HALF_WIDTH, SOLO_LANE } from '../../src/arena/sim/tuning';
  * A gravity well is drawn as a thing beside the road, and where it is drawn
  * is worked out, not placed by hand: forty seasons' circuits at every stage,
  * and their strips. The first way this was written stood the hole on the
- * inside of the bend whatever was there, and on one circuit in four that was
- * the middle of the other arm of the fork.
+ * inside of the bend whatever was there. Over these 200 circuits that was
+ * another road — the other arm of the fork — for 16 of their 126 wells, and
+ * on the strip, where the way back runs down the left, for 136 of 149.
  */
 const RING = ROAD_HALF_WIDTH;
 const STRIP = (FIELD * SOLO_LANE) / 2;
