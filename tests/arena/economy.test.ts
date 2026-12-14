@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeRng } from '../../src/sim/rng';
 import { copiesToNext, setsOf, starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import {
   benchPrice,
@@ -16,6 +17,7 @@ import {
   newGarage,
   payoutFor,
   reroll,
+  rollShop,
   sell,
   sellBench,
   sellLoose,
@@ -454,6 +456,39 @@ describe('the garage', () => {
     expect(twice.shop).not.toEqual(once.shop);
     expect(reroll(garage, 3, true).credits).toBe(garage.credits);
     expect(reroll({ ...garage, credits: 0 }, 3)).toEqual({ ...garage, credits: 0 });
+  });
+
+  it('never deals a component for a mod that already has three stars', () => {
+    const maxed: Garage = { ...rich(newGarage(1)), slots: MOST_SLOTS, parts: [mod('ion-thruster', 3)], bench: [mod('winglets', 3)] };
+    const plain: Garage = { ...maxed, parts: [mod('ion-thruster', 2)], bench: [mod('winglets', 1)] };
+    let dealt = 0;
+    let would = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const shop = reroll(maxed, seed, true).shop;
+      expect(shop).toHaveLength(SHOP_SIZE);
+      expect(shop.every((id) => id !== null)).toBe(true);
+      dealt += shop.filter((id) => id === 'ion-thruster' || id === 'winglets').length;
+      // The same garage a star short is dealt them: there is something to leave out.
+      would += reroll(plain, seed, true).shop.filter((id) => id === 'ion-thruster' || id === 'winglets').length;
+    }
+    expect(would).toBeGreaterThan(20);
+    expect(dealt).toBe(0);
+  });
+
+  it('deals the shop it always did to a garage with nothing at three stars', () => {
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const garage: Garage = { ...rich(newGarage(seed)), slots: 7, parts: [mod('ion-thruster', 2), mod('emp', 1)] };
+      // Leaving nothing out is leaving the deal alone: the same offers, from the same dice, in the same order.
+      expect(reroll(garage, seed).shop).toEqual(rollShop(7, makeRng(seed).fork(garage.rolls)));
+    }
+  });
+
+  it('still fills the window when a whole tier is at three stars', () => {
+    const everyFirst = PARTS.filter((part) => part.tier === 1).map((part) => mod(part.id, 3));
+    const garage: Garage = { ...rich(newGarage(1)), slots: START_SLOTS, parts: everyFirst };
+    const shop = reroll(garage, 5, true).shop;
+    expect(shop).toHaveLength(SHOP_SIZE);
+    for (const id of shop) expect(everyFirst.some((owned) => owned.id === id)).toBe(false);
   });
 
   it('pays interest on what is banked, to a cap', () => {

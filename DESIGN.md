@@ -674,6 +674,10 @@ wait to get the third._ So:
   components is three stars, which is what it always took.
 - **A component with no room is refused** — _Bench is full_ — unless it is
   the third, which gives two places back.
+- **A mod with three stars is not dealt.** A component of it could not be
+  bought, so the shop leaves it out of the window and deals from the rest of
+  its tier. It was 3% of offers in the first stage and 12% in the last: dead
+  cards in a window of five.
 - **A component sells for what it cost.** Waiting for a third that never
   comes loses nothing but the place it stood in. A mod sells for what its
   components cost, less 1.
@@ -695,10 +699,12 @@ kept for a second rather than a first; with the bench full and a second on
 offer they sell the odd component they want least, or buy a place; and a
 rival with a pair waiting will pay for two more rerolls than it otherwise
 would. A level goes on a slot when the ship is full and on the bench when it
-is not.
+is not. Components waiting to be a star on a mod it already flies do not
+count against its slots — they will never want one — and components stranded
+behind a mod that has reached three stars are sold, for what they cost.
 
-**A ship of three slots is offered the first tier only** — eleven components
-to collect from, not twenty-one. With the second tier in the window from the
+**A ship of three slots is offered the first tier only** — nine components
+to collect from, not nineteen. With the second tier in the window from the
 start, who had a kit built by race one was luck, and the luck kept: see
 _What has been measured_.
 
@@ -720,7 +726,11 @@ unlock — six slots and three bench places — and nine levels, each two
 experience dearer than the last: all six slots is 54 experience, of which a
 season gives 38 for nothing. A bench place bought with credits is one a
 level can no longer be spent on, and once everything is unlocked, experience
-stops counting.
+stops counting. **A level is never left with nothing to open**: when a level
+is waiting and the last bench place is all there is left for it, the level
+pays for the place and the credits are kept; an Extra Bay is not offered for
+a slot a waiting level already opens; and experience toward a level that can
+no longer come is dropped.
 
 **Stars.** Three components are the mod at one star, six at two, nine at
 three. A star is roughly 1.8× the mod. The cost column below is one

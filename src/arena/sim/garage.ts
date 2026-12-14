@@ -18,7 +18,7 @@
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
 import { starsOf, statsOf, type Owned, type ShipStats } from './build';
-import { partById, partsOfTier } from './parts';
+import { partById, partsOfTier, type PartDef } from './parts';
 import {
   BASE_INCOME,
   COPIES_FOR,
@@ -80,14 +80,35 @@ export const garageStats = (garage: Garage): ShipStats => statsOf(garage.parts, 
 
 export const costOf = (id: string): number => TIER_COST[partById(id).tier - 1] as number;
 
-/** A fresh window of offers, weighted by how big the ship is. */
-export function rollShop(slots: number, rng: Rng): string[] {
+/**
+ * What may be dealt at a tier: its parts, less the ones in `done`. When that
+ * leaves nothing, the nearest tier that has something — the cheaper one first
+ * — and when nothing is left anywhere, the tier as it stands: a window is
+ * never short.
+ */
+function dealable(tier: 1 | 2 | 3, done: readonly string[]): readonly PartDef[] {
+  if (done.length === 0) return partsOfTier(tier);
+  const near: (1 | 2 | 3)[] = tier === 1 ? [1, 2, 3] : tier === 2 ? [2, 1, 3] : [3, 2, 1];
+  for (const from of near) {
+    const pool = partsOfTier(from).filter((part) => !done.includes(part.id));
+    if (pool.length > 0) return pool;
+  }
+  return partsOfTier(tier);
+}
+
+/**
+ * A fresh window of offers, weighted by how big the ship is. `done` is the
+ * mods that already have every star: a component of one could not be bought,
+ * so it is not dealt — the same two throws of the dice an offer, from a pool
+ * without it. With nothing in `done` the deal is the deal it always was.
+ */
+export function rollShop(slots: number, rng: Rng, done: readonly string[] = []): string[] {
   const odds = SHOP_ODDS[Math.max(START_SLOTS, Math.min(MOST_SLOTS, slots))] ?? [1, 0, 0];
   const offers: string[] = [];
   for (let i = 0; i < SHOP_SIZE; i += 1) {
     const draw = rng.unitInterval();
     const tier = draw < odds[0] ? 1 : draw < odds[0] + odds[1] ? 2 : 3;
-    const pool = partsOfTier(tier);
+    const pool = dealable(tier, done);
     const pick = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
     if (pick !== undefined) offers.push(pick.id);
   }
@@ -406,6 +427,10 @@ export function fit(garage: Garage, index: number, slot?: number): Garage {
   };
 }
 
+/** The mods this garage has taken as far as they go: three stars, on the ship or on the bench. */
+const finished = (garage: Garage): string[] =>
+  [...garage.parts, ...garage.bench].filter((owned) => owned.copies >= COPIES_FOR[2]).map((owned) => owned.id);
+
 /** What the next reroll costs: nothing, while there are free ones left. */
 export const rerollPrice = (garage: Garage): number => (garage.freeRolls > 0 ? 0 : REROLL_COST);
 
@@ -420,7 +445,7 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
   return {
     ...garage,
     credits: garage.credits - price,
-    shop: rollShop(garage.slots, makeRng(seed).fork(garage.rolls)),
+    shop: rollShop(garage.slots, makeRng(seed).fork(garage.rolls), finished(garage)),
     rolls: garage.rolls + 1,
     freeRolls: fresh
       ? perksOf(garage.augments).rerolls
