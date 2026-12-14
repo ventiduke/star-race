@@ -267,7 +267,8 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
         ? '<button class="c-buy no" disabled>Bench is full</button>'
         : way.kind === 'fit'
           ? `<button class="c-buy way" data-do="fit" data-i="${way.index}">Fit ${partById(way.id).name}<em>makes room</em></button>`
-          : `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}">Sell ${partById(way.id).name}<b>+${CREDIT} ${costOf(way.id)}</b><em>makes room</em></button>`;
+          : // A spare, and said to be one: "Sell Ion Thruster" on a card, with an Ion Thruster on the ship, reads as selling the mod.
+            `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}" aria-label="Sell a spare ${partById(way.id).name} for ${costOf(way.id)} credits: makes room">Sell spare<b>+${CREDIT} ${costOf(way.id)}</b><em>${partById(way.id).name} · makes room</em></button>`;
   } else {
     const why = no.kind === 'credits' ? `Need ${CREDIT} ${no.short} more` : no.kind === 'maxed' ? 'Has every star' : no.kind === 'other' ? no.text : 'Sold';
     foot = `<button class="c-buy no" disabled>${why}</button>`;

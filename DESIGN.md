@@ -1281,9 +1281,11 @@ in the same row on all five so the eye can run across:
   **when the bench is full the button is the way out**: _Fit Gyro_, where a
   mod is standing on the bench with a slot free for it — the mod the spare is
   for as much as any other — which costs nothing;
-  otherwise _Sell Shield Cell +◈ 2_, the spare it costs least to let go (one
-  with no more like it on offer, then one that stands alone, then the
-  cheaper; never a spare of the part being bought).
+  otherwise _Sell spare +◈ 2 · Shield Cell_, the spare it costs least to let
+  go (one with no more like it on offer, then one that stands alone, then the
+  cheaper; never a spare of the part being bought). It says _spare_ because
+  the mod of that name is on the ship: _Sell Ion Thruster_ on a card read as
+  selling the mod.
 
 Where a card was bought its place says **where the purchase went** — _Ion
 Thruster is now ★★_, _Capacitor: fitted to your ship_ — and when the shop is

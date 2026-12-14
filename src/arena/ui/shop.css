@@ -231,6 +231,8 @@
   flex-basis: 100%;
   font: 500 var(--t-label) / 1.17 var(--body);
   color: var(--ink);
+  /* Two even lines, not one long and a word left over ("35% of shots at it / miss"). */
+  text-wrap: balance;
 }
 
 /* Its faction, and where that set stands. */
