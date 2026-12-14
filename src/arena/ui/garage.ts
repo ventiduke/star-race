@@ -747,7 +747,7 @@ export function mountGarage(
         const held = builtOf(garage, id);
         const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
         return `<div class="info" ${classStyle(part.cls)}>
-            <b>${part.name} · component</b><span class="cls">${tiesOf(part)}<i class="off">${alike} of ${KIT} · not racing</i></span>
+            <b>${part.name} · component</b><span class="cls">${tiesOf(part)}<i class="off">${alike} of ${KIT}</i></span>
             <p class="facts">${held === undefined ? `${KIT} alike build it` : `${KIT} alike make yours ${'★'.repeat(star)}`}: ${factsOf(part, star).join(' · ')}</p>
             <p class="dim">Does nothing yet. ${KIT - alike} more to find.</p>
           </div>
