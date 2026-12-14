@@ -78,7 +78,7 @@ const nine = (slots: number, unlocks: number): Season =>
  * these only arrange for there to be something of every kind to decide about.
  */
 const shops: Record<string, Season> = {
-  /** A star, a set step, a spare, and two plain new mods: a slot free. */
+  /** A slot free: the spare that adds a star, a new mod that takes its set up a step, a spare that waits, and two plain new mods. */
   cards: hand(newSeason(7), () => ({
     credits: 14,
     slots: 4,
@@ -86,16 +86,16 @@ const shops: Record<string, Season> = {
     parts: [mod('ion-thruster'), mod('pulse-laser'), mod('hull-plating', 2)],
     bench: [],
     loose: [...spares('ion-thruster', KIT - 1), 'hull-plating'],
-    shop: ['ion-thruster', 'capacitor', 'hull-plating', 'emp', 'fusion-drive'],
+    shop: ['ion-thruster', 'capacitor', 'hull-plating', 'missile-rack', 'fusion-drive'],
   })),
-  /** One credit, and a window that mostly costs more. */
+  /** One credit, and a window in which everything costs more: every card would fit, and none can be bought. */
   poor: hand(newSeason(7), () => ({
     credits: 1,
     slots: 5,
     parts: [mod('winglets')],
     shop: ['torque-coil', 'jammer', 'emp', 'missile-rack', 'hull-plating'],
   })),
-  /** Every slot taken, room on the bench: a new mod has to go there. */
+  /** Every slot taken, room on the bench: a new mod has to go there, and a spare waits there — of a mod on the ship, and of one on the bench. */
   shipfull: hand(newSeason(7), () => ({
     credits: 12,
     slots: 3,
@@ -105,7 +105,7 @@ const shops: Record<string, Season> = {
     loose: ['winglets'],
     shop: ['torque-coil', 'winglets', 'gyro', 'repair-drone', 'salvage-rig'],
   })),
-  /** No slot and no place: the way out on every card that needs one, and the spare that adds a star still for sale. */
+  /** No slot and no place: the way out on every card that needs one — a new mod and a spare alike — and the spare that adds a star still for sale, because it needs no place. */
   full: hand(newSeason(7), () => ({
     credits: 20,
     slots: 3,
