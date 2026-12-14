@@ -118,9 +118,31 @@ export function newGarage(seed: number): Garage {
 // Experience: what makes the ship, and the bench, bigger
 // ---------------------------------------------------------------------------
 
+/** Slots and bench places not yet unlocked. */
+const locked = (garage: Garage): number => MOST_SLOTS - garage.slots + (BENCH_MOST - garage.benchSlots);
+
 /** How many more things this garage could still unlock: slots and bench places, less what is waiting to be spent. */
-const stillLocked = (garage: Garage): number =>
-  MOST_SLOTS - garage.slots + (BENCH_MOST - garage.benchSlots) - garage.unlocks;
+const stillLocked = (garage: Garage): number => locked(garage) - garage.unlocks;
+
+/**
+ * A level is something to unlock, and experience is the way to a level: when
+ * a slot or a place is had some other way — bought, or given — neither may be
+ * left with nothing to be spent on. A level that has outlived everything it
+ * could open goes, and so does experience toward a level that cannot come.
+ * The same garage back when there was nothing to put right.
+ */
+function settled(garage: Garage): Garage {
+  const unlocks = Math.min(garage.unlocks, locked(garage));
+  const xp = locked(garage) - unlocks <= 0 ? 0 : garage.xp;
+  return unlocks === garage.unlocks && xp === garage.xp ? garage : { ...garage, unlocks, xp };
+}
+
+/**
+ * Whether a slot given outright would be a slot the ship would not have had
+ * anyway: it has one still locked, and not every locked thing is already
+ * spoken for by a level waiting to be spent.
+ */
+export const slotWouldCount = (garage: Garage): boolean => garage.slots < MOST_SLOTS && stillLocked(garage) > 0;
 
 /** What the next level takes, or undefined when there is nothing left for a level to unlock. */
 export function xpNeeded(garage: Garage): number | undefined {
@@ -159,16 +181,29 @@ export function unlockBench(garage: Garage): Garage {
   return { ...garage, unlocks: garage.unlocks - 1, benchSlots: garage.benchSlots + 1 };
 }
 
-/** What another place on the bench costs outright, or undefined when it is as long as it gets. */
+/** Whether every level waiting is needed for what is still locked: buying any of it outright would strand one. */
+const levelMustPay = (garage: Garage): boolean => garage.unlocks > 0 && stillLocked(garage) <= 0;
+
+/**
+ * What another place on the bench costs outright, or undefined when it is as
+ * long as it gets. Nothing, when a level is waiting that has nowhere else to
+ * go: the level is what pays.
+ */
 export function benchPrice(garage: Garage): number | undefined {
-  return garage.benchSlots >= BENCH_MOST ? undefined : BENCH_COST[garage.benchSlots - BENCH_START];
+  if (garage.benchSlots >= BENCH_MOST) return undefined;
+  return levelMustPay(garage) ? 0 : BENCH_COST[garage.benchSlots - BENCH_START];
 }
 
-/** Buy a place on the bench with credits rather than with a level. */
+/**
+ * Buy a place on the bench with credits rather than with a level — unless a
+ * level is waiting that could open nothing else afterwards, and then the
+ * level is spent on it and the credits are kept.
+ */
 export function buyBench(garage: Garage): Garage {
   const price = benchPrice(garage);
   if (price === undefined || price > garage.credits) return garage;
-  return { ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 };
+  if (levelMustPay(garage)) return unlockBench(garage);
+  return settled({ ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 });
 }
 
 /** Whether the ship carries a simulator: the Race Uplink, fitted. */
@@ -391,13 +426,14 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
 export function takeAugment(garage: Garage, id: string): Garage {
   if (garage.augments.includes(id)) return garage;
   const augment = augmentById(id);
-  return {
+  // A slot handed over may be the one a level was waiting to open: see `settled`.
+  return settled({
     ...garage,
     augments: [...garage.augments, id],
     credits: garage.credits + (augment.credits ?? 0),
     slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
     freeRolls: garage.freeRolls + (augment.rerolls ?? 0),
-  };
+  });
 }
 
 /** The interest the bank will pay on what is held right now. `more` raises the cap. */

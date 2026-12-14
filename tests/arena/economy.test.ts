@@ -20,6 +20,7 @@ import {
   sellBench,
   sellLoose,
   sellValue,
+  slotWouldCount,
   stow,
   takeAugment,
   unlockBench,
@@ -397,6 +398,35 @@ describe('the garage', () => {
     const waiting = gainXp({ ...garage, slots: MOST_SLOTS - 1 }, 999);
     expect(waiting.unlocks).toBe(1);
     expect(xpNeeded(waiting)).toBeUndefined();
+  });
+
+  it('never leaves a level, or experience, with nothing to spend it on', () => {
+    const full = { ...rich(newGarage(1)), slots: MOST_SLOTS, benchSlots: BENCH_MOST - 1, level: 8 };
+    // The last place on the bench, and a level waiting that could only ever be that place: the level pays for it.
+    const waiting: Garage = { ...full, unlocks: 1 };
+    expect(benchPrice(waiting)).toBe(0);
+    const bought = buyBench(waiting);
+    expect(bought.benchSlots).toBe(BENCH_MOST);
+    expect(bought.unlocks).toBe(0);
+    expect(bought.credits).toBe(waiting.credits);
+    // The same place bought with part of a level earned toward it: the experience has nowhere to go, and goes.
+    const partWay: Garage = { ...full, xp: 3 };
+    expect(xpNeeded(partWay)).toBeDefined();
+    const paid = buyBench(partWay);
+    expect(paid.benchSlots).toBe(BENCH_MOST);
+    expect(paid.credits).toBe(partWay.credits - (benchPrice(partWay) ?? 0));
+    expect(paid.xp).toBe(0);
+    expect(xpNeeded(paid)).toBeUndefined();
+    // A slot given outright — the Extra Bay — when the level waiting was going to be that slot.
+    const lastSlot: Garage = { ...rich(newGarage(1)), slots: MOST_SLOTS - 1, benchSlots: BENCH_MOST, level: 8, unlocks: 1, xp: 0 };
+    const given = takeAugment(lastSlot, 'extra-bay');
+    expect(given.slots).toBe(MOST_SLOTS);
+    expect(given.unlocks).toBe(0);
+    // Which is why it is not offered one: the slot is already as good as its own.
+    expect(slotWouldCount(lastSlot)).toBe(false);
+    expect(slotWouldCount({ ...lastSlot, unlocks: 0 })).toBe(true);
+    expect(slotWouldCount({ ...lastSlot, benchSlots: BENCH_MOST - 1 })).toBe(true);
+    expect(slotWouldCount({ ...lastSlot, slots: MOST_SLOTS, unlocks: 0 })).toBe(false);
   });
 
   it('starts the bench at three places, and sells more at a rising price up to six', () => {

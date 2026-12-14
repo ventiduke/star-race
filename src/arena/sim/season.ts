@@ -35,6 +35,7 @@ import {
   payoutFor,
   payoutOf,
   reroll,
+  slotWouldCount,
   takeAugment,
   xpNeeded,
   type Garage,
@@ -56,7 +57,6 @@ import {
   FIELD,
   FINAL_WEIGHT,
   LANES,
-  MOST_SLOTS,
   PACE_HANDICAP,
   PACING_LAPS,
   PACING_LENGTH,
@@ -769,7 +769,7 @@ export function endStage(season: Season, takes: readonly DashTake[]): StageEnd {
       if (racer.out) return racer;
       const dealt = dealAugments(
         racer.garage.augments,
-        racer.garage.slots < MOST_SLOTS,
+        slotWouldCount(racer.garage),
         makeRng(augmentSeed(season.seed, round - 1, index)),
         AUGMENT_CHOICES,
       );
