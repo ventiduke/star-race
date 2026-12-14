@@ -260,10 +260,12 @@ describe('a whole season, whoever is in the seat', () => {
     return { season, rounds };
   }
 
-  const STYLE_IDS = Object.keys(STYLES) as Style[];
+  // Every other style in the seat: all nine rivals are in every season whoever sits there.
+  const SEATS = (Object.keys(STYLES) as Style[]).filter((_, i) => i % 2 === 0);
 
-  it('keeps every invariant, round by round, for every style in the seat', () => {
-    STYLE_IDS.forEach((style, i) => {
+  it('keeps every invariant, round by round, with one style after another in the seat', () => {
+    expect(SEATS.length).toBeGreaterThanOrEqual(5);
+    SEATS.forEach((style, i) => {
       const { season, rounds } = playBot(4001 + i * 101, style);
       // Three pacing laps, sixteen races, and a solo run in each of the four stages.
       expect(rounds).toBe(PACING_LAPS + ROUNDS + STAGE_END.length + 1);

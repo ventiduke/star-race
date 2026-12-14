@@ -20,6 +20,7 @@ import {
   type Season,
 } from '../../src/arena/sim/season';
 import { runRace } from '../../src/arena/sim/race';
+import { freshSeason, playedSeason, type PlayedSeason } from './helpers/seasons';
 import {
   BASE_INCOME,
   CUT_AFTER,
@@ -47,17 +48,13 @@ import {
  */
 const raceSeason = (seed: number, style?: Style): Season => newSeason(seed, style, 0);
 
-/** A whole season with a bot in the player's seat, round by round. */
-function play(seed: number, style: Style = 'allrounder'): { seasons: Season[]; results: ReturnType<typeof playRound>[] } {
-  const seasons: Season[] = [raceSeason(seed, style)];
-  const results: ReturnType<typeof playRound>[] = [];
-  while (!(seasons[seasons.length - 1] as Season).over) {
-    const result = playRound(seasons[seasons.length - 1] as Season, ARENA);
-    results.push(result);
-    seasons.push(result.season);
-  }
-  return { seasons, results };
-}
+/**
+ * A whole season with a bot in the player's seat, round by round, on the ring
+ * and with no pacing laps. Played once for each seed and style and kept: the
+ * tests below ask many questions of the same few seasons.
+ */
+const play = (seed: number, style: Style = 'allrounder'): PlayedSeason =>
+  playedSeason(seed, { style, pacing: 0, layout: ARENA });
 
 describe('a season', () => {
   it('opens with ten racers, the rivals already shopped and the player not', () => {
@@ -70,8 +67,10 @@ describe('a season', () => {
   });
 
   it('is the same season for the same seed', () => {
-    const a = play(77);
-    const b = play(77);
+    // Played twice, from nothing, and neither of them kept: the one thing a kept season cannot be asked.
+    const a = freshSeason(77, { pacing: 0, layout: ARENA });
+    const b = freshSeason(77, { pacing: 0, layout: ARENA });
+    expect(b).not.toBe(a);
     expect(b.seasons[b.seasons.length - 1]).toEqual(a.seasons[a.seasons.length - 1]);
     expect(b.results.map((r) => r.race.order)).toEqual(a.results.map((r) => r.race.order));
   });
