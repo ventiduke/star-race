@@ -547,8 +547,31 @@ for (const phone of PHONES) {
       await tap(page, '[data-do=continue]');
       await until(page, ['dash']);
       await snap(page, 'dash-brief');
-      await page.evaluate(() => window.__arena.go());
+      // Flown for a part, if one is on offer, braking where the road wants it: a part is the reward whose sheet has
+      // the most to say — where it went, by the rule of the day, or that it was paid out instead.
+      await page.evaluate(() => {
+        const part = window.__arena.dash().rewards.findIndex((reward) => reward.kind === 'part');
+        if (part >= 0) window.__arena.aim(part);
+        window.__arena.go();
+      });
+      for (let waited = 0; waited < WAIT; waited += 50) {
+        const flying = await page.evaluate(() => {
+          const mine = window.__arena.dash();
+          if (mine !== undefined && window.__arena.state().mode === 'dash') window.__arena.press(mine.brake, mine.brake);
+          return window.__arena.state().mode === 'dash';
+        });
+        if (!flying) break;
+        await page.waitForTimeout(50);
+      }
       await until(page, ['dashdone']);
+      // A part taken has to be said to have gone somewhere: onto the ship, the bench, into a star, or into credits.
+      const took = await page.evaluate(() => ({
+        title: (document.querySelector('#modal .sh-title')?.textContent ?? '').trim(),
+        said: (document.querySelector('#modal .sh-say')?.textContent ?? '').replace(/\s+/g, ' '),
+      }));
+      if (!/^[+—]/.test(took.title) && !/on your ship|on the bench|added a star|A spare for yours|paid out instead/.test(took.said)) {
+        errors.push(`${phone.name} dash: took "${took.title}" and the sheet does not say where it went`);
+      }
       await snap(page, 'dash-done');
       await tap(page, '[data-do=dashdone]');
       await page.waitForTimeout(500);
