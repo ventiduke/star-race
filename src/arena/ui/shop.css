@@ -196,12 +196,14 @@
   overflow: hidden;
   padding-top: var(--s1);
 }
-/* The star these are the numbers of, on a card that is a step toward it. */
+/* The star these are the numbers of, on a card that is a step toward it: "at ★★". */
 .c-at {
   align-self: center;
+  font: 700 var(--t-micro) / 1.2 var(--display);
   font-style: normal;
-  font-size: var(--t-micro);
   letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--amber);
 }
 .c-chip {

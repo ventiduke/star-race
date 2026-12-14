@@ -122,8 +122,9 @@ describe('the shop: five cards with everything on them', () => {
     expect(pips).toHaveLength(KIT);
     expect(pips.filter((pip) => pip.classList.contains('on'))).toHaveLength(1);
     expect(pips.filter((pip) => pip.classList.contains('next'))).toHaveLength(1);
-    // What it does is said at the star the spares are for.
-    expect(text(card(0).querySelector('.c-at'))).toBe('★★');
+    // What it does is said at the star the spares are for — and said to be that star's, not what this copy does today.
+    expect(text(card(0).querySelector('.c-at'))).toBe('At ★★');
+    expect(text(card(0).querySelector('.c-facts'))).toMatch(/^At ★★/);
     expect(text(card(0).querySelector('.c-facts'))).toContain(`+${partById('jammer').stats?.reactor?.[1]}`);
     expect(card(0).classList.contains('owned')).toBe(true);
   });
@@ -143,7 +144,9 @@ describe('the shop: five cards with everything on them', () => {
     // A mod on the bench says so.
     const benched = landing('star', 'jammer', garage({ bench: [mod('jammer', 2)], loose: spares('jammer', KIT - 1) }));
     expect(text(drawn(benched).card(0).querySelector('.c-own'))).toBe('On bench ★★');
-    expect(text(drawn(benched).card(0).querySelector('.c-at'))).toBe('★★★');
+    expect(text(drawn(benched).card(0).querySelector('.c-at'))).toBe('At ★★★');
+    // A mod that is not owned has no star to be "at": its numbers are what it does the moment it is bought.
+    expect(drawn(garage()).card(0).querySelector('.c-at')).toBeNull();
   });
 
   it('dims the price of what cannot be afforded, and says on the button how much is missing', () => {
@@ -194,6 +197,9 @@ describe('the shop: five cards with everything on them', () => {
     const button = drawn(g).card(3).querySelector('button.c-buy');
     expect(button?.getAttribute('data-do')).toBe('fit');
     expect(text(button)).toBe('Fit Gyromakes room');
+    // The mod the spare is for is as good a thing to fit as any other: the star is added to it wherever it stands.
+    const own = landing(undefined, 'winglets', garage({ parts: [mod('gyro')], bench: [mod('winglets')], loose: ['gyro'], benchSlots: 2, slots: 2 }));
+    expect(wayOut(own, 'winglets')).toEqual({ kind: 'fit', index: 0, id: 'winglets' });
     // The ship full as well, and only built mods on the bench: which to part with is not a shop card's to choose.
     const stuck = landing(undefined, 'winglets', garage({ ...held, slots: 1 }));
     expect(wayOut(stuck, 'winglets')).toBeUndefined();

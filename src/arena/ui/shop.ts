@@ -107,9 +107,9 @@ export type WayOut =
 
 export function wayOut(garage: Garage, wanted: string): WayOut | undefined {
   if (garage.parts.length < garage.slots) {
-    const index = garage.bench.findIndex((owned) => owned.id !== wanted);
-    const owned = garage.bench[index];
-    if (owned !== undefined) return { kind: 'fit', index, id: owned.id };
+    // Any of them: the mod the spare is for as well, which is a star better wherever it stands.
+    const owned = garage.bench[0];
+    if (owned !== undefined) return { kind: 'fit', index: 0, id: owned.id };
   }
   const spare = spareComponent(garage, wanted);
   return spare === undefined ? undefined : { kind: 'sell', ...spare };
@@ -236,8 +236,9 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
   const waiting = waitingOf(garage, id);
   const cost = costOf(id);
 
-  // What it does. Of a mod the racer has, the card is a step toward its next star: that is the star shown.
-  const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">${starred(star)}</em>`);
+  // What it does. Of a mod the racer has, the card is a step toward its next star: those are the numbers shown, and
+  // they are said to be that star's — "at ★★" — or they read as what one more copy does today, which is nothing.
+  const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">At ${starred(star)}</em>`);
 
   // Its faction, and where the set stands — with this aboard, when buying it puts it aboard.
   const tie =
