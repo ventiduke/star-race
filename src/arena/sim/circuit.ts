@@ -37,6 +37,7 @@ import {
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
+  ROUNDS,
   SOLO_AFTER,
   STAGE_END,
   TIGHT_RADIUS,
@@ -874,8 +875,12 @@ export function dealSplits(seed: number, stage: number): SplitSpec[] {
 
 const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm', 'well'];
 
-/** The race a stage begins with, from 0. */
-const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? 0));
+/**
+ * The race a stage begins with, from 0. A stage past the last one there is
+ * begins when the season ends — never — and not at race one. The one place
+ * this is worked out: the season asks here.
+ */
+export const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? ROUNDS));
 
 /**
  * How many pieces the ring has grown by when a race is run: one for every

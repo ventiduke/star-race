@@ -25,7 +25,7 @@
 import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, STYLES, type Style } from './bots';
-import { circuitFor, stageOf, type Layout, type Plan } from './circuit';
+import { circuitFor, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
   gain,
   gainXp,
@@ -181,9 +181,6 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
  */
 export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round);
 
-/** The race a stage of the season begins with, from 0. */
-const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? ROUNDS));
-
 /**
  * Whether the next thing the season does is a solo run and not a race: once
  * in each stage, when this many of its races have been run.
@@ -199,6 +196,20 @@ export const stripOf = (season: Season): Strip => stripFor(season.seed, stageOf(
 
 /** With no navigation part fitted a ship takes whatever road it comes to. */
 export const wanders = (garage: Garage): boolean => garageStats(garage).nav <= 0;
+
+/**
+ * Whether a racer is near enough to the cut that a place matters more to it
+ * than anything a place could be traded for: a cut is still to come, and it
+ * is within `CUT_MARGIN` places of the ones that would go — or nobody has
+ * raced yet, and then nobody has a place and everybody is at risk. The one
+ * rule, for the road a rival takes and for the reward it goes after.
+ */
+export function atRisk(season: Season, racer: Racer): boolean {
+  if (!CUT_AFTER.some((cut) => cut > season.round)) return false;
+  if (racer.places.length === 0) return true;
+  const table = standings(season).filter((r) => !r.out);
+  return table.findIndex((r) => r.id === racer.id) >= table.length - CUT_COUNT - CUT_MARGIN;
+}
 
 /**
  * The way a rival goes in the race the season is waiting on: the best it can
@@ -218,13 +229,7 @@ export function rivalPlan(season: Season, racer: Racer, layout: Layout = circuit
   const { round } = season;
   const greed = racer.style === undefined ? 1 : (STYLES[racer.style].greed ?? 1);
   const left = Math.min(CREDIT_HORIZON, Math.max(0, ROUNDS - 1 - round));
-  const cutsToCome = CUT_AFTER.some((cut) => cut > round);
-  const table = standings(season).filter((r) => !r.out);
-  const rank = table.findIndex((r) => r.id === racer.id);
-  // Nobody has a place before anybody has raced: then everybody is at risk.
-  const raced = racer.places.length > 0;
-  const atRisk = cutsToCome && (!raced || rank >= table.length - CUT_COUNT - CUT_MARGIN);
-  const credit = atRisk ? 0 : CREDIT_WORTH * greed * left;
+  const credit = atRisk(season, racer) ? 0 : CREDIT_WORTH * greed * left;
   return bestPlan(layout, garageStats(garage), credit);
 }
 
@@ -672,13 +677,10 @@ export const dashOrder = (season: Season): readonly Racer[] =>
  * anything.
  */
 export function dashWorth(season: Season, racer: Racer, rewards: readonly Reward[]): number[] {
-  const table = standings(season).filter((r) => !r.out);
-  const rank = table.findIndex((r) => r.id === racer.id);
-  const cutToCome = CUT_AFTER.some((cut) => cut > season.round);
-  const atRisk = cutToCome && rank >= table.length - CUT_COUNT - CUT_MARGIN;
+  const risk = atRisk(season, racer);
   const owned = new Set([...racer.garage.parts, ...racer.garage.bench].map((part) => part.id));
   return rewards.map((reward) => {
-    if (reward.kind === 'points') return reward.amount * (atRisk ? DASH_WORTH_AT_RISK : DASH_WORTH.points);
+    if (reward.kind === 'points') return reward.amount * (risk ? DASH_WORTH_AT_RISK : DASH_WORTH.points);
     if (reward.kind === 'xp') return xpNeeded(racer.garage) === undefined ? 0 : reward.amount * DASH_WORTH.xp;
     if (reward.kind === 'part') {
       const id = reward.part ?? '';

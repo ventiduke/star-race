@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
-import { ARENA } from '../../src/arena/sim/circuit';
+import { ARENA, stageOf, stageStart } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { partById } from '../../src/arena/sim/parts';
 import {
   activeRacers,
+  atRisk,
   cutAfter,
   dashDue,
   endStage,
@@ -23,6 +24,7 @@ import {
   BASE_INCOME,
   CUT_AFTER,
   CUT_COUNT,
+  CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
   INTEREST_MOST,
@@ -32,6 +34,7 @@ import {
   PLACE_INCOME,
   POINTS,
   ROUNDS,
+  STAGE_END,
   XP_BUY,
   XP_COST,
   XP_FOR,
@@ -314,6 +317,35 @@ describe('the pacing laps', () => {
       const race = runRace(ARENA, [bare, held], seed, { grid: [1, 0], laps: 1 });
       // Even starting behind it.
       expect(race.reports[0]?.place).toBe(1);
+    }
+  });
+});
+
+describe('one calendar, and one idea of who is near the cut', () => {
+  it('starts every stage where the one before ended, and a stage past the last when the season does', () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const stage = stageOf(round);
+      expect(stageStart(stage)).toBeLessThanOrEqual(round);
+      expect(stageStart(stage + 1)).toBeGreaterThan(round);
+    }
+    expect(stageStart(0)).toBe(0);
+    STAGE_END.forEach((end, i) => expect(stageStart(i + 1)).toBe(end));
+    // There is no fifth stage: it would begin when the season is over, not at race one.
+    expect(stageStart(STAGE_END.length + 1)).toBe(ROUNDS);
+  });
+
+  it('calls a racer at risk in the bottom of the table while a cut is to come, and nobody after the last', () => {
+    const { seasons } = play(9, 'racer');
+    for (const season of seasons) {
+      if (season.over) continue;
+      const table = standings(season).filter((racer) => !racer.out);
+      const toCome = CUT_AFTER.some((cut) => cut > season.round);
+      table.forEach((racer, rank) => {
+        const low = rank >= table.length - CUT_COUNT - CUT_MARGIN;
+        // Before anybody has a place, everybody is at risk.
+        const expected = toCome && (racer.places.length === 0 || low);
+        expect(atRisk(season, racer), `round ${season.round}, rank ${rank + 1}`).toBe(expected);
+      });
     }
   });
 });
