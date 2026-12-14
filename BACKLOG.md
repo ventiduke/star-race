@@ -3003,3 +3003,93 @@ What landed:
 Nothing was seen in motion or on a real phone (software GL, stills only).
 DESIGN.md still carries stale passages from before A14 that the audits
 listed; it is due to be regenerated from the code with a drift test.
+
+## A18 — one copy is a mod and it fits; a star takes three held spares; a bench of five; a shop of five whole cards; hulls, leagues and rivals that manage a ship
+
+_Landed 2026-12-14._ The owner played A16/A17 and said, in their words:
+"Requiring 3 copies to add something to the ship was not my intention and felt
+bad. A single copy can immediately go onto the ship, and should auto slot if
+there's a free slot. Upgrading is where we want to think about some kind of
+'need multiple' mechanic, so that you have to 'hold' some things on the bench.
+Increase starting bench size to 5." And of the A17 shop (five tiles and a
+detail panel): "Not seeing all the info on the cards made it impossible to
+scan my five options quickly, I had to tap each one." A16's reading of "three
+matching to apply" was wrong; this entry replaces it.
+
+What landed:
+
+1. **One copy is a ★ mod and fits the first free slot at once** (the bench if
+   the ship is full; refused, with the reason, if neither). A further copy of
+   a mod already held is a **spare**: it waits on the bench, a place each, and
+   the third (`KIT`) folds them into the mod for a star, needing no free
+   place. `COPIES_FOR` is 1, 4, 7. A spare sells for what it cost; selling a
+   mod takes its spares with it. A part won in a dash or given is one copy by
+   the same rule (`landsOn`: ship, bench, wait, star).
+2. **The bench starts at five places**, one more for 3 credits
+   (`BENCH_START`, `BENCH_MOST` 6, `BENCH_COST`).
+3. **Prices are 2, 3, 4 a copy** (`TIER_COST`), swept against 1/2/3, 2/3/5 and
+   3/4/5; six credits at the start is three first-tier parts for three slots.
+   A three-slot ship is still offered the first tier only, now for a measured
+   reason (it fills the ship: 2.7 mods on pacing lap one against 2.2 to 2.5).
+4. **The shop is five whole cards.** Each says what it does in numbers, its
+   price, its faction and set standing, the stars and spares already held, and
+   what buying does right now ("Fits now", "To the bench", "Spare 2 of 3",
+   "Adds a star", "No room"), with one Buy button a card and no detail panel.
+   When it cannot be bought the button is the reason or the way out ("Need ◈ 2
+   more", "Sell Air Brake +◈ 2 · makes room"). The garage lights what a
+   purchase became when the shop closes.
+5. **Every ship flies a hull with one rule** (Needle: tow; Lantern: a shield;
+   Anvil: hull) and the nine rivals fly three of each. **Three leagues**
+   (Rookie, Club, Works: how well the rivals shop, never their pace), chosen
+   with the hull on a plain new-season sheet and remembered. The sheet opens
+   on Rookie the first time (`FIRST_LEAGUE`); a season asked for by seed alone
+   flies the stock hull in Club.
+6. **The rivals manage a ship** (`brain.ts`): they value a mod by what it does
+   for their lap per credit, reroll while they have money, buy experience,
+   swap a weak mod out, want a navigator before the first fork, and each is
+   known by signature parts. `summaryOf(season)` says what a season's player
+   did, from a ledger kept on every racer.
+7. **The race is drawn to be read** (first graphics pass): painted hulls with a
+   pattern, a shape and colour for every part type, wrecks and each weapon
+   drawn where they happen, rings for surge/slingshot/slow/safe, tags clear
+   of the HUD, low quality the same picture as high.
+8. The run save is version 3: a season saved under three-alike is not loaded,
+   and the player is told once. The profile is kept.
+
+### Measured (200 seasons, seeds 1000 + 7919·i, Club unless said; `balance/baseline.json`)
+
+- **Nobody is bare.** A rival has 2.8 mods on pacing lap one, 5.1 mods and 5.4
+  stars at race one, 8.6 and 10.1 at race eight, 9 and 16.3 at race sixteen
+  with 2.7 mods at three stars; the final four end on 11.3 credits.
+- **Two spares to a star was measured and is not it** (`--set KIT=2`): 21.9
+  stars at the end, six of nine mods at three, and the race-one winner and
+  stage-one leader take the title 29% and 44% against 18% and 32%.
+- **The snowball is where it was.** Race-one winner takes the title 26% ±3,
+  the leader after stage one 38% ±3 (24% and 43% in A17).
+- **The ladder.** Rookie: novice is cut at race eight 77%, casual 61%, casual
+  with rerolls 27% (27% of titles), regular (also buys experience) 17% (33%).
+  Club: novice and casual 100%, casual with rerolls 94%, regular 88%, the old
+  stock rival 42% (6.5% of titles), the searcher 12% (24%). Works: regular 90%,
+  searcher 19% (14% of titles).
+
+### Findings
+
+- **There is no middle league.** Club and Works are the same wall to anybody
+  short of the searcher; the regular script goes from a third of Rookie's
+  titles to none of Club's and is 7.7th of ten in race one. Putting Rookie's
+  misjudgement, one reroll or the whole worth table into Club did not move
+  it. Being looked at next: what the wall is made of (the rivals level to five
+  slots by race one and eight and a half by race eight), and Club's numbers.
+- **The field is wide.** Forge works takes 30% of titles, Unbreakable, Helix
+  works, Drift, Aegis and Reactor 2 to 4% each. The catalogue, still (A17).
+- A first shop of nine first-tier parts deals the same card two or three
+  times in five. Not wrong, but it reads as less choice than it is.
+
+### Not checked
+
+Motion, frame rate and feel (software GL, stills only), and a real phone. The
+screen check was run by the lane that built the shop before the two lanes met;
+after the merge the game was walked by script at 844x390 and 667x375 (sheet,
+first purchases, spares, a full bench, five rounds, a reload on the results
+sheet) with no console errors. A reviewer is going over the copy rule and the
+screens on all three phones now; what it finds is the next change.
