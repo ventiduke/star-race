@@ -981,6 +981,8 @@ window.__arena = {
     plan: playerOf(season).garage.plan,
     flown: reel?.race.plans,
     quality: stage?.currentQuality,
+    /** What the last frame cost the stage: draw calls and triangles, the whole frame. */
+    draw: stage?.stats(),
     camera,
     rate,
     zoom: stage?.zoom,

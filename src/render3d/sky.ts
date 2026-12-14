@@ -680,7 +680,7 @@ export class Sky {
 
   /** A shipyard, far enough off to be a silhouette with lights on. */
   private buildStation(spec: { azimuth: number; elevation: number }): void {
-    const materials = shipMaterials(INK.cyan, INK.amber);
+    const materials = shipMaterials();
     const kit = new Kit();
     kit.add(box(60, 3, 3), 'gunmetal');
     kit.add(box(3, 34, 3), 'gunmetal', [-8, 0, 0]);

@@ -25,22 +25,32 @@ export interface KitItem {
   readonly level: number;
   /** The family, when it is not a part `componentById` knows. */
   readonly category?: string;
-  /** What it looks like, for a ruleset whose parts are its own. Nothing is drawn from it yet. */
+  /**
+   * What it looks like, for a ruleset whose parts are its own: the name of a
+   * silhouette in `shapes.ts`, or of one nobody has drawn yet. With a shape,
+   * `family` says where on the hull it goes and `glow` what colour it is lit in.
+   */
   readonly shape?: string;
+  readonly family?: Family;
+  readonly glow?: number;
 }
 import {
+  INK,
   Kit,
+  SHEET,
   box,
-  decal,
+  liverySheet,
   loft,
   plate,
   polygonRing,
+  sheetPlate,
   shipMaterials,
-  textTexture,
   tube,
   type MatKey,
 } from './kit';
-import type { ShipLook } from './livery';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Pattern, ShipLook } from './livery';
+import { isFamily, mountShape, type Family, type Hardpoints } from './shapes';
 
 /** Somewhere an exhaust comes out, in the ship's own space (+x is forward). */
 export interface Nozzle {
@@ -69,6 +79,11 @@ export interface ShipModel {
   readonly mounted: readonly Mounted[];
   /** Roughly how big it is, for the shield bubble and the camera. */
   readonly radius: number;
+  /**
+   * How much of its light and colour it has, 1 whole to 0 out: a wreck is a
+   * dark hull with its lamps off for as long as it lies there.
+   */
+  dim(share: number): void;
   dispose(): void;
 }
 
@@ -84,7 +99,17 @@ interface Sockets {
   readonly weapons: V3;
   readonly utility: readonly V3[];
   readonly collection: V3;
+  /** Where the shapes of another ruleset go. */
+  readonly points: Hardpoints;
 }
+
+/**
+ * How many slots a hull shows it has. A ship grows at the same counts the
+ * garage's diagram does: a bay at four, a second pair of surfaces at five, a
+ * wider stance at six, and the full machine at eight.
+ */
+const STEPS = [4, 5, 6, 8] as const;
+const stepOf = (slots: number): number => STEPS.filter((at) => slots >= at).length;
 
 const lens = (radius: number): THREE.BufferGeometry => tube(radius, radius, 0.06, 12);
 
@@ -93,7 +118,7 @@ const lens = (radius: number): THREE.BufferGeometry => tube(radius, radius, 0.06
 // ---------------------------------------------------------------------------
 
 /** The aerospace prototype: a wheel-less endurance racer. */
-function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
+function apex(kit: Kit, nozzles: Nozzle[], step: number): Sockets {
   // Fuselage, flat-bellied, rising to a spine behind the canopy.
   kit.add(
     loft(
@@ -107,7 +132,7 @@ function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
       ],
       8,
     ),
-    'carbon',
+    'body',
   );
   // The nose is the team's colour: the first thing a rival sees of you.
   kit.add(
@@ -139,7 +164,7 @@ function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
         ],
         0.09,
       ),
-      'carbon',
+      'body',
       [0, 0.0, 0],
     );
     kit.add(
@@ -152,7 +177,7 @@ function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
         ],
         0.1,
       ),
-      'primary',
+      'accent',
       [0, 0.004, 0],
     );
     // Winglet.
@@ -218,7 +243,110 @@ function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
   kit.add(box(0.62, 0.06, 2.3), 'carbon', [-2.58, 1.06, 0]);
   kit.add(box(0.1, 0.07, 2.3), 'primary', [-2.3, 1.065, 0]);
 
+  // A ship with more slots is more ship.
+  if (step >= 1) {
+    // An engine bay: shoulders either side of the tail.
+    for (const side of [1, -1]) {
+      kit.add(box(1.0, 0.34, 0.2), 'gunmetal', [-2.05, 0.08, 0.72 * side]);
+      kit.add(box(0.5, 0.36, 0.22), 'primary', [-1.7, 0.08, 0.72 * side]);
+      kit.add(box(0.06, 0.26, 0.16), 'dark', [-2.56, 0.08, 0.72 * side]);
+    }
+  }
+  if (step >= 2) {
+    // Canards on the nose.
+    for (const side of [1, -1]) {
+      kit.add(
+        plate(
+          [
+            [2.25, 0.28 * side],
+            [1.75, 1.0 * side],
+            [1.45, 1.0 * side],
+            [1.6, 0.3 * side],
+          ],
+          0.06,
+        ),
+        'body',
+        [0, 0.0, 0],
+      );
+    }
+  }
+  if (step >= 3) {
+    // A second, lower pair of planes behind the first.
+    for (const side of [1, -1]) {
+      kit.add(
+        plate(
+          [
+            [-1.5, 0.6 * side],
+            [-2.55, 1.95 * side],
+            [-2.95, 1.95 * side],
+            [-2.6, 0.6 * side],
+          ],
+          0.07,
+        ),
+        'body',
+        [0, -0.16, 0],
+      );
+      kit.add(box(0.5, 0.04, 0.06), 'glowCyan', [-2.72, -0.12, 1.95 * side]);
+    }
+  }
+  if (step >= 4) {
+    // A spine down the back and a keel under it.
+    kit.add(
+      loft(
+        [
+          { x: -0.2, w: 0.1, h: 0.08, y: 0.52 },
+          { x: -1.0, w: 0.18, h: 0.16, y: 0.56 },
+          { x: -2.3, w: 0.14, h: 0.12, y: 0.44 },
+        ],
+        6,
+      ),
+      'body',
+    );
+    kit.add(box(1.8, 0.18, 0.08), 'gunmetal', [-0.9, -0.28, 0]);
+    kit.add(box(1.6, 0.03, 0.1), 'glowCyan', [-0.9, -0.38, 0]);
+  }
+
   return {
+    points: {
+      drive: [
+        [-2.6, 0.06, 0],
+        [-2.2, 0.62, 0],
+        [-2.5, -0.02, 0.36],
+        [-2.5, -0.02, -0.36],
+      ],
+      aero: [
+        [-1.55, 0.1, 2.6],
+        [-1.75, 0.1, 1.9],
+        [-2.3, 1.1, 1.2],
+        [0.2, 0.08, 0.95],
+      ],
+      bulwark: [
+        [-0.55, 0.56, 0],
+        [-1.45, 0.47, 0],
+        [0.2, -0.24, 0],
+        [-2.0, 0.42, 0],
+      ],
+      arms: [
+        [-0.75, -0.12, 1.85],
+        [-0.55, -0.12, 0.98],
+        [0.55, 0.06, 0.62],
+        [-1.25, -0.12, 2.3],
+      ],
+      tech: [
+        [-0.9, 0.3, 0.86],
+        [-0.9, 0.3, -0.86],
+        [-1.7, 0.3, 0.6],
+        [-1.7, 0.3, -0.6],
+      ],
+      nav: [
+        [1.95, 0.24, 0],
+        [2.5, 0.08, 0],
+        [1.5, 0.06, 0.44],
+        [1.5, 0.06, -0.44],
+      ],
+      beam: 0.72,
+      keel: -0.2,
+    },
     engine: [-2.6, 0.06, 0],
     thrusters: [-1.55, 0.06, 2.62],
     shields: [
@@ -238,14 +366,14 @@ function apex(kit: Kit, nozzles: Nozzle[]): Sockets {
 }
 
 /** The sphere: vacuum-only engineering, no fake wings. */
-function solaris(kit: Kit, nozzles: Nozzle[]): Sockets {
+function solaris(kit: Kit, nozzles: Nozzle[], step: number): Sockets {
   const core = 1.0;
-  kit.add(new THREE.IcosahedronGeometry(core, 3), 'ceramic');
-  // Bands in the team colour, on two meridians.
-  kit.add(new THREE.TorusGeometry(core + 0.005, 0.085, 6, 36), 'primary');
+  kit.add(new THREE.IcosahedronGeometry(core, 3), 'body');
+  // Bands in the team's second colour, on two meridians.
+  kit.add(new THREE.TorusGeometry(core + 0.005, 0.085, 6, 36), 'accent');
   kit.add(
     new THREE.TorusGeometry(core + 0.005, 0.06, 6, 36),
-    'primary',
+    'accent',
     [0, 0, 0],
     [Math.PI / 2, 0, 0],
   );
@@ -296,7 +424,80 @@ function solaris(kit: Kit, nozzles: Nozzle[]): Sockets {
   // Hazard panel, because it is that kind of machine.
   kit.add(box(0.03, 0.22, 0.4), 'hazard', [0.2, -0.55, 0.82], [0.6, 0.1, 0]);
 
+  // A ship with more slots is more ship.
+  if (step >= 1) {
+    // A collar round the waist, behind the visor.
+    kit.add(new THREE.TorusGeometry(core + 0.1, 0.1, 6, 36), 'gunmetal', [-0.25, 0, 0], [0, Math.PI / 2, 0]);
+  }
+  if (step >= 2) {
+    // Spokes to the four corner pods as well.
+    for (let i = 1; i < 8; i += 2) {
+      const a = (i / 8) * Math.PI * 2;
+      kit.add(
+        box(0.09, ring - core - 0.2, 0.09),
+        'titanium',
+        [0, Math.cos(a) * (core + ring - 0.1) * 0.5, Math.sin(a) * (core + ring - 0.1) * 0.5],
+        [a, 0, 0],
+      );
+    }
+  }
+  if (step >= 3) {
+    // A second ring, set back: the machine is deeper than it was.
+    polygonRing(kit, 'gunmetal', (ring - 0.3) * Math.cos(Math.PI / 8), 8, 0.07, 0.07, Math.PI / 8);
+    kit.at([-0.7, 0, 0], () => polygonRing(kit, 'titanium', (ring - 0.2) * Math.cos(Math.PI / 8), 8, 0.08, 0.1, Math.PI / 8));
+    for (const a of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+      kit.add(box(0.7, 0.08, 0.08), 'gunmetal', [-0.35, Math.cos(a) * (ring - 0.2), Math.sin(a) * (ring - 0.2)]);
+    }
+  }
+  if (step >= 4) {
+    // A brow round the visor and a fairing aft: it has stopped being a ball in a hoop.
+    kit.add(new THREE.TorusGeometry(0.66, 0.07, 6, 24), 'titanium', [0.74, 0.06, 0], [0, Math.PI / 2, 0]);
+    for (const side of [1, -1]) kit.add(box(0.5, 0.06, 0.5), 'primary', [0.5, 0.2, 1.02 * side], [side * 0.5, 0, 0]);
+    kit.add(tube(0.7, 0.4, 0.6, 12), 'gunmetal', [-1.05, 0, 0]);
+    kit.add(new THREE.TorusGeometry(0.42, 0.04, 6, 20), 'glowCyan', [-1.36, 0, 0], [0, Math.PI / 2, 0]);
+  }
+
   return {
+    points: {
+      drive: [
+        [-0.96, 0, 0],
+        [-0.6, 0.92, 0],
+        [-0.6, -0.92, 0],
+        [-0.6, 0, 0.92],
+      ],
+      aero: [
+        [0.1, 0, ring + 0.36],
+        [0.1, ring * 0.71, ring * 0.71 + 0.3],
+        [0.1, -ring * 0.71, ring * 0.71 + 0.3],
+        [-0.5, 0, ring + 0.3],
+      ],
+      bulwark: [
+        [0.2, 1.02, 0],
+        [0.2, -1.02, 0],
+        [-0.45, 0.94, 0],
+        [-0.45, -0.94, 0],
+      ],
+      arms: [
+        [0.42, 0.62, ring * 0.71],
+        [0.42, -0.62, ring * 0.71],
+        [0.5, 0.2, ring + 0.1],
+        [0.5, -0.2, ring + 0.1],
+      ],
+      tech: [
+        [-0.3, 0.72, 0.68],
+        [-0.3, 0.72, -0.68],
+        [-0.3, -0.72, 0.68],
+        [-0.3, -0.72, -0.68],
+      ],
+      nav: [
+        [0.5, 0.86, 0],
+        [0.98, -0.3, 0],
+        [0.62, 0.6, 0.5],
+        [0.62, 0.6, -0.5],
+      ],
+      beam: 1.0,
+      keel: -0.7,
+    },
     engine: [-0.96, 0, 0],
     thrusters: [0.1, 0, ring + 0.36],
     shields: [
@@ -316,7 +517,7 @@ function solaris(kit: Kit, nozzles: Nozzle[]): Sockets {
 }
 
 /** The twin-hull: two boxes, a truss and no apology. */
-function twin(kit: Kit, nozzles: Nozzle[]): Sockets {
+function twin(kit: Kit, nozzles: Nozzle[], step: number): Sockets {
   const half = 1.18;
   for (const side of [1, -1]) {
     kit.add(
@@ -329,7 +530,7 @@ function twin(kit: Kit, nozzles: Nozzle[]): Sockets {
         ],
         8,
       ),
-      'ceramic',
+      'body',
       [0, 0, half * side],
     );
     kit.add(
@@ -384,7 +585,110 @@ function twin(kit: Kit, nozzles: Nozzle[]): Sockets {
     0.6, 0.2, 0.34,
   ]);
 
+  // A ship with more slots is more ship.
+  if (step >= 1) {
+    // A deck between the hulls, aft: something to stand an engine on.
+    kit.add(box(1.5, 0.08, half * 2 - 0.7), 'body', [-1.45, 0.2, 0]);
+    kit.add(box(1.5, 0.1, 0.12), 'gunmetal', [-1.45, 0.14, 0]);
+  }
+  if (step >= 2) {
+    // Bow planes off each hull.
+    for (const side of [1, -1]) {
+      kit.add(
+        plate(
+          [
+            [2.3, (half + 0.3) * side],
+            [1.7, (half + 1.05) * side],
+            [1.35, (half + 1.05) * side],
+            [1.5, (half + 0.4) * side],
+          ],
+          0.07,
+        ),
+        'body',
+      );
+    }
+  }
+  if (step >= 3) {
+    // Outriggers: a sponson outside each hull.
+    for (const side of [1, -1]) {
+      kit.add(
+        loft(
+          [
+            { x: 0.7, w: 0.1, h: 0.1 },
+            { x: 0.2, w: 0.22, h: 0.2 },
+            { x: -1.5, w: 0.22, h: 0.2 },
+            { x: -1.9, w: 0.14, h: 0.14 },
+          ],
+          8,
+        ),
+        'body',
+        [0, -0.04, (half + 0.86) * side],
+      );
+      kit.add(box(0.9, 0.08, 0.5), 'gunmetal', [-0.6, -0.04, (half + 0.6) * side]);
+    }
+  }
+  if (step >= 4) {
+    // Tail booms and a fin on each: it has a back end now.
+    for (const side of [1, -1]) {
+      kit.add(
+        plate(
+          [
+            [-1.9, 0],
+            [-2.7, 0],
+            [-2.95, 0.56],
+            [-2.5, 0.56],
+          ],
+          0.07,
+        ),
+        'carbon',
+        [0, 0.36, half * side],
+        [-Math.PI / 2, 0, 0],
+      );
+    }
+    kit.add(box(0.4, 0.06, half * 2 + 0.2), 'primary', [-2.72, 0.93, 0]);
+  }
+
   return {
+    points: {
+      drive: [
+        [-1.0, 0.24, 0],
+        [-1.7, 0.36, 0],
+        [-2.2, 0.5, half],
+        [-2.2, 0.5, -half],
+      ],
+      aero: [
+        [0.6, 0.02, half + 0.6],
+        [-0.9, 0.02, half + 0.6],
+        [-1.9, 0.44, half],
+        [1.7, 0.1, half + 0.2],
+      ],
+      bulwark: [
+        [0.1, 0.68, 0],
+        [-0.6, 0.42, half],
+        [-0.6, 0.42, -half],
+        [0.9, 0.38, half],
+      ],
+      arms: [
+        [1.2, 0.36, half],
+        [0.4, -0.3, half],
+        [1.3, -0.06, half + 0.5],
+        [0.2, 0.42, half],
+      ],
+      tech: [
+        [-1.2, 0.42, half],
+        [-1.2, 0.42, -half],
+        [-0.3, 0.42, half],
+        [-0.3, 0.42, -half],
+      ],
+      nav: [
+        [2.0, 0.36, half],
+        [2.0, 0.36, -half],
+        [1.75, 0.44, 0],
+        [0.9, 0.66, 0],
+      ],
+      beam: half + 0.44,
+      keel: -0.22,
+    },
     engine: [-1.0, 0.24, 0],
     thrusters: [0.6, 0, half + 0.55],
     shields: [
@@ -712,27 +1016,79 @@ function mountUtility(kit: Kit, id: string, level: number, at: V3): void {
 
 // ---------------------------------------------------------------------------
 
-/** Build a ship: who it is, and everything fitted to it. */
+/** What the underside of every hull is: bare weave, whatever is painted over the top. */
+const BELLY = INK.carbon;
+
+/**
+ * How a look's paint is laid on its hull. The belly is carbon; everything a
+ * camera above or behind can see is the team's primary, with the accent over
+ * it in one of five ways. Measured in the ship's own space, so a pattern is
+ * the same shape on whatever is added to the hull as it grows.
+ */
+export function coatOf(look: ShipLook): (at: THREE.Vector3, normal: THREE.Vector3) => number {
+  const pattern: Pattern = look.pattern ?? 'solid';
+  const { primary, accent, chassis } = look;
+  // Along the ship, as a share of its length; across it, from the middle of its hull.
+  const length = chassis === 'solaris' ? 1 : 2.8;
+  const twinHalf = 1.18;
+  return (at, normal) => {
+    if (normal.y < -0.4) return BELLY;
+    const across = chassis === 'twin' ? Math.abs(at.z) - twinHalf : at.z;
+    const along = at.x / length;
+    switch (pattern) {
+      case 'stripe':
+        return Math.abs(across) < (chassis === 'solaris' ? 0.24 : 0.15) ? accent : primary;
+      case 'split':
+        return at.z < 0 ? accent : primary;
+      case 'chevron': {
+        // Two bars swept back from the centre line.
+        const k = along + Math.abs(across) * (chassis === 'solaris' ? 0.5 : 0.26);
+        return (k > 0.0 && k < 0.14) || (k > -0.36 && k < -0.26) ? accent : primary;
+      }
+      case 'band':
+        return along > -0.42 && along < -0.14 ? accent : primary;
+      default:
+        return primary;
+    }
+  };
+}
+
+/** Build a ship: who it is, everything fitted to it, and how many slots its hull has grown to hold. */
 export function buildShip(look: ShipLook, build: readonly KitItem[], slots: number = build.length): ShipModel {
-  // How many slots the hull has is known here; the hull does not grow with them yet.
-  void slots;
-  const materials = shipMaterials(look.primary, look.accent);
-  const kit = new Kit();
+  const materials = shipMaterials(look.body ?? 'satin');
+  const kit = new Kit({
+    primary: look.primary,
+    accent: look.accent,
+    coat: coatOf(look),
+    // A hull of one colour has no edge to find; a patterned one is looked at closely enough to find a band.
+    ...((look.pattern ?? 'solid') === 'solid' ? {} : { coatDetail: 0.45 }),
+  });
   const nozzles: Nozzle[] = [];
   const mounted: Mounted[] = [];
+  const step = stepOf(slots);
 
   const sockets =
     look.chassis === 'solaris'
-      ? solaris(kit, nozzles)
+      ? solaris(kit, nozzles, step)
       : look.chassis === 'twin'
-        ? twin(kit, nozzles)
-        : apex(kit, nozzles);
+        ? twin(kit, nozzles, step)
+        : apex(kit, nozzles, step);
 
   // Each family fills its own sockets in order; a second shield takes the
   // second shield socket, and a third makes do with the last one there is.
   const used: Record<string, number> = {};
   let engines = 0;
   build.forEach((item, index) => {
+    // A part of another ruleset: it says what it looks like and which family's place it takes.
+    if (item.shape !== undefined) {
+      const family: Family = item.family ?? (isFamily(item.shape) ? item.shape : 'tech');
+      const nth = used[family] ?? 0;
+      used[family] = nth + 1;
+      if (family === 'drive') engines += 1;
+      const at = mountShape(kit, nozzles, sockets.points, family, item.shape, item.level, nth, item.glow ?? INK.cyan);
+      mounted.push({ index, componentId: item.componentId, category: family, level: item.level, anchor: new THREE.Vector3(...at) });
+      return;
+    }
     const category: string =
       item.category ?? componentById(item.componentId)?.category ?? 'utility';
     const nth = used[category] ?? 0;
@@ -786,34 +1142,51 @@ export function buildShip(look: ShipLook, build: readonly KitItem[], slots: numb
   }
 
   const root = kit.finish(materials);
-  const textures: THREE.Texture[] = [];
 
-  // Livery: a number where a camera behind or above can read it.
-  const numberTexture = textTexture(look.number, { colour: '#ffffff' });
-  const nameTexture = textTexture(look.team.toUpperCase(), {
-    colour: '#ffffff',
-    width: 512,
-    height: 96,
-  });
-  textures.push(numberTexture, nameTexture);
-  const place = (mesh: THREE.Mesh, p: V3, r: V3): void => {
-    mesh.position.set(...p);
-    mesh.rotation.set(...r);
-    root.add(mesh);
-  };
+  // Livery: a number, a mark and a name where a camera behind or above can
+  // read them — all of it one sheet and one mesh.
+  const sheet = liverySheet(look.number, look.team, look.emblem ?? 'none');
+  const plates: THREE.BufferGeometry[] = [];
+  const marked = look.emblem !== undefined && look.emblem !== 'none';
+  const flat: V3 = [-Math.PI / 2, 0, -Math.PI / 2];
   if (look.chassis === 'apex') {
-    place(decal(numberTexture, 0.95, 0.5, 0.25), [-1.2, 0.105, 1.6], [-Math.PI / 2, 0, Math.PI / 2 - 0.75]);
-    place(decal(numberTexture, 0.95, 0.5, 0.25), [-1.2, 0.105, -1.6], [-Math.PI / 2, 0, Math.PI / 2 + 0.75]);
-    place(decal(nameTexture, 1.9, 0.34, 0.2), [-2.62, 1.1, 0], [-Math.PI / 2, 0, -Math.PI / 2]);
+    plates.push(sheetPlate(SHEET.number, 0.95, 0.5, [-1.2, 0.105, 1.6], [-Math.PI / 2, 0, Math.PI / 2 - 0.75]));
+    plates.push(sheetPlate(SHEET.number, 0.95, 0.5, [-1.2, 0.105, -1.6], [-Math.PI / 2, 0, Math.PI / 2 + 0.75]));
+    plates.push(sheetPlate(SHEET.team, 1.9, 0.34, [-2.62, 1.1, 0], flat));
+    if (marked) plates.push(sheetPlate(SHEET.emblem, 0.42, 0.42, [2.05, 0.17, 0], flat));
   } else if (look.chassis === 'solaris') {
-    place(decal(numberTexture, 0.5, 0.26, 0.25), [0.12, 1.85 + 0.26, 0], [-Math.PI / 2, 0, -Math.PI / 2]);
-    place(decal(numberTexture, 0.46, 0.24, 0.25), [0.12, 0, 1.85 + 0.3], [0, 0, 0]);
-    place(decal(numberTexture, 0.46, 0.24, 0.25), [0.12, 0, -1.85 - 0.3], [0, Math.PI, 0]);
+    plates.push(sheetPlate(SHEET.number, 0.5, 0.26, [0.12, 1.85 + 0.26, 0], flat));
+    plates.push(sheetPlate(SHEET.number, 0.46, 0.24, [0.12, 0, 1.85 + 0.3], [0, 0, 0]));
+    plates.push(sheetPlate(SHEET.number, 0.46, 0.24, [0.12, 0, -1.85 - 0.3], [0, Math.PI, 0]));
+    if (marked) plates.push(sheetPlate(SHEET.emblem, 0.5, 0.5, [-0.28, 0.985, 0], [-Math.PI / 2 - 0.28, 0, -Math.PI / 2], ));
   } else {
-    place(decal(numberTexture, 0.9, 0.46, 0.25), [0.3, 0.41, 1.18], [-Math.PI / 2, 0, -Math.PI / 2]);
-    place(decal(numberTexture, 0.9, 0.46, 0.25), [0.3, 0.41, -1.18], [-Math.PI / 2, 0, -Math.PI / 2]);
-    place(decal(nameTexture, 1.7, 0.3, 0.2), [-0.2, 0.05, 1.18 + 0.49], [0, 0, 0]);
-    place(decal(nameTexture, 1.7, 0.3, 0.2), [-0.2, 0.05, -1.18 - 0.49], [0, Math.PI, 0]);
+    plates.push(sheetPlate(SHEET.number, 0.9, 0.46, [0.3, 0.41, 1.18], flat));
+    plates.push(sheetPlate(SHEET.number, 0.9, 0.46, [0.3, 0.41, -1.18], flat));
+    plates.push(sheetPlate(SHEET.team, 1.7, 0.3, [-0.2, 0.05, 1.18 + 0.49], [0, 0, 0]));
+    plates.push(sheetPlate(SHEET.team, 1.7, 0.3, [-0.2, 0.05, -1.18 - 0.49], [0, Math.PI, 0]));
+    if (marked) {
+      plates.push(sheetPlate(SHEET.emblem, 0.4, 0.4, [1.3, 0.36, 1.18], flat));
+      plates.push(sheetPlate(SHEET.emblem, 0.4, 0.4, [1.3, 0.36, -1.18], flat));
+    }
+  }
+  const lettering = new THREE.MeshStandardMaterial({
+    map: sheet,
+    transparent: true,
+    roughness: 0.5,
+    metalness: 0.1,
+    emissive: 0xffffff,
+    emissiveMap: sheet,
+    emissiveIntensity: 0.25,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const written = mergeGeometries(plates, false);
+  for (const one of plates) one.dispose();
+  if (written !== null) {
+    const mesh = new THREE.Mesh(written, lettering);
+    mesh.name = 'livery';
+    root.add(mesh);
   }
 
   root.traverse((child) => {
@@ -828,21 +1201,36 @@ export function buildShip(look: ShipLook, build: readonly KitItem[], slots: numb
   for (const nozzle of nozzles) nozzle.position.multiplyScalar(scale);
   for (const part of mounted) part.anchor.multiplyScalar(scale);
 
+  // What each material is when the ship is whole, so it can be dimmed and brought back.
+  const lit = [...Object.values(materials), lettering].map((material) => {
+    const m = material as THREE.MeshStandardMaterial;
+    return { m, colour: m.color.clone(), emissive: m.emissive === undefined ? undefined : m.emissiveIntensity };
+  });
+  let shown = 1;
+
   return {
     root,
     nozzles,
     mounted,
     radius: look.chassis === 'solaris' ? 2.4 : 3.3,
+    dim(share) {
+      const next = Math.max(0, Math.min(1, share));
+      if (Math.abs(next - shown) < 0.01) return;
+      shown = next;
+      for (const { m, colour, emissive } of lit) {
+        // The lamps go out altogether; the hull goes to soot, not to nothing.
+        const keep = m === materials.glow ? next * next : 0.22 + 0.78 * next;
+        m.color.copy(colour).multiplyScalar(keep);
+        if (emissive !== undefined) m.emissiveIntensity = emissive * next;
+      }
+    },
     dispose() {
       root.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.geometry.dispose();
-          if (!Object.values(materials).includes(child.material as THREE.Material))
-            (child.material as THREE.Material).dispose();
-        }
+        if (child instanceof THREE.Mesh) child.geometry.dispose();
       });
       for (const material of Object.values(materials)) material.dispose();
-      for (const texture of textures) texture.dispose();
+      lettering.dispose();
+      sheet.dispose();
     },
   };
 }

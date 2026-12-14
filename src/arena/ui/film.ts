@@ -9,7 +9,7 @@ import type { FixtureNow, ShipNow } from '../../render3d/stage';
 import type { KitItem } from '../../render3d/ships';
 import { starsOf, type Owned } from '../sim/build';
 import type { Layout } from '../sim/circuit';
-import { partById } from '../sim/parts';
+import { partById, type PartClass } from '../sim/parts';
 import { FLAG, type Race, type RaceEvent, type ShipFrame } from '../sim/race';
 import { BASE_TOP_SPEED, MISSILE_FLIGHT, TICK_HZ } from '../sim/tuning';
 
@@ -21,37 +21,67 @@ const MISSILE_SHOWN = Math.round(MISSILE_FLIGHT * TICK_HZ);
 const WAKE = 26;
 
 /**
- * A ruleset's parts, as the model builder knows parts: a family that decides
- * where on the hull it goes, and a level that decides how big it is drawn.
- * One drive is the engine; a second sits where thrusters do.
+ * What each part looks like on the hull: the name of a silhouette the model
+ * builder knows (`src/render3d/shapes.ts`). A part that is not here — one a
+ * later faction brings — is drawn as its type's plain shape, in its type's
+ * colour, where that type goes; so a new part is on the ship the day it is in
+ * the table, and gets a shape of its own when somebody draws one.
+ */
+export const PART_SHAPE: Readonly<Record<string, string>> = {
+  'ion-thruster': 'ion-thruster',
+  'torque-coil': 'torque-coil',
+  afterburner: 'afterburner',
+  'fusion-drive': 'fusion-drive',
+  winglets: 'winglets',
+  'air-brake': 'air-brake',
+  gyro: 'gyro',
+  'ground-effect': 'ground-effect',
+  'hull-plating': 'hull-plating',
+  'shield-cell': 'shield-cell',
+  'repair-drone': 'repair-drone',
+  'reactive-armor': 'reactive-armor',
+  'pulse-laser': 'pulse-laser',
+  'mine-layer': 'mine-layer',
+  'missile-rack': 'missile-rack',
+  emp: 'emp',
+  capacitor: 'capacitor',
+  'tow-scoop': 'tow-scoop',
+  jammer: 'jammer',
+  'salvage-rig': 'salvage-rig',
+  'debris-scanner': 'debris-scanner',
+  'race-uplink': 'race-uplink',
+  'evasion-plotter': 'evasion-plotter',
+  prospector: 'prospector',
+};
+
+/** What each type glows in on the model: the colour the garage gives it (`--drive` and the rest, in tokens.css). */
+export const CLASS_GLOW: Readonly<Record<PartClass, number>> = {
+  drive: 0xf5a623,
+  aero: 0x38d9ff,
+  bulwark: 0x5bd38c,
+  arms: 0xff5a5a,
+  tech: 0xb48cff,
+  nav: 0xf2e86d,
+};
+
+/** The silhouette a part is drawn as: its own, or its type's when it has none yet. */
+export const shapeOf = (id: string, cls: PartClass): string => PART_SHAPE[id] ?? cls;
+
+/**
+ * A ruleset's parts, as the model builder knows parts: a shape, the type that
+ * decides where on the hull it goes and what colour it is lit in, and a level
+ * that decides how big it is drawn.
  */
 export function kitOf(parts: readonly Owned[]): KitItem[] {
-  const used: Record<string, number> = {};
   return parts.map((owned) => {
     const part = partById(owned.id);
-    const nth = used[part.cls] ?? 0;
-    used[part.cls] = nth + 1;
-    const category =
-      part.cls === 'drive'
-        ? nth === 0
-          ? 'engine'
-          : nth === 1
-            ? 'thrusters'
-            : 'utility'
-        : part.cls === 'aero'
-          ? nth === 0 && (used['drive'] ?? 0) < 2
-            ? 'thrusters'
-            : 'navigation'
-          : part.cls === 'bulwark'
-            ? 'shields'
-            : part.cls === 'arms'
-              ? 'weapons'
-              : part.cls === 'nav'
-                ? 'navigation'
-                : part.id === 'salvage-rig'
-                ? 'collection'
-                : 'utility';
-    return { componentId: owned.id, level: starsOf(owned.copies), category };
+    return {
+      componentId: owned.id,
+      level: starsOf(owned.copies),
+      shape: shapeOf(part.id, part.cls),
+      family: part.cls,
+      glow: CLASS_GLOW[part.cls],
+    };
   });
 }
 

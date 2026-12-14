@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Emblem } from './livery';
 
 /** The palette, from the style guide. One place, so a ship and a gate agree. */
 export const INK = {
@@ -27,8 +28,15 @@ export const INK = {
 /** Ceramic as a hull wears it: white to the eye, and under the glow's threshold when lit. */
 const CERAMIC_LIT = 0xc6cad0;
 
+/**
+ * What a piece is made of, as whoever is building a model says it. The three
+ * painted keys — the hull itself and its two trim colours — and every glow
+ * are baked into one mesh each, coloured by vertex, so a ship's paint is one
+ * draw call and so are all its lights, whatever colours they are.
+ */
 export type MatKey =
   | 'carbon'
+  | 'body'
   | 'gunmetal'
   | 'ceramic'
   | 'titanium'
@@ -36,12 +44,47 @@ export type MatKey =
   | 'primary'
   | 'accent'
   | 'dark'
+  | 'glow'
   | 'glowCyan'
   | 'glowAmber'
   | 'glowViolet'
   | 'glowGreen'
   | 'glowRed'
   | 'hazard';
+
+/** The meshes a model is baked into: one per material that really differs. */
+export type BinKey = 'carbon' | 'gunmetal' | 'ceramic' | 'titanium' | 'glass' | 'paint' | 'dark' | 'glow' | 'hazard';
+
+const GLOW_OF: Partial<Record<MatKey, number>> = {
+  glowCyan: INK.cyan,
+  glowAmber: INK.amber,
+  glowViolet: INK.violet,
+  glowGreen: INK.green,
+  glowRed: 0xff4a3a,
+};
+/**
+ * How far past white a light is drawn. Enough that the glow pass finds the
+ * bright ones; not so far that every colour burns out to the same white, or a
+ * part lit in its type's colour could not be told from another's.
+ */
+const GLOW_STRENGTH = 1.7;
+
+const binOf = (key: MatKey): BinKey =>
+  key === 'body' || key === 'primary' || key === 'accent'
+    ? 'paint'
+    : key === 'glow' || key in GLOW_OF
+      ? 'glow'
+      : (key as BinKey);
+
+/** How a painted surface takes the light. Looks only. */
+export type Sheen = 'satin' | 'gloss' | 'matte' | 'metal';
+
+const SHEEN: Record<Sheen, { roughness: number; metalness: number }> = {
+  satin: { roughness: 0.5, metalness: 0.35 },
+  gloss: { roughness: 0.2, metalness: 0.3 },
+  matte: { roughness: 0.88, metalness: 0.05 },
+  metal: { roughness: 0.32, metalness: 0.85 },
+};
 
 let weave: THREE.CanvasTexture | undefined;
 
@@ -76,19 +119,14 @@ function weaveTexture(): THREE.CanvasTexture {
   return weave;
 }
 
-/** The materials one ship is painted in. Two colours are the team's own. */
-export function shipMaterials(
-  primary: number,
-  accent: number,
-): Record<MatKey, THREE.Material> {
-  const glow = (colour: number, strength = 2.6): THREE.MeshStandardMaterial =>
-    new THREE.MeshStandardMaterial({
-      color: 0x000000,
-      emissive: colour,
-      emissiveIntensity: strength,
-      roughness: 0.4,
-    });
+/**
+ * The materials one model is baked in. The paint and the glow carry their
+ * colours on the vertices (see `Kit`), so what is made here is how each takes
+ * the light and nothing about who it belongs to.
+ */
+export function shipMaterials(sheen: Sheen = 'satin'): Record<BinKey, THREE.Material> {
   return {
+    paint: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, ...SHEEN[sheen] }),
     carbon: new THREE.MeshStandardMaterial({
       color: INK.carbon,
       roughness: 0.48,
@@ -120,28 +158,13 @@ export function shipMaterials(
       emissive: 0x0b2a44,
       emissiveIntensity: 0.5,
     }),
-    primary: new THREE.MeshStandardMaterial({
-      color: primary,
-      roughness: 0.5,
-      metalness: 0.35,
-    }),
-    accent: new THREE.MeshStandardMaterial({
-      color: accent,
-      roughness: 0.45,
-      metalness: 0.3,
-      emissive: accent,
-      emissiveIntensity: 0.12,
-    }),
     dark: new THREE.MeshStandardMaterial({
       color: 0x0d1014,
       roughness: 0.8,
       metalness: 0.4,
     }),
-    glowCyan: glow(INK.cyan),
-    glowAmber: glow(INK.amber),
-    glowViolet: glow(INK.violet),
-    glowGreen: glow(INK.green),
-    glowRed: glow(0xff4a3a),
+    // Every light on the model, whatever its colour: unlit, and brighter than white.
+    glow: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
     hazard: new THREE.MeshStandardMaterial({
       color: 0xf2c230,
       roughness: 0.6,
@@ -151,12 +174,41 @@ export function shipMaterials(
 }
 
 /**
+ * How a model's paint is laid on. `primary` and `accent` are the two colours a
+ * piece can ask for by name; a piece added as `body` is painted by `coat`,
+ * face by face, which is how a hull gets a belly and a pattern.
+ */
+export interface Paint {
+  readonly primary: number;
+  readonly accent: number;
+  /**
+   * The colour of a point on the hull, given where it is and which way its
+   * surface faces, in the model's own space. Left out, a body is all primary.
+   */
+  readonly coat?: (at: THREE.Vector3, normal: THREE.Vector3) => number;
+  /**
+   * No face longer than this is taken to be one colour on the word of its
+   * corners: a band across the middle of a hull whose only corners are at its
+   * two ends would be missed. Left out, corners are trusted — right for a coat
+   * with no pattern in it.
+   */
+  readonly coatDetail?: number;
+}
+
+/** No pattern is cut finer than this: an edge is followed to within it. */
+const COAT_GRAIN = 0.07;
+
+/**
  * Collects geometry by material and bakes it into one mesh each, so a ship of
  * sixty parts is half a dozen draw calls rather than sixty.
  */
 export class Kit {
-  private readonly bins = new Map<MatKey, THREE.BufferGeometry[]>();
+  private readonly bins = new Map<BinKey, THREE.BufferGeometry[]>();
   private readonly stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  /** What a piece added as `glow` is lit in. A part sets it to the colour of its kind. */
+  tone: number = INK.cyan;
+
+  constructor(private readonly paint: Paint = { primary: INK.cyan, accent: INK.cyan }) {}
 
   /** Everything added inside `body` is placed relative to this transform. */
   at(
@@ -192,23 +244,31 @@ export class Kit {
     );
     const top = this.stack[this.stack.length - 1] as THREE.Matrix4;
     // Non-indexed and stripped to what every part has, or merging refuses.
-    const flat = geometry.index === null ? geometry.clone() : geometry.toNonIndexed();
+    let flat = geometry.index === null ? geometry.clone() : geometry.toNonIndexed();
     for (const name of Object.keys(flat.attributes)) {
       if (name !== 'position' && name !== 'normal' && name !== 'uv')
         flat.deleteAttribute(name);
+    }
+    flat.applyMatrix4(top.clone().multiply(local));
+    const key = binOf(material);
+    if (key === 'paint') {
+      if (material === 'body' && this.paint.coat !== undefined)
+        flat = coated(flat, this.paint.coat, this.paint.coatDetail ?? Infinity);
+      else tinted(flat, new THREE.Color(material === 'accent' ? this.paint.accent : this.paint.primary));
+    } else if (key === 'glow') {
+      tinted(flat, new THREE.Color(GLOW_OF[material] ?? this.tone).multiplyScalar(GLOW_STRENGTH));
     }
     if (flat.getAttribute('uv') === undefined) {
       const count = flat.getAttribute('position').count;
       flat.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
     }
-    flat.applyMatrix4(top.clone().multiply(local));
-    const bin = this.bins.get(material) ?? [];
+    const bin = this.bins.get(key) ?? [];
     bin.push(flat);
-    this.bins.set(material, bin);
+    this.bins.set(key, bin);
   }
 
   /** Bake it. The kit is spent afterwards. */
-  finish(materials: Record<MatKey, THREE.Material>): THREE.Group {
+  finish(materials: Record<BinKey, THREE.Material>): THREE.Group {
     const group = new THREE.Group();
     for (const [key, parts] of this.bins) {
       const merged = mergeGeometries(parts, false);
@@ -221,6 +281,91 @@ export class Kit {
     this.bins.clear();
     return group;
   }
+}
+
+/** One colour on every vertex of a piece. */
+function tinted(geometry: THREE.BufferGeometry, colour: THREE.Color): void {
+  const count = geometry.getAttribute('position').count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) colours.set([colour.r, colour.g, colour.b], i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+}
+
+/**
+ * A piece painted face by face. A face the coat would paint two colours is
+ * cut in two along its longest side, and again, until each bit is one colour
+ * or too small to matter — so a stripe has a clean edge across a wing that
+ * was two triangles, and a hull of one colour costs nothing extra at all.
+ */
+function coated(
+  geometry: THREE.BufferGeometry,
+  coat: (at: THREE.Vector3, normal: THREE.Vector3) => number,
+  detail: number,
+): THREE.BufferGeometry {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colours: number[] = [];
+  const colour = new THREE.Color();
+  const face = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  type Corner = { p: THREE.Vector3; n: THREE.Vector3 };
+  const emit = (a: Corner, b: Corner, c: Corner, hex: number): void => {
+    colour.setHex(hex);
+    for (const corner of [a, b, c]) {
+      positions.push(corner.p.x, corner.p.y, corner.p.z);
+      normals.push(corner.n.x, corner.n.y, corner.n.z);
+      colours.push(colour.r, colour.g, colour.b);
+    }
+  };
+  const cut = (a: Corner, b: Corner, c: Corner, depth: number): void => {
+    // Which way the face looks is the face's own: a smooth hull still has one belly.
+    face.subVectors(b.p, a.p).cross(mid.subVectors(c.p, a.p)).normalize();
+    const flatN = face.clone();
+    const ca = coat(a.p, flatN);
+    const cb = coat(b.p, flatN);
+    const cc = coat(c.p, flatN);
+    mid.copy(a.p).add(b.p).add(c.p).multiplyScalar(1 / 3);
+    const cm = coat(mid, flatN);
+    const ab = a.p.distanceToSquared(b.p);
+    const bc = b.p.distanceToSquared(c.p);
+    const cA = c.p.distanceToSquared(a.p);
+    const longest = Math.max(ab, bc, cA);
+    const same = ca === cb && cb === cc && cc === cm && longest <= detail * detail;
+    if (same || depth > 12 || longest < COAT_GRAIN * COAT_GRAIN) {
+      emit(a, b, c, cm);
+      return;
+    }
+    const split = (u: Corner, v: Corner): Corner => ({
+      p: u.p.clone().add(v.p).multiplyScalar(0.5),
+      n: u.n.clone().add(v.n).normalize(),
+    });
+    if (longest === ab) {
+      const m = split(a, b);
+      cut(a, m, c, depth + 1);
+      cut(m, b, c, depth + 1);
+    } else if (longest === bc) {
+      const m = split(b, c);
+      cut(a, b, m, depth + 1);
+      cut(a, m, c, depth + 1);
+    } else {
+      const m = split(c, a);
+      cut(a, b, m, depth + 1);
+      cut(m, b, c, depth + 1);
+    }
+  };
+  const corner = (i: number): Corner => ({
+    p: new THREE.Vector3().fromBufferAttribute(position, i),
+    n: normal === undefined ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3().fromBufferAttribute(normal, i),
+  });
+  for (let i = 0; i + 2 < position.count; i += 3) cut(corner(i), corner(i + 1), corner(i + 2), 0);
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.dispose();
+  return out;
 }
 
 /** One cross-section of a lofted body, at a station along its length. */
@@ -395,6 +540,14 @@ export function polygonRing(
   }
 }
 
+/**
+ * What anything lettered in 3D is set in: the game's own condensed face, the
+ * one the page around the canvas is in, and what a device has when that has
+ * not arrived. A canvas draws in whatever is loaded at the moment it draws, so
+ * whoever stands the stage up waits for the face first (`stageLoader.ts`).
+ */
+export const LETTERING = '"Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+
 /** Text drawn to a texture: liveries, numbers, signage. */
 export function textTexture(
   text: string,
@@ -421,13 +574,13 @@ export function textTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   let size = height * 0.78;
-  const family = options.font ?? '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+  const family = options.font ?? LETTERING;
   const style = options.italic === false ? '' : 'italic ';
-  ctx.font = `${style}800 ${size}px ${family}`;
+  ctx.font = `${style}700 ${size}px ${family}`;
   const wide = ctx.measureText(text).width;
   if (wide > width * 0.92) {
     size *= (width * 0.92) / wide;
-    ctx.font = `${style}800 ${size}px ${family}`;
+    ctx.font = `${style}700 ${size}px ${family}`;
   }
   ctx.fillText(text, width / 2, height / 2 + size * 0.04);
   const texture = new THREE.CanvasTexture(canvas);
@@ -436,26 +589,148 @@ export function textTexture(
   return texture;
 }
 
-/** A decal: a small textured plate sat just proud of a surface. */
-export function decal(
-  texture: THREE.Texture,
+/**
+ * A mark, drawn into a square of a canvas. Each is a few strokes of the same
+ * weight, so a dozen of them are a family and none needs a file.
+ */
+export function drawEmblem(
+  ctx: CanvasRenderingContext2D,
+  emblem: Emblem,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  if (emblem === 'none') return;
+  const at = (u: number, v: number): [number, number] => [x + u * size, y + v * size];
+  const poly = (points: readonly (readonly [number, number])[]): void => {
+    ctx.beginPath();
+    points.forEach(([u, v], i) => {
+      const [px, py] = at(u, v);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+  };
+  const around = (n: number, r: (i: number) => number, turn = -Math.PI / 2): [number, number][] =>
+    Array.from({ length: n }, (_, i) => {
+      const a = turn + (i / n) * Math.PI * 2;
+      return [0.5 + Math.cos(a) * r(i), 0.5 + Math.sin(a) * r(i)] as [number, number];
+    });
+  ctx.lineWidth = size * 0.1;
+  ctx.lineJoin = 'round';
+  switch (emblem) {
+    case 'star':
+      poly(around(10, (i) => (i % 2 === 0 ? 0.44 : 0.18)));
+      break;
+    case 'bolt':
+      poly([[0.6, 0.06], [0.24, 0.54], [0.46, 0.54], [0.38, 0.94], [0.76, 0.42], [0.54, 0.42]]);
+      break;
+    case 'ring': {
+      const [cx, cy] = at(0.5, 0.5);
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'chevron':
+      for (const dy of [0, 0.26]) {
+        poly([[0.5, 0.12 + dy], [0.9, 0.5 + dy], [0.9, 0.66 + dy], [0.5, 0.3 + dy], [0.1, 0.66 + dy], [0.1, 0.5 + dy]]);
+      }
+      break;
+    case 'diamond':
+      poly([[0.5, 0.06], [0.88, 0.5], [0.5, 0.94], [0.12, 0.5]]);
+      break;
+    case 'wing':
+      poly([[0.06, 0.3], [0.94, 0.3], [0.7, 0.46], [0.9, 0.46], [0.62, 0.62], [0.78, 0.62], [0.5, 0.8], [0.22, 0.62], [0.38, 0.62], [0.1, 0.46], [0.3, 0.46]]);
+      break;
+    case 'hex':
+      poly(around(6, () => 0.44));
+      break;
+    case 'cross':
+      poly([[0.38, 0.08], [0.62, 0.08], [0.62, 0.38], [0.92, 0.38], [0.92, 0.62], [0.62, 0.62], [0.62, 0.92], [0.38, 0.92], [0.38, 0.62], [0.08, 0.62], [0.08, 0.38], [0.38, 0.38]]);
+      break;
+    case 'crescent': {
+      const [cx, cy] = at(0.5, 0.5);
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.42, Math.PI * 0.3, Math.PI * 1.7);
+      ctx.arc(cx + size * 0.2, cy, size * 0.33, Math.PI * 1.55, Math.PI * 0.45, true);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'arrow':
+      poly([[0.5, 0.06], [0.9, 0.52], [0.64, 0.52], [0.64, 0.94], [0.36, 0.94], [0.36, 0.52], [0.1, 0.52]]);
+      break;
+    case 'crown':
+      poly([[0.1, 0.82], [0.1, 0.26], [0.32, 0.5], [0.5, 0.16], [0.68, 0.5], [0.9, 0.26], [0.9, 0.82]]);
+      break;
+    default:
+      break;
+  }
+}
+
+/** Where on a livery sheet each thing is, as a rectangle of its texture: u, v, width, height. */
+export const SHEET = {
+  number: [0, 0.5, 0.5, 0.5],
+  emblem: [0.5, 0.5, 0.25, 0.5],
+  team: [0, 0, 1, 0.375],
+} as const;
+
+/**
+ * Everything a ship has written on it, on one canvas: its number, its mark
+ * and its team's name. One texture and one mesh, where there were a texture
+ * and a mesh for every place a number went.
+ */
+export function liverySheet(number: string, team: string, emblem: Emblem): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fit = (text: string, size: number, width: number): void => {
+    ctx.font = `italic 700 ${size}px ${LETTERING}`;
+    const wide = ctx.measureText(text).width;
+    if (wide > width * 0.92) ctx.font = `italic 700 ${(size * width * 0.92) / wide}px ${LETTERING}`;
+  };
+  fit(number, 118, 256);
+  ctx.fillText(number, 128, 68);
+  drawEmblem(ctx, emblem, 256 + 8, 8, 112);
+  fit(team.toUpperCase(), 78, 512);
+  ctx.fillText(team.toUpperCase(), 256, 160 + 50);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 4;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** One plate of a livery sheet: a rectangle of the texture, placed on the hull. */
+export function sheetPlate(
+  rect: readonly [number, number, number, number],
   width: number,
   height: number,
-  emissive = 0,
-): THREE.Mesh {
-  const material = new THREE.MeshStandardMaterial({
-    map: texture,
-    transparent: true,
-    roughness: 0.5,
-    metalness: 0.1,
-    emissive: 0xffffff,
-    emissiveMap: texture,
-    emissiveIntensity: emissive,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+  position: readonly [number, number, number],
+  rotation: readonly [number, number, number],
+): THREE.BufferGeometry {
+  const plane = new THREE.PlaneGeometry(width, height).toNonIndexed();
+  const uv = plane.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 1) {
+    uv.setXY(i, rect[0] + uv.getX(i) * rect[2], rect[1] + uv.getY(i) * rect[3]);
+  }
+  plane.applyMatrix4(
+    new THREE.Matrix4().compose(
+      new THREE.Vector3(...position),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+      new THREE.Vector3(1, 1, 1),
+    ),
+  );
+  return plane;
 }
 
 /** A seeded stream for scenery. The simulation has its own; this is paint. */

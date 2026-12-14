@@ -335,6 +335,8 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.autoClear = false;
+    // Counted over the whole frame — the sky, the world and every pass after — not the last pass alone.
+    this.renderer.info.autoReset = false;
     this.fixedQuality = quality !== undefined;
     this.quality = quality ?? 'high';
 
@@ -507,6 +509,7 @@ export class Stage {
     const seconds = Math.min(0.1, Math.max(0, input.seconds));
     this.time += seconds;
     const started = performance.now();
+    this.renderer.info.reset();
 
     const course = this.course;
     const studio = input.studio && this.studioActor !== undefined;

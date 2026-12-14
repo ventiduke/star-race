@@ -477,7 +477,7 @@ export class Course {
   // -------------------------------------------------------------------------
 
   private buildGates(): void {
-    const materials = shipMaterials(INK.cyan, INK.cyan);
+    const materials = shipMaterials();
     this.disposables.push(...Object.values(materials));
     const sectors = this.track.sectors;
 
