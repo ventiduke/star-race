@@ -29,6 +29,7 @@ import {
   BRANCH_CHANCE,
   BRANCH_FROM,
   BRANCH_HOLD,
+  DEBRIS_FIELD,
   FORKS_BY_STAGE,
   GROW_END,
   GROW_ROUGH,
@@ -68,8 +69,8 @@ const HAIRPIN = B(40, 90);
 /** How much straight is left plain at each end of one, either side of its fork. */
 const APRON = 60;
 const LANE_SPAN = STRAIGHT - 2 * APRON;
-/** The debris on the north straight, and the clear road either side of it inside the fork. */
-const FIELD = 118;
+/** The debris on the north straight (`DEBRIS_FIELD`), and the clear road either side of it inside the fork. */
+const FIELD = DEBRIS_FIELD;
 const FIELD_APRON = (LANE_SPAN - FIELD) / 2;
 
 /**

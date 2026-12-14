@@ -125,6 +125,8 @@ export const WRECK_GRACE = 1.5;
 
 /** A debris field, in hull a second for as long as a ship is inside it. */
 export const DEBRIS_DAMAGE = 30;
+/** How long the debris on the north straight is: the one field the ring itself has, from the first race. */
+export const DEBRIS_FIELD = 118;
 
 // ---------------------------------------------------------------------------
 // THE ROUTE
