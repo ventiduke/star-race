@@ -32,7 +32,7 @@ import {
   type Garage,
 } from './garage';
 import { partById, type Faction, type PartClass, type StatKey } from './parts';
-import { COPIES_FOR, MOST_SLOTS, REROLL_COST, RIVAL_WEIGHTS, ROUNDS, SET_SIZES, XP_COST } from './tuning';
+import { COPIES_FOR, KIT, MOST_SLOTS, REROLL_COST, RIVAL_WEIGHTS, ROUNDS, SET_SIZES, XP_COST } from './tuning';
 
 export type Style =
   | 'racer'
@@ -233,8 +233,8 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
       continue;
     }
 
-    // A pair on the bench is a reason to look again: the third is the one that counts.
-    const pairs = now.loose.some((id) => waitingOf(now, id) === 2);
+    // One spare short of a star is a reason to look again: the last is the one that counts.
+    const pairs = now.loose.some((id) => waitingOf(now, id) === KIT - 1);
     if (rerolled < style.rerolls + (pairs ? W.huntRolls : 0) && left >= REROLL_COST + W.rerollFloor) {
       now = reroll(now, seed);
       rerolled += 1;

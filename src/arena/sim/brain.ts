@@ -127,6 +127,7 @@ export function stockBrain(style: Style): Brain {
 
 const RW = RIVAL_WORTH;
 const RB = RIVAL_BRAIN;
+const RA = RIVAL_BRAIN.augment;
 
 interface Mind {
   readonly signature: readonly string[];
@@ -500,8 +501,8 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       const hunting = g.loose.some((id) => waitingOf(g, id) === KIT - 1);
       // A roller rolls more than its league — but a league that hardly rolls at all has rollers that hardly do.
       // And on the last visit of a rival that spends down, as often as there is money: it is for nothing else.
-      const rolls = last && q.spends === 1 ? RB.lastRolls : rollsAVisit + (hunting && q.rerolls > 0 ? 2 : 0);
-      if (rerolled < rolls && left >= REROLL_COST + (last ? 1 : RB.rerollFloor) && (round >= 3 || hunting)) {
+      const rolls = last && q.spends === 1 ? RB.lastRolls : rollsAVisit + (hunting && q.rerolls > 0 ? RB.huntRolls : 0);
+      if (rerolled < rolls && left >= REROLL_COST + (last ? RB.lastFloor : RB.rerollFloor) && (round >= RB.rollFrom || hunting)) {
         g = reroll(g, seed);
         rerolled += 1;
         if (last) cull();
@@ -535,14 +536,17 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         const was = before.leagues.find((set) => set.key === key)?.level ?? 0;
         const now = statsOf(garage.parts, [...garage.augments, id]).leagues.find((set) => set.key === key)?.level ?? 0;
         const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
-        const step = now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : 0.05;
+        const step =
+          now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : RA.emblemIdle;
         value = step * (key === mind.house ? RB.houseSet : 1);
       }
       // Money is worth what it would be spent on, for as long as there is season left to spend it in.
-      if (def.income !== undefined) value += def.income * (left / 2) * RW.creditPace;
-      if (def.credits !== undefined) value += def.credits * RW.creditPace * Math.min(1, left / 4);
-      if (def.rerolls !== undefined) value += def.rerolls * (left / 2) * RW.creditPace;
-      if (def.interest !== undefined) value += def.interest * (left / 2) * RW.creditPace * (mind.economy === 'saver' ? 1 : 0.25);
+      if (def.income !== undefined) value += def.income * (left / RA.perRace) * RW.creditPace;
+      if (def.credits !== undefined) value += def.credits * RW.creditPace * Math.min(1, left / RA.creditsLife);
+      if (def.rerolls !== undefined) value += def.rerolls * (left / RA.perRace) * RW.creditPace;
+      if (def.interest !== undefined) {
+        value += def.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
+      }
       if (def.slot === true) value += RW.slot[waiting ? 0 : 1] as number;
       value *= tilt(id);
       if (value > most) {
@@ -596,7 +600,7 @@ export function personaOf(style: Style): { signature: readonly string[]; economy
     signature: mind.signature.map((id) => partById(id).name),
     economy: mind.economy,
     money: ECONOMY_SAYS[mind.economy],
-    bold: mind.nerve >= 0.2,
+    bold: mind.nerve >= RB.boldNerve,
   };
 }
 

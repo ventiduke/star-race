@@ -883,6 +883,15 @@ export const RIVAL_BRAIN = {
   swapBar: 0.03,
   /** Credits a rival must have beyond the price of a reroll before it pays for one. */
   rerollFloor: 2,
+  /** And on its last visit, when there is nothing to keep money for: this many. */
+  lastFloor: 1,
+  /**
+   * The visit (named by the race it comes before, from 0) from which a rival pays to look again for
+   * anything at all. Before it, only for the spare that makes a star.
+   */
+  rollFrom: 3,
+  /** Paid rerolls a visit on top of its own while one spare short of a star, in a league that rerolls at all. */
+  huntRolls: 2,
   /** With money and nothing to buy, it buys experience when it holds this much more than the price. */
   xpSpare: 6,
   /**
@@ -902,6 +911,16 @@ export const RIVAL_BRAIN = {
   housePride: 0.4,
   /** A works team values its own set this much more than it is worth. */
   houseSet: 1.4,
+  /**
+   * What an augment's money is worth to a rival choosing one. Credits a race (`income`), a free reroll
+   * a shop (`rerolls`) and a higher cap on interest (`interest`) pay once for every `perRace` races
+   * left — the interest for a rival that is not a saver at `interestIdle` of that — and credits handed
+   * over now are worth all of themselves while there are `creditsLife` races left to spend them in.
+   * An emblem that reaches no set step it can use is worth `emblemIdle` seconds a race.
+   */
+  augment: { perRace: 2, creditsLife: 4, interestIdle: 0.25, emblemIdle: 0.05 },
+  /** A rival with this much nerve or more is called bold: one to race another for a dash reward (`personaOf`). */
+  boldNerve: 0.2,
 };
 
 /** How a rival handles money. */
