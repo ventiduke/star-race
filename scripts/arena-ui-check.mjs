@@ -86,7 +86,6 @@ const ALLOW = [
   { rule: 'small', selector: '.lnk', why: 'a faction named in a sentence: the Factions tab is the 44 px way to the same thing' },
   { rule: 'clipped', selector: '.mod .nm, .cell .nm', why: 'a part name on a module is clamped to two lines; its full name is in the strip when tapped' },
   { rule: 'clipped', selector: '.arm *, .fork *', why: 'the route sheet is re-laid in a later stage' },
-  { rule: 'clipped', selector: '.r-row *, .r-ab *', why: 'the timing tower and ability chips are fixed boxes' },
 ];
 
 /** Measured inside the page. */
@@ -221,8 +220,15 @@ const saves = JSON.parse(
 );
 if (SHOTS !== '') mkdirSync(SHOTS, { recursive: true });
 
+// Software GL, so the race draws with no GPU; and nothing asked of the network but the page itself.
 const browser = await chromium.launch({
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  args: [
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--disable-component-update',
+    '--disable-background-networking',
+  ],
 });
 
 const report = [];

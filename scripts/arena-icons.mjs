@@ -107,7 +107,7 @@ function markSvg(size, share) {
 writeFileSync(resolve(out, 'mark.svg'), markSvg(512, 0.8));
 
 const { chromium } = findPlaywright();
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--disable-component-update', '--disable-background-networking'] });
 /** A maskable icon is cropped to a circle by some launchers: the ship keeps to the middle of it. */
 const ICONS = [
   { file: 'icon-192.png', size: 192, share: 0.8 },
