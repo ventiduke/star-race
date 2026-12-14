@@ -57,6 +57,19 @@ describe('the circuit', () => {
 });
 
 describe('a race is a function of who is in it and a seed', () => {
+  it('is the same race without its film: every result, and no frames', () => {
+    for (const seed of SEEDS) {
+      const watched = runRace(ARENA, FIELD, seed);
+      const { frames, ...unwatched } = runRace(ARENA, FIELD, seed, { film: false });
+      expect(frames).toHaveLength(0);
+      expect(unwatched.ticks).toBe(watched.frames.length);
+      // Everything a race says but the film itself: reports, events, mines, order, stats, plans, ticks.
+      const { frames: film, ...rest } = watched;
+      expect(film.length).toBeGreaterThan(0);
+      expect(unwatched).toEqual(rest);
+    }
+  });
+
   it('comes out the same twice', () => {
     const a = runRace(ARENA, FIELD, 42);
     const b = runRace(ARENA, FIELD, 42);
@@ -210,7 +223,7 @@ describe('ships reach each other', () => {
     let lost = 0;
     for (const seed of SEEDS) {
       // The target starts on pole with the gunship right behind it.
-      const race = runRace(ARENA, [ship('target', [['torque-coil', 3]]), ship('guns', guns)], seed, [0, 1]);
+      const race = runRace(ARENA, [ship('target', [['torque-coil', 3]]), ship('guns', guns)], seed, { grid: [0, 1] });
       wrecks += race.reports[0]?.wrecks ?? 0;
       lost += race.reports[0]?.wreckLost ?? 0;
       expect(race.reports[1]?.dealt).toBeGreaterThan(0);
@@ -224,7 +237,7 @@ describe('ships reach each other', () => {
     const wrecksOf = (target: readonly (readonly [string, number])[]): number =>
       SEEDS.reduce(
         (sum, seed) =>
-          sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, [0, 1]).reports[0]?.wrecks ?? 0),
+          sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, { grid: [0, 1] }).reports[0]?.wrecks ?? 0),
         0,
       );
     expect(wrecksOf([['torque-coil', 3], ['hull-plating', 9], ['shield-cell', 9]])).toBeLessThan(
@@ -253,7 +266,7 @@ describe('ships reach each other', () => {
       ARENA,
       [ship('armour', [['reactive-armor', 9]]), ship('guns', [['pulse-laser', 9], ['torque-coil', 6]])],
       9,
-      [0, 1],
+      { grid: [0, 1] },
     );
     expect(race.reports[1]?.taken.reflect).toBeGreaterThan(0);
   });

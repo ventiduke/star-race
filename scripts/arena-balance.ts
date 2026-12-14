@@ -67,7 +67,8 @@ for (let s = 0; s < seasons; s += 1) {
   let leaderAtThree = '';
   const earned = new Map<string, number>();
   while (!season.over) {
-    const result = playRound(season);
+    // Nobody watches these: no film is kept, and nothing below reads one.
+    const result = playRound(season, undefined, false, { film: false });
     // A pacing lap is not a race: it moves the season on and is not counted.
     if (result.pacing !== undefined) {
       pacingWins += result.race.reports[0]?.place === 1 ? 1 : 0;

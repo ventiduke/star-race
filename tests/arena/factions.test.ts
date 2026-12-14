@@ -87,7 +87,7 @@ describe('what each faction does, in a race', () => {
     const guns = [{ id: 'missile-rack', copies: 9 }, { id: 'air-brake', copies: 3 }, { id: 'torque-coil', copies: 3 }];
     let slowed = false;
     for (const seed of SEEDS) {
-      const race = runRace(ARENA, [ship('target', own('torque-coil', 'hull-plating')), ship('forge', guns)], seed, [0, 1]);
+      const race = runRace(ARENA, [ship('target', own('torque-coil', 'hull-plating')), ship('forge', guns)], seed, { grid: [0, 1] });
       if (everFlagged(race, 0, FLAG.slowed)) slowed = true;
       // The one doing the slowing is never slowed by its own rule.
       expect(everFlagged(race, 1, FLAG.slowed)).toBe(false);
@@ -114,7 +114,7 @@ describe('what each faction does, in a race', () => {
     let slung = false;
     for (const seed of SEEDS) {
       // The quick ship starts behind and has to come through.
-      const race = runRace(ARENA, [ship('slow', []), ship('drift', fast)], seed, [0, 1]);
+      const race = runRace(ARENA, [ship('slow', []), ship('drift', fast)], seed, { grid: [0, 1] });
       if ((race.reports[1]?.passes ?? 0) > 0) {
         expect(everFlagged(race, 1, FLAG.sling)).toBe(true);
         slung = true;

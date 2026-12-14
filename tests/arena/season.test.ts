@@ -311,7 +311,7 @@ describe('the pacing laps', () => {
     const bare = { id: 'a', name: 'a', parts: [] };
     const held = { id: 'b', name: 'b', parts: [], handicap: PACE_HANDICAP };
     for (const seed of [1, 2, 3, 4, 5]) {
-      const race = runRace(ARENA, [bare, held], seed, [1, 0], 1);
+      const race = runRace(ARENA, [bare, held], seed, { grid: [1, 0], laps: 1 });
       // Even starting behind it.
       expect(race.reports[0]?.place).toBe(1);
     }

@@ -21,7 +21,7 @@ function solo(parts: { id: string; copies: number }[]): { time: number; wide: nu
   let wide = 0;
   let wrecks = 0;
   for (const seed of SEEDS) {
-    const race = runRace(ARENA, [{ id: 'a', name: 'a', parts }], seed);
+    const race = runRace(ARENA, [{ id: 'a', name: 'a', parts }], seed, { film: false });
     const report = race.reports[0];
     time += report?.time ?? 0;
     wide += report?.wide ?? 0;

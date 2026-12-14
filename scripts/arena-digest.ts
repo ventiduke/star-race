@@ -2,7 +2,7 @@
  * Whole seasons of the arena game, hashed: the proof that a change to the
  * simulation changed no result.
  *
- *   npm run arena:digest [-- --seasons 10] [--twice]
+ *   npm run arena:digest [-- --seasons 10] [--no-film] [--twice]
  *
  * Every seed is played twice over: once with a rival's brain in the player's
  * seat, and once with a scripted person there, who shops from outside the
@@ -18,9 +18,10 @@
  * change moves them, and is meant to — which is why this is a script and not a
  * test with a golden hash in it.
  *
- * `--twice` plays the seasons a second time in the same process, in the
- * opposite order, and fails if any season came out differently with the sim's
- * caches warm than it did with them cold.
+ * `--no-film` runs the races without keeping a film: `lean` must not move, and
+ * there is no `full`. `--twice` plays the seasons a second time in the same
+ * process, in the opposite order, and fails if any season came out differently
+ * with the sim's caches warm than it did with them cold.
  */
 
 import { createHash } from 'node:crypto';
@@ -48,7 +49,7 @@ const arg = (name: string, fallback: string): string => {
 };
 
 const seeds = Number(arg('seasons', '10'));
-const film = true;
+const film = !flag('no-film');
 const twice = flag('twice');
 
 /** The seeds `arena:balance` plays, so a digest and a balance table are about the same seasons. */
@@ -109,7 +110,7 @@ function play(seed: number, person: boolean): Played {
   for (let guard = 0; guard < 60 && !season.over; guard += 1) {
     if (person) season = visit(season);
     const began = now();
-    const result = playRound(season, undefined, person);
+    const result = playRound(season, undefined, person, { film });
     simMs += now() - began;
     const text = roundText(result);
     lean.update(text);

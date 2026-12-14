@@ -299,7 +299,7 @@ describe('the strip', () => {
 
   it('is flown from the line to the gate, and no further', () => {
     const strip = buildStrip(['storm', 'slalom', 'well']);
-    const race = runRace(strip.layout, [alone([])], 5, undefined, 1, strip.distance);
+    const race = runRace(strip.layout, [alone([])], 5, { laps: 1, distance: strip.distance });
     const report = race.reports[0];
     expect(report?.finished).toBe(true);
     const finish = race.events.find((event) => event.kind === 'finish');
@@ -307,14 +307,14 @@ describe('the strip', () => {
     expect(there).toBeGreaterThanOrEqual(strip.distance);
     expect(there).toBeLessThan(strip.distance + 10);
     // A whole lap of it would have taken a great deal longer.
-    const lap = runRace(strip.layout, [alone([])], 5, undefined, 1).reports[0]?.time ?? 0;
+    const lap = runRace(strip.layout, [alone([])], 5, { laps: 1 }).reports[0]?.time ?? 0;
     expect(report?.time ?? 0).toBeLessThan(lap * 0.6);
   });
 
   it('asks a ship for speed, for grip in the slalom, and for a hull when there is enough rock', () => {
     const time = (obstacles: Parameters<typeof buildStrip>[0], kit: Kit): number => {
       const strip = buildStrip(obstacles);
-      return runRace(strip.layout, [alone(kit)], 9, undefined, 1, strip.distance).reports[0]?.time ?? 0;
+      return runRace(strip.layout, [alone(kit)], 9, { laps: 1, distance: strip.distance }).reports[0]?.time ?? 0;
     };
     const mixed = ['debris', 'slalom', 'storm'] as const;
     expect(time(mixed, [['ion-thruster', 6], ['torque-coil', 6]])).toBeLessThan(time(mixed, []) - 1);
@@ -325,8 +325,8 @@ describe('the strip', () => {
     expect(withKinks).toBeGreaterThan(without + 0.3);
     // Two fields of rock wreck a bare hull, and not one with armour on it.
     const rocky = buildStrip(['debris', 'storm', 'debris']);
-    const bare = runRace(rocky.layout, [alone([])], 9, undefined, 1, rocky.distance).reports[0];
-    const armoured = runRace(rocky.layout, [alone([['hull-plating', 6]])], 9, undefined, 1, rocky.distance).reports[0];
+    const bare = runRace(rocky.layout, [alone([])], 9, { laps: 1, distance: rocky.distance }).reports[0];
+    const armoured = runRace(rocky.layout, [alone([['hull-plating', 6]])], 9, { laps: 1, distance: rocky.distance }).reports[0];
     expect(bare?.wrecks).toBeGreaterThan(0);
     expect(armoured?.wrecks).toBe(0);
     expect(armoured?.time ?? 0).toBeLessThan(bare?.time ?? 0);
@@ -365,7 +365,7 @@ describe('the solo run', () => {
     result.entrants.forEach((entrant, ship) => {
       for (const seed of [1, 2]) {
         // Whatever the dice: a run alone has no tow in it, no shot fired and none taken.
-        const own = runRace(strip.layout, [entrant], seed, undefined, 1, strip.distance).reports[0];
+        const own = runRace(strip.layout, [entrant], seed, { laps: 1, distance: strip.distance }).reports[0];
         expect(own?.towTime).toBe(0);
         expect(own?.dealt).toBe(0);
       }

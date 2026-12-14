@@ -326,7 +326,7 @@ export const playerOf = (season: Season): Racer =>
  * Everyone is paid as a winner — the player for winning, the rivals for the
  * laps they are taken to have run somewhere else — and everyone shops.
  */
-function playPacing(season: Season, layout: Layout): RoundResult {
+function playPacing(season: Season, layout: Layout, options: RoundOptions): RoundResult {
   const lap = PACING_LAPS - season.pacing + 1;
   const ready: Season = {
     ...season,
@@ -342,13 +342,11 @@ function playPacing(season: Season, layout: Layout): RoundResult {
   const me = playerOf(ready);
   const entrants: Entrant[] = [entrantOf(ready, me, layout), ...PACE_SHIPS];
   // The player on pole: it is their lap.
-  const race = runRace(
-    layout,
-    entrants,
-    raceSeed(season.seed, 200 + lap),
-    entrants.map((_, i) => i),
-    PACING_LENGTH,
-  );
+  const race = runRace(layout, entrants, raceSeed(season.seed, 200 + lap), {
+    grid: entrants.map((_, i) => i),
+    laps: PACING_LENGTH,
+    film: options.film,
+  });
 
   const place = race.reports[0]?.place ?? 1;
   const payouts: Payout[] = entrants.map((_, ship) =>
@@ -392,7 +390,9 @@ export const soloLane = (ship: number): number =>
 function together(runs: readonly Race[]): Race {
   const ticks = Math.max(0, ...runs.map((run) => run.ticks));
   const frames: ShipFrame[][] = [];
-  for (let tick = 0; tick < ticks; tick += 1) {
+  // No film was kept of the runs: there is nothing to lay side by side.
+  const filmed = runs.every((run) => run.frames.length === run.ticks);
+  for (let tick = 0; tick < ticks && filmed; tick += 1) {
     frames.push(
       runs.map((run, ship) => {
         // A ship that has finished its own film stays where its film left it.
@@ -432,7 +432,7 @@ function together(runs: readonly Race[]): Race {
  * the clock puts them in order. It pays by place and scores nothing; nobody
  * is cut for it; and everybody is dealt a new shop after it, as after a race.
  */
-function playSolo(season: Season): RoundResult {
+function playSolo(season: Season, options: RoundOptions): RoundResult {
   const ready: Season = {
     ...season,
     racers: season.racers.map((racer, index) =>
@@ -450,7 +450,9 @@ function playSolo(season: Season): RoundResult {
     augments: racer.garage.augments,
   }));
   const seed = raceSeed(season.seed, 500 + season.solos);
-  const runs = entrants.map((entrant) => runRace(strip.layout, [entrant], seed, undefined, 1, strip.distance));
+  const runs = entrants.map((entrant) =>
+    runRace(strip.layout, [entrant], seed, { laps: 1, distance: strip.distance, film: options.film }),
+  );
   const race = together(runs);
 
   const prize = (ship: number): number => SOLO_PRIZE[(race.reports[ship]?.place ?? 99) - 1] ?? 0;
@@ -526,7 +528,11 @@ export function rehearse(season: Season, turn: number, layout: Layout = circuitO
   let points = 0;
   let road = 0;
   for (let i = 0; i < SIM_RACES; i += 1) {
-    const race = runRace(layout, entrants, raceSeed(season.seed, 9000 + season.round * 131 + turn * 17 + i), grid);
+    // A rehearsal is read, never watched: no film is kept of it.
+    const race = runRace(layout, entrants, raceSeed(season.seed, 9000 + season.round * 131 + turn * 17 + i), {
+      grid,
+      film: false,
+    });
     const report = race.reports[me];
     const winner = race.reports.find((r) => r.place === 1);
     if (report === undefined) continue;
@@ -553,6 +559,16 @@ export function rehearse(season: Season, turn: number, layout: Layout = circuitO
   };
 }
 
+/** How a round is run, where that is anybody's choice. */
+export interface RoundOptions {
+  /**
+   * Whether the race keeps its film. A season nobody watches runs the same
+   * without one — every result the same, `race.frames` empty — in about half
+   * the time. Left out, it is kept.
+   */
+  readonly film?: boolean | undefined;
+}
+
 /**
  * Run whatever the season is waiting on. With `hold`, the last race of a
  * stage leaves the dash that follows it unflown — `dashDue` — for a person to
@@ -563,11 +579,18 @@ export function rehearse(season: Season, turn: number, layout: Layout = circuitO
  * reward run and then out. Now whoever the cut takes is gone before the dash
  * is lined up, and nobody flies one for a prize they will not get to use.
  */
-export function playRound(season: Season, layout: Layout = circuitOf(season), hold = false): RoundResult {
+export function playRound(
+  season: Season,
+  layout: Layout = circuitOf(season),
+  hold = false,
+  options: RoundOptions = {},
+): RoundResult {
   // A dash left waiting, and somebody asks for the next round: fly it for them.
-  if (dashDue(season)) return playRound(endStage(season, takesOf(finishDash(newDash(season)))).season, undefined, hold);
-  if (season.pacing > 0) return playPacing(season, layout);
-  if (soloDue(season)) return playSolo(season);
+  if (dashDue(season)) {
+    return playRound(endStage(season, takesOf(finishDash(newDash(season)))).season, undefined, hold, options);
+  }
+  if (season.pacing > 0) return playPacing(season, layout, options);
+  if (soloDue(season)) return playSolo(season, options);
   // A bot in the player's seat shops now; a person already has.
   const ready: Season = {
     ...season,
@@ -584,7 +607,7 @@ export function playRound(season: Season, layout: Layout = circuitOf(season), ho
   const active = activeRacers(ready);
   const entrants: Entrant[] = active.map((racer) => entrantOf(ready, racer, layout));
   const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
-  const race = runRace(layout, entrants, raceSeed(season.seed, season.round), grid);
+  const race = runRace(layout, entrants, raceSeed(season.seed, season.round), { grid, film: options.film });
 
   const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
   const payouts: Payout[] = [];

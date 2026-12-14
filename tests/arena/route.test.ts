@@ -197,7 +197,7 @@ describe('the ring, and the forks dealt onto it', () => {
     expect((a.x - centre.x) * (b.x - centre.x) + (a.y - centre.y) * (b.y - centre.y)).toBeLessThan(0);
     // Either way it comes back to the ring where the ring is: a lap is still a lap.
     expect(into.length).toBe(1663);
-    const race = runRace(into, [{ ...ship('a'), plan: withArm(ringPlan(into), fork('east', into).sector, 1) }], 3, undefined, 1);
+    const race = runRace(into, [{ ...ship('a'), plan: withArm(ringPlan(into), fork('east', into).sector, 1) }], 3, { laps: 1 });
     expect(race.reports[0]?.finished).toBe(true);
   });
 });
@@ -308,7 +308,7 @@ describe('the deal', () => {
         for (const pick of ['first', 'last'] as const) {
           let plan = ringPlan(layout);
           for (const f of layout.forks) plan = withArm(plan, f.sector, pick === 'first' ? 1 : f.arms.length - 1);
-          const race = runRace(layout, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 6 }], plan, wander: false }], seed, undefined, 1);
+          const race = runRace(layout, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 6 }], plan, wander: false }], seed, { laps: 1 });
           expect(race.reports[0]?.finished).toBe(true);
           expect(race.plans[0]).toEqual(plan);
         }
@@ -508,7 +508,7 @@ describe('navigation is a part', () => {
 
   it('is what lets a ship keep to its plan: with one fitted it goes where it is told, with none it does not', () => {
     const told = (parts: Kit, seed: number): Plan =>
-      runRace(FULL, [{ id: 'a', name: 'a', parts: parts.map(([id, copies]) => ({ id, copies })), plan: SLING }], seed, undefined, 1)
+      runRace(FULL, [{ id: 'a', name: 'a', parts: parts.map(([id, copies]) => ({ id, copies })), plan: SLING }], seed, { laps: 1 })
         .plans[0] as Plan;
     for (const part of NAV) {
       for (let seed = 1; seed <= 5; seed += 1) expect(told([[part.id, 1]], seed)).toEqual(SLING);
@@ -522,7 +522,7 @@ describe('navigation is a part', () => {
 
 describe('a ship with no navigation part', () => {
   const lost = (layout: Layout, seed: number, plan?: Plan): Plan =>
-    runRace(layout, [{ id: 'a', name: 'a', parts: [], ...(plan === undefined ? {} : { plan }) }], seed, undefined, 1)
+    runRace(layout, [{ id: 'a', name: 'a', parts: [], ...(plan === undefined ? {} : { plan }) }], seed, { laps: 1 })
       .plans[0] as Plan;
 
   it('takes a road at random at every fork', () => {
@@ -950,7 +950,7 @@ describe('the season, with a route in it', () => {
     expect(circuitOf(newSeason(5))).toBe(ARENA);
     let least = Infinity;
     for (let seed = 1; seed <= 12; seed += 1) {
-      const race = runRace(ARENA, [{ id: 'player', name: 'player', parts: [] }, ...PACE_SHIPS], seed * 977, [0, 1, 2], 1);
+      const race = runRace(ARENA, [{ id: 'player', name: 'player', parts: [] }, ...PACE_SHIPS], seed * 977, { grid: [0, 1, 2], laps: 1 });
       expect(race.reports[0]?.place).toBe(1);
       const times = race.reports.map((r) => r.time);
       least = Math.min(least, Math.min(times[1] ?? 0, times[2] ?? 0) - (times[0] ?? 0));
