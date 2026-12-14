@@ -22,20 +22,20 @@ import {
 } from './parts';
 import { BASE_HULL, COPIES_FOR, FACTION_SETS, SET_SIZES } from './tuning';
 
-/** A mod, and how many components have gone into it: three for one star, and three more for each star after. */
+/** A mod, and how many copies have gone into it: one for one star, and three more — its spares — for each star after. */
 export interface Owned {
   readonly id: string;
   readonly copies: number;
 }
 
-/** One, two or three stars, from the components in it. A mod is never less than one star. */
+/** One, two or three stars, from the copies in it. A mod is never less than one star. */
 export function starsOf(copies: number): 1 | 2 | 3 {
   if (copies >= COPIES_FOR[2]) return 3;
   if (copies >= COPIES_FOR[1]) return 2;
   return 1;
 }
 
-/** Components still wanted for the next star, or 0 at three. */
+/** Copies still wanted for the next star, or 0 at three. */
 export function copiesToNext(copies: number): number {
   const stars = starsOf(copies);
   return stars === 3 ? 0 : COPIES_FOR[stars] - copies;

@@ -36,7 +36,6 @@ import {
   DASH_TIMER,
   DASH_WIDTH,
   DT,
-  KIT,
   TICK_HZ,
   TIER_COST,
 } from './tuning';
@@ -46,9 +45,9 @@ export type PrizeKind = 'points' | 'credits' | 'xp' | 'part';
 /** What is at the end of a road. */
 export interface Reward {
   readonly kind: PrizeKind;
-  /** How much of it; for a component, what the part would have cost. */
+  /** How much of it; for a part, what one copy would have cost. */
   readonly amount: number;
-  /** The component, when that is what it is. */
+  /** The part, when that is what it is: one copy of it. */
   readonly part?: string;
 }
 
@@ -165,8 +164,8 @@ export function dealRewards(seed: number, stage: number): Reward[] {
     if (dealt.kind !== 'part') return { kind: dealt.kind, amount: dealt.amount };
     const pool = partsOfTier(dealt.tier);
     const part = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
-    // A mod, built: three components' worth, and it works the moment it is won.
-    return { kind: 'part', amount: KIT * (TIER_COST[dealt.tier - 1] as number), part: part?.id ?? '' };
+    // One copy, as the shop would sell it: a mod to a ship without one, a spare toward a star to a ship with.
+    return { kind: 'part', amount: TIER_COST[dealt.tier - 1] as number, part: part?.id ?? '' };
   });
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng.unitInterval() * (i + 1));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
+import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { ARENA, stageOf, stageStart } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
@@ -36,6 +37,7 @@ import {
   POINTS,
   ROUNDS,
   STAGE_END,
+  START_SLOTS,
   XP_BUY,
   XP_COST,
   XP_FOR,
@@ -61,9 +63,8 @@ describe('a season', () => {
     const season = raceSeason(11);
     expect(season.racers).toHaveLength(FIELD);
     expect(playerOf(season).garage.parts).toHaveLength(0);
-    // One visit buys components, and seldom three alike: a rival has shopped if it holds anything at all.
-    const holds = (r: Season['racers'][number]): number => r.garage.parts.length + r.garage.bench.length + r.garage.loose.length;
-    expect(season.racers.filter((r) => !r.isPlayer).every((r) => holds(r) > 0)).toBe(true);
+    // One copy is a mod, and it fits at once: a rival that has shopped has something on its ship.
+    expect(season.racers.filter((r) => !r.isPlayer).every((r) => r.garage.parts.length > 0)).toBe(true);
   });
 
   it('is the same season for the same seed', () => {
@@ -285,24 +286,30 @@ describe('the pacing laps', () => {
     }
   });
 
-  it('puts ships with something built on the grid for race one', () => {
+  it('puts nobody on a bare hull: not on the first pacing lap, and not on the grid for race one', () => {
     let rivals = 0;
     let mods = 0;
+    let bareAtOnce = 0;
     let bare = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      let season = newSeason(seed, 'allrounder');
-      while (season.pacing > 0) season = playRound(season, ARENA).season;
-      for (const racer of season.racers) {
-        if (racer.isPlayer) continue;
-        rivals += 1;
-        mods += racer.garage.parts.length;
-        bare += racer.garage.parts.length === 0 ? 1 : 0;
+      for (const league of LEAGUE_IDS) {
+        let season = newSeason(seed, { style: 'allrounder', league });
+        // The first pacing lap: one visit to the shop, six credits, and a copy is a mod.
+        for (const racer of season.racers) if (!racer.isPlayer && racer.garage.parts.length === 0) bareAtOnce += 1;
+        while (season.pacing > 0) season = playRound(season, ARENA).season;
+        for (const racer of season.racers) {
+          if (racer.isPlayer) continue;
+          rivals += 1;
+          mods += racer.garage.parts.length;
+          bare += racer.garage.parts.length === 0 ? 1 : 0;
+        }
       }
     }
-    // Four visits to the shop, three components to a mod: two built, near enough, and hardly anybody on a
-    // bare hull. It was five parts when a part worked the moment it was bought.
-    expect(mods / rivals).toBeGreaterThan(1.5);
-    expect(bare / rivals).toBeLessThan(0.1);
+    // The owner felt 46% of ships bare on the first pacing lap, when three alike were needed to fit anything.
+    expect(bareAtOnce / rivals).toBeLessThan(0.1);
+    // Four visits to the shop by race one: every slot it started with filled, at the least.
+    expect(mods / rivals).toBeGreaterThanOrEqual(START_SLOTS);
+    expect(bare).toBe(0);
   });
 
   it('can be left out, for a season that starts at race one', () => {
@@ -453,7 +460,7 @@ describe('the rivals who build a faction', () => {
       let season = newSeason(seed);
       while (season.pacing > 0) season = playRound(season, undefined, false, { film: false }).season;
       for (const racer of season.racers) {
-        if (!racer.isPlayer) expect(racer.garage.parts.length + racer.garage.loose.length, `${racer.id}, seed ${seed}`).toBeGreaterThan(0);
+        if (!racer.isPlayer) expect(racer.garage.parts.length, `${racer.id}, seed ${seed}`).toBeGreaterThan(0);
       }
     }
   });

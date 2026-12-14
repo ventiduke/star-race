@@ -24,7 +24,7 @@ const counted: Brains = (racer, season) => {
 };
 
 type Garage = ReturnType<typeof newGarage>;
-const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: stars * 3 });
+const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
 
 /**
  * What the rivals do between races, as far as it can be counted. The balance
@@ -55,7 +55,7 @@ describe('a bot in the player\'s seat', () => {
 
 describe('a rival with one slot left', () => {
   const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
-  /** Every slot unlocked and all but one filled, money to spend, and a whole kit of something new in the window. */
+  /** Every slot unlocked and all but one filled, money to spend, and something new in the window. */
   const nearlyFull: Garage = {
     ...newGarage(1),
     slots: MOST_SLOTS,
@@ -63,12 +63,12 @@ describe('a rival with one slot left', () => {
     parts: eight.map((id) => mod(id)),
     credits: 30,
     level: 9,
-    shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null],
+    shop: ['fusion-drive', null, null, null, null],
   };
 
-  it('buys the kit that fills it', () => {
+  it('buys the mod that fills it, and it is on the ship', () => {
     const after = shopAs(nearlyFull, 'racer', 5, 1);
-    expect(builtOf(after, 'fusion-drive')).toBeDefined();
+    expect(after.parts.map((part) => part.id)).toContain('fusion-drive');
     expect(after.parts).toHaveLength(MOST_SLOTS);
   });
 
@@ -76,13 +76,20 @@ describe('a rival with one slot left', () => {
     // Two Ion Thrusters waiting are a star for the one fitted: they will never want a slot of their own.
     const collecting: Garage = { ...nearlyFull, loose: ['ion-thruster', 'ion-thruster'] };
     const after = shopAs(collecting, 'racer', 5, 1);
-    expect(builtOf(after, 'fusion-drive')).toBeDefined();
+    expect(after.parts.map((part) => part.id)).toContain('fusion-drive');
     expect(after.parts).toHaveLength(MOST_SLOTS);
+  });
+
+  it('collects spares for the mods it flies, and the third is the star', () => {
+    const starring: Garage = { ...nearlyFull, shop: ['ion-thruster', 'ion-thruster', 'ion-thruster', null, null] };
+    const after = shopAs(starring, 'racer', 5, 1);
+    expect(builtOf(after, 'ion-thruster')?.copies).toBe(COPIES_FOR[1]);
+    expect(waitingOf(after, 'ion-thruster')).toBe(0);
   });
 });
 
 describe('a rival and a mod it cannot use', () => {
-  it('values a dash mod it already has at three stars as the credits it would be paid for it', () => {
+  it('values a copy from the dash of a mod it already has at three stars as the credits it would be paid for it', () => {
     const season = newSeason(3, 'allrounder', 0);
     const me = playerOf(season);
     const maxed = { ...me, garage: { ...me.garage, parts: [mod('fusion-drive', 3)] } };
@@ -92,16 +99,16 @@ describe('a rival and a mod it cannot use', () => {
       { kind: 'part' as const, amount: 6, part: 'afterburner' },
     ];
     const [won, credits, fresh] = dashWorth(season, maxed, rewards);
-    // A fourth star does not exist: the mod is handed over as nine credits, and is worth nine credits.
+    // A fourth star does not exist: the copy is handed over as credits, and is worth what they are.
     expect(won).toBe(credits);
-    // A mod it could fit is still worth more than its price.
+    // A copy it could fit is still worth more than its price.
     expect(fresh).toBe(6 * DASH_WORTH.part);
-    // And one more star on a mod it flies, more again.
+    // And a spare toward a star on a mod it flies, more again.
     const [star] = dashWorth(season, { ...maxed, garage: { ...maxed.garage, parts: [mod('fusion-drive', 2)] } }, rewards);
     expect(star).toBeGreaterThan(9 * DASH_WORTH.part);
   });
 
-  it('values a dash mod it has nowhere to put as the credits it would be paid for it', () => {
+  it('values a copy from the dash it has nowhere to put as the credits it would be paid for it', () => {
     const season = newSeason(3, 'allrounder', 0);
     const me = playerOf(season);
     const full = {
@@ -117,20 +124,5 @@ describe('a rival and a mod it cannot use', () => {
     };
     const [won] = dashWorth(season, full, [{ kind: 'part' as const, amount: 9, part: 'fusion-drive' }]);
     expect(won).toBe(9 * DASH_WORTH.credits);
-  });
-
-  it('sells components waiting on a star that a three-star mod will never take', () => {
-    const stranded: Garage = {
-      ...newGarage(1),
-      slots: 4,
-      benchSlots: 3,
-      credits: 0,
-      parts: [mod('ion-thruster', 3)],
-      loose: ['ion-thruster', 'ion-thruster'],
-      shop: [null, null, null, null, null],
-    };
-    expect(builtOf(stranded, 'ion-thruster')?.copies).toBe(COPIES_FOR[2]);
-    const after = shopAs(stranded, 'racer', 5, 1);
-    expect(waitingOf(after, 'ion-thruster')).toBe(0);
   });
 });

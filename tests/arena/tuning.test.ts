@@ -108,8 +108,8 @@ describe('numbers that have to agree', () => {
     expect(LEAVES).toBeGreaterThanOrEqual(FIELD);
   });
 
-  it('builds a mod of three alike, a star of three more, and a set at each of its sizes', () => {
-    expect(COPIES_FOR).toEqual([KIT, KIT * 2, KIT * 3]);
+  it('makes a mod of one copy, a star of three spares more, and a set at each of its sizes', () => {
+    expect(COPIES_FOR).toEqual([1, 1 + KIT, 1 + 2 * KIT]);
     expect(TIER_COST).toHaveLength(3);
     expect([...SET_SIZES]).toEqual([...SET_SIZES].sort((a, b) => a - b));
     expect(Object.keys(FACTION_SETS).sort()).toEqual([...FACTIONS].sort());

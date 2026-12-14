@@ -4,7 +4,7 @@ import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { handicapOf, LEAGUE_IDS, type League } from '../../src/arena/sim/brain';
-import { gain, newGarage, type Garage } from '../../src/arena/sim/garage';
+import { benchUsed, gain, newGarage, type Garage } from '../../src/arena/sim/garage';
 import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import {
   dashDue,
@@ -249,15 +249,14 @@ describe('what the dash gave', () => {
   const mod = (id: string, star: 1 | 2 | 3 = 1) => ({ id, copies: COPIES_FOR[star - 1] as number });
   const base = (): Garage => ({ ...newGarage(3), parts: [], bench: [], loose: [] });
 
-  /** A garage with every slot filled and no place left on the bench. */
-  const full = (): Garage => {
-    const garage = base();
-    return {
-      ...garage,
-      parts: ['winglets', 'air-brake', 'gyro'].slice(0, garage.slots).map((id) => mod(id)),
-      loose: ['winglets', 'air-brake', 'gyro', 'winglets', 'air-brake', 'gyro'].slice(0, garage.benchSlots),
-    };
-  };
+  const MODS = ['winglets', 'air-brake', 'gyro', 'emp', 'jammer', 'capacitor', 'hull-plating', 'shield-cell', 'ion-thruster'];
+  /** A garage with every slot filled and no place left on the bench: spares of what it flies, never enough of one for a star. */
+  const full = (garage: Garage = base()): Garage => ({
+    ...garage,
+    parts: MODS.slice(0, garage.slots).map((id) => mod(id)),
+    bench: [],
+    loose: Array.from({ length: garage.benchSlots }, (_, i) => MODS[Math.floor(i / (KIT - 1))] as string),
+  });
 
   it('says a mod with nowhere to go was paid out, because it was', () => {
     const before = full();
@@ -298,7 +297,9 @@ describe('what the dash gave', () => {
   it('puts that on the sheet, from the season before the prizes and the season after', () => {
     const { season: raced } = playUntil(newSeason(7), (now) => dashDue(now));
     expect(dashDue(raced)).toBe(true);
-    const before = withPlayerGarage(raced, { ...playerOf(raced).garage, ...(({ parts, bench, loose }) => ({ parts, bench, loose }))(full()) });
+    const before = withPlayerGarage(raced, full(playerOf(raced).garage));
+    expect(playerOf(before).garage.parts.length).toBe(playerOf(before).garage.slots);
+    expect(benchUsed(playerOf(before).garage)).toBe(playerOf(before).garage.benchSlots);
     const takes: DashTake[] = [{ id: 'player', kind: 'part', amount: 1, part: 'salvage-rig', leaf: 0, leftover: false }];
     const after = endStage(before, takes).season;
     const paid = playerOf(after).garage.credits - playerOf(before).garage.credits;
