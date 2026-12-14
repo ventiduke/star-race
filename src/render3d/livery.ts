@@ -27,10 +27,11 @@ const LOOKS: Record<string, ShipLook> = {
     team: 'Apex Racing',
     tag: 'YOU',
   },
-  // The rivals, in the order the roster names them (`NAMES` in `src/sim/bot.ts`):
+  // The rivals, in the order the roster names them (`RIVALS` in `src/arena/sim/season.ts`):
   // a team is called after its pilot, so the tag on the tower is the name in the table.
+  // The chassis is the hull the rival flies there: apex is the Needle, solaris the Lantern, twin the Anvil.
   'rival-1': {
-    chassis: 'apex',
+    chassis: 'twin',
     primary: 0xd7263d,
     accent: 0xffffff,
     number: '44',
@@ -54,7 +55,7 @@ const LOOKS: Record<string, ShipLook> = {
     tag: 'KES',
   },
   'rival-4': {
-    chassis: 'twin',
+    chassis: 'solaris',
     primary: 0xc8ccd2,
     accent: 0xd7263d,
     number: '88',
@@ -70,7 +71,7 @@ const LOOKS: Record<string, ShipLook> = {
     tag: 'REL',
   },
   'rival-6': {
-    chassis: 'solaris',
+    chassis: 'apex',
     primary: 0x1fb89a,
     accent: 0x6ee7a8,
     number: '05',
@@ -78,7 +79,7 @@ const LOOKS: Record<string, ShipLook> = {
     tag: 'DEL',
   },
   'rival-7': {
-    chassis: 'twin',
+    chassis: 'apex',
     primary: 0xf2c230,
     accent: 0x1c2026,
     number: '31',
@@ -94,7 +95,7 @@ const LOOKS: Record<string, ShipLook> = {
     tag: 'KYR',
   },
   'rival-9': {
-    chassis: 'apex',
+    chassis: 'twin',
     primary: 0x9be22d,
     accent: 0x1c2026,
     number: '27',

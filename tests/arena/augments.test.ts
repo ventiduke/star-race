@@ -186,7 +186,8 @@ describe('augments in a season', () => {
       const { offers, season, cutRounds } = playAsPerson(seed);
       for (const offer of offers) expect(offer).toHaveLength(AUGMENT_CHOICES);
       for (const round of cutRounds) expect(STAGE_END as readonly number[]).toContain(round);
-      expect(playerOf(season).garage.augments).toHaveLength(offers.length);
+      // One for the hull, held from the start, and one for each stage ended.
+      expect(playerOf(season).garage.augments).toHaveLength(1 + offers.length);
       expect(offers.length).toBeLessThanOrEqual(STAGE_END.length);
     }
   });
@@ -201,7 +202,8 @@ describe('augments in a season', () => {
       if (result.dash === undefined || season.over) continue;
       cuts += 1;
       for (const racer of season.racers) {
-        if (!racer.out) expect(racer.garage.augments).toHaveLength(cuts);
+        // Its hull's rule, and one for each stage ended.
+        if (!racer.out) expect(racer.garage.augments).toHaveLength(1 + cuts);
       }
     }
     expect(cuts).toBeGreaterThan(0);

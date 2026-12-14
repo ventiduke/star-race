@@ -1,23 +1,27 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { shopAs } from '../../src/arena/sim/bots';
+import type { Brain } from '../../src/arena/sim/brain';
+import { builtOf, newGarage, waitingOf } from '../../src/arena/sim/garage';
+import { dashWorth, newSeason, playerOf, playRound, stockBrains, type Brains } from '../../src/arena/sim/season';
+import { COPIES_FOR, DASH_WORTH, MOST_SLOTS } from '../../src/arena/sim/tuning';
 
 // Every visit to the shop is counted, by whose dice it was made on: the season
-// gives each racer a seed of its own, so a seed is a racer.
+// gives each racer a seed of its own, so a seed is a racer. The brains are
+// handed in — which is the door a balance tool uses too.
 const visits = new Map<number, number>();
-vi.mock('../../src/arena/sim/bots', async (original) => {
-  const real = await original<typeof import('../../src/arena/sim/bots')>();
-  return {
-    ...real,
-    shopAs: (...args: Parameters<typeof real.shopAs>) => {
-      visits.set(args[3], (visits.get(args[3]) ?? 0) + 1);
-      return real.shopAs(...args);
+const counted: Brains = (racer, season) => {
+  const brain = stockBrains(racer, season);
+  if (brain === undefined) return undefined;
+  const watched: Brain = {
+    ...brain,
+    shop: (garage, visit) => {
+      visits.set(visit.seed, (visits.get(visit.seed) ?? 0) + 1);
+      return brain.shop(garage, visit);
     },
   };
-});
-
-const { shopAs } = await import('../../src/arena/sim/bots');
-const { builtOf, newGarage, waitingOf } = await import('../../src/arena/sim/garage');
-const { dashWorth, newSeason, playerOf, playRound } = await import('../../src/arena/sim/season');
-const { COPIES_FOR, DASH_WORTH, MOST_SLOTS } = await import('../../src/arena/sim/tuning');
+  return watched;
+};
 
 type Garage = ReturnType<typeof newGarage>;
 const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: stars * 3 });
@@ -34,14 +38,14 @@ describe('a bot in the player\'s seat', () => {
   it('visits the shop as often as every rival does, round by round', () => {
     for (const seed of [3, 77]) {
       visits.clear();
-      let season = newSeason(seed, 'racer');
+      let season = newSeason(seed, { style: 'racer', brains: counted });
       const counts = (): number[] => [...visits.values()];
       // Before the first lap: everybody has been once.
       expect(counts()).toHaveLength(season.racers.length);
       expect(new Set(counts())).toEqual(new Set([1]));
       // The pacing laps, the first two races and the first solo run: nobody is out yet, so nobody misses a visit.
       for (let step = 0; step < 6; step += 1) {
-        season = playRound(season, undefined, false, { film: false }).season;
+        season = playRound(season, undefined, false, { film: false, brains: counted }).season;
         expect(season.racers.every((racer) => !racer.out)).toBe(true);
         expect(new Set(counts()), `after step ${step + 1}, seed ${seed}`).toEqual(new Set([step + 2]));
       }

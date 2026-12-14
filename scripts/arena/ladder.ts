@@ -12,8 +12,11 @@
  *   casual          has understood "three alike": a third, then a second,
  *                   then something new while two bench places are free.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
- *   stock           the All-rounder rival's own judgement, in the seat.
- *   stock-flatout   Flat out's — the strongest rival's.
+ *   stock           the All-rounder's judgement as the rivals had it until
+ *                   2026-12-14 (`shopAs`: weights and counts), in the seat.
+ *   stock-flatout   Flat out's, of the same vintage.
+ *   rival           Flat out's brain as it is today, in the league being
+ *                   flown: one of the field, in the seat.
  *   searcher        values every offer by the seconds a lap it buys per
  *                   credit (`estimateLap`), rerolls while it has money, sells
  *                   and swaps. Never buys a weapon: nothing in a lap estimate
@@ -22,6 +25,7 @@
 
 import { augmentById } from '../../src/arena/sim/augments';
 import { pickAugment, shopAs, type Style } from '../../src/arena/sim/bots';
+import { brainOf } from '../../src/arena/sim/brain';
 import { starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import { ringPlan, type Layout } from '../../src/arena/sim/circuit';
 import {
@@ -43,6 +47,7 @@ import {
 } from '../../src/arena/sim/garage';
 import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
 import {
+  atRisk,
   chooseAugment,
   circuitOf,
   newSeason,
@@ -54,17 +59,19 @@ import {
   type Season,
 } from '../../src/arena/sim/season';
 import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS, XP_COST } from '../../src/arena/sim/tuning';
+import { hullAsked, leagueAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
-export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'searcher'] as const;
+export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
 export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
   casual: 'Collects kits (a third, a second, then new), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
-  stock: 'The All-rounder rival, in the seat',
-  'stock-flatout': 'The Flat out rival, in the seat',
+  stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
+  'stock-flatout': 'Flat out, of the same vintage',
+  rival: "Flat out's brain as it is today, in this league",
   searcher: 'Values every offer by lap seconds per credit',
 };
 
@@ -146,6 +153,20 @@ const casual = (rolls: number): Policy => ({
 const stock = (style: Style): Policy => ({
   shop: (_season, garage, round, seed) => shopAs(garage, style, round, seed),
   augment: (_season, garage, offer, round) => pickAugment(garage, style, offer, round) ?? (offer[0] as string),
+  planStyle: style,
+});
+
+/** One of today's rivals in the seat: its brain, in the league the season is in. */
+const rival = (style: Style): Policy => ({
+  shop: (season, garage, round, seed) =>
+    brainOf(style, season.league).shop(garage, { round, seed, layout: circuitOf(season), risk: atRisk(season, playerOf(season)) }),
+  augment: (season, garage, offer, round) =>
+    brainOf(style, season.league).augment(garage, offer, {
+      round,
+      seed: seatSeed(season.seed),
+      layout: circuitOf(season),
+      risk: atRisk(season, playerOf(season)),
+    }) ?? (offer[0] as string),
   planStyle: style,
 });
 
@@ -330,6 +351,7 @@ const POLICY: Record<Script, Policy> = {
   'casual-rerolls': casual(6),
   stock: stock('allrounder'),
   'stock-flatout': stock('racer'),
+  rival: rival('racer'),
   searcher,
 };
 
@@ -337,6 +359,10 @@ const POLICY: Record<Script, Policy> = {
 
 export interface LadderParams {
   readonly script: string;
+  /** The hull the seat flies. The default hull, if not said. */
+  readonly hull?: string;
+  /** The league the rivals shop in. The default league, if not said. */
+  readonly league?: string;
 }
 
 export interface LadderRecord {
@@ -358,7 +384,9 @@ const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>>
 export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
-  let season: Season = newSeason(seed);
+  const hull = hullAsked(params.hull);
+  const league = leagueAsked(params.league);
+  let season: Season = newSeason(seed, { ...(hull === undefined ? {} : { hull }), ...(league === undefined ? {} : { league }) });
   let cutAt = 0;
   for (let guard = 0; guard < 80 && !season.over; guard += 1) {
     if (season.offer !== undefined) {

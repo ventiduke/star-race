@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest';
+
+import { AUGMENTS } from '../../src/arena/sim/augments';
+import { STYLES, type Style } from '../../src/arena/sim/bots';
+import {
+  LEAGUE_IDS,
+  SIGNATURES_OK,
+  brainOf,
+  handicapOf,
+  mindBrain,
+  personaOf,
+  signatureOf,
+  stockBrain,
+  type Brain,
+  type Visit,
+} from '../../src/arena/sim/brain';
+import { ARENA, circuitFor } from '../../src/arena/sim/circuit';
+import { benchUsed, builtOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
+import { PARTS } from '../../src/arena/sim/parts';
+import {
+  RIVALS,
+  dashAims,
+  dashOf,
+  entrantOf,
+  newSeason,
+  playRound,
+  stockBrains,
+  type Brains,
+  type Season,
+} from '../../src/arena/sim/season';
+import { COPIES_FOR, DEFAULT_LEAGUE, ECONOMIES, LEAGUES, MOST_SLOTS, RIVAL_MINDS, RIVAL_WORTH, ROUNDS } from '../../src/arena/sim/tuning';
+
+const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: stars * 3 });
+const visit = (round: number, more: Partial<Visit> = {}): Visit => ({ round, seed: 1, layout: ARENA, risk: false, ...more });
+const works = (style: Style): Brain => mindBrain(style, 'works');
+
+/** Every slot unlocked, money to spend, nothing in the window unless said. */
+const big = (more: Partial<Garage>): Garage => ({
+  ...newGarage(1),
+  slots: MOST_SLOTS,
+  benchSlots: 6,
+  credits: 30,
+  level: 9,
+  shop: [null, null, null, null, null],
+  ...more,
+});
+
+describe('the tables a rival thinks with', () => {
+  it('names real parts, real augments, and a mind and a way with money for every style', () => {
+    const ids = PARTS.map((part) => part.id);
+    for (const id of Object.keys(RIVAL_WORTH.parts)) expect(ids, id).toContain(id);
+    for (const id of Object.keys(RIVAL_WORTH.augments)) expect(AUGMENTS.map((augment) => augment.id), id).toContain(id);
+    expect(SIGNATURES_OK).toBe(true);
+    expect(Object.keys(RIVAL_MINDS).sort()).toEqual(Object.keys(STYLES).sort());
+    for (const style of Object.keys(RIVAL_MINDS) as Style[]) {
+      expect(ECONOMIES[RIVAL_MINDS[style].economy]).toBeDefined();
+      expect(RIVAL_MINDS[style].nerve).toBeGreaterThanOrEqual(0);
+      expect(RIVAL_MINDS[style].nerve).toBeLessThanOrEqual(1);
+    }
+    // Each can be said in words: its parts by name, and its way with money.
+    expect(personaOf('gunner')).toEqual({
+      signature: ['Pulse Laser', 'Missile Rack', 'EMP'],
+      economy: 'roller',
+      money: 'Rerolls for three stars',
+      bold: true,
+    });
+    expect(personaOf('tank').bold).toBe(false);
+    // Every rival is known by something, and no two by the same things.
+    const known = RIVALS.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
+    for (const signature of known) expect(signature.split('+').length).toBeGreaterThanOrEqual(2);
+    expect(new Set(known).size).toBe(RIVALS.length);
+  });
+
+  it('has three leagues, the default among them, that differ in how the rivals shop and never in what they are paid', () => {
+    expect(LEAGUE_IDS).toEqual(['rookie', 'club', 'works']);
+    expect(LEAGUE_IDS).toContain(DEFAULT_LEAGUE);
+    expect(LEAGUES.rookie.rerolls).toBeLessThan(LEAGUES.club.rerolls);
+    expect(LEAGUES.club.rerolls).toBeLessThan(LEAGUES.works.rerolls);
+    expect(LEAGUES.rookie.misjudge).toBeGreaterThan(LEAGUES.club.misjudge);
+    expect(LEAGUES.club.misjudge).toBeGreaterThan(LEAGUES.works.misjudge);
+    for (const league of LEAGUE_IDS) {
+      expect(LEAGUES[league].pace).toBeGreaterThan(0.9);
+      expect(LEAGUES[league].pace).toBeLessThanOrEqual(1);
+      // A league that holds its rivals back says by how much; one that does not, says nothing.
+      expect(handicapOf(league)).toBe(LEAGUES[league].pace < 1 ? LEAGUES[league].pace : undefined);
+      // The same garage on the same dice in every league: a league is not money.
+      expect(newSeason(9, { league, brains: () => undefined }).racers.map((racer) => racer.garage)).toEqual(
+        newSeason(9, { league: 'club', brains: () => undefined }).racers.map((racer) => racer.garage),
+      );
+    }
+  });
+});
+
+describe('a rival managing its ship', () => {
+  it('buys the kit that fills its last slot', () => {
+    const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
+    const garage = big({ parts: eight.map((id) => mod(id)), shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null] });
+    const after = works('racer').shop(garage, visit(5));
+    expect(builtOf(after, 'fusion-drive')).toBeDefined();
+    expect(after.parts).toHaveLength(MOST_SLOTS);
+  });
+
+  it('swaps a weak mod out of a full ship for a better one and sells it; a Rookie rival keeps what it has', () => {
+    const nine = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'ground-effect', 'gyro', 'debris-scanner', 'afterburner', 'capacitor'];
+    const garage = big({ parts: nine.map((id) => mod(id)), credits: 12, shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null] });
+    const after = works('cornerer').shop(garage, visit(10));
+    expect(after.parts.map((part) => part.id)).toContain('fusion-drive');
+    expect(after.parts.map((part) => part.id)).not.toContain('capacitor');
+    expect(after.bench).toHaveLength(0);
+    expect(after.parts).toHaveLength(MOST_SLOTS);
+    const rookie = mindBrain('cornerer', 'rookie').shop(garage, visit(10));
+    expect(rookie.parts.map((part) => part.id)).toEqual(nine);
+  });
+
+  it('never gives up a mod it is known by for one it is not', () => {
+    // The Gunship's ship is full and a third of it is guns: a drive is on offer, and the guns stay.
+    const nine = ['pulse-laser', 'missile-rack', 'emp', 'ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'ground-effect', 'gyro'];
+    const garage = big({ parts: nine.map((id) => mod(id)), credits: 12, shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null] });
+    const after = works('gunner').shop(garage, visit(10));
+    for (const id of signatureOf('gunner')) expect(after.parts.map((part) => part.id)).toContain(id);
+  });
+
+  it('sells components that will never be anything: for a mod with every star, or a pair nothing can use', () => {
+    const stranded = big({ credits: 0, parts: [mod('ion-thruster', 3)], loose: ['ion-thruster', 'ion-thruster'] });
+    expect(builtOf(stranded, 'ion-thruster')?.copies).toBe(COPIES_FOR[2]);
+    for (const league of LEAGUE_IDS) {
+      expect(waitingOf(mindBrain('racer', league).shop(stranded, visit(5)), 'ion-thruster')).toBe(0);
+    }
+    // A pair of Capacitors on a ship with nothing to charge: worth nothing to a rival that buys for its lap.
+    const pair = big({ credits: 0, parts: [mod('ion-thruster')], loose: ['capacitor', 'capacitor'] });
+    const after = works('racer').shop(pair, visit(5));
+    expect(waitingOf(after, 'capacitor')).toBe(0);
+    expect(after.credits).toBeGreaterThan(0);
+  });
+
+  it('spends down before the end: in the last visit it keeps nothing back that would build something', () => {
+    const garage = big({ parts: [mod('ion-thruster')], credits: 20, shop: ['torque-coil', 'torque-coil', 'torque-coil', 'winglets', 'winglets'] });
+    // The Unbreakable is a saver: early on it holds some back for the interest, and in the last visit nothing.
+    const saver = works('tank');
+    expect(ECONOMIES.saver.keep).toBeGreaterThan(0);
+    expect(saver.shop(garage, visit(3)).credits).toBeGreaterThanOrEqual(ECONOMIES.saver.keep);
+    const last = saver.shop(garage, visit(ROUNDS - 1));
+    expect(builtOf(last, 'torque-coil')).toBeDefined();
+    // And a first component that could never be built today is not bought with the last of the money.
+    expect(waitingOf(last, 'winglets')).toBe(0);
+    // Near the cut, a saver is a spender.
+    expect(builtOf(saver.shop(garage, visit(3, { risk: true })), 'torque-coil')).toBeDefined();
+  });
+
+  it('wants a navigator in time to steer at the first fork, and a Rookie rival not until later', () => {
+    // Stage one: the ring has no fork yet, and the scanner does nothing a lap shows.
+    const garage: Garage = { ...newGarage(1), slots: 4, credits: 9, parts: [mod('ion-thruster')], shop: ['debris-scanner', 'debris-scanner', 'debris-scanner', null, null] };
+    expect(LEAGUES.works.navFrom).toBeLessThan(4);
+    expect(builtOf(works('racer').shop(garage, visit(LEAGUES.works.navFrom)), 'debris-scanner')).toBeDefined();
+    expect(LEAGUES.rookie.navFrom).toBeGreaterThan(4);
+    expect(builtOf(mindBrain('racer', 'rookie').shop(garage, visit(2)), 'debris-scanner')).toBeUndefined();
+  });
+
+  it('is the same visit twice, changes nothing it was handed, and never overspends or overfills', () => {
+    for (const league of LEAGUE_IDS) {
+      for (const rival of RIVALS) {
+        const brain = brainOf(rival.style, league);
+        let garage = newGarage(77, rival.hull);
+        for (let round = 0; round < 6; round += 1) {
+          const before = JSON.stringify(garage);
+          const layout = circuitFor(77, round);
+          const after = brain.shop(garage, visit(round, { seed: 77, layout }));
+          expect(JSON.stringify(garage)).toBe(before);
+          expect(brain.shop(garage, visit(round, { seed: 77, layout }))).toEqual(after);
+          expect(after.credits).toBeGreaterThanOrEqual(0);
+          expect(after.parts.length).toBeLessThanOrEqual(after.slots);
+          expect(benchUsed(after)).toBeLessThanOrEqual(after.benchSlots);
+          // Paid as a race would pay it, and a level's worth of experience, before the next visit.
+          garage = { ...after, credits: after.credits + 7 };
+        }
+      }
+    }
+  });
+});
+
+describe('a rival taking an augment', () => {
+  it('takes the one worth most to the ship, not the one its style leans to', () => {
+    const garage = big({ parts: [mod('ion-thruster'), mod('winglets')] });
+    // Overclock is worth next to nothing and Downforce the most of all: every rival that judges well knows it.
+    for (const rival of RIVALS) {
+      expect(works(rival.style).augment(garage, ['overclock', 'downforce', 'clean-air'], visit(4)), rival.style).toBe('downforce');
+    }
+    // The old judgement scored a rule flat and a stat by the style's lean.
+    expect(stockBrain('racer').augment(garage, ['overtuned', 'downforce', 'second-wind'], visit(4))).toBe('overtuned');
+  });
+
+  it('values money by the season left to spend it in', () => {
+    const garage = big({ parts: [mod('ion-thruster')] });
+    const brain = works('racer');
+    // A Sponsor with twelve races to run is worth more than Clean Air; with four, less.
+    expect(brain.augment(garage, ['sponsor', 'clean-air'], visit(4))).toBe('sponsor');
+    expect(brain.augment(garage, ['sponsor', 'clean-air'], visit(12))).toBe('clean-air');
+  });
+});
+
+describe('brains are handed in', () => {
+  it('lets a tool put any judgement in any seat: a field that buys nothing ends its first visits with nothing', () => {
+    const idle: Brains = (racer) => (racer.style === undefined ? undefined : { ...stockBrain(racer.style), shop: (garage) => garage });
+    let season: Season = newSeason(5, { style: 'allrounder', brains: idle });
+    for (let step = 0; step < 4; step += 1) season = playRound(season, undefined, false, { film: false, brains: idle }).season;
+    for (const racer of season.racers) {
+      expect(racer.garage.parts).toHaveLength(0);
+      expect(racer.garage.loose).toHaveLength(0);
+    }
+    // And the rivals' own, when nothing is handed in.
+    const stock = newSeason(5, { style: 'allrounder' });
+    expect(stock.racers.some((racer) => racer.garage.loose.length + racer.garage.parts.length > 0)).toBe(true);
+    expect(stockBrains(stock.racers[1] as Season['racers'][number], stock)).toBe(brainOf('gunner', DEFAULT_LEAGUE));
+    expect(stockBrains(newSeason(5).racers[0] as Season['racers'][number], stock)).toBeUndefined();
+  });
+
+  it('keeps the league a season was started in, and holds nobody back in a league that declares no handicap', () => {
+    for (const league of LEAGUE_IDS) {
+      let season = newSeason(3, { style: 'allrounder', league, pacing: 0 });
+      expect(season.league).toBe(league);
+      season = playRound(season, undefined, false, { film: false }).season;
+      expect(season.league).toBe(league);
+      for (const racer of season.racers) {
+        const entrant = entrantOf(season, racer, ARENA);
+        expect(entrant.handicap).toBe(racer.isPlayer ? undefined : handicapOf(league));
+      }
+    }
+    expect(newSeason(3).league).toBe(DEFAULT_LEAGUE);
+  });
+});
+
+describe('nerve in the dash', () => {
+  it('sends a rival after a reward somebody ahead wants only sometimes, and then only one it wants more than what is left', () => {
+    let bolds = 0;
+    let dashes = 0;
+    for (const seed of [3, 7, 11, 19, 23, 31, 42, 77]) {
+      let season = newSeason(seed, { style: 'allrounder', pacing: 0, league: 'works' });
+      for (let guard = 0; guard < 40 && !season.over; guard += 1) {
+        const result = playRound(season, undefined, true, { film: false });
+        season = result.season;
+        if (season.dash !== true) continue;
+        dashes += 1;
+        const rewards = dashOf(season);
+        const { targets, bold } = dashAims(season, rewards);
+        bolds += bold.size;
+        const plain = season.racers.filter((racer) => !racer.out && !bold.has(racer.id));
+        const taken = plain.map((racer) => targets.get(racer.id));
+        expect(new Set(taken).size).toBe(plain.length);
+        for (const id of bold) expect(taken).toContain(targets.get(id));
+        // The same question, asked twice, has the same answer.
+        expect(dashAims(season, rewards)).toEqual({ targets, bold });
+      }
+    }
+    expect(dashes).toBeGreaterThan(8);
+    // It happens, and it is not the rule.
+    expect(bolds).toBeGreaterThan(0);
+    expect(bolds).toBeLessThan(dashes * 3);
+  });
+});

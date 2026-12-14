@@ -13,7 +13,9 @@ import { setsOf, starsOf } from '../../src/arena/sim/build';
 import { ARENA, ringPlan } from '../../src/arena/sim/circuit';
 import { AUGMENTS } from '../../src/arena/sim/augments';
 import { benchUsed, costOf, garageStats } from '../../src/arena/sim/garage';
-import { FACTIONS, PARTS } from '../../src/arena/sim/parts';
+import { LEAGUE_IDS, signatureOf, type League } from '../../src/arena/sim/brain';
+import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
+import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
 import { newSeason, playRound, soloDue, standings, type Season } from '../../src/arena/sim/season';
 import { CUT_AFTER, FIELD, KIT, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
@@ -22,9 +24,21 @@ import { foldSums, meanSe, share, type Est } from './stats';
 export interface CensusParams {
   /** The style that shops for the player's seat. */
   readonly seat: string;
+  /** The hull the seat flies. The default hull, if not said. */
+  readonly hull?: string;
+  /** The league the rivals shop in. The default league, if not said. */
+  readonly league?: string;
 }
 
+/** The race (from 0) on whose grid a rival's signature is counted, and the one its ship is read at. */
+const SIGNATURE_AT = 5;
+const MIX_AT = 7;
+
 type RacerSums = {
+  /** Grids of race six it was on, and those it was on with two or more of its signature mods fitted. */
+  sigShips: number; sig2: number;
+  /** Grids of race eight it was on, and the mods of each type it had fitted there, added up. */
+  mixShips: number; mix: number[];
   races: number; place: number; wrecks: number; wide: number; income: number;
   forkRaces: number; navRaces: number;
   soloRuns: number; soloPlace: number; soloPay: number;
@@ -66,6 +80,20 @@ export interface CensusRecord {
   readonly sums: CensusSums;
 }
 
+/** A league named on a command line: one of the three, or nothing said. */
+export function leagueAsked(league: string | undefined): League | undefined {
+  if (league === undefined || league === '') return undefined;
+  if (!(LEAGUE_IDS as readonly string[]).includes(league)) throw new Error(`No such league: ${league}. There are: ${LEAGUE_IDS.join(', ')}`);
+  return league as League;
+}
+
+/** A hull named on a command line: one of the three, or nothing said. */
+export function hullAsked(hull: string | undefined): HullId | undefined {
+  if (hull === undefined || hull === '') return undefined;
+  if (!(HULL_IDS as readonly string[]).includes(hull)) throw new Error(`No such hull: ${hull}. There are: ${HULL_IDS.join(', ')}`);
+  return hull as HullId;
+}
+
 const eventKey = (round: number): string => `race ${String(round + 1).padStart(2, '0')}`;
 /** A place as a share of the way down the field: 0 is first, 1 is last. */
 const share01 = (place: number, n: number): number => (n <= 1 ? 0 : (place - 1) / (n - 1));
@@ -73,7 +101,9 @@ const share01 = (place: number, n: number): number => (n <= 1 ? 0 : (place - 1) 
 export function censusSeason(seed: number, _index: number, params: CensusParams): CensusRecord {
   const seat = params.seat as Style;
   if (STYLES[seat] === undefined) throw new Error(`No such style: ${params.seat}`);
-  let season: Season = newSeason(seed, seat);
+  const hull = hullAsked(params.hull);
+  const league = leagueAsked(params.league);
+  let season: Season = newSeason(seed, { style: seat, ...(hull === undefined ? {} : { hull }), ...(league === undefined ? {} : { league }) });
   const who: Record<string, string> = {};
   const cut: Record<string, number> = {};
   const racer: Record<string, RacerSums> = {};
@@ -81,6 +111,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
     who[r.id] = r.style ?? 'player';
     cut[r.id] = 0;
     racer[r.id] = {
+      sigShips: 0, sig2: 0, mixShips: 0, mix: CLASSES.map(() => 0),
       races: 0, place: 0, wrecks: 0, wide: 0, income: 0, forkRaces: 0, navRaces: 0,
       soloRuns: 0, soloPlace: 0, soloPay: 0, dashRuns: 0, dashLeft: 0,
       endCredits: 0, slots: 0, mods: 0, stars: 0,
@@ -109,7 +140,18 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         lap: 0, fields: 1, lapBest: Infinity, lapWorst: -Infinity, paid: 0,
       };
       for (const r of before.racers) {
-        if (r.out || r.isPlayer) continue;
+        if (r.out) continue;
+        const mine = racer[r.id] as RacerSums;
+        if (before.round === SIGNATURE_AT && r.style !== undefined) {
+          const signature = signatureOf(r.style);
+          mine.sigShips += 1;
+          mine.sig2 += r.garage.parts.filter((p) => signature.includes(p.id)).length >= 2 ? 1 : 0;
+        }
+        if (before.round === MIX_AT) {
+          mine.mixShips += 1;
+          for (const p of r.garage.parts) (mine.mix as number[])[CLASSES.indexOf(partById(p.id).cls)]! += 1;
+        }
+        if (r.isPlayer) continue;
         const g = r.garage;
         const stats = garageStats(g);
         const lap = estimateLap(ARENA, stats, ringPlan(ARENA)).time;
@@ -263,6 +305,10 @@ export interface StyleRow {
   readonly stars: number;
   /** Points a season in each stage. */
   readonly stage: readonly number[];
+  /** Of the grids of race six it was on, the share it was on with two or more of its signature mods fitted. */
+  readonly signature: number;
+  /** Mods of each type fitted on the grid of race eight, on average: drive, aero, bulwark, arms, tech, nav. */
+  readonly mix: readonly number[];
 }
 
 export interface CensusSummary {
@@ -290,6 +336,12 @@ export interface CensusSummary {
   readonly health: {
     titleSpread: number; rankSpread: number; firstWinnerTitle: Est; stageLeaderTitle: Est; unspent: Est;
     winnerTime: Est; spread: Est; dashLeft: number;
+    /**
+     * How far apart the rivals are as ships. `signature`: the mean over the nine of the share of race-six grids
+     * each was on with two of its signature mods fitted. `distance`: the mean, over every pair of rivals, of how
+     * many mods their race-eight ships differ by when sorted by type (the sum of the differences of the six counts).
+     */
+    identity: { signature: number; distance: number };
   };
 }
 
@@ -328,9 +380,20 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       mods: sums.mods / seasons,
       stars: sums.stars / seasons,
       stage: sums.stage.map((points) => points / seasons),
+      signature: div(sums.sig2, sums.sigShips),
+      mix: sums.mix.map((mods) => div(mods, sums.mixShips)),
     };
   });
   styles.sort((a, b) => a.rank.mean - b.rank.mean);
+  const rivals = styles.filter((s) => s.id !== 'player');
+  let apart = 0;
+  let pairs = 0;
+  rivals.forEach((a, i) => {
+    for (const b of rivals.slice(i + 1)) {
+      apart += a.mix.reduce((sum, mods, k) => sum + Math.abs(mods - (b.mix[k] ?? 0)), 0);
+      pairs += 1;
+    }
+  });
 
   const matrix: Record<string, Record<string, number>> = {};
   for (const a of ids) {
@@ -392,6 +455,10 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       winnerTime: meanSe(records.map((r) => r.sums.health.winnerTime / r.sums.health.races)),
       spread: meanSe(records.map((r) => r.sums.health.spread / r.sums.health.races)),
       dashLeft: div(total.health.dashLeft, total.health.dashTakes),
+      identity: {
+        signature: rivals.reduce((sum, s) => sum + (Number.isNaN(s.signature) ? 0 : s.signature), 0) / Math.max(1, rivals.length),
+        distance: div(apart, pairs),
+      },
     },
   };
 }
@@ -405,6 +472,8 @@ export function censusMetrics(record: CensusRecord): Record<string, number> {
   for (const id of Object.keys(record.who)) out[`rank: ${labelOf(id, record.who[id] as string)}`] = record.rank[id] as number;
   out['title to the race-1 winner'] = record.firstWinnerTitle;
   out['credits unspent at the end'] = record.unspent;
+  const sig = Object.values(record.sums.racer).reduce((sum, r) => ({ on: sum.on + r.sigShips, two: sum.two + r.sig2 }), { on: 0, two: 0 });
+  out['rivals with two signature mods at race 6'] = sig.on === 0 ? 0 : sig.two / sig.on;
   out["winner's race time, s"] = record.sums.health.winnerTime / record.sums.health.races;
   out['first to last, s'] = record.sums.health.spread / record.sums.health.races;
   out['wrecks a ship a race'] =

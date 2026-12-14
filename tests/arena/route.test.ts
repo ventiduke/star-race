@@ -1003,6 +1003,7 @@ describe('the season, with a route in it', () => {
   // The season after a cut is waiting on an augment; these tests are not about that.
   const chosen = (season: Season): Season => ({
     seed: season.seed,
+    league: season.league,
     round: season.round,
     racers: season.racers,
     over: season.over,

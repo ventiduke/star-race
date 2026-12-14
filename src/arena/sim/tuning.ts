@@ -310,6 +310,21 @@ export const FACTION_SETS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// THE HULLS
+//
+// Chosen before a season and kept for all of it: what the ship is before a
+// single part is fitted. Three, one line each, and each one a bonus in the
+// same terms a set's is. Every rival flies one too — three of each
+// (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+// ---------------------------------------------------------------------------
+
+export const HULL_TRAITS = {
+  needle: { name: 'Slipstream', tow: 0.5, text: 'The tow pulls it half again as hard.' },
+  lantern: { name: 'Shielded', shield: 25, text: 'Starts with a 25 Shield that grows back.' },
+  anvil: { name: 'Plated', hull: 40, text: '+40 Hull before a single part is fitted.' },
+} as const;
+
+// ---------------------------------------------------------------------------
 // THE ECONOMY
 // ---------------------------------------------------------------------------
 
@@ -687,6 +702,248 @@ export const RIVAL_WEIGHTS = {
    */
   augment: { plain: 1, rule: 1.1, finishes: 1.6, idle: 0.4, moneyFloor: 0.8, moneySeason: 1.6 },
 } as const;
+
+// ---------------------------------------------------------------------------
+// THE RIVALS' BRAIN
+//
+// A rival manages a ship. It values what the shop offers by what it would do
+// for the ship it has — seconds a race — per credit it would still have to
+// pay to have it built, and it buys, rerolls, sells, swaps and levels by that
+// one number. Two things go into "what it would do":
+//
+//   - what the lap estimate can see (`estimateLap` in route.ts): speed,
+//     acceleration, grip, running wide, the roads it could take; and
+//   - what it cannot: armour, a tow, an ability, a set. Those are
+//     `RIVAL_WORTH`, **measured, not guessed**: `npm run arena:worth` flies a
+//     race with and without each thing in a full field and reports the places
+//     and the seconds a race it was worth. The table below is that run (60
+//     seasons from seed 1000, 2026-12-14): its **seconds a race**, less what
+//     the lap estimate already sees. When a part is retuned, run the tool and
+//     restate it: a rival is wrong about the game exactly as far as this
+//     table is.
+//
+// **Seconds, not places.** A weapon wins its carrier places by what it costs
+// the ships around it and gains it no time at all (a Pulse Laser: +0.56 of a
+// place, -0.07 s). A field that buys by places shoots itself slower, and is
+// easier to beat, not harder: against nine rivals valuing by the places
+// column a pace-per-credit searcher took 33% of titles, against nine that
+// believed none of the table 23% (60 seasons each, seeds 1000 on). So what a
+// rival counts is the time a thing gains the ship that carries it — and a
+// rival carries a gun because it is who that rival is (`RIVAL_MINDS`), not
+// because the sums say to.
+//
+// No race is ever flown inside a visit to the shop.
+// ---------------------------------------------------------------------------
+
+export const RIVAL_WORTH = {
+  /**
+   * What a mod is worth that a lap estimate does not show, in seconds a race
+   * gained by the ship that carries it, at one, two and three stars. A part
+   * not named is worth what its lap says.
+   */
+  parts: {
+    afterburner: [0.5, 0.65, 0.8],
+    'hull-plating': [0.36, 0.5, 0.64],
+    'shield-cell': [0.3, 0.45, 0.6],
+    'repair-drone': [0.5, 0.7, 0.9],
+    'reactive-armor': [0.4, 0.45, 0.5],
+    emp: [0.1, 0.1, 0.1],
+    capacitor: [0.04, 0.1, 0.16],
+    'tow-scoop': [0.37, 0.6, 0.8],
+    jammer: [0.4, 0.4, 0.4],
+    'debris-scanner': [0.1, 0.13, 0.16],
+    'race-uplink': [0, 0.1, 0.2],
+    'evasion-plotter': [0.15, 0.45, 0.75],
+  } as Readonly<Record<string, readonly [number, number, number]>>,
+  /**
+   * A set at its two levels, to a ship that can use it: a Helix set does
+   * nothing for a ship with no ability, and a Forge set gains its ship no
+   * time whatever it is armed with.
+   */
+  sets: {
+    helix: [0.05, 0.17],
+    forge: [0, 0],
+    aegis: [0.87, 1.66],
+    drift: [0.57, 0.91],
+  },
+  /** An augment that changes the ship. */
+  augments: {
+    downforce: 1.06,
+    'launch-control': 0.88,
+    overtuned: 0.63,
+    'second-wind': 0.57,
+    reinforced: 0.54,
+    deflectors: 0.52,
+    'steady-hands': 0.5,
+    slipstreamer: 0.46,
+    'clean-air': 0.33,
+    overclock: 0.03,
+  } as Readonly<Record<string, number>>,
+  /**
+   * What a credit in hand is worth, in seconds a race for as long as it is
+   * held: a credit a race from the first lap was worth 0.46 of a place a race
+   * over a season (`proposal-prematch-1.md` 6.1), and a racer paid that holds
+   * nine or ten more on average.
+   */
+  creditPace: 0.04,
+  /** A slot handed over, to a ship with a mod waiting for one; and to a ship with none waiting. */
+  slot: [0.8, 0.3],
+  /** Steering at all, on a circuit with forks, against taking whatever road comes. */
+  steer: 0.6,
+} as const;
+
+/**
+ * How the brain turns worth into a visit to the shop. Every league and every
+ * rival shops by these; what differs between them is `LEAGUES` and
+ * `RIVAL_MINDS`.
+ */
+export const RIVAL_BRAIN = {
+  /**
+   * 1: the rivals shop by worth (`brain.ts`). 0: by the weights they shopped
+   * by until 2026-12-14 (`shopAs` in bots.ts), which are kept so that one can
+   * be measured against the other on the same seasons:
+   * `npm run arena:census -- --set RIVAL_BRAIN.values=0`.
+   */
+  values: 1,
+  /** Seconds a race, for each credit still to be paid, that a thing must be worth to be bought. */
+  bar: 0.075,
+  /** The first component of a kit is a bet on two more: marked down to this. */
+  firstOfKit: 0.8,
+  /** A mod for a slot the ship does not have yet, while there are slots to come: its worth, times this. */
+  slotToCome: 0.7,
+  /** A benched mod goes onto a full ship in place of another when the ship is this many seconds a race better for it. */
+  swapBar: 0.03,
+  /** Credits a rival must have beyond the price of a reroll before it pays for one. */
+  rerollFloor: 2,
+  /** With money and nothing to buy, it buys experience when it holds this much more than the price. */
+  xpSpare: 6,
+  /**
+   * In the last `spendFrom` visits a rival keeps nothing back, and a
+   * component it could not see built in the visits left is not bought.
+   */
+  spendFrom: 2,
+  /**
+   * A rival with this many credits or more in hand gives up no time on the
+   * road for money: it has more than it is spending already.
+   */
+  flush: 12,
+  /**
+   * A part of the faction a works team builds is worth this share of what a
+   * signature mod is (`LEAGUES.pride`) to it, on top of what it does.
+   */
+  housePride: 0.4,
+  /** A works team values its own set this much more than it is worth. */
+  houseSet: 1.4,
+};
+
+/** How a rival handles money. */
+export type Economy = 'spender' | 'saver' | 'roller' | 'leveller';
+
+/**
+ * The four ways with money. `keep` credits are held back from visit `from` up
+ * to but not including visit `until` (a visit is named by the race it comes
+ * before, from 0), unless the rival is near the cut. `rolls` is how many more
+ * rerolls a visit it will pay for than its league allows; `xpFirst`, whether
+ * the visit from which spare money goes on experience before it goes on rerolls.
+ *
+ *   spender   everything, every visit: quick early, and nothing in reserve.
+ *   saver     banks five for the interest through the first stage, and
+ *             spends it when the circuit forks.
+ *   roller    rerolls for the third component: three-star cheap mods early.
+ *   leveller  from the visit `xpFirst` on (0 is never), buys experience a mod
+ *             early — once a visit, as soon as its ship is one mod short of
+ *             full: a bigger ship and dearer offers, sooner.
+ */
+export const ECONOMIES: Record<Economy, { keep: number; from: number; until: number; rolls: number; xpFirst: number }> = {
+  spender: { keep: 0, from: 0, until: 0, rolls: 0, xpFirst: 0 },
+  saver: { keep: 5, from: 1, until: 5, rolls: 0, xpFirst: 0 },
+  roller: { keep: 0, from: 0, until: 0, rolls: 3, xpFirst: 0 },
+  leveller: { keep: 0, from: 0, until: 0, rolls: 0, xpFirst: 4 },
+};
+
+/**
+ * Who each rival is: the parts it reaches for (its **signature** — wanted
+ * more than they are worth, never sold, and what a player learns to expect
+ * from it), its way with money, how much it gives up on the road for credits
+ * (`greed`, 1 the ordinary amount), and its **nerve** in the dash: the chance
+ * that it goes for the reward it wants most although somebody let go before
+ * it wants that one too, and how late it brakes (a share of the speed a
+ * perfect driver would carry into a bend; `DASH_RIVAL` is the ordinary one).
+ */
+export const RIVAL_MINDS: Record<
+  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift',
+  { signature: readonly string[]; economy: Economy; greed: number; nerve: number; brakes: number }
+> = {
+  racer: { signature: ['ion-thruster', 'torque-coil', 'fusion-drive'], economy: 'spender', greed: 0.5, nerve: 0.25, brakes: 0.97 },
+  cornerer: { signature: ['air-brake', 'winglets', 'ground-effect'], economy: 'leveller', greed: 1, nerve: 0.1, brakes: 0.98 },
+  tank: { signature: ['hull-plating', 'shield-cell', 'repair-drone'], economy: 'saver', greed: 1, nerve: 0.05, brakes: 0.92 },
+  gunner: { signature: ['pulse-laser', 'missile-rack', 'emp'], economy: 'roller', greed: 1, nerve: 0.3, brakes: 0.95 },
+  engineer: { signature: ['capacitor', 'afterburner', 'repair-drone'], economy: 'leveller', greed: 1.5, nerve: 0.15, brakes: 0.93 },
+  allrounder: { signature: [], economy: 'spender', greed: 1, nerve: 0.12, brakes: 0.94 },
+  helix: { signature: ['pulse-laser', 'gyro', 'afterburner'], economy: 'roller', greed: 1, nerve: 0.18, brakes: 0.94 },
+  forge: { signature: ['air-brake', 'missile-rack', 'fusion-drive'], economy: 'spender', greed: 1, nerve: 0.22, brakes: 0.95 },
+  aegis: { signature: ['shield-cell', 'ion-thruster', 'emp'], economy: 'saver', greed: 1, nerve: 0.08, brakes: 0.93 },
+  drift: { signature: ['torque-coil', 'debris-scanner', 'tow-scoop'], economy: 'roller', greed: 1, nerve: 0.2, brakes: 0.96 },
+};
+
+// ---------------------------------------------------------------------------
+// THE LEAGUES
+//
+// Chosen before a season. **A league is how well the rivals shop** — never
+// what they are paid, because a rival that is paid more cannot be learned
+// from. Every rival in every league has the same income, the same shop odds
+// and the same parts as the player.
+//
+//   rerolls   paid rerolls a visit, at most.
+//   spread    how much of `RIVAL_WORTH.parts` and `.sets` it chases: 0 is a
+//             rival that buys only what makes its own lap quicker (and the
+//             parts it is known by); 1 is one that wants everything that would
+//             help a little — and so collects eight things at once on a bench
+//             with room for five, finishes few of them, and is slower. Focus
+//             is the better shopping: against nine rivals at 1 a pace-per-
+//             credit searcher took 58% of titles, against nine at 0, 23%
+//             (60 seasons each, seeds 1000 on, Works otherwise).
+//   pride     seconds a race a **signature** mod is worth to its rival on top
+//             of what it does, for each star: how far it will go to be itself.
+//             A rival with none is nine of the same shopper; one with a lot
+//             flies its guns whether or not they are good. It costs pace — a
+//             weapon gains its carrier no time — so the leagues differ in it.
+//   misjudge  how wrong it is about what things are worth: each rival, each
+//             season, likes each part more or less than it should by a factor
+//             drawn from its own dice, e^(misjudge × a normal draw).
+//   sells     1: a weak mod is swapped out for a better one and sold.
+//   spends    1: it spends down before the end; 0: it banks to the last.
+//   idle      credits it leaves in its pocket every visit and never spends.
+//   navFrom   the visit (named by the race it comes before, from 0) from which
+//             it wants a navigation mod. The circuit first forks at race five.
+//   pace      a share of speed, acceleration and grip every rival is held to in
+//             a race and a solo run. 1 is none. **This is not shopping, and a
+//             league that has it must say so on its card**: `handicapOf`.
+//   renown    what a season in it multiplies the pass's Renown by.
+// ---------------------------------------------------------------------------
+
+export interface LeagueDef {
+  readonly name: string;
+  readonly rerolls: number;
+  readonly spread: number;
+  readonly pride: number;
+  readonly misjudge: number;
+  readonly sells: number;
+  readonly spends: number;
+  readonly idle: number;
+  readonly navFrom: number;
+  readonly pace: number;
+  readonly renown: number;
+}
+
+export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
+  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, sells: 0, spends: 0, idle: 4, navFrom: 8, pace: 1, renown: 1 },
+  club: { name: 'Club', rerolls: 6, spread: 0.3, pride: 1.1, misjudge: 0.25, sells: 1, spends: 1, idle: 0, navFrom: 2, pace: 1, renown: 1.5 },
+  works: { name: 'Works', rerolls: 30, spread: 0, pride: 0.3, misjudge: 0.05, sells: 1, spends: 1, idle: 0, navFrom: 0, pace: 1, renown: 2 },
+};
+
+/** The league a season is in when nobody has said. */
+export const DEFAULT_LEAGUE: 'rookie' | 'club' | 'works' = 'club';
 
 // ---------------------------------------------------------------------------
 // WHAT IS WORTH SAYING

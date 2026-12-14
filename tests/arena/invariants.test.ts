@@ -247,11 +247,14 @@ describe('a whole season, whoever is in the seat', () => {
       const result = playRound(season, undefined, false, { film: false });
       checkRound(season, result, `seed ${seed}, ${style}, step ${rounds + 1}`);
       if (result.dash !== undefined) {
-        // Autopilots that agree what everything is worth each take the reward they set off for.
+        // Everybody comes away with something, and nobody with what somebody else has. Most take the reward
+        // they set off for; a rival that raced another for one and lost has a leftover, and that is the exception.
         const due = activeRacers(result.season).length;
         if (result.dash.takes.length !== due) throw new Error(`seed ${seed}: ${result.dash.takes.length} takes for ${due} racers`);
+        const leaves = result.dash.takes.map((take) => take.leaf);
+        if (new Set(leaves).size !== leaves.length) throw new Error(`seed ${seed}: a reward was taken twice`);
         const missed = result.dash.takes.filter((take) => take.leftover === true);
-        if (missed.length > 0) throw new Error(`seed ${seed}: ${missed.length} autopilots missed their reward`);
+        if (missed.length * 2 > due) throw new Error(`seed ${seed}: ${missed.length} of ${due} autopilots missed their reward`);
       }
       season = result.season;
       rounds += 1;

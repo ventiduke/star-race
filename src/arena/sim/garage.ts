@@ -18,6 +18,7 @@
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
 import { starsOf, statsOf, type Owned, type ShipStats } from './build';
+import { traitOf, type HullId } from './hulls';
 import { partById, partsOfTier, type PartDef } from './parts';
 import {
   BASE_INCOME,
@@ -115,7 +116,8 @@ export function rollShop(slots: number, rng: Rng, done: readonly string[] = []):
   return offers;
 }
 
-export function newGarage(seed: number): Garage {
+/** `hull` is the hull it is built on; left out, it is a bare bench with no hull's rule on it. */
+export function newGarage(seed: number, hull?: HullId): Garage {
   return {
     credits: START_CREDITS,
     slots: START_SLOTS,
@@ -124,7 +126,7 @@ export function newGarage(seed: number): Garage {
     loose: [],
     shop: rollShop(START_SLOTS, makeRng(seed)),
     rolls: 1,
-    augments: [],
+    augments: hull === undefined ? [] : [traitOf(hull)],
     freeRolls: 0,
     plan: [],
     sims: 0,

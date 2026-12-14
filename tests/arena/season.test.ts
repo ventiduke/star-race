@@ -369,12 +369,14 @@ describe('asking for a round the season is not waiting on', () => {
 
   it('never loses a person their augment when the dash is flown for them', () => {
     const waiting = toFirstDash(7);
-    expect(playerOf(waiting).garage.augments).toHaveLength(0);
+    // Nothing but the hull's rule, which was there from the start.
+    expect(playerOf(waiting).garage.augments).toEqual(['hull-needle']);
     // Asked for the next round with the dash unflown: the dash is flown, and the choice it leads to is made.
     const result = playRound(waiting, ARENA);
     expect(result.round).toBe(waiting.round);
     expect(result.season.offer).toBeUndefined();
-    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(1);
+    // The hull's rule, and the one the stage's end gave.
+    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(2);
   });
 
   it('takes one of the augments on offer for a person who races on without choosing', () => {
@@ -384,8 +386,9 @@ describe('asking for a round the season is not waiting on', () => {
     const result = playRound(offered, ARENA);
     expect(result.season.offer).toBeUndefined();
     const taken = playerOf(result.season).garage.augments;
-    expect(taken).toHaveLength(1);
-    expect(offered.offer).toContain(taken[0]);
+    expect(taken).toHaveLength(2);
+    expect(taken[0]).toBe('hull-needle');
+    expect(offered.offer).toContain(taken[1]);
   });
 });
 
@@ -444,9 +447,13 @@ describe('the rivals who build a faction', () => {
   });
 
   it('has every rival buy something before the first race', () => {
+    // A season as it is played: three pacing laps, and so four visits to the shop before anything counts.
+    // (One visit and six credits is not a promise: a rival that is shown nothing it wants keeps its money.)
     for (const seed of [1, 2, 3, 4, 5]) {
-      for (const racer of raceSeason(seed).racers) {
-        if (!racer.isPlayer) expect(racer.garage.parts.length + racer.garage.loose.length).toBeGreaterThan(0);
+      let season = newSeason(seed);
+      while (season.pacing > 0) season = playRound(season, undefined, false, { film: false }).season;
+      for (const racer of season.racers) {
+        if (!racer.isPlayer) expect(racer.garage.parts.length + racer.garage.loose.length, `${racer.id}, seed ${seed}`).toBeGreaterThan(0);
       }
     }
   });
@@ -465,17 +472,22 @@ describe('the debrief', () => {
   });
 
   it('tells a wrecked ship it was wrecked, and what did it, first', () => {
-    // Find a race in which somebody was wrecked: they are common.
-    for (let seed = 1; seed < 30; seed += 1) {
-      const result = playRound(raceSeason(seed, 'racer'), ARENA);
-      const wrecked = result.race.reports.find((r) => r.wrecks > 0);
-      if (wrecked === undefined) continue;
-      const debrief = debriefOf(result.race, wrecked.ship, result.entrants.map((e) => e.name));
-      expect(debrief.findings[0]?.tone).toBe('bad');
-      expect(debrief.findings.some((f) => /wrecked/i.test(f.title))).toBe(true);
-      return;
+    // Find a race in which somebody was wrecked. Not the first of a season, as a rule: the rivals buy for
+    // pace before they buy guns, so a season is looked through until one turns up.
+    for (let seed = 1; seed < 6; seed += 1) {
+      let season = raceSeason(seed, 'racer');
+      while (!season.over) {
+        const result = playRound(season);
+        season = result.season;
+        const wrecked = result.pacing === undefined && result.solo === undefined ? result.race.reports.find((r) => r.wrecks > 0) : undefined;
+        if (wrecked === undefined) continue;
+        const debrief = debriefOf(result.race, wrecked.ship, result.entrants.map((e) => e.name));
+        expect(debrief.findings[0]?.tone).toBe('bad');
+        expect(debrief.findings.some((f) => /wrecked/i.test(f.title))).toBe(true);
+        return;
+      }
     }
-    throw new Error('no wreck in thirty races: the test has nothing to look at');
+    throw new Error('no wreck in five seasons: the test has nothing to look at');
   });
 
   it('gives every ability a line, and says so when one never fired', () => {

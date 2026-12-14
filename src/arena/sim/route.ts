@@ -58,6 +58,11 @@ interface Flown {
   readonly took: Float32Array;
   /** What running wide costs on average at each tight corner, by the unit it starts at. */
   readonly wide: ReadonlyMap<number, number>;
+  /**
+   * The whole lap, added up, for each way a ship meets debris: kept, because a
+   * rival weighing a visit to the shop asks for the same lap many times over.
+   */
+  readonly whole: Map<string, LapEstimate>;
 }
 
 const FLOWN = new WeakMap<Layout, Map<string, Flown>>();
@@ -112,7 +117,7 @@ function fly(layout: Layout, stats: ShipStats, plan: Plan): Flown {
     wide.set(corner.start, odds * through * (1 / WIDE_SPEED - 1));
   }
 
-  const flown: Flown = { reading, took, wide };
+  const flown: Flown = { reading, took, wide, whole: new Map() };
   kept.set(key, flown);
   return flown;
 }
@@ -156,7 +161,15 @@ function sum(flown: Flown, stats: ShipStats, from: number, to: number): LapEstim
 
 /** A lap, for a ship, on a plan. */
 export function estimateLap(layout: Layout, stats: ShipStats, plan: Plan): LapEstimate {
-  return sum(fly(layout, stats, plan), stats, 0, layout.length);
+  const flown = fly(layout, stats, plan);
+  // Everything `sum` reads off the ship that `fly` did not already key the lap by — exactly, never rounded.
+  const key = `${stats.debris}|${stats.thread}`;
+  let whole = flown.whole.get(key);
+  if (whole === undefined) {
+    whole = sum(flown, stats, 0, layout.length);
+    flown.whole.set(key, whole);
+  }
+  return whole;
 }
 
 /** What one arm of one fork would do for a ship. */
