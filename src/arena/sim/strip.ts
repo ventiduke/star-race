@@ -16,7 +16,7 @@
 import { assemblePlan, B, S, sector, type Piece } from '../../sim/track';
 import { makeRng } from '../../sim/rng';
 import { layoutOf, made, type Layout } from './circuit';
-import { SOLO_OBSTACLES, SOLO_OBSTACLES_MORE } from './tuning';
+import { SOLO_OBSTACLES, SOLO_OBSTACLES_MORE, STRIP } from './tuning';
 
 /** What can be in the way. */
 export type Obstacle = 'debris' | 'slalom' | 'storm' | 'well';
@@ -45,34 +45,19 @@ export interface Strip {
   readonly obstacles: readonly Obstacle[];
 }
 
-// The shape of it. Clear road from the line, between one obstacle and the
-// next, and up to the gate; and the lengths of the things themselves.
-const START = 300;
-const GAP = 260;
-const HOME = 340;
-/** Enough rock that one field is most of a bare hull, and two are a wreck for a ship with nothing to take it. */
-const ROCK = 420;
-const STORM = 300;
-const WELL = 220;
-/** A kink of the slalom: its radius, and how far it swings each way. Tight enough to run wide in. */
-const KINK = [48, 30] as const;
-const BETWEEN_KINKS = 24;
-/** Past the gate: room to slow down in, the turn for home, and the road up to the line again. */
-const RUNOFF = 220;
-const TURN = 70;
-const LEAD = 80;
+// The shape of it — every length — is `STRIP` in tuning.ts.
 
 /** Out to one side, back across, and straight again: it ends on the line it left. */
 const kink = (side: number): Piece[] => {
-  const [radius, swing] = KINK;
+  const [radius, swing] = STRIP.kink;
   return [B(radius, -side * swing), B(radius, side * 2 * swing), B(radius, -side * swing)];
 };
 
 const PIECES: Record<Obstacle, () => Piece[]> = {
-  debris: () => [made(S(ROCK), 'debris')],
-  storm: () => [made(S(STORM), 'storm')],
-  well: () => [made(S(WELL), 'well')],
-  slalom: () => [...kink(1), S(BETWEEN_KINKS), ...kink(-1), S(BETWEEN_KINKS), ...kink(1)],
+  debris: () => [made(S(STRIP.rock), 'debris')],
+  storm: () => [made(S(STRIP.storm), 'storm')],
+  well: () => [made(S(STRIP.well), 'well')],
+  slalom: () => [...kink(1), S(STRIP.betweenKinks), ...kink(-1), S(STRIP.betweenKinks), ...kink(1)],
 };
 
 const BUILT = new Map<string, Strip>();
@@ -83,10 +68,10 @@ export function buildStrip(obstacles: readonly Obstacle[]): Strip {
   const known = BUILT.get(key);
   if (known !== undefined) return known;
 
-  const run: Piece[] = [S(START)];
+  const run: Piece[] = [S(STRIP.start)];
   obstacles.forEach((obstacle, i) => {
     run.push(...PIECES[obstacle]());
-    run.push(S(i === obstacles.length - 1 ? HOME : GAP));
+    run.push(S(i === obstacles.length - 1 ? STRIP.home : STRIP.gap));
   });
   // How long the run is as it is flown, and how far it goes as the crow
   // flies: every obstacle ends on the line it began on, so that is one number.
@@ -110,7 +95,7 @@ export function buildStrip(obstacles: readonly Obstacle[]): Strip {
     par: 0,
     ring: [
       sector('strip', 'The strip', run),
-      sector('back', 'The way back', [S(RUNOFF), B(TURN, 180), S(reach + RUNOFF + LEAD), B(TURN, 180), S(LEAD)]),
+      sector('back', 'The way back', [S(STRIP.runoff), B(STRIP.turn, 180), S(reach + STRIP.runoff + STRIP.lead), B(STRIP.turn, 180), S(STRIP.lead)]),
     ],
   });
   const strip: Strip = { layout: layoutOf(track), distance, obstacles };

@@ -9,6 +9,7 @@
 import type { ShipStats } from './build';
 import { CLASS_NAME } from './parts';
 import type { Cause, Race, ShipReport } from './race';
+import { DEBRIEF } from './tuning';
 
 export interface Finding {
   readonly tone: 'bad' | 'good' | 'note';
@@ -122,7 +123,7 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
       cost: report.wreckLost,
     });
   }
-  if (report.wide > 0 && report.wideLost >= 0.3) {
+  if (report.wide > 0 && report.wideLost >= DEBRIEF.wideLost) {
     findings.push({
       tone: 'bad',
       title: `Ran wide ${report.wide}× — ${secs(report.wideLost)} lost`,
@@ -147,14 +148,14 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
     const bestCorner = others.reduce((a, b) => (b.cornerTime < a.cornerTime ? b : a));
     const straightGap = report.straightTime - bestStraight.straightTime;
     const cornerGap = report.cornerTime - bestCorner.cornerTime;
-    if (straightGap > 0.4 && straightGap >= cornerGap) {
+    if (straightGap > DEBRIEF.paceGap && straightGap >= cornerGap) {
       findings.push({
         tone: 'bad',
         title: `Slow on the straights — ${secs(straightGap)} behind ${names[bestStraight.ship] ?? 'the best'}`,
         detail: `Speed for the long ones, Accel for the short ones. ${CLASS_NAME.drive} parts.`,
         cost: straightGap,
       });
-    } else if (cornerGap > 0.4) {
+    } else if (cornerGap > DEBRIEF.paceGap) {
       findings.push({
         tone: 'bad',
         title: `Slow in the corners — ${secs(cornerGap)} behind ${names[bestCorner.ship] ?? 'the best'}`,
@@ -185,7 +186,7 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
       cost: 0,
     });
   }
-  if (report.absorbed >= 20 && report.wrecks === 0) {
+  if (report.absorbed >= DEBRIEF.soaked && report.wrecks === 0) {
     findings.push({
       tone: 'good',
       title: `Shields soaked ${Math.round(report.absorbed)} damage`,
@@ -195,7 +196,7 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
   }
   const hit = Object.values(report.taken).reduce((sum, n) => sum + n, 0);
   const armoured = stats.types.bulwark;
-  if (armoured >= 2 && hit < 40) {
+  if (armoured >= DEBRIEF.armoured && hit < DEBRIEF.hardlyHit) {
     findings.push({
       tone: 'note',
       title: 'Hardly touched',
@@ -250,7 +251,7 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
     place: report.place,
     of: field.length,
     gap,
-    findings: findings.slice(0, 4),
+    findings: findings.slice(0, DEBRIEF.findings),
     parts: partLines(report, stats),
   };
 }

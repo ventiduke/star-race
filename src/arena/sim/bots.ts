@@ -32,17 +32,7 @@ import {
   type Garage,
 } from './garage';
 import { partById, type Faction, type PartClass, type StatKey } from './parts';
-import {
-  BENCH_MOST,
-  COPIES_FOR,
-  INTEREST_PER,
-  MOST_SLOTS,
-  REROLL_COST,
-  ROUNDS,
-  SET_SIZES,
-  STAGE_END,
-  XP_COST,
-} from './tuning';
+import { BENCH_MOST, COPIES_FOR, MOST_SLOTS, REROLL_COST, RIVAL_WEIGHTS, ROUNDS, SET_SIZES, XP_COST } from './tuning';
 
 export type Style =
   | 'racer'
@@ -75,100 +65,33 @@ export interface StyleDef {
   readonly greed?: number;
 }
 
-/** Everybody banks a little early: a racer who never does is simply poorer by race four. */
-// Not before the first race, though: six credits banked is a bare hull on the grid.
-const early = (round: number): number => (round > 0 && round < 4 ? INTEREST_PER : 0);
+// Every number a rival weighs is `RIVAL_WEIGHTS` in tuning.ts: the leans, the
+// rerolls and the greed of each style, and everything `want` and `pickAugment`
+// multiply by. What is here is who each one is.
+const W = RIVAL_WEIGHTS;
 
-export const STYLES: Record<Style, StyleDef> = {
-  racer: {
-    label: 'Flat out',
-    lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 },
-    bank: early,
-    rerolls: 1,
-    greed: 0.5,
-  },
-  cornerer: {
-    label: 'Late braker',
-    lean: { drive: 1.7, aero: 2.5, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 },
-    bank: early,
-    rerolls: 1,
-  },
-  tank: {
-    label: 'Unbreakable',
-    // Armour first, but it still has to get round: defence is what it adds to
-    // a ship that goes, not what it has instead of one.
-    lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 0.8, nav: 0.8 },
-    bank: early,
-    rerolls: 1,
-  },
-  gunner: {
-    label: 'Gunship',
-    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1, nav: 1 },
-    bank: early,
-    rerolls: 2,
-  },
-  engineer: {
-    label: 'Reactor build',
-    // Abilities, and the reactor to fire them often: whatever charges, it wants.
-    lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.5, tech: 1.25, nav: 1.2 },
-    // And the one who plays for interest: thinner early, richer late, if it survives.
-    bank: (round) => (round < 1 ? 0 : round < 4 ? INTEREST_PER : 0),
-    rerolls: 1,
-    loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'],
-    greed: 1.5,
-  },
-  allrounder: {
-    label: 'A bit of everything',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.1, tech: 1.1, nav: 1 },
-    bank: early,
-    rerolls: 1,
-  },
-  // The four who build a faction on purpose. Their lean is the all-rounder's,
-  // near enough: what makes them different is whose badge they collect.
-  helix: {
-    label: 'Helix works',
-    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.4, tech: 1.3, nav: 1 },
-    bank: early,
-    rerolls: 2,
-    house: 'helix',
-  },
-  forge: {
-    label: 'Forge works',
-    lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1, nav: 1 },
-    bank: early,
-    rerolls: 2,
-    house: 'forge',
-  },
-  aegis: {
-    label: 'Aegis works',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2, nav: 1 },
-    bank: early,
-    rerolls: 2,
-    house: 'aegis',
-  },
-  drift: {
-    label: 'Drift works',
-    lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2, nav: 1 },
-    bank: early,
-    rerolls: 2,
-    house: 'drift',
-  },
+/** Everybody banks a little early: see `RIVAL_WEIGHTS.bank`. */
+const early = (round: number): number => (round >= W.bank.from && round < W.bank.until ? W.bank.credits : 0);
+
+const WHO: Record<Style, Pick<StyleDef, 'label' | 'loves' | 'house'>> = {
+  racer: { label: 'Flat out' },
+  cornerer: { label: 'Late braker' },
+  tank: { label: 'Unbreakable' },
+  gunner: { label: 'Gunship' },
+  engineer: { label: 'Reactor build', loves: ['afterburner', 'repair-drone', 'missile-rack', 'salvage-rig'] },
+  allrounder: { label: 'A bit of everything' },
+  // The four who build a faction on purpose: what makes them different is whose badge they collect.
+  helix: { label: 'Helix works', house: 'helix' },
+  forge: { label: 'Forge works', house: 'forge' },
+  aegis: { label: 'Aegis works', house: 'aegis' },
+  drift: { label: 'Drift works', house: 'drift' },
 };
 
-/**
- * Navigation is a part like any other until the circuit is about to fork.
- * From the visit before the last race of the first stage — race four; the
- * forks come at race five — a rival with none fitted wants its first this
- * much; and a second, when it has one, hardly at all.
- *
- * A navigation part is three components like any other mod, so wanting one
- * from race four is not having one at race five: over 200 seasons 27% of
- * rivals steer at race five, 45% at six, 65% at seven, 75% at eight, and 84%
- * to 99% from then on. `NAV_FROM` was set when a part was bought whole.
- */
-const NAV_FROM = STAGE_END[0] - 1;
-const NAV_NEED = 2.6;
-const NAV_SPARE = 0.5;
+const WEIGHED: Record<Style, { lean: Record<PartClass, number>; rerolls: number; greed: number }> = W.styles;
+
+export const STYLES: Record<Style, StyleDef> = Object.fromEntries(
+  (Object.keys(WHO) as Style[]).map((id) => [id, { ...WHO[id], ...WEIGHED[id], bank: early }]),
+) as Record<Style, StyleDef>;
 
 const isNav = (id: string): boolean => partById(id).cls === 'nav';
 
@@ -197,48 +120,29 @@ function spend(garage: Garage): Garage {
   return now;
 }
 
-/** What an offer has to be worth to be bought at all. */
-const BUY_BAR = 1.2;
-/** The last free place on the bench, to the first of something new: mostly it is kept for a second of something. */
-const LAST_PLACE = 0.5;
-/** Rerolls a rival will pay for on top of its own, while it has a pair waiting on a third. */
-const HUNT_ROLLS = 2;
-
-/** How much more a racer wants a part of its own faction. */
-const HOUSE_PULL = 1.35;
-
-const TIER_WORTH = [1, 1.45, 2.1] as const;
-
-/** A third component is the one that does something; a second is most of the way to it. */
-const KIT_PULL = [1, 1.6, 2.6] as const;
-/** A star on a mod already racing, against a mod there is a slot for. */
-const STAR_PULL = 0.85;
-/** A mod there is no slot for yet, while there are still slots to be had. */
-const BENCHED_PULL = 0.45;
-
 /**
  * How much this racer wants one more component of this part right now. 0 is
  * not at all. Whether there is room on the bench for it is not asked here.
  */
 function want(garage: Garage, style: StyleDef, id: string, round: number): number {
   const part = partById(id);
-  let score = style.lean[part.cls] * (TIER_WORTH[part.tier - 1] as number);
+  let score = style.lean[part.cls] * (W.tierWorth[part.tier - 1] as number);
   if (part.cls === 'nav') {
     const fitted = garage.parts.some((owned) => owned.id !== id && isNav(owned.id));
     const owned = garage.parts.some((held) => held.id === id);
     // One is the map; another is only the one thing more it does.
-    if (fitted && !owned) score *= NAV_SPARE;
-    else if (!fitted && !owned && round >= NAV_FROM) score *= NAV_NEED;
+    if (fitted && !owned) score *= W.nav.spare;
+    else if (!fitted && !owned && round >= W.nav.from) score *= W.nav.need;
   }
-  if (style.loves?.includes(id) === true) score *= 1.8;
-  if (style.house === part.faction) score *= HOUSE_PULL;
+  if (style.loves?.includes(id) === true) score *= W.lovedPull;
+  if (style.house === part.faction) score *= W.housePull;
   // Money that pays later is worth less the less later there is.
-  if (id === 'salvage-rig') score *= Math.max(0, (ROUNDS - 2 - round) / ROUNDS) * 1.6;
+  if (id === 'salvage-rig') score *= Math.max(0, (ROUNDS - W.salvage.tail - round) / ROUNDS) * W.salvage.pull;
 
   // The nearer a kit is to built, the more its next component is worth.
-  score *= KIT_PULL[Math.min(waitingOf(garage, id), KIT_PULL.length - 1)] as number;
+  score *= W.kitPull[Math.min(waitingOf(garage, id), W.kitPull.length - 1)] as number;
   const held = builtOf(garage, id);
-  if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 0 : score * STAR_PULL;
+  if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 0 : score * W.starPull;
   // A new mod wants a slot: one that is free, or one that can still be unlocked.
   // Components waiting to be a star on a mod already built want none: only a kit of something new does.
   const kits = new Set(garage.loose.filter((held) => builtOf(garage, held) === undefined)).size;
@@ -246,11 +150,11 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
   const starting = waitingOf(garage, id) === 0;
   if (building + (starting ? 1 : 0) > garage.slots) {
     if (garage.slots >= MOST_SLOTS) return 0;
-    score *= BENCHED_PULL;
+    score *= W.benchedPull;
   }
   // One short of a set is worth reaching for.
   const counts = tally(garage.parts, garage.augments);
-  if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= 1.3;
+  if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= W.setReach;
   return score;
 }
 
@@ -310,7 +214,7 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
     const room = benchUsed(now) < now.benchSlots;
 
     let best = -1;
-    let bestScore = BUY_BAR;
+    let bestScore: number = W.buyBar;
     now.shop.forEach((id, offer) => {
       if (id === null || costOf(id) > left) return;
       const no = whyNot(now, offer);
@@ -319,7 +223,7 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
       if (no !== undefined && !squeeze) return;
       // The last place on the bench is not for the first of something new.
       const last = room && benchUsed(now) + 1 >= now.benchSlots && waitingOf(now, id) === 0 && !completes(now, id);
-      const score = (want(now, style, id, round) / Math.sqrt(costOf(id))) * (last && now.loose.length > 0 ? LAST_PLACE : 1);
+      const score = (want(now, style, id, round) / Math.sqrt(costOf(id))) * (last && now.loose.length > 0 ? W.lastPlace : 1);
       if (score > bestScore) {
         bestScore = score;
         best = offer;
@@ -349,7 +253,7 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
 
     // A pair on the bench is a reason to look again: the third is the one that counts.
     const pairs = now.loose.some((id) => waitingOf(now, id) === 2);
-    if (rerolled < style.rerolls + (pairs ? HUNT_ROLLS : 0) && left >= REROLL_COST + 1) {
+    if (rerolled < style.rerolls + (pairs ? W.huntRolls : 0) && left >= REROLL_COST + W.rerollFloor) {
       now = reroll(now, seed);
       rerolled += 1;
       continue;
@@ -387,17 +291,17 @@ export function pickAugment(
   let bestScore = -1;
   for (const id of offer) {
     const augment = augmentById(id);
-    let score = 1;
+    let score: number = W.augment.plain;
     if (augment.bonus !== undefined) {
       const stat = (Object.keys(STAT_CLASS) as StatKey[]).find((key) => augment.bonus?.[key] !== undefined);
-      score = stat === undefined ? 1.1 : style.lean[STAT_CLASS[stat]];
+      score = stat === undefined ? W.augment.rule : style.lean[STAT_CLASS[stat]];
     }
     if (augment.emblem !== undefined) {
       const count = counts.factions[augment.emblem];
-      score = SET_SIZES.some((size) => count + 1 === size) ? 1.6 : 0.4;
-      if (style.house === augment.emblem) score *= HOUSE_PULL;
+      score = SET_SIZES.some((size) => count + 1 === size) ? W.augment.finishes : W.augment.idle;
+      if (style.house === augment.emblem) score *= W.housePull;
     }
-    if (augment.kind === 'money') score = 0.8 + 1.6 * left;
+    if (augment.kind === 'money') score = W.augment.moneyFloor + W.augment.moneySeason * left;
     if (score > bestScore) {
       bestScore = score;
       best = id;

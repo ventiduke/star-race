@@ -36,16 +36,22 @@ import {
   BASE_GRIP,
   BASE_TOP_SPEED,
   BOOST_ACCEL,
+  BOOST_CLEAR,
   BOOST_SPEED,
   COMPANY,
   DEBRIS_DAMAGE,
   DOCK_MEND,
   DT,
   EMP_DRAIN,
+  FILM_TAIL,
   GRID_GAP,
   GRID_RUN,
+  GRID_STAGGER,
   GRIP_PER_POINT,
   LANES,
+  LANE_ALONE,
+  LANE_EASE_TIME,
+  LANE_WIDE,
   LAPS,
   LIMP_SPEED,
   MINE_ARM,
@@ -55,10 +61,16 @@ import {
   PASS_FROM,
   RACE_LIMIT,
   REACTOR_PER_POINT,
+  RECOVERED_AT,
+  REPAIR_FROM,
+  ROLL_ON_BRAKE,
+  ROLL_ON_SPEED,
   SALVAGE_PAY,
+  SCOOP_REACH,
   SHIELD_REGEN,
   SHIELD_REST,
   SPEED_PER_POINT,
+  SPIN_EASE_TIME,
   START_HOLD,
   STORM_CHARGE,
   TICK_HZ,
@@ -71,7 +83,10 @@ import {
   WIDE_CHANCE,
   WIDE_REACH,
   WIDE_SPEED,
+  WRECK_BRAKE,
   WRECK_GRACE,
+  WRECK_SPIN,
+  WRECK_SPIN_FRESH,
   WRECK_STALL,
 } from './tuning';
 
@@ -368,8 +383,8 @@ interface Ship {
 const WEAPONS: readonly Cause[] = ['laser', 'missile', 'mine', 'emp'];
 
 // How quickly a ship eases across to where it is drawn, and a spin dies away: the same every tick.
-const LANE_EASE = 1 - Math.exp(-DT / 0.3);
-const SPIN_EASE = Math.exp(-DT / 0.12);
+const LANE_EASE = 1 - Math.exp(-DT / LANE_EASE_TIME);
+const SPIN_EASE = Math.exp(-DT / SPIN_EASE_TIME);
 
 /** What a race may be told beyond who is in it. Everything here has an answer when left out. */
 export interface RaceOptions {
@@ -445,7 +460,7 @@ export function runRace(
       // A lane of its own, from its grid slot, and the same one all race.
       lane: LANES[slot % LANES.length] ?? 0,
       // Two abreast: pole and second share the front row, and so on back.
-      d: -GRID_GAP * (Math.floor(slot / 2) + 1) - (slot % 2) * GRID_GAP * 0.4,
+      d: -GRID_GAP * (Math.floor(slot / 2) + 1) - (slot % 2) * GRID_GAP * GRID_STAGGER,
       at: 0,
       road: 0,
       v: 0,
@@ -662,7 +677,7 @@ export function runRace(
         const i = ship.at;
         // Only where it can be used: on a straight, with room to run.
         const clear =
-          (lapOf(ship).radius[i] as number) === 0 && (limitOf(ship)[i] as number) >= ship.pace.top * 0.98;
+          (lapOf(ship).radius[i] as number) === 0 && (limitOf(ship)[i] as number) >= ship.pace.top * BOOST_CLEAR;
         if (!clear) return false;
         ship.boostUntil = tick + Math.round(fitted.power * TICK_HZ);
         used(fitted.power);
@@ -671,7 +686,7 @@ export function runRace(
       }
       case 'repair': {
         const missing = ship.stats.hull - ship.hull;
-        if (missing < fitted.power * 0.5) return false;
+        if (missing < fitted.power * REPAIR_FROM) return false;
         const healed = Math.min(missing, fitted.power);
         ship.hull += healed;
         ship.healed += healed;
@@ -810,7 +825,7 @@ export function runRace(
 
       if (!running(ship)) {
         // Over the line: roll on, slowing, out of everybody's way.
-        ship.v = Math.max(ship.pace.top * 0.35, ship.v - ship.pace.brake * 0.25 * DT);
+        ship.v = Math.max(ship.pace.top * ROLL_ON_SPEED, ship.v - ship.pace.brake * ROLL_ON_BRAKE * DT);
         ship.d += ship.v * DT * (ship.reading.rate[ship.at] as number);
         seat(ship);
         continue;
@@ -842,7 +857,7 @@ export function runRace(
       }
 
       const boosting = tick < ship.boostUntil;
-      const lead = down ? undefined : ahead(ship, TOW_RANGE * (1 + ship.stats.scoop * 0.5), TOW_NEAREST);
+      const lead = down ? undefined : ahead(ship, TOW_RANGE * (1 + ship.stats.scoop * SCOOP_REACH), TOW_NEAREST);
       const towed =
         lead !== undefined && !wrecked(lead) && (lap.radius[i] as number) === 0 && ship.d > 0;
       ship.towed = towed;
@@ -878,7 +893,7 @@ export function runRace(
 
       if (ship.v < cap) ship.v = Math.min(cap, ship.v + shove * DT);
       else if (ship.v > cap) {
-        ship.v = Math.max(cap, ship.v - ship.pace.brake * (down ? 1.6 : 1) * DT);
+        ship.v = Math.max(cap, ship.v - ship.pace.brake * (down ? WRECK_BRAKE : 1) * DT);
         ship.slowing = true;
       }
       ship.d += ship.v * DT * rate;
@@ -888,7 +903,7 @@ export function runRace(
       const short = Math.max(0, open - ship.v) * DT * rate;
       if (down || ship.recovering) {
         ship.wreckLost += short;
-        if (!down && ship.v >= open * 0.97) ship.recovering = false;
+        if (!down && ship.v >= open * RECOVERED_AT) ship.recovering = false;
       } else if (ship.wideIn >= 0) ship.wideLost += short;
 
       if (!down) {
@@ -950,7 +965,7 @@ export function runRace(
 
       // Where it is drawn across the road: its own lane in company, nearer the
       // middle alone, and carried to the outside when it has run wide.
-      let want = ship.lane * 0.35;
+      let want = ship.lane * LANE_ALONE;
       let crowded = false;
       for (let k = 0; k < n; k += 1) {
         const other = ships[k] as Ship;
@@ -962,10 +977,10 @@ export function runRace(
       if (crowded || ship.d < GRID_RUN) want = ship.lane;
       if (ship.wideIn >= 0) {
         const turn = lap.corners[ship.wideIn]?.turn ?? 0;
-        want = -turn * WIDE_REACH + ship.lane * 0.2;
+        want = -turn * WIDE_REACH + ship.lane * LANE_WIDE;
       }
       ship.off += (want - ship.off) * LANE_EASE;
-      if (down) ship.spin += (4 + 10 * Math.max(0, (ship.wreckedUntil - tick) / (WRECK_STALL * TICK_HZ))) * DT;
+      if (down) ship.spin += (WRECK_SPIN + WRECK_SPIN_FRESH * Math.max(0, (ship.wreckedUntil - tick) / (WRECK_STALL * TICK_HZ))) * DT;
       else ship.spin *= SPIN_EASE;
 
       // Laps, and the line.
@@ -983,7 +998,7 @@ export function runRace(
         ship.finished = (tick + 1 - over - goTick) * DT;
         placed += 1;
         events.push({ tick, kind: 'finish', ship: ship.index, amount: placed });
-        if (placed === n) endAt = Math.min(endAt, tick + Math.round(1.5 * TICK_HZ));
+        if (placed === n) endAt = Math.min(endAt, tick + Math.round(FILM_TAIL * TICK_HZ));
       }
     }
 

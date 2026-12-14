@@ -59,6 +59,7 @@ import {
   FIELD,
   FINAL_WEIGHT,
   LANES,
+  LANE_ALONE,
   PACE_HANDICAP,
   PACING_LAPS,
   PACING_LENGTH,
@@ -67,8 +68,8 @@ import {
   SIM_RACES,
   SOLO_AFTER,
   SOLO_LANE,
-  SOLO_SWAY,
   SOLO_PRIZE,
+  SOLO_SWAY,
   STAGE_END,
   XP_PER_RACE,
 } from './tuning';
@@ -401,7 +402,7 @@ function together(runs: readonly Race[]): Race {
         // A ship that has finished its own film stays where its film left it.
         const frame = run.frames[Math.min(tick, run.ticks - 1)]?.[0] as ShipFrame;
         // Each flew down the middle of an empty road; shown together, each has a lane of its own.
-        const sway = Math.max(-SOLO_SWAY, Math.min(SOLO_SWAY, frame.off - (LANES[0] ?? 0) * 0.35));
+        const sway = Math.max(-SOLO_SWAY, Math.min(SOLO_SWAY, frame.off - (LANES[0] ?? 0) * LANE_ALONE));
         return { ...frame, off: soloLane(ship) + sway };
       }),
     );
