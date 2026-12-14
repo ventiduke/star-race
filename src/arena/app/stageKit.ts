@@ -4,9 +4,4 @@
 // and because what is named here is named statically, the bundler still keeps
 // only the parts of three.js that are used.
 
-import { Vector3 } from 'three';
-
 export { Stage } from '../../render3d/stage';
-
-/** A point a little above a ship, in the ship's own space: where its tag rides. */
-export const ABOVE = new Vector3(0, 2.6, 0);

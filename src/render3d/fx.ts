@@ -628,9 +628,16 @@ export class Marks {
   private readonly material: THREE.ShaderMaterial;
   private readonly matrix = new THREE.Matrix4();
   private readonly tint = new THREE.Color();
+  private readonly painted: boolean;
   private count = 0;
 
-  constructor() {
+  /**
+   * `painted` marks are laid over what is under them, like paint; the others
+   * are light and add to it. A flash is light. A ring that has to stay a
+   * team's colour on a road that is itself lit is paint: light on light goes
+   * white, whatever colour either was.
+   */
+  constructor(painted = false) {
     const geometry = new THREE.PlaneGeometry(2, 2);
     geometry.rotateX(-Math.PI / 2);
     this.colour = new THREE.InstancedBufferAttribute(new Float32Array(MARK_MOST * 4), 4);
@@ -681,7 +688,7 @@ export class Marks {
             float turn = atan(vAt.y, vAt.x) / 6.2831853 + uTime * vShape.w;
             a *= smoothstep(0.2, 0.27, abs(fract(turn * vShape.z) - 0.5));
           }
-          gl_FragColor = vec4(vColour * a, 1.0);
+          gl_FragColor = ${painted ? 'vec4(vColour, min(1.0, a * vShape.w))' : 'vec4(vColour * a, 1.0)'};
           // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -690,8 +697,9 @@ export class Marks {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: painted ? THREE.NormalBlending : THREE.AdditiveBlending,
     });
+    this.painted = painted;
     this.mesh = new THREE.InstancedMesh(geometry, this.material, MARK_MOST);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -711,9 +719,10 @@ export class Marks {
     this.count += 1;
     this.matrix.makeScale(radius, radius, radius).setPosition(at);
     this.mesh.setMatrixAt(i, this.matrix);
-    this.tint.setHex(colour).multiplyScalar(strength);
+    // Light is brighter the stronger it is; paint is the colour it is, and only more or less solid.
+    this.tint.setHex(colour).multiplyScalar(this.painted ? 1 : strength);
     this.colour.setXYZW(i, this.tint.r, this.tint.g, this.tint.b, facing ? 1 : 0);
-    this.shape.setXYZW(i, shape.inner, shape.outer, shape.dashes ?? 0, shape.spin ?? 0);
+    this.shape.setXYZW(i, shape.inner, shape.outer, this.painted ? 0 : (shape.dashes ?? 0), this.painted ? strength : (shape.spin ?? 0));
   }
 
   /** A mark lying flat, on the road. */

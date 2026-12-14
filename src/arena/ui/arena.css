@@ -1348,27 +1348,37 @@ svg {
   height: 0;
   will-change: transform;
 }
+/* A tag rides above its ship, on a short lead down to it: the ship is under it, not behind it. */
 .r-tag b {
   position: absolute;
-  left: -10px;
-  top: -30px;
-  width: 20px;
-  height: 20px;
+  left: -9px;
+  top: -33px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--c);
   color: #06090f;
-  font: 700 13px/20px var(--display);
+  font: 700 12px/18px var(--display);
   text-align: center;
   box-shadow: 0 0 0 1.5px rgba(6, 9, 15, 0.9);
 }
 .r-tag u {
   position: absolute;
-  left: -13px;
-  top: -8px;
-  width: 26px;
+  left: -12px;
+  top: -12px;
+  width: 24px;
   height: 4px;
   background: rgba(6, 9, 15, 0.85);
   text-decoration: none;
+}
+.r-tag i {
+  position: absolute;
+  left: -0.5px;
+  top: -7px;
+  width: 1px;
+  height: 7px;
+  background: var(--c);
+  opacity: 0.8;
 }
 .r-tag u s {
   position: absolute;
@@ -1482,13 +1492,15 @@ svg {
   }
 }
 
+/* READY and GO are said at the top, between the order and the buttons: the grid is in the middle, and is not written across. */
 .r-big {
   position: absolute;
   left: 50%;
-  top: 38%;
+  top: calc(var(--s3) + var(--tap) / 2);
   transform: translate(-50%, -50%);
-  font: 700 64px var(--display);
+  font: 700 34px var(--display);
   letter-spacing: 0.3em;
+  text-indent: 0.3em;
   text-shadow: 0 0 24px rgba(56, 217, 255, 0.6);
   opacity: 0;
 }
@@ -2164,10 +2176,7 @@ svg {
 #hud.chase .r-ticker {
   display: none;
 }
-#hud.chase .r-big {
-  top: 20%;
-  font-size: 34px;
-}
+
 
 /* ---------------------------------------------------------------------------
    Experience: the level, how far off the next is, and the things it unlocks

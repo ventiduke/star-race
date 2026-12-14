@@ -107,6 +107,14 @@ export interface FrameInput {
    * Off, if not said.
    */
   readonly rings?: boolean;
+  /** Which ship the cameras watch. The player's, if not said. */
+  readonly focus?: number;
+  /**
+   * For the trackside camera: stand at the camera nearest this distance round
+   * the lap and stay there, rather than cutting from one to the next as the
+   * ship goes round. How a finish is watched: from beside the line.
+   */
+  readonly tvAt?: number;
 }
 
 /** The arena camera: a long lens from high up, so the circuit reads as a board. */
@@ -212,7 +220,8 @@ class Actor {
     sparks: Sparks,
     scale = 1,
     marks?: Marks,
-    rings = false,
+    /** Where the ring of its team's colour is painted, if it stands on one. */
+    rings?: Marks,
   ): void {
     const hover = HOVER * (0.6 + 0.4 * scale);
     const pose = course.pose(now.distance, now.route, now.offset + lane, hover);
@@ -299,9 +308,9 @@ class Actor {
     const reach = this.model.radius * scale;
     if (now.struck > 0.01 && !down) marks.face(pose.position, (2 + (1 - now.struck) * 5) * scale, TONE.fire, now.struck * now.struck * 0.9, DISC);
     // Whose ship it is, on the road under it: the player's is the one with two rings.
-    if (rings) {
-      marks.ground(this.ground, reach * 1.08, this.look.primary, down ? 0.3 : 0.85, RING);
-      if (this.spec.isPlayer) marks.ground(this.ground, reach * 1.26, 0xffffff, 0.55, HAIR);
+    if (rings !== undefined) {
+      rings.ground(this.ground, reach * 1.12, this.look.primary, down ? 0.35 : 0.9, { inner: 0.8, outer: 0.97 });
+      if (this.spec.isPlayer) rings.ground(this.ground, reach * 1.32, 0xffffff, 0.85, HAIR);
     }
     // What it is in.
     if (has(now, STATUS.surge)) marks.ground(this.ground, reach * 1.55, TONE.good, 0.9, { inner: 0.86, outer: 0.98, dashes: 10, spin: 0.8 });
@@ -430,6 +439,8 @@ export class Stage {
   private readonly sparks = new Sparks();
   private readonly streaks = new Streaks();
   private readonly marks = new Marks();
+  /** The rings ships stand on: paint, where everything in `marks` is light. */
+  private readonly rings = new Marks(true);
   private readonly chunks = new Chunks();
   private readonly fixtures = new Map<string, THREE.Group>();
   private spots: Spot[] = [];
@@ -486,7 +497,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, this.rim, this.rim.target);
     this.scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x05070c, 0.28));
     this.bounce.position.set(0, -1, 0);
-    this.scene.add(this.sparks.points, this.streaks.lines, this.marks.mesh, this.chunks.mesh);
+    this.scene.add(this.sparks.points, this.streaks.lines, this.rings.mesh, this.marks.mesh, this.chunks.mesh);
     this.buildStudio();
   }
 
@@ -658,6 +669,7 @@ export class Stage {
     }
 
     this.marks.begin();
+    this.rings.begin();
     this.chunks.begin();
     if (studio) {
       this.frameStudio(seconds, input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 });
@@ -668,6 +680,7 @@ export class Stage {
     }
 
     this.marks.end(this.time);
+    this.rings.end(this.time);
     this.chunks.end();
     this.sparks.update(seconds, this.size.ratio, input.height);
     this.sky?.update(this.camera, this.time, this.size.ratio);
@@ -740,6 +753,7 @@ export class Stage {
     );
     const at = new THREE.Vector3(centre.x, centre.y + 1.75, centre.z);
     this.camera.fov = fov;
+    if (this.camera.view !== null) this.camera.clearViewOffset();
     this.camera.position.copy(eye);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(at);
@@ -790,7 +804,7 @@ export class Stage {
   private frameRace(course: Course, input: FrameInput, seconds: number): void {
     const lanes = input.ships.length === 1 || input.ownLanes === true ? [] : LANES;
     const scale = input.shipScale ?? 1;
-    const rings = input.rings === true;
+    const rings = input.rings === true ? this.rings : undefined;
     input.ships.forEach((now, i) => {
       const actor = this.actors[i];
       if (actor === undefined) return;
@@ -818,10 +832,12 @@ export class Stage {
     });
     this.placeFixtures(course, input.fixtures);
 
-    const player = Math.max(
-      0,
-      this.actors.findIndex((actor) => actor.spec.isPlayer),
-    );
+    const player =
+      input.focus ??
+      Math.max(
+        0,
+        this.actors.findIndex((actor) => actor.spec.isPlayer),
+      );
     const me = this.actors[player];
     const now = input.ships[player];
     if (me?.pose !== undefined && now !== undefined) {
@@ -907,6 +923,7 @@ export class Stage {
     let look: THREE.Vector3;
     let fov: number;
     let roll = 0;
+    let lift = 0;
     let snap = !this.settled;
 
     if (mode === 'arena' || mode === 'pack') {
@@ -946,7 +963,19 @@ export class Stage {
       const current = this.activeSpot;
       // Hold a camera until the ship is well past it, then cut to the next one up the road.
       const passed = current === undefined ? true : ahead(current) > 60 && ahead(current) < lap - 55;
-      if (passed) {
+      if (input.tvAt !== undefined) {
+        // Told where to stand: the camera nearest there, whichever way round.
+        const want = ((input.tvAt % lap) + lap) % lap;
+        const off = (spot: Spot): number => {
+          const gap = Math.abs(spot.at - want);
+          return Math.min(gap, lap - gap);
+        };
+        const best = this.spots.reduce((a, b) => (off(b) < off(a) ? b : a));
+        if (best !== current) {
+          this.activeSpot = best;
+          snap = true;
+        }
+      } else if (passed) {
         let best: Spot | undefined;
         for (const spot of this.spots) {
           const gap = ahead(spot);
@@ -986,6 +1015,10 @@ export class Stage {
       // is one you are in, not one you are watching.
       roll = pose.bank * 0.45;
       if (mode !== this.lastMode) snap = true;
+      // What is drawn over the bottom of the view covers the ship if the ship
+      // is where the lens points. The picture is slid up by half of what is
+      // covered — the lens is not tilted, so the horizon stays where it was.
+      lift = (input.inset?.bottom ?? 0) * 0.5;
     }
     if (mode !== this.lastMode) snap = true;
     this.lastMode = mode;
@@ -1005,6 +1038,9 @@ export class Stage {
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.look);
     if (roll !== 0) this.camera.rotateZ(roll);
+    const { width, height } = this.size;
+    if (lift > 0) this.camera.setViewOffset(width, height, 0, lift * height, width, height);
+    else if (this.camera.view !== null) this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 
@@ -1197,6 +1233,20 @@ export class Stage {
       visible: p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1,
       depth,
     };
+  }
+
+  /**
+   * Where a ship's tag goes: over the middle of the ship, and `clear` pixels
+   * above that is the top of the ship as it is drawn — so a tag can ride above
+   * a ship instead of on it, however big the ship is on screen.
+   */
+  tagOf(ship: number): { x: number; y: number; visible: boolean; clear: number } {
+    const actor = this.actors[ship];
+    if (actor === undefined) return { x: 0, y: 0, visible: false, clear: 0 };
+    const at = this.screenOf(ship);
+    const tan = Math.tan((this.camera.fov * Math.PI) / 360);
+    const pixels = (actor.model.radius * actor.holder.scale.x * this.size.height) / (2 * Math.max(1, at.depth) * tan);
+    return { x: at.x, y: at.y, visible: at.visible, clear: pixels * 0.8 };
   }
 
   /** Where a point on the road is on screen: for a label that belongs to the track. */

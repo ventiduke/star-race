@@ -20,7 +20,7 @@ import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
-import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
+import { canDraw3d, loadStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
 import { DEFAULT_HULL, hullFrom, type HullId } from './sim/hulls';
@@ -63,7 +63,7 @@ import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
 import { lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
-import { mountRaceHud, type HudShip } from './ui/raceHud';
+import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 import { setupSheet } from './ui/setup';
@@ -78,6 +78,15 @@ const SCALE_FULL = 5.4;
 const SCALE_LEAST = 2;
 /** In a solo run, where a ship has to fit in its lane. */
 const SCALE_SOLO = 1.5;
+/** From beside the track, on a long lens: a little over life size, so a ship fills what the lens frames. */
+const SCALE_TRACKSIDE = 1.4;
+/**
+ * The finish is watched from beside the line: for this long before a ship
+ * crosses it and this long after, in seconds of film. Once for whoever wins
+ * and once for the player.
+ */
+const FINISH_BEFORE = 2.2;
+const FINISH_AFTER = 0.9;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const app = $('app');
 const view = $('view');
@@ -114,12 +123,10 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
  * is in the garage, is one call to `wantStage()` after the first render.)
  */
 let stage: Stage | undefined;
-let above: LoadedStage['above'] | undefined;
 let stageAsked: Promise<void> | undefined;
 function wantStage(): Promise<void> {
   stageAsked ??= loadStage(canvas, quality).then((loaded) => {
     stage = loaded?.stage;
-    above = loaded?.above;
     // Where there is no 3D view the race is told by its HUD alone.
     app.classList.toggle('flat', stage === undefined);
     // A device that could draw it and did not get it — the link dropped — asks again at the next race.
@@ -325,6 +332,12 @@ let mode: 'setup' | 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' 
 let pending: RoundResult | undefined;
 let reel: Reel | undefined;
 let cursor = 0;
+/** The stretches of a film that are watched from beside the line, and which ship each is about. */
+let cuts: { from: number; to: number; focus: number }[] = [];
+/** Where on the lap the line a race ends on is: where the trackside camera stands for the finish. */
+let lineAt = 0;
+/** How many more frames the stage draws behind a sheet before it rests. */
+let behind = 0;
 // How the last film was watched is how the next one starts.
 let rate = store.profile.settings.rate;
 let paused = false;
@@ -412,6 +425,8 @@ const sheets = mountSheets($('modal'));
 /** What a race said. Continue is the only way on; the film can be watched again first. */
 function showResults(result: RoundResult): void {
   mode = 'results';
+  // The finish is drawn behind the sheet once, and kept: nobody can see it move.
+  behind = 3;
   sound.scene('results');
   sheets.open(resultSheet(result), (act) => {
     if (pending === undefined) return;
@@ -544,6 +559,16 @@ function beginFilm(result: RoundResult): void {
   const race = result.race;
   const filmEntrants = result.entrants;
   cursor = 0;
+  // The finish, from beside the line: the winner's, and then the player's own.
+  const mine = filmEntrants.findIndex((entrant) => entrant.id === 'player');
+  const crossed = race.events.filter((event) => event.kind === 'finish');
+  const window = (event: { tick: number; ship: number } | undefined): { from: number; to: number; focus: number }[] =>
+    event === undefined
+      ? []
+      : [{ from: event.tick - FINISH_BEFORE * TICK_HZ, to: event.tick + FINISH_AFTER * TICK_HZ, focus: event.ship }];
+  cuts = [...window(crossed[0]), ...window(crossed.find((event) => event.ship === mine && event !== crossed[0]))];
+  // A solo run ends where its strip does, not where it began.
+  lineAt = result.solo === undefined ? 0 : (result.layout.track.sectors[1]?.start ?? 0);
   paused = false;
   mode = 'race';
   setScreen('race');
@@ -592,7 +617,10 @@ function resumeResults(result: RoundResult): void {
   setScreen('race');
   showResults(result);
   void wantStage().then(() => {
-    if (pending === result && mode === 'results') stageFilm(result);
+    if (pending === result && mode === 'results') {
+      stageFilm(result);
+      behind = 3;
+    }
   });
 }
 
@@ -772,6 +800,38 @@ function spread(spots: readonly Spot[], least: number): Spot[] {
   return out;
 }
 
+/**
+ * Where the names of the stretches go. Beside the road, not on it, so no ship
+ * is ever under one; out of the way of the order, the buttons and the panel;
+ * and never on top of each other or of a ship — where two would be, the one
+ * nearer the middle of the picture is kept.
+ */
+function placeLabels(
+  on: Stage,
+  taken: ReturnType<typeof hud.furniture>,
+  hulls: readonly { x: number; y: number; visible: boolean; clear: number }[],
+  width: number,
+): { x: number; y: number; visible: boolean; text: string; kind: string }[] {
+  const placed: { x: number; y: number; half: number }[] = [];
+  return labels
+    .map((label) => {
+      const spot = on.screenAt(label.at, ROAD_HALF_WIDTH + 9, 2, label.route);
+      // About what its lettering takes: the stylesheet's ten pixels, spaced, and its padding.
+      const half = label.text.length * 4.3 + 8;
+      return { label, spot, half, off: Math.abs(spot.x - width / 2) };
+    })
+    .sort((a, b) => a.off - b.off)
+    .map(({ label, spot, half }) => {
+      const free =
+        spot.visible &&
+        [-half, 0, half].every((dx) => inside(spot.x + dx, spot.y, taken, 9) === undefined) &&
+        placed.every((other) => Math.abs(other.x - spot.x) > other.half + half + 4 || Math.abs(other.y - spot.y) > 18) &&
+        hulls.every((hull) => !hull.visible || Math.abs(hull.x - spot.x) > half + hull.clear || Math.abs(hull.y - spot.y) > 10 + hull.clear);
+      if (free) placed.push({ x: spot.x, y: spot.y, half });
+      return { x: spot.x, y: spot.y, visible: free, text: label.text, kind: label.kind };
+    });
+}
+
 function frame(now: number): void {
   const elapsed = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
@@ -802,6 +862,11 @@ function frame(now: number): void {
       camera === 'chase',
     );
 
+    // How it is looked at this instant: round the whole circuit while the
+    // lights count, from beside the line for a finish, and otherwise as chosen.
+    const holding = cursor < START_HOLD * TICK_HZ;
+    const cut = holding ? undefined : cuts.find((one) => cursor >= one.from && cursor <= one.to);
+    const showing = holding ? 'orbit' : cut !== undefined ? 'tv' : camera;
     const ships = shipsAt(reel, cursor);
     stage?.frame({
       ships,
@@ -812,18 +877,23 @@ function frame(now: number): void {
       seconds: elapsed,
       width: box.width,
       height: box.height,
-      camera,
+      camera: showing,
       studio: false,
+      ...(cut === undefined ? {} : { focus: cut.focus, tvAt: lineAt }),
       // In a solo run every ship has a lane of its own to stay inside: drawn nearer its real size.
       shipScale:
-        camera === 'chase'
+        showing === 'chase'
           ? 1
-          : pending.solo !== undefined
-            ? SCALE_SOLO
-            : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
+          : showing === 'tv'
+            ? SCALE_TRACKSIDE
+            : pending.solo !== undefined
+              ? SCALE_SOLO
+              : showing === 'orbit'
+                ? SCALE_FULL
+                : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
       ownLanes: true,
       // From above, each ship stands on a ring of its team's colour.
-      rings: camera === 'pack',
+      rings: showing === 'pack' || showing === 'orbit',
       // What the screen's own furniture covers: the order along the top or
       // down the side, and the player's numbers along the bottom.
       inset: tall
@@ -833,36 +903,40 @@ function frame(now: number): void {
 
     const tick = Math.floor(cursor);
     const done = cursor >= race.ticks - 1;
+    // What stands on the view: nothing that rides on the picture goes under it.
+    const taken = hud.furniture();
+    const hulls = ships.map((_, i) => stage?.tagOf(i) ?? { x: 0, y: 0, visible: false, clear: 0 });
+    // A tag rides above its ship, clear of it. From far off, where a ship is a speck, there are none.
+    const tags = spread(
+      hulls.map((hull) => ({ x: hull.x, y: hull.y - hull.clear - 3, visible: hull.visible && showing !== 'orbit' })),
+      showing === 'pack' ? 23 : 0,
+    ).map((tag, i) => {
+      const hull = hulls[i];
+      // A ship under the running order or the panel has no tag; one beside them has its tag beside them too.
+      if (!tag.visible || hull === undefined || inside(hull.x, hull.y, taken) !== undefined) return { ...tag, visible: false };
+      return { ...clearOf(tag.x, tag.y, taken, 16), visible: true };
+    });
     hud.update({
       standings: standingsAt(reel, cursor),
       frames: race.frames[tick] ?? [],
-      screen: spread(
-        ships.map((_, i) =>
-          stage === undefined ? { x: 0, y: 0, visible: false } : stage.screenOf(i, above),
-        ),
-        camera === 'chase' ? 0 : 23,
-      ),
-      marks:
-        stage === undefined || camera === 'chase'
-          ? []
-          : labels.map((s) => {
-              const spot = stage?.screenAt(s.at, 0, 2, s.route) ?? { x: 0, y: 0, visible: false };
-              // Not under the running order: a label there names nothing anybody can see.
-              const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
-              return { ...spot, visible: spot.visible && clear, text: s.text, kind: s.kind };
-            }),
+      screen: tags,
+      marks: stage === undefined || showing !== 'pack' ? [] : placeLabels(stage, taken, hulls, box.width),
       laps: race.laps,
-      phase: cursor < START_HOLD * TICK_HZ ? 'hold' : done ? 'done' : 'racing',
+      phase: holding ? 'hold' : done ? 'done' : 'racing',
       rate,
       paused,
-      camera,
+      camera: showing === 'pack' ? 'pack' : 'chase',
+      setting: camera,
       progress: cursor / Math.max(1, race.ticks - 1),
     });
 
     if (done) showResults(pending);
-  } else if (mode === 'results' && reel !== undefined && pending !== undefined) {
-    // The finish, held, behind the results.
-    stage?.frame({
+  } else if (mode === 'results' && reel !== undefined && pending !== undefined && stage !== undefined && behind > 0) {
+    // The finish, held, behind the results: drawn, and then left. A sheet is
+    // over it and nothing in it moves, so drawing it sixty times a second was
+    // a whole race's work for a picture nobody can see change.
+    behind -= 1;
+    stage.frame({
       ships: shipsAt(reel, reel.race.ticks - 1),
       fixtures: [],
       sight: { planned: pending.layout.track.sectors.map(() => 0), nav: 3 },
@@ -957,6 +1031,8 @@ requestAnimationFrame(frame);
 // The ship's diagram stands on its tail in a tall space and lies down in a wide one.
 window.addEventListener('resize', () => {
   if (mode === 'garage') garage.render(season);
+  // A sheet's backdrop is drawn again at the new size.
+  behind = 3;
 });
 
 // For a script: what is on screen, and a way to put a particular moment there.
