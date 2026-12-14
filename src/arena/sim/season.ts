@@ -127,7 +127,16 @@ const raceSeed = (seed: number, round: number): number =>
 const augmentSeed = (seed: number, round: number, index: number): number =>
   (seed ^ Math.imul(round * 31 + index + 7, 0x27d4eb2f)) >>> 0;
 
-/** Every rival still in visits the shop for the race about to be run. */
+/** Whether a racer is a person: the player, with nobody's style shopping for them. */
+export const isHuman = (racer: Racer): boolean => racer.isPlayer && racer.style === undefined;
+
+/**
+ * Everybody who shops by a style and is still in visits the shop for the race
+ * about to be run: the nine rivals, and a bot in the player's seat with them.
+ * This is the only place a style is sent to the shop, so nobody goes twice —
+ * a bot in the seat used to, once here and once more as its race began, and
+ * every balance table's seat row was a racer with two visits a round.
+ */
 function rivalsShop(season: Season): Season {
   return {
     ...season,
@@ -328,19 +337,8 @@ export const playerOf = (season: Season): Racer =>
  */
 function playPacing(season: Season, layout: Layout, options: RoundOptions): RoundResult {
   const lap = PACING_LAPS - season.pacing + 1;
-  const ready: Season = {
-    ...season,
-    racers: season.racers.map((racer, index) =>
-      racer.isPlayer && racer.style !== undefined
-        ? {
-            ...racer,
-            garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)),
-          }
-        : racer,
-    ),
-  };
-  const me = playerOf(ready);
-  const entrants: Entrant[] = [entrantOf(ready, me, layout), ...PACE_SHIPS];
+  const me = playerOf(season);
+  const entrants: Entrant[] = [entrantOf(season, me, layout), ...PACE_SHIPS];
   // The player on pole: it is their lap.
   const race = runRace(layout, entrants, raceSeed(season.seed, 200 + lap), {
     grid: entrants.map((_, i) => i),
@@ -354,14 +352,14 @@ function playPacing(season: Season, layout: Layout, options: RoundOptions): Roun
       ? payoutFor(me.garage, place, race.reports[0]?.salvaged ?? 0)
       : { base: 0, place: 0, interest: 0, salvage: 0, road: 0, total: 0 },
   );
-  const racers = ready.racers.map((racer, index) => {
+  const racers = season.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
     // Paid, and a little more experienced: a pacing lap counts for that as a race does.
     const paid = gainXp({ ...racer.garage, credits: racer.garage.credits + pay.total }, XP_PER_RACE);
     return { ...racer, garage: reroll(paid, racerSeed(season.seed, index), true) };
   });
 
-  const next: Season = { ...ready, racers, pacing: season.pacing - 1 };
+  const next: Season = { ...season, racers, pacing: season.pacing - 1 };
   return {
     season: rivalsShop(next),
     race,
@@ -433,16 +431,8 @@ function together(runs: readonly Race[]): Race {
  * is cut for it; and everybody is dealt a new shop after it, as after a race.
  */
 function playSolo(season: Season, options: RoundOptions): RoundResult {
-  const ready: Season = {
-    ...season,
-    racers: season.racers.map((racer, index) =>
-      racer.isPlayer && racer.style !== undefined && !racer.out
-        ? { ...racer, garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)) }
-        : racer,
-    ),
-  };
-  const strip = stripOf(ready);
-  const active = activeRacers(ready);
+  const strip = stripOf(season);
+  const active = activeRacers(season);
   const entrants: Entrant[] = active.map((racer) => ({
     id: racer.id,
     name: racer.name,
@@ -464,13 +454,13 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
     road: 0,
     total: prize(ship),
   }));
-  const racers = ready.racers.map((racer, index) => {
+  const racers = season.racers.map((racer, index) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
     const paid = { ...racer.garage, credits: racer.garage.credits + prize(ship) };
     return { ...racer, garage: reroll(paid, racerSeed(season.seed, index), true) };
   });
-  const next: Season = { ...ready, racers, solos: season.solos + 1 };
+  const next: Season = { ...season, racers, solos: season.solos + 1 };
   return {
     season: rivalsShop(next),
     race,
@@ -591,28 +581,16 @@ export function playRound(
   }
   if (season.pacing > 0) return playPacing(season, layout, options);
   if (soloDue(season)) return playSolo(season, options);
-  // A bot in the player's seat shops now; a person already has.
-  const ready: Season = {
-    ...season,
-    racers: season.racers.map((racer, index) =>
-      racer.isPlayer && racer.style !== undefined && !racer.out
-        ? {
-            ...racer,
-            garage: shopAs(racer.garage, racer.style, season.round, racerSeed(season.seed, index)),
-          }
-        : racer,
-    ),
-  };
-
-  const active = activeRacers(ready);
-  const entrants: Entrant[] = active.map((racer) => entrantOf(ready, racer, layout));
-  const grid = gridOf(ready).map((id) => entrants.findIndex((entrant) => entrant.id === id));
+  // Everybody has shopped already: a person in the garage, and everybody else when the round before ended.
+  const active = activeRacers(season);
+  const entrants: Entrant[] = active.map((racer) => entrantOf(season, racer, layout));
+  const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), { grid, film: options.film });
 
   const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
   const payouts: Payout[] = [];
   const scored: number[] = [];
-  const racers = ready.racers.map((racer) => {
+  const racers = season.racers.map((racer) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
     const place = race.reports[ship]?.place ?? entrants.length;
@@ -636,7 +614,7 @@ export function playRound(
   // A person who is cut has no season left. A bot in the player's seat is cut
   // like any rival and the season runs on without it, so that a season nobody
   // is watching is a whole one whoever went out of it.
-  const playerOut = stay.some((racer) => racer.isPlayer && racer.out && racer.style === undefined);
+  const playerOut = stay.some((racer) => isHuman(racer) && racer.out);
   const raced: Season = { seed: season.seed, round, racers: stay, over: playerOut, pacing: 0, solos: season.solos };
   const result = { race, entrants, payouts, scored, cuts, round: season.round, layout };
   // Cut, and the season is over: there is no dash for a racer who is out.
@@ -735,7 +713,7 @@ export function newDash(season: Season, target?: number): Dash {
       stats: garageStats(racer.garage),
       target: racer.isPlayer && target !== undefined ? target : (targets.get(racer.id) ?? 0),
       worth: dashWorth(season, racer, rewards),
-      human: racer.isPlayer && racer.style === undefined,
+      human: isHuman(racer),
     })),
     raceSeed(season.seed, 700 + season.round),
   );
