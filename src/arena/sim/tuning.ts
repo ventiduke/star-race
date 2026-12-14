@@ -1036,6 +1036,18 @@ export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
 /** The league a season is in when nobody has said. */
 export const DEFAULT_LEAGUE: 'rookie' | 'club' | 'works' = 'club';
 
+/**
+ * The league the new-season sheet has chosen the first time anybody sees it:
+ * not `DEFAULT_LEAGUE`. Measured on 200 seasons a script (seeds 1000 on,
+ * 2026-12-14, `npm run arena:ladder`): a player who fits what is new,
+ * collects spares, rerolls and buys experience when the ship is full is cut
+ * at race eight in 88% of Club seasons and takes no title; in Rookie it is
+ * cut in 17% and takes a third of them. A first season has to be one that can
+ * be survived. Club and Works are on the same sheet, and what was last chosen
+ * is remembered.
+ */
+export const FIRST_LEAGUE: 'rookie' | 'club' | 'works' = 'rookie';
+
 // ---------------------------------------------------------------------------
 // WHAT IS WORTH SAYING
 //

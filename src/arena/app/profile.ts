@@ -14,7 +14,7 @@
 
 import type { League } from '../sim/brain';
 import { DEFAULT_HULL, HULL_IDS, type HullId } from '../sim/hulls';
-import { DEFAULT_LEAGUE, LEAGUES } from '../sim/tuning';
+import { DEFAULT_LEAGUE, FIRST_LEAGUE, LEAGUES } from '../sim/tuning';
 
 export const PROFILE_VERSION = 1;
 
@@ -27,7 +27,15 @@ export interface SeasonChoice {
   readonly league: League;
 }
 
-export const DEFAULT_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: DEFAULT_LEAGUE };
+/** What the new-season sheet has chosen the first time anybody sees it. */
+export const DEFAULT_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: FIRST_LEAGUE };
+
+/**
+ * What a season asked for by its seed alone is flown as: the sim's own
+ * defaults, so a seed is one season for everybody and the one the balance
+ * tools fly.
+ */
+export const STOCK_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: DEFAULT_LEAGUE };
 
 /** How fast a film plays. */
 export const RATES = [1, 2, 4] as const;

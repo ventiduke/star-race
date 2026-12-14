@@ -18,7 +18,7 @@ import './ui/shop.css';
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
-import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
+import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, STOCK_CHOICE, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
 import { canDraw3d, loadStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
@@ -313,7 +313,7 @@ const resumed = found.run !== undefined && (wanted === undefined || found.run.se
  * usual league, whoever opens it, so that a seed is one season and not one
  * for each player's habits.
  */
-let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'));
+let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE);
 /**
  * With nothing to pick up and no seed asked for, a season is not begun until
  * its sheet has been answered. Until then this one stands in — never saved,

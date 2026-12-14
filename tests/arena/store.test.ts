@@ -8,6 +8,7 @@ import {
   LEAGUE_IDS,
   migrateProfile,
   PROFILE_VERSION,
+  STOCK_CHOICE,
   withSeen,
   withSettings,
   withSetup,
@@ -17,7 +18,7 @@ import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend 
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { DEFAULT_HULL, HULL_IDS } from '../../src/arena/sim/hulls';
 import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
-import { DEFAULT_LEAGUE } from '../../src/arena/sim/tuning';
+import { DEFAULT_LEAGUE, FIRST_LEAGUE } from '../../src/arena/sim/tuning';
 
 /** A storage that is a Map: what the browser's is, as far as the store can tell. */
 function memory(start: Record<string, string> = {}): Backend & { readonly data: Map<string, string> } {
@@ -239,7 +240,9 @@ describe('the profile', () => {
   });
 
   it('remembers the hull and the league last chosen, and takes the usual ones for anything it does not know', () => {
-    expect(defaultProfile().setup).toEqual({ hull: DEFAULT_HULL, league: DEFAULT_LEAGUE });
+    // The first time, the sheet opens on the first league, which is not the one the tools fly.
+    expect(defaultProfile().setup).toEqual({ hull: DEFAULT_HULL, league: FIRST_LEAGUE });
+    expect(STOCK_CHOICE).toEqual({ hull: DEFAULT_HULL, league: DEFAULT_LEAGUE });
     // A profile written before there was anything to choose gains the usual choice and loses nothing.
     const old = migrateProfile({ v: 1, settings: { sound: false }, seen: ['howto'] });
     expect(old.setup).toEqual(DEFAULT_CHOICE);
@@ -261,7 +264,8 @@ describe('the profile', () => {
     const same = defaultProfile();
     expect(withSetup(same, DEFAULT_CHOICE)).toBe(same);
     // And the words of an address are read the same way: what is not a hull or a league is the fallback.
-    expect(choiceFrom('lantern', null)).toEqual({ hull: 'lantern', league: DEFAULT_LEAGUE });
+    expect(choiceFrom('lantern', null)).toEqual({ hull: 'lantern', league: FIRST_LEAGUE });
+    expect(choiceFrom('lantern', null, STOCK_CHOICE)).toEqual({ hull: 'lantern', league: DEFAULT_LEAGUE });
     expect(choiceFrom('', 'WORKS', { hull: 'anvil', league: 'rookie' })).toEqual({ hull: 'anvil', league: 'rookie' });
   });
 

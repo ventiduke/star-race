@@ -1177,7 +1177,12 @@ anybody rewriting it. The sheet's header says what does not change between
 leagues: the pay and the parts. A league that also held the rivals' pace back
 would print that on its card, in amber; none does today. One button, _Start_,
 with what is about to be started written on it. What was chosen is remembered
-with the player's settings and is what the sheet opens on next time. An
+with the player's settings and is what the sheet opens on next time. **The
+first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the league the
+balance tools fly: measured on 200 seasons a script, a player who fits what is
+new, collects spares, rerolls and buys experience is cut at race eight in 88%
+of Club seasons and 17% of Rookie ones, and a first season has to be one that
+can be survived. An
 address that names a seed (`?seed=7`) skips the sheet — a seed is one season,
 on the usual hull in the usual league, unless the address names those too
 (`&hull=anvil&league=works`). It is a plain sheet on purpose: the pre-season
