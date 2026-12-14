@@ -81,7 +81,6 @@ const ALLOW = [
   { rule: 'small', selector: '.racer', why: 'the field rail: ten rows cannot be 44 px in a phone on its side; it becomes a sheet when the garage is re-laid' },
   { rule: 'small', selector: '.stat', why: 'six numbers and a tab in the height of a phone: 44 px wide rows, a little under it tall, until the garage is re-laid' },
   { rule: 'small', selector: '.set.league', why: 'as the stat rows: the same column' },
-  { rule: 'small', selector: '.cell', why: 'a bench place is as wide as a sixth of the bench: 44 px at 667 wide and a little under at the narrowest' },
   { rule: 'small', selector: '.mod', why: 'a module is the size the hull gives it' },
   { rule: 'small', selector: '.lnk', why: 'a faction named in a sentence: the Factions tab is the 44 px way to the same thing' },
   { rule: 'clipped', selector: '.mod .nm, .cell .nm', why: 'a part name on a module is clamped to two lines; its full name is in the strip when tapped' },
@@ -233,10 +232,22 @@ const browser = await chromium.launch({
 
 const report = [];
 const errors = [];
+/** The two families every screen is set in, as `document.fonts.load` is asked for them. */
+const FACES = ['400 14px Barlow', '700 14px "Barlow Condensed"'];
+let fontsSaid = false;
+/**
+ * How long anything is waited for. Software GL stands the 3D stage up in a
+ * second on an idle machine and in most of a minute on a busy one, and a check
+ * that fails because the machine was busy teaches people to run it again
+ * instead of reading it.
+ */
+const WAIT = 90000;
 
 for (const phone of PHONES) {
   const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
 
+  /** Every browser context a scene has opened: shut when the scene ends, however it ends. */
+  const opened = [];
   const open = async (save) => {
     const context = await browser.newContext({
       viewport: { width: phone.width, height: phone.height },
@@ -244,6 +255,7 @@ for (const phone of PHONES) {
       isMobile: true,
       hasTouch: true,
     });
+    opened.push(context);
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`${phone.name} ${save}: ${String(error).slice(0, 300)}`));
     page.on('console', (message) => {
@@ -262,8 +274,29 @@ for (const phone of PHONES) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: phone.inset });
     }
     await page.goto(`${URL_BASE}?q=low`);
-    await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: 20000 });
+    await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
     if (!LEGACY) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    // Nothing is measured in a fallback face: a box that fits Arial says nothing about one that has to fit Barlow.
+    const missing = await page.evaluate(async (faces) => {
+      const out = [];
+      for (const face of faces) {
+        try {
+          if ((await document.fonts.load(face)).length === 0) out.push(face);
+        } catch {
+          out.push(face);
+        }
+      }
+      await document.fonts.ready;
+      return out;
+    }, FACES);
+    if (missing.length > 0 && !fontsSaid) {
+      fontsSaid = true;
+      errors.push(
+        `the game's own type did not load (${missing.join('; ')}), so every screen was measured in a fallback face. ` +
+          'Where node_modules is a link to another folder, as in a git worktree, the dev server refuses to serve the fonts from it: ' +
+          'start it with a config whose server.fs.allow names the real folder, or point --url at `vite preview` of a build.',
+      );
+    }
     await page.waitForTimeout(700);
     return page;
   };
@@ -279,16 +312,19 @@ for (const phone of PHONES) {
     );
   };
 
+  // A tap that did not land leaves the wrong screen up to be measured and passed: it is an error, not a shrug.
+  // (The game before this script had other buttons, so `--legacy` lets them go.)
   const tap = async (page, selector, nth = 0) => {
     try {
-      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 3000 });
+      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 10000 });
       await page.waitForTimeout(200);
       return true;
     } catch {
+      if (!LEGACY) errors.push(`${phone.name}: nothing to tap at ${selector}${nth > 0 ? ` (${nth})` : ''}`);
       return false;
     }
   };
-  const until = async (page, want, timeout = 30000) => {
+  const until = async (page, want, timeout = WAIT) => {
     await page.waitForFunction((m) => m.includes(window.__arena.state().mode), want, { timeout });
   };
   /** Press Race, wait for the film, and go straight to the end of it. */
@@ -417,7 +453,7 @@ for (const phone of PHONES) {
       await until(page, ['dash']);
       await snap(page, 'dash-brief');
       await page.evaluate(() => window.__arena.go());
-      await until(page, ['dashdone'], 60000);
+      await until(page, ['dashdone']);
       await snap(page, 'dash-done');
       await tap(page, '[data-do=dashdone]');
       await page.waitForTimeout(500);
@@ -432,6 +468,10 @@ for (const phone of PHONES) {
     } catch (error) {
       errors.push(`${phone.name} ${name}: ${String(error).slice(0, 300)}`);
       console.log(`${phone.name} ${name}: FAILED TO RUN — ${String(error).slice(0, 200)}`);
+    } finally {
+      // A scene that failed part-way left its page open with a race still being drawn, and software GL
+      // drawing five abandoned races is what makes the sixth time out.
+      for (const context of opened.splice(0)) await context.close().catch(() => undefined);
     }
   }
 }
