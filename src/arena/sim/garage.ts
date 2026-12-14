@@ -300,12 +300,14 @@ export function landsOn(garage: Garage, id: string): 'wait' | 'star' | 'ship' | 
 /**
  * Why an offer cannot be bought, or undefined if it can. "Bench is full" is
  * "no room": a spare, or a new mod with every slot taken, has nowhere to go.
+ * A mod with every star is said first, whatever the money: it is the one
+ * refusal that neither saving up nor making room would change.
  */
 export function whyNot(garage: Garage, offer: number): string | undefined {
   const id = garage.shop[offer];
   if (id === null || id === undefined) return 'Sold';
-  if (costOf(id) > garage.credits) return 'Not enough credits';
   if (finishedMod(builtOf(garage, id))) return 'Already at three stars';
+  if (costOf(id) > garage.credits) return 'Not enough credits';
   if (landsOn(garage, id) === undefined) return 'Bench is full';
   return undefined;
 }

@@ -772,7 +772,12 @@ the bench. So (`garage.ts`; `KIT = 3` is spares to a star):
 - **A spare with no room is refused** — unless it is the third.
 - **A mod with three stars is not dealt.** Another copy of it could not be
   bought, so the shop leaves it out of the window and deals from the rest of
-  its tier.
+  its tier. A copy still standing in a window dealt before the last star was
+  made is refused as _already at three stars_ — said before anything about
+  money, because it is the one refusal saving up would not change.
+- **A refusal for room is never for good.** Letting go of any one thing on
+  the bench — a spare, for what it cost, or a mod — is always enough to take
+  the copy that was refused.
 - **A spare sells for what it cost.** Waiting for a third that never comes
   loses nothing but the place it stood in. **A mod sells for what its copies
   cost, less 1** — and any spares of it that were waiting go with it, each

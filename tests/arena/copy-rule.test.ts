@@ -523,6 +523,20 @@ describe('one copy is a mod and a star takes three spares, whatever is pressed',
     expect(fit(there, 0, 2).parts[2]).toEqual({ id: d, copies: COPIES_FOR[1] });
   });
 
+  it('says a mod has every star before it says anything about money: saving up would not help', () => {
+    // The one refusal nothing can be done about is the one to say. A copy of a mod at three stars is only
+    // ever in a window dealt before the last star was made, and "not enough credits" on it is a wrong turn.
+    const id = PARTS[0]?.id as string;
+    const maxed: Garage = { ...newGarage(3), parts: [{ id, copies: COPIES_FOR[2] }], shop: [id, null, null, null, null] };
+    expect(whyNot({ ...maxed, credits: 99 }, 0)).toBe('Already at three stars');
+    expect(whyNot({ ...maxed, credits: 0 }, 0)).toBe('Already at three stars');
+    expect(buy({ ...maxed, credits: 99 }, 0).credits).toBe(99);
+    // Short of the money for something there is room for, it is the money; and for something already taken, that.
+    const other = PARTS[1]?.id as string;
+    expect(whyNot({ ...maxed, credits: 0, shop: [other, null, null, null, null] }, 0)).toBe('Not enough credits');
+    expect(whyNot({ ...maxed, credits: 0 }, 1)).toBe('Sold');
+  });
+
   it('does the same whichever way round a mod is moved and its spares are bought', () => {
     // The spares belong to the mod, not to where it stands: collected with it on the ship, on the bench, or
     // moved between the two in the middle, it is the same mod with the same star for the same money.
