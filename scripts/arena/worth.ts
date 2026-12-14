@@ -122,7 +122,7 @@ function measureAt(season: Season, index: number, params: WorthParams, samples: 
   for (const part of PARTS) {
     const held = own.find((p) => p.id === part.id);
     if (held === undefined) {
-      say('part', part.id, withEmblem.get(part.faction) as Flown, fly([...own, { id: part.id, copies: KIT }], augments));
+      say('part', part.id, withEmblem.get(part.faction) as Flown, fly([...own, { id: part.id, copies: COPIES_FOR[0] }], augments));
     } else if (held.copies < COPIES_FOR[2]) {
       say('star', part.id, asIs, fly(own.map((p) => (p.id === part.id ? { ...p, copies: p.copies + KIT } : p)), augments));
     }
@@ -198,7 +198,7 @@ export function summariseWorth(records: readonly (readonly WorthSample[])[], fro
     at: params.at,
     parts: PARTS.map((part) => {
       const own = worthOf(of('part', part.id));
-      const cost = costOf(part.id) * KIT;
+      const cost = costOf(part.id);
       return { id: part.id, name: part.name, tier: part.tier, cost, own, per100: (100 * own.places.mean) / cost, star: worthOf(of('star', part.id)) };
     }),
     sets,

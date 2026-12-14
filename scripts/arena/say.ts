@@ -53,9 +53,9 @@ export function sayCensus(c: CensusSummary): string {
   out.push('\nthe rivals going into each race, after shopping: what a rival holds, on average');
   out.push(
     table(
-      ['event', 'rivals', 'credits', 'mods', 'bare', 'stars', 'slots', 'bench', 'waiting', 'steering', 'paid after', 'ring lap', 'best', 'worst'],
+      ['event', 'rivals', 'credits', 'mods', 'bare', 'stars', '3★', 'slots', 'bench', 'waiting', 'steering', 'paid after', 'ring lap', 'best', 'worst'],
       c.economy.map((e) => [
-        e.event, num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), pct(e.bare ?? NaN), num(e.stars, 1), num(e.slots, 1), num(e.bench, 1),
+        e.event, num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), pct(e.bare ?? NaN), num(e.stars, 1), num(e.three ?? NaN, 1), num(e.slots, 1), num(e.bench, 1),
         num(e.loose, 1), pct(e.steering), num(e.paid, 1), num(e.lap), num(e.lapBest), num(e.lapWorst),
       ]),
     ),

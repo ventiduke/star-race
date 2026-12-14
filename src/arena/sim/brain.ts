@@ -8,12 +8,16 @@
 // flown, and nobody can be sent to the shop twice.
 //
 // The brain the rivals ship with **manages a ship**: it values every offer by
-// what the finished mod would do for the ship it has, in seconds a race, per
-// credit still to pay (`RIVAL_WORTH` — measured by `npm run arena:worth`, not
-// guessed); it rerolls while it has money and something to find, spends down
-// before the end, swaps a weak mod out for a better one and sells it, lets a
-// pair go that will never be three, and wants a navigator in time to steer at
-// the first fork. On top of that, each rival is somebody (`RIVAL_MINDS`): the
+// what it would do for the ship it has, in seconds a race, per credit
+// (`RIVAL_WORTH` — measured by `npm run arena:worth`, not guessed). The first
+// copy of a part is a mod, and is worth what the mod does, now. A copy of a
+// mod it has is a spare toward a star: worth the star, for every credit still
+// to pay for it, times the chance that the rest of the spares turn up in the
+// shops it has left — and a little less for the bench places it holds
+// meanwhile. It rerolls while it has money and something to find, spends
+// down before the end, swaps a weak mod out for a better one and sells it,
+// lets spares go that will never be a star, and wants a navigator in time to
+// steer at the first fork. On top of that, each rival is somebody (`RIVAL_MINDS`): the
 // parts it reaches for, its way with money, its nerve — and each season its
 // own dice make it like some parts a little more than they deserve.
 //
@@ -43,7 +47,7 @@ import {
   xpNeeded,
   type Garage,
 } from './garage';
-import { PARTS, partById, type Faction } from './parts';
+import { PARTS, partById, partsOfTier, type Faction } from './parts';
 import { bestPlan, costOf as lapCost, estimateLap } from './route';
 import {
   BENCH_MOST,
@@ -60,6 +64,9 @@ import {
   RIVAL_MINDS,
   RIVAL_WORTH,
   ROUNDS,
+  SHOP_ODDS,
+  SHOP_SIZE,
+  START_SLOTS,
   XP_COST,
   type Economy,
 } from './tuning';
@@ -245,21 +252,16 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       return value;
     };
 
-    /** Seconds a race the next kit of this part would be worth, and the slot its mod would take if it must take one. */
-    const gainOf = (now: Garage, id: string): { gain: number; slot: number } => {
+    /**
+     * What a mod that is not on the ship would add to it, in seconds a race, and the slot it would take
+     * if it must take one: a free slot; or another mod's, for a rival that sells; or a slot still to come.
+     */
+    const fitGain = (now: Garage, mod: Owned): { gain: number; slot: number } => {
       const base = worth(now.parts);
-      const fitted = now.parts.find((part) => part.id === id);
-      if (fitted !== undefined) {
-        if (fitted.copies >= COPIES_FOR[2]) return { gain: 0, slot: -1 };
-        const after = now.parts.map((part) => (part.id === id ? { ...part, copies: part.copies + KIT } : part));
-        return { gain: worth(after) - base, slot: -1 };
-      }
-      const benched = now.bench.find((part) => part.id === id);
-      if (benched !== undefined && benched.copies >= COPIES_FOR[2]) return { gain: 0, slot: -1 };
-      const mod: Owned = benched ?? { id, copies: KIT };
-      // A first navigator is wanted before there is a fork to steer at: by then it has to be built.
+      const id = mod.id;
+      // A first navigator is wanted before there is a fork to steer at: by then it has to be fitted.
       const steer =
-        partById(id).cls === 'nav' && round >= q.navFrom && ![...now.parts, ...now.bench].some((part) => partById(part.id).cls === 'nav')
+        partById(id).cls === 'nav' && round >= q.navFrom && !now.parts.some((part) => partById(part.id).cls === 'nav')
           ? RW.steer
           : 0;
       if (now.parts.length < now.slots) return { gain: Math.max(steer, worth([...now.parts, mod]) - base), slot: -1 };
@@ -276,22 +278,76 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
           }
         });
       }
-      if (now.slots < MOST_SLOTS) {
-        const free = Math.max(steer, worth([...now.parts, mod]) - base) * RB.slotToCome;
+      // A slot still to come: and the more mods are already waiting for one, the longer this one would wait.
+      if (now.slots < MOST_SLOTS && !last) {
+        const queue = now.bench.filter((part) => part.id !== id).length;
+        const free = Math.max(steer, worth([...now.parts, mod]) - base) * RB.slotToCome ** (queue + 1);
         if (free > best) return { gain: free, slot: -1 };
       }
       return { gain: best, slot };
     };
 
-    /** What one more component of this part is worth, a credit: the bet that the kit gets built is in it. */
-    const scoreOf = (now: Garage, id: string): number => {
+    /**
+     * Seconds a race the next thing this part could be is worth to the ship: the mod, for a part it does
+     * not have; the next star, for one it does.
+     */
+    const gainOf = (now: Garage, id: string): number => {
+      const fitted = now.parts.find((part) => part.id === id);
+      if (fitted !== undefined) {
+        if (fitted.copies >= COPIES_FOR[2]) return 0;
+        const after = now.parts.map((part) => (part.id === id ? { ...part, copies: part.copies + KIT } : part));
+        return worth(after) - worth(now.parts);
+      }
+      const benched = now.bench.find((part) => part.id === id);
+      if (benched === undefined) return fitGain(now, { id, copies: COPIES_FOR[0] }).gain;
+      if (benched.copies >= COPIES_FOR[2]) return 0;
+      // A star on a mod that is waiting for a slot: what it would add when fitted, a star better, over what it would now.
+      return Math.max(0, fitGain(now, { id, copies: benched.copies + KIT }).gain - fitGain(now, benched).gain);
+    };
+
+    /** The paid rerolls a visit this rival allows itself: its league's, and its own habit on top. */
+    const rollsAVisit = q.rerolls + Math.min(habit.rolls, q.rerolls + 1);
+
+    /**
+     * The chance that `more` copies of a part turn up in the shops this rival has left to see: the
+     * rerolls it has left today, and a shop and its rerolls for every visit after. Each shop shows a
+     * copy as often as the odds of its tier say, for a ship the size this one is now.
+     */
+    const chanceOf = (now: Garage, id: string, more: number, rolled: number): number => {
+      if (more <= 0) return 1;
+      const part = partById(id);
+      const odds = SHOP_ODDS[Math.max(START_SLOTS, Math.min(MOST_SLOTS, now.slots))] ?? [1, 0, 0];
+      const aShop = (SHOP_SIZE * (odds[part.tier - 1] as number)) / Math.max(1, partsOfTier(part.tier).length);
+      const counted = Math.min(rollsAVisit, RB.rollsCounted);
+      const shops = Math.max(0, counted - rolled) + (visitsLeft(round) - 1) * (1 + counted);
+      const mean = aShop * shops;
+      // Poisson: one less the chance of seeing fewer than are needed.
+      let term = Math.exp(-mean);
+      let fewer = 0;
+      for (let k = 0; k < more; k += 1) {
+        fewer += term;
+        term *= mean / (k + 1);
+      }
+      return Math.max(0, 1 - fewer);
+    };
+
+    /**
+     * What one copy of this part is worth, a credit. The first copy of a part is the mod, and is worth
+     * what the mod does. A copy of a mod already had is a spare: the star it is toward, for each credit
+     * still to pay for that star, times the chance the rest of it is ever found — and marked down, when
+     * it is the first, for the places it will hold on the bench while it waits.
+     */
+    const scoreOf = (now: Garage, id: string, rolled = rerolled): number => {
+      const held = builtOf(now, id);
+      if (held === undefined) return (gainOf(now, id) * tilt(id)) / costOf(id);
       const need = KIT - waitingOf(now, id);
-      // The last visit: a component that cannot be built into anything today is worth nothing at all.
       const shown = now.shop.filter((item) => item === id).length;
+      // The last visit: a spare that cannot be made a star of today is worth nothing at all.
       if (last && need > shown) return 0;
-      // And in the visit before it, the first of three is not started on the strength of one in the window.
+      // And in the visits before it, a star is not started on the strength of one in the window.
       if (q.spends === 1 && visitsLeft(round) <= RB.spendFrom && need === KIT && shown < KIT - 1) return 0;
-      return ((gainOf(now, id).gain * tilt(id)) / (need * costOf(id))) * (need === KIT ? RB.firstOfKit : 1);
+      const found = chanceOf(now, id, need - shown, rolled);
+      return ((gainOf(now, id) * tilt(id) * found) / (need * costOf(id))) * (need === KIT ? RB.firstSpare : 1);
     };
 
     const tidy = (): void => {
@@ -307,7 +363,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         if (other === g) break;
         g = other;
       }
-      // Fit what is built; swap a benched mod in where the ship is better for it; sell one that will never race.
+      // Fit what is waiting for a slot; swap a benched mod in where the ship is better for it; sell one that will never race.
       for (let guard = 0; guard < 12 && g.bench.length > 0; guard += 1) {
         if (g.parts.length < g.slots) {
           // The best of what is waiting first: with one slot and two mods, it matters which.
@@ -326,7 +382,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         if (!sells) break;
         let swapped = false;
         for (let b = 0; b < g.bench.length && !swapped; b += 1) {
-          const { gain, slot } = gainOf(g, (g.bench[b] as Owned).id);
+          const { gain, slot } = fitGain(g, g.bench[b] as Owned);
           if (slot >= 0 && gain > RB.swapBar) {
             g = fit(g, b, slot);
             swapped = true;
@@ -341,13 +397,14 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       }
     };
 
-    /** Components that will never be anything: for a mod with every star, or worth nothing to the ship as it is. */
+    /** Spares that will never be a star: worth nothing to the ship as it is, or — on the last visit — short of one today. */
     const cull = (): void => {
+      if (!sells) return;
       for (const id of [...new Set(g.loose)]) {
-        const held = builtOf(g, id);
-        const finished = held !== undefined && held.copies >= COPIES_FOR[2];
-        const dead = sells && (gainOf(g, id).gain <= 0 || (last && waitingOf(g, id) < KIT - 1));
-        if (!finished && !dead) continue;
+        const need = KIT - waitingOf(g, id);
+        const shown = g.shop.filter((item) => item === id).length;
+        const dead = gainOf(g, id) <= 0 || (last && (need > shown || need * costOf(id) > g.credits));
+        if (!dead) continue;
         for (let index = g.loose.length - 1; index >= 0; index -= 1) {
           if (g.loose[index] === id) g = sellLoose(g, index);
         }
@@ -357,10 +414,14 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     tidy();
     cull();
 
+    // What a credit has to buy to be spent: less and less as the season runs out, for a rival that spends
+    // down — a credit left over at the end bought nothing at all.
+    const bar = q.spends === 1 ? RB.bar * Math.min(1, (visitsLeft(round) - 1) / RB.barFades) : RB.bar;
+
     for (let step = 0; step < 140; step += 1) {
       const left = g.credits - keep;
       let best = -1;
-      let bestScore: number = RB.bar;
+      let bestScore: number = bar;
       g.shop.forEach((id, offer) => {
         if (id === null || costOf(id) > left) return;
         const no = whyNot(g, offer);
@@ -378,16 +439,14 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
           tidy();
           continue;
         }
-        // No room. Let go of whatever is waiting that is worth least, if it is worth less than this:
-        // an odd one — or, for a rival that sells, a pair that the third never came for.
+        // No room. Let go of the spares that are worth least, if they are worth less than this: one on
+        // its own — or, for a rival that sells, a pair that the third never came for.
         let worst = '';
         let least = bestScore;
         for (const held of new Set(g.loose)) {
           if (held === id) continue;
-          const waiting = waitingOf(g, held);
-          if (waiting !== 1 && !sells) continue;
-          const without: Garage = { ...g, loose: g.loose.filter((x) => x !== held) };
-          const score = (gainOf(without, held).gain * tilt(held)) / (KIT * costOf(held)) / (waiting === 1 ? 1 : 0.5);
+          if (waitingOf(g, held) !== 1 && !sells) continue;
+          const score = scoreOf(g, held);
           if (score < least) {
             least = score;
             worst = held;
@@ -399,7 +458,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
           }
           continue;
         }
-        // Nothing to let go of for it: another place on the bench, if that and the component can both be paid for.
+        // Nothing to let go of for it: another place on the bench, if that and the copy can both be paid for.
         const price = benchPrice(g);
         if (price !== undefined && price + costOf(id) <= left) {
           const longer = buyBench(g);
@@ -411,7 +470,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         // Or anything else worth having that does fit.
         const without: Garage = { ...g, shop: g.shop.map((item, i) => (i === best ? null : item)) };
         const other = without.shop.findIndex(
-          (x, i) => x !== null && costOf(x) <= left && whyNot(without, i) === undefined && scoreOf(without, x) > RB.bar,
+          (x, i) => x !== null && costOf(x) <= left && whyNot(without, i) === undefined && scoreOf(without, x) > bar,
         );
         if (other >= 0) {
           g = buy(g, other);
@@ -436,10 +495,11 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         tidy();
         continue;
       }
-      // Look again, while there is money for it and for what it might show: early on, only for a third.
+      // Look again, while there is money for it and for what it might show: early on, only for the spare that makes a star.
       const hunting = g.loose.some((id) => waitingOf(g, id) === KIT - 1);
       // A roller rolls more than its league — but a league that hardly rolls at all has rollers that hardly do.
-      const rolls = q.rerolls + Math.min(habit.rolls, q.rerolls + 1) + (hunting && q.rerolls > 0 ? 2 : 0);
+      // And on the last visit of a rival that spends down, as often as there is money: it is for nothing else.
+      const rolls = last && q.spends === 1 ? RB.lastRolls : rollsAVisit + (hunting && q.rerolls > 0 ? 2 : 0);
       if (rerolled < rolls && left >= REROLL_COST + (last ? 1 : RB.rerollFloor) && (round >= 3 || hunting)) {
         g = reroll(g, seed);
         rerolled += 1;

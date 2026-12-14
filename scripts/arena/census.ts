@@ -18,7 +18,7 @@ import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
 import { newSeason, playRound, soloDue, standings, type Season } from '../../src/arena/sim/season';
-import { CUT_AFTER, FIELD, KIT, PACING_LAPS, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
+import { CUT_AFTER, FIELD, PACING_LAPS, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
 import { foldSums, meanSe, share, type Est } from './stats';
 
 export interface CensusParams {
@@ -51,6 +51,8 @@ type EconSums = {
   steering: number; lap: number; fields: number; lapBest: number; lapWorst: number; paid: number;
   /** Rivals with nothing fitted at all. */
   bare: number;
+  /** Mods at three stars, fitted. */
+  three: number;
 };
 type PartSums = { carried: number; carried3: number; place: number; end: number; end3: number; champion: number };
 type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number };
@@ -143,7 +145,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       // pacing lap they do not fly, what they would have.
       const row: EconSums = {
         ships: 0, credits: 0, mods: 0, stars: 0, slots: 0, bench: 0, loose: 0, steering: 0,
-        lap: 0, fields: 1, lapBest: Infinity, lapWorst: -Infinity, paid: 0, bare: 0,
+        lap: 0, fields: 1, lapBest: Infinity, lapWorst: -Infinity, paid: 0, bare: 0, three: 0,
       };
       for (const r of before.racers) {
         if (r.out) continue;
@@ -165,6 +167,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         row.credits += g.credits;
         row.mods += g.parts.length;
         row.bare += g.parts.length === 0 ? 1 : 0;
+        row.three += g.parts.filter((p) => starsOf(p.copies) === 3).length;
         row.stars += g.parts.reduce((sum, p) => sum + starsOf(p.copies), 0);
         row.slots += g.slots;
         row.bench += benchUsed(g);
@@ -328,8 +331,8 @@ export interface CensusSummary {
   readonly economy: readonly {
     event: string; ships: number; credits: number; mods: number; stars: number; slots: number; bench: number;
     loose: number; steering: number; paid: number; lap: number; lapBest: number; lapWorst: number;
-    /** The share of rivals with nothing fitted. */
-    bare: number;
+    /** The share of rivals with nothing fitted, and the three-star mods a rival has fitted. */
+    bare: number; three: number;
   }[];
   readonly parts: readonly {
     id: string; name: string; tier: number; cost: number;
@@ -422,7 +425,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
         event, ships: e.ships / e.fields, credits: e.credits / e.ships, mods: e.mods / e.ships, stars: e.stars / e.ships,
         slots: e.slots / e.ships, bench: e.bench / e.ships, loose: e.loose / e.ships, steering: e.steering / e.ships,
         paid: e.paid / e.ships, lap: e.lap / e.ships, lapBest: e.lapBest / e.fields, lapWorst: e.lapWorst / e.fields,
-        bare: e.bare / e.ships,
+        bare: e.bare / e.ships, three: e.three / e.ships,
       };
     });
 
@@ -437,7 +440,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
     parts: PARTS.map((part) => {
       const p = total.parts[part.id] as PartSums;
       return {
-        id: part.id, name: part.name, tier: part.tier, cost: costOf(part.id) * KIT,
+        id: part.id, name: part.name, tier: part.tier, cost: costOf(part.id),
         carried: p.carried / shipRaces, carried3: div(p.carried3, p.carried), place: div(p.place, p.carried),
         end: p.end / seasons, end3: div(p.end3, p.end), champion: p.champion / seasons,
       };
@@ -481,7 +484,23 @@ export function censusMetrics(record: CensusRecord): Record<string, number> {
   const out: Record<string, number> = {};
   for (const id of Object.keys(record.who)) out[`rank: ${labelOf(id, record.who[id] as string)}`] = record.rank[id] as number;
   out['title to the race-1 winner'] = record.firstWinnerTitle;
+  out['title to the leader after stage one'] = record.stageLeaderTitle;
   out['credits unspent at the end'] = record.unspent;
+  // What the rivals take to a grid: a pacing lap or a race, by its row of the race-by-race table.
+  const grid = (event: string, of: (row: EconSums) => number): number => {
+    const row = record.sums.economy[event];
+    return row === undefined || row.ships === 0 ? NaN : of(row) / row.ships;
+  };
+  out['rivals bare on pacing lap 1'] = grid(lapKey(1), (row) => row.bare);
+  out['mods a rival, pacing lap 1'] = grid(lapKey(1), (row) => row.mods);
+  out['mods a rival, race 1'] = grid(eventKey(0), (row) => row.mods);
+  out['stars a rival, race 1'] = grid(eventKey(0), (row) => row.stars);
+  out['slots a rival, race 1'] = grid(eventKey(0), (row) => row.slots);
+  out['mods a rival, race 8'] = grid(eventKey(7), (row) => row.mods);
+  out['stars a rival, race 8'] = grid(eventKey(7), (row) => row.stars);
+  out[`mods a rival, race ${ROUNDS}`] = grid(eventKey(ROUNDS - 1), (row) => row.mods);
+  out[`stars a rival, race ${ROUNDS}`] = grid(eventKey(ROUNDS - 1), (row) => row.stars);
+  out[`three-star mods a rival, race ${ROUNDS}`] = grid(eventKey(ROUNDS - 1), (row) => row.three);
   const sig = Object.values(record.sums.racer).reduce((sum, r) => ({ on: sum.on + r.sigShips, two: sum.two + r.sig2 }), { on: 0, two: 0 });
   out['rivals with two signature mods at race 6'] = sig.on === 0 ? 0 : sig.two / sig.on;
   out["winner's race time, s"] = record.sums.health.winnerTime / record.sums.health.races;

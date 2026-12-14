@@ -9,8 +9,11 @@
  * could not.
  *
  *   novice          buys the leftmost thing it can afford. Never rerolls.
- *   casual          has understood "three alike": a third, then a second,
- *                   then something new while two bench places are free.
+ *   casual          has understood "a part fits, three spares add a star":
+ *                   the spare that adds a star, then something new while it
+ *                   has a slot for it, then a second spare, then a first
+ *                   while two bench places are free. Never rerolls, never
+ *                   buys experience.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
  *   stock           the All-rounder's judgement as the rivals had it until
  *                   2026-12-14 (`shopAs`: weights and counts), in the seat.
@@ -67,7 +70,7 @@ export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
-  casual: 'Collects kits (a third, a second, then new), never rerolls',
+  casual: 'Fits what is new, collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
   stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
   'stock-flatout': 'Flat out, of the same vintage',
@@ -119,9 +122,13 @@ const casual = (rolls: number): Policy => ({
         if (id === null || costOf(id) > g.credits) return;
         const no = whyNot(g, i);
         const waiting = waitingOf(g, id);
-        if (no !== undefined && !(no === 'Bench is full' && waiting > 0)) return;
-        // A third, then a second, then the first of something while there is room to collect it.
-        const r = waiting === 2 ? 3 : waiting === 1 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
+        const owned = builtOf(g, id) !== undefined;
+        if (no !== undefined && !(no === 'Bench is full' && owned && waiting > 0)) return;
+        // The spare that adds a star; something new while there is a slot for it; a second spare; and
+        // the first spare of a star while there is room on the bench to collect it.
+        const r = !owned
+          ? g.parts.length < g.slots ? 3 : 0
+          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
         if (r > rank) {
           rank = r;
           best = i;
@@ -181,20 +188,13 @@ function lapOf(layout: Layout, parts: readonly Owned[], augments: readonly strin
 
 /** A slot still to come is counted as free, discounted by this. */
 const SLOT_TO_COME = 0.7;
-/** Seconds a lap per credit an offer must be worth, and what the first of something new is marked down to. */
+/** Seconds a lap per credit an offer must be worth, and what the first spare toward a star is marked down to. */
 const SEARCH_BAR = 0.025;
-const FIRST_OF_KIT = 0.8;
+const FIRST_SPARE = 0.8;
 
-/** Seconds a lap the next kit of this part is worth to the ship, and the slot it would take if it must take one. */
-function gainOf(layout: Layout, g: Garage, id: string): { gain: number; slot: number } {
+/** Seconds a lap a mod not on the ship would be worth to it, and the slot it would take if it must take one. */
+function fitGain(layout: Layout, g: Garage, mod: Owned): { gain: number; slot: number } {
   const now = lapOf(layout, g.parts, g.augments);
-  const fitted = g.parts.find((p) => p.id === id);
-  if (fitted !== undefined) {
-    if (fitted.copies >= COPIES_FOR[2]) return { gain: 0, slot: -1 };
-    const after = g.parts.map((p) => (p.id === id ? { ...p, copies: p.copies + KIT } : p));
-    return { gain: now - lapOf(layout, after, g.augments), slot: -1 };
-  }
-  const mod: Owned = builtOf(g, id) ?? { id, copies: KIT };
   if (g.parts.length < g.slots) return { gain: now - lapOf(layout, [...g.parts, mod], g.augments), slot: -1 };
   let best = 0;
   let slot = -1;
@@ -210,6 +210,20 @@ function gainOf(layout: Layout, g: Garage, id: string): { gain: number; slot: nu
     if (free > best) return { gain: free, slot: -1 };
   }
   return { gain: best, slot };
+}
+
+/** Seconds a lap the next thing this part could be is worth to the ship: the mod, or the next star on it. */
+function gainOf(layout: Layout, g: Garage, id: string): number {
+  const fitted = g.parts.find((p) => p.id === id);
+  if (fitted !== undefined) {
+    if (fitted.copies >= COPIES_FOR[2]) return 0;
+    const after = g.parts.map((p) => (p.id === id ? { ...p, copies: p.copies + KIT } : p));
+    return lapOf(layout, g.parts, g.augments) - lapOf(layout, after, g.augments);
+  }
+  const benched = builtOf(g, id);
+  if (benched === undefined) return fitGain(layout, g, { id, copies: COPIES_FOR[0] }).gain;
+  if (benched.copies >= COPIES_FOR[2]) return 0;
+  return Math.max(0, fitGain(layout, g, { id, copies: benched.copies + KIT }).gain - fitGain(layout, g, benched).gain);
 }
 
 const searcher: Policy = {
@@ -239,7 +253,7 @@ const searcher: Policy = {
         }
         let swapped = false;
         for (let b = 0; b < g.bench.length && !swapped; b += 1) {
-          const { gain, slot } = gainOf(layout, g, (g.bench[b] as Owned).id);
+          const { gain, slot } = fitGain(layout, g, g.bench[b] as Owned);
           if (slot >= 0 && gain > 0.01) {
             g = fit(g, b, slot);
             swapped = true;
@@ -250,8 +264,12 @@ const searcher: Policy = {
         g = sellBench(g, 0);
       }
     };
-    const worthOf = (now: Garage, id: string): number =>
-      gainOf(layout, now, id).gain / ((KIT - waitingOf(now, id)) * costOf(id));
+    // A new mod for what it costs; a spare for what the whole star still costs, the first of one marked down.
+    const worthOf = (now: Garage, id: string): number => {
+      if (builtOf(now, id) === undefined) return gainOf(layout, now, id) / costOf(id);
+      const need = KIT - waitingOf(now, id);
+      return (gainOf(layout, now, id) / (need * costOf(id))) * (need === KIT ? FIRST_SPARE : 1);
+    };
     tidy();
     for (let step = 0; step < 120; step += 1) {
       const left = g.credits - keep;
@@ -261,7 +279,7 @@ const searcher: Policy = {
         if (id === null || costOf(id) > left) return;
         const no = whyNot(g, offer);
         if (no !== undefined && no !== 'Bench is full') return;
-        const score = worthOf(g, id) * (waitingOf(g, id) === 0 ? FIRST_OF_KIT : 1);
+        const score = worthOf(g, id);
         if (score > bestScore) {
           bestScore = score;
           best = offer;
@@ -274,12 +292,12 @@ const searcher: Policy = {
           tidy();
           continue;
         }
-        // No room: sell the odd component worth least, if it is worth less than this one.
+        // No room: sell the lone spare worth least, if it is worth less than this one.
         let worst = -1;
         let least = bestScore;
         g.loose.forEach((held, i) => {
           if (held === id || waitingOf(g, held) !== 1) return;
-          const score = gainOf(layout, g, held).gain / (2 * costOf(held));
+          const score = gainOf(layout, g, held) / ((KIT - 1) * costOf(held));
           if (score < least) {
             least = score;
             worst = i;
@@ -307,7 +325,7 @@ const searcher: Policy = {
         tidy();
         continue;
       }
-      if (rerolled < 30 && left >= REROLL_COST + 2 && (round >= 3 || g.loose.some((id) => waitingOf(g, id) === 2))) {
+      if (rerolled < 30 && left >= REROLL_COST + 2 && (round >= 3 || g.loose.some((id) => waitingOf(g, id) === KIT - 1))) {
         g = reroll(g, seed);
         rerolled += 1;
         continue;

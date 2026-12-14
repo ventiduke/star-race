@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
-import { costOf, gain, garageStats, newGarage, type Garage } from '../../src/arena/sim/garage';
+import { benchUsed, costOf, gain, garageStats, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
 import {
   dashDue,
   endStage,
@@ -14,7 +14,7 @@ import {
   type RoundResult,
   type Season,
 } from '../../src/arena/sim/season';
-import { KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
 import { augmentSheet, count, ordinal, overSheet, resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
@@ -165,52 +165,64 @@ describe('what a race said', () => {
 });
 
 describe('what the dash gave', () => {
-  /** A garage with every slot filled and no place left on the bench. */
-  const full = (): Garage => {
-    const garage = newGarage(3);
-    return {
-      ...garage,
-      parts: ['winglets', 'air-brake', 'gyro'].slice(0, garage.slots).map((id) => ({ id, copies: KIT })),
-      bench: [],
-      loose: ['emp', 'jammer', 'capacitor'].slice(0, garage.benchSlots),
-    };
-  };
+  const MODS = ['winglets', 'air-brake', 'gyro', 'emp', 'jammer', 'capacitor', 'hull-plating', 'shield-cell', 'ion-thruster'];
+  /** A garage with every slot filled and no place left on the bench: spares of what it flies, never enough of one for a star. */
+  const full = (base: Garage = newGarage(3)): Garage => ({
+    ...base,
+    parts: MODS.slice(0, base.slots).map((id) => ({ id, copies: 1 })),
+    bench: [],
+    loose: Array.from({ length: base.benchSlots }, (_, i) => MODS[Math.floor(i / (KIT - 1))] as string),
+  });
 
   it('says a mod with nowhere to go was paid out, because it was', () => {
     const before = full();
     expect(before.parts.length).toBe(before.slots);
     expect(before.loose.length).toBe(before.benchSlots);
     const after = gain(before, 'salvage-rig');
-    // The rule: nowhere to put it, so it is credits.
-    expect(after.credits - before.credits).toBe(KIT * costOf('salvage-rig'));
+    // The rule: nowhere to put it, so it is credits — what one copy costs.
+    expect(after.credits - before.credits).toBe(costOf('salvage-rig'));
     expect([...after.parts, ...after.bench].some((owned) => owned.id === 'salvage-rig')).toBe(false);
     const landing = prizeLanding(before, after, 'salvage-rig');
-    expect(landing.cashed).toBe(KIT * costOf('salvage-rig'));
+    expect(landing.cashed).toBe(costOf('salvage-rig'));
     expect(landing.text).toMatch(/could not be kept: it was paid out instead/);
   });
 
-  it('says where a mod went when there was somewhere for it', () => {
+  it('says where a copy went when there was somewhere for it', () => {
     const empty = newGarage(3);
-    expect(prizeLanding(empty, gain(empty, 'gyro'), 'gyro')).toEqual({ cashed: 0, text: 'A mod, built and working: it is on your ship.' });
+    expect(prizeLanding(empty, gain(empty, 'gyro'), 'gyro')).toEqual({ cashed: 0, text: 'A mod, and it fits: it is on your ship.' });
     const noSlot = { ...full(), loose: [] };
     expect(prizeLanding(noSlot, gain(noSlot, 'emp'), 'emp').text).toMatch(/on the bench, because no slot is free/);
-    const held = full();
-    expect(prizeLanding(held, gain(held, 'gyro'), 'gyro').text).toBe('A whole mod, added to yours: it is ★★ now.');
-    const most = { ...full(), parts: [{ id: 'gyro', copies: 9 }] };
+    // A copy of a mod already flown is a spare, and waits.
+    const held = { ...full(), loose: [] };
+    const one = gain(held, 'gyro');
+    expect(prizeLanding(held, one, 'gyro')).toEqual({ cashed: 0, text: `A spare for yours: 1 of ${KIT} toward ★★, waiting on the bench.` });
+    // The one that makes three is the star.
+    const pair = { ...held, loose: Array.from({ length: KIT - 1 }, () => 'gyro') };
+    expect(prizeLanding(pair, gain(pair, 'gyro'), 'gyro').text).toBe('The spare that makes the star: yours is ★★ now.');
+    // No room for a spare: paid out, and it says why.
+    const packed = full();
+    expect(waitingOf(packed, 'gyro')).toBeLessThan(KIT - 1);
+    expect(prizeLanding(packed, gain(packed, 'gyro'), 'gyro')).toEqual({
+      cashed: costOf('gyro'),
+      text: expect.stringMatching(/No room on the bench for a spare/) as unknown as string,
+    });
+    const most = { ...full(), parts: [{ id: 'gyro', copies: COPIES_FOR[2] }], loose: [] as string[] };
     expect(prizeLanding(most, gain(most, 'gyro'), 'gyro').text).toMatch(/already has three stars/);
   });
 
   it('puts that on the sheet, from the season before the prizes and the season after', () => {
     const { season: raced } = playUntil(newSeason(7), (now) => dashDue(now));
     expect(dashDue(raced)).toBe(true);
-    const before = withPlayerGarage(raced, { ...playerOf(raced).garage, ...(({ parts, bench, loose }) => ({ parts, bench, loose }))(full()) });
+    const before = withPlayerGarage(raced, full(playerOf(raced).garage));
+    expect(playerOf(before).garage.parts.length).toBe(playerOf(before).garage.slots);
+    expect(benchUsed(playerOf(before).garage)).toBe(playerOf(before).garage.benchSlots);
     const takes: DashTake[] = [{ id: 'player', kind: 'part', amount: 1, part: 'salvage-rig', leaf: 0, leftover: false }];
     const after = endStage(before, takes).season;
     const sheet = dashDoneSheet(before, after, takes);
     expect(sheet.detail).toMatch(/You were first to it\. .*paid out instead/);
-    expect(sheet.detail).not.toMatch(/built and working/);
-    expect(words(sheet.aside ?? '')).toBe(`+◈ ${KIT * costOf('salvage-rig')} paid out instead`);
-    expect(playerOf(after).garage.credits - playerOf(before).garage.credits).toBe(KIT * costOf('salvage-rig'));
+    expect(sheet.detail).not.toMatch(/it is on your ship/);
+    expect(words(sheet.aside ?? '')).toBe(`+◈ ${costOf('salvage-rig')} paid out instead`);
+    expect(playerOf(after).garage.credits - playerOf(before).garage.credits).toBe(costOf('salvage-rig'));
     expect(sheet.actions).toEqual([{ act: 'dashdone', label: 'Continue' }]);
   });
 });
@@ -252,7 +264,9 @@ describe('the shop', () => {
   });
 
   it('offers the way out of a full bench: the odd component, sold', () => {
-    const g = garage({ benchSlots: 3, loose: ['afterburner', 'emp', 'gyro'] });
+    // A full ship, and a bench full of spares for it: nowhere for something new to go.
+    const flown = ['afterburner', 'emp', 'gyro'].map((id) => ({ id, copies: 1 }));
+    const g = garage({ parts: flown, benchSlots: 3, loose: ['afterburner', 'emp', 'gyro'] });
     const html = shopHtml(g, garageStats(g), 0);
     expect(html).toContain('Bench is full');
     expect(html).not.toContain('data-do="buy"');
@@ -273,7 +287,8 @@ describe('the shop', () => {
     // A bench of built mods has no component to sell.
     const mods = garage({ loose: [], bench: [{ id: 'gyro', copies: 3 }] });
     expect(spareComponent(mods, 'jammer')).toBeUndefined();
-    const g = garage({ benchSlots: 1, loose: [], bench: [{ id: 'gyro', copies: 3 }] });
+    const flown = ['afterburner', 'emp', 'winglets'].map((id) => ({ id, copies: 1 }));
+    const g = garage({ parts: flown, benchSlots: 1, loose: [], bench: [{ id: 'gyro', copies: 3 }] });
     expect(shopHtml(g, garageStats(g), 0)).toContain('Fit or sell a mod from the bench');
   });
 

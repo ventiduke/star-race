@@ -335,15 +335,17 @@ export const MOST_SLOTS = 9;
 /**
  * The bench: what is owned and not on the ship. It does nothing in a race —
  * no stats, no sets, no abilities. Two kinds of thing stand on it, a place
- * each: a mod that has been built and is not fitted, and a **component**
- * that is waiting for two more like it (see `KIT`). Three places to start
- * with, six at most — and since a pair in waiting takes two of them, how long
- * the bench is says how many things a racer can be collecting at once.
+ * each: a mod that is not fitted, and a **spare** — another copy of a mod the
+ * racer already has, waiting until there are `KIT` of them to make a star.
+ * An upgrade in progress holds two places, so how long the bench is says how
+ * many stars a racer can be working on at once. Five places to start with —
+ * the owner's number, 2026-12-14 — and six at most: six 44 px places is what
+ * the deck of the narrowest phone holds.
  */
-export const BENCH_START = 3;
+export const BENCH_START = 5;
 export const BENCH_MOST = 6;
-/** What the fourth, fifth and sixth places on the bench cost, bought outright. */
-export const BENCH_COST = [2, 3, 4] as const;
+/** What each place past the first five costs, bought outright: there is one. */
+export const BENCH_COST = [3] as const;
 
 /**
  * Experience. Every race and every pacing lap is worth some, to everybody,
@@ -352,35 +354,39 @@ export const BENCH_COST = [2, 3, 4] as const;
  * racer's choice. A ship slot is not for sale any other way.
  */
 export const XP_PER_RACE = 2;
-/** What each level takes, in order. There are as many as there are things to unlock. */
-export const XP_FOR = [4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
+/** What each level takes, in order. There are as many as there are things to unlock: six slots and a bench place. */
+export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
 /** Bought: this much experience, for this many credits. */
 export const XP_BUY = 4;
 export const XP_COST = 4;
 
 /**
- * What the shop sells is a **component**, and a component alone does nothing:
- * it waits on the bench, taking a place, until there are this many alike.
- * Then they are built into the mod, one star, and that is what goes on the
- * ship. The owner's rule, 2026-12-14: a part that worked the moment it was
- * bought left the bench with nothing to do.
+ * **One copy is a mod; a star takes three spares.** The owner's rule,
+ * 2026-12-14, after playing the build in which three alike were needed before
+ * anything went onto the ship: "Requiring 3 copies to add something to the
+ * ship was not my intention and felt bad. A single copy can immediately go
+ * onto the ship, and should auto slot if there's a free slot. Upgrading is
+ * where we want to think about some kind of 'need multiple' mechanic, so that
+ * you have to 'hold' some things on the bench."
+ *
+ * So the first copy of a part is the mod, one star, on the ship at once. A
+ * copy of a mod the racer already has is a **spare**: it waits on the bench,
+ * a place each, doing nothing, and the `KIT`-th spare folds them all into the
+ * mod for another star. `KIT` is spares to a star.
  */
 export const KIT = 3;
-/**
- * What a component costs, by tier. A mod is three, so these are a third of
- * what a part used to be, near enough: it was 2, 3, 5 a part.
- */
-export const TIER_COST = [1, 2, 3] as const;
+/** What one copy costs, by tier. Measured, not guessed: see DESIGN.md, "What things cost". */
+export const TIER_COST = [2, 3, 4] as const;
 export const REROLL_COST = 1;
 export const SHOP_SIZE = 5;
-/** Selling a built mod gives back what was paid, less this. A component not yet built sells for what it cost. */
+/** Selling a mod gives back what its copies cost, less this. A spare still waiting sells for what it cost. */
 export const SELL_LOSS = 1;
 
 /**
- * Components in a mod of one star, two and three: every `KIT` more alike is
- * another star. Nine for three stars, as it always was.
+ * Copies in a mod of one star, two and three: one, and `KIT` more for each
+ * star after. Seven for three stars.
  */
-export const COPIES_FOR = [KIT, KIT * 2, KIT * 3] as const;
+export const COPIES_FOR = [1, 1 + KIT, 1 + 2 * KIT] as const;
 
 /**
  * Chance of each tier in a shop offer, by how many slots the ship has.
@@ -542,10 +548,17 @@ export const DASH_FORKS = 4;
 export const DASH_WIDTH = 1600;
 export const DASH_RISE = [220, 200, 180, 160] as const;
 /**
- * What is at the ends of the roads, one each. **Mostly credits and
- * components**, as the owner asked: of sixteen, eight are credits and six are
- * parts — one dear, two middling, three cheap — and there is one of
- * experience and one of points. Which is where is dealt for the stage.
+ * What is at the ends of the roads, one each. **Mostly credits and parts**,
+ * as the owner asked: of sixteen, eight are credits and six are parts, and
+ * there is one of experience and one of points. Which is where is dealt for
+ * the stage.
+ *
+ * A part here is **one copy**, as the shop would sell it (2026-12-14): a mod
+ * to a ship without one, a spare toward a star to a ship with. It used to be
+ * a mod of three, and the cheap ones were worth the having; one copy of a
+ * first-tier part is two credits' worth, the smallest thing on the table. So
+ * the six are three dear and three middling — a third-tier copy is one a
+ * small ship's shop will not show it for half a season.
  */
 export const DASH_REWARDS = [
   { kind: 'credits', amount: 8 },
@@ -557,11 +570,11 @@ export const DASH_REWARDS = [
   { kind: 'credits', amount: 3 },
   { kind: 'credits', amount: 2 },
   { kind: 'part', tier: 3 },
+  { kind: 'part', tier: 3 },
+  { kind: 'part', tier: 3 },
   { kind: 'part', tier: 2 },
   { kind: 'part', tier: 2 },
-  { kind: 'part', tier: 1 },
-  { kind: 'part', tier: 1 },
-  { kind: 'part', tier: 1 },
+  { kind: 'part', tier: 2 },
   { kind: 'xp', amount: 6 },
   { kind: 'points', amount: 2 },
 ] as const;
@@ -602,15 +615,16 @@ export const DASH_BRAKE_FLOOR = 0.12;
 export const DASH_QUEUE_GAP = 26;
 /**
  * What a point, a credit and a unit of experience are worth to a rival
- * choosing a reward — and a mod, for each credit its components would have
- * cost: a little over one, because it is also three offers the shop did not
- * have to make. And a point to a rival who would be near the next cut. That
- * was above anything while the cut fell straight after the dash; now the cut
- * is four races off, and the dearest mod is worth a little more to it.
+ * choosing a reward — and a copy of a part, for each credit it would have
+ * cost: half as much again, because a copy in the hand is one that did not
+ * have to be found, and the shop charges a credit a look. And a point to a
+ * rival who would be near the next cut. That was above anything while the cut
+ * fell straight after the dash; now the cut is four races off, and the
+ * dearest copy, of a mod it flies, is worth a little more to it.
  */
-export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
+export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.5 } as const;
 export const DASH_WORTH_AT_RISK = 5;
-/** A mod a rival already flies is a star, not a slot to find: worth this much more to it than a mod it does not have. */
+/** A copy of a mod a rival already has is a third of a star on it: worth this much more than a copy of something new. */
 export const DASH_WORTH_OWNED = 1.3;
 
 // ---------------------------------------------------------------------------
@@ -807,9 +821,28 @@ export const RIVAL_BRAIN = {
   values: 1,
   /** Seconds a race, for each credit still to be paid, that a thing must be worth to be bought. */
   bar: 0.075,
-  /** The first component of a kit is a bet on two more: marked down to this. */
-  firstOfKit: 0.8,
-  /** A mod for a slot the ship does not have yet, while there are slots to come: its worth, times this. */
+  /**
+   * For a rival that spends down, the bar falls away over its last visits — a credit kept past the
+   * end bought nothing: with this many visits still to come after this one it is the whole bar, with
+   * none it is nothing.
+   */
+  barFades: 3,
+  /** Rerolls a rival that spends down will pay for on its last visit, while it has the money. */
+  lastRolls: 20,
+  /**
+   * The first spare toward a star holds a bench place for as long as the other two take to find: on top
+   * of the chance they are found at all (worked out from the shop's odds), it is marked down to this.
+   */
+  firstSpare: 0.8,
+  /**
+   * Paid rerolls a visit a rival counts on when it works out the chance that the rest of a star turns
+   * up: its own, but no more than this — the money for thirty is not there every visit.
+   */
+  rollsCounted: 3,
+  /**
+   * A mod for a slot the ship does not have yet, while there are slots to come: its worth, times this —
+   * and times this again for every mod already on the bench waiting for one.
+   */
   slotToCome: 0.7,
   /** A benched mod goes onto a full ship in place of another when the ship is this many seconds a race better for it. */
   swapBar: 0.03,

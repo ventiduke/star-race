@@ -28,8 +28,12 @@ import { defaultProfile, migrateProfile, withSettings, type Profile } from './pr
 
 export const RUN_KEY = 'star-race.run';
 export const PROFILE_KEY = 'star-race.profile.v1';
-/** The shape of a season. Raise it when `Season` changes in a way an old save cannot be read as. */
-export const RUN_VERSION = 2;
+/**
+ * The shape of a season. Raise it when `Season` changes in a way an old save cannot be read as.
+ * 3, 2026-12-14: one copy is a mod and a star takes three spares — a mod of one star was three
+ * copies and is one, and what waits on the bench is spares of mods, not parts of one.
+ */
+export const RUN_VERSION = 3;
 
 /** Keys this game once wrote and no longer reads: the season under each of its fourteen shapes, and the sound switch. */
 const OLD_SEASONS = Array.from({ length: 14 }, (_, i) => `star-race.arena.v${i + 1}`);

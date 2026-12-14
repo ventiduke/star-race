@@ -23,8 +23,7 @@ import {
   type DashEntry,
   type DashInput,
 } from '../../src/arena/sim/dash';
-import { gain, newGarage } from '../../src/arena/sim/garage';
-import { partById } from '../../src/arena/sim/parts';
+import { costOf, gain, newGarage } from '../../src/arena/sim/garage';
 import { paceOf } from '../../src/arena/sim/race';
 import {
   activeRacers,
@@ -52,6 +51,7 @@ import {
   DASH_STAGGER,
   DASH_TIMER,
   DASH_WIDTH,
+  COPIES_FOR,
   KIT,
   ROUNDS,
   STAGE_END,
@@ -178,12 +178,11 @@ describe('the rewards', () => {
         expect(of('xp')).toHaveLength(1);
         expect(of('points')).toHaveLength(1);
         expect((of('credits').length + of('part').length) / rewards.length).toBeGreaterThanOrEqual(0.85);
-        // A component is a real part, and what it is worth is what it would have cost.
+        // A part is a real part, one copy of it, and what it is worth is what the shop would have charged.
         expect(of('part').map((reward) => reward.amount).sort((a, b) => a - b)).toEqual(
-          // A mod, built: three components' worth.
-          [1, 1, 1, 2, 2, 3].map((tier) => KIT * (TIER_COST[tier - 1] as number)),
+          [2, 2, 2, 3, 3, 3].map((tier) => TIER_COST[tier - 1] as number),
         );
-        for (const reward of of('part')) expect(KIT * (TIER_COST[partById(reward.part ?? '').tier - 1] as number)).toBe(reward.amount);
+        for (const reward of of('part')) expect(costOf(reward.part ?? '')).toBe(reward.amount);
         for (const reward of rewards) if (reward.kind !== 'part') expect(reward.part).toBeUndefined();
         expect(dealRewards(seed, stage)).toEqual(rewards);
       }
@@ -436,30 +435,38 @@ describe('the bends', () => {
   });
 });
 
-describe('a mod, won', () => {
-  it('comes built and working, goes where a built one would — and is paid for if there is nowhere', () => {
+describe('a copy, won', () => {
+  it('is one copy by the shop\'s rule: it fits, or waits as a spare, or makes the star — and is paid for if there is nowhere', () => {
     const empty = newGarage(1);
     const fitted = gain(empty, 'fusion-drive');
-    // Three components' worth, and on the ship: a reward does not wait on the bench.
-    expect(fitted.parts).toEqual([{ id: 'fusion-drive', copies: KIT }]);
+    // One copy is a mod, and it is on the ship: a reward does not wait on the bench when there is a slot.
+    expect(fitted.parts).toEqual([{ id: 'fusion-drive', copies: 1 }]);
     expect(fitted.loose).toEqual([]);
     expect(fitted.credits).toBe(empty.credits);
-    // Won again, it is a star.
-    expect(gain(fitted, 'fusion-drive').parts).toEqual([{ id: 'fusion-drive', copies: KIT * 2 }]);
-    const full = { ...empty, parts: [{ id: 'winglets', copies: KIT }, { id: 'gyro', copies: KIT }, { id: 'air-brake', copies: KIT }] };
+    // Won again, it is a spare; and the one that makes `KIT` is the star.
+    let again = fitted;
+    for (let spare = 1; spare < KIT; spare += 1) {
+      again = gain(again, 'fusion-drive');
+      expect(again.parts).toEqual([{ id: 'fusion-drive', copies: 1 }]);
+      expect(again.loose).toHaveLength(spare);
+    }
+    again = gain(again, 'fusion-drive');
+    expect(again.parts).toEqual([{ id: 'fusion-drive', copies: COPIES_FOR[1] }]);
+    expect(again.loose).toEqual([]);
+    const full = { ...empty, parts: [{ id: 'winglets', copies: 1 }, { id: 'gyro', copies: 1 }, { id: 'air-brake', copies: 1 }] };
     expect(full.parts).toHaveLength(full.slots);
-    expect(gain(full, 'fusion-drive').bench).toEqual([{ id: 'fusion-drive', copies: KIT }]);
-    // A bench full of components waiting is as full as one full of mods.
-    const packed = { ...full, loose: ['emp', 'emp', 'jammer'].slice(0, full.benchSlots) };
+    expect(gain(full, 'fusion-drive').bench).toEqual([{ id: 'fusion-drive', copies: 1 }]);
+    // A bench full of spares waiting is as full as one full of mods.
+    const packed = { ...full, loose: ['winglets', 'winglets', 'gyro', 'gyro', 'air-brake', 'air-brake'].slice(0, full.benchSlots) };
     expect(packed.loose).toHaveLength(full.benchSlots);
     const paid = gain(packed, 'fusion-drive');
     expect(paid.parts).toEqual(packed.parts);
     expect(paid.bench).toEqual([]);
     expect(paid.loose).toEqual(packed.loose);
-    expect(paid.credits).toBe(packed.credits + KIT * (TIER_COST[2] as number));
+    expect(paid.credits).toBe(packed.credits + (TIER_COST[2] as number));
     // And a mod with every star has no use for another.
-    const most = { ...empty, parts: [{ id: 'fusion-drive', copies: KIT * 3 }] };
-    expect(gain(most, 'fusion-drive').credits).toBe(most.credits + KIT * (TIER_COST[2] as number));
+    const most = { ...empty, parts: [{ id: 'fusion-drive', copies: COPIES_FOR[2] }] };
+    expect(gain(most, 'fusion-drive').credits).toBe(most.credits + (TIER_COST[2] as number));
   });
 });
 
@@ -597,7 +604,7 @@ describe('the end of a stage', () => {
     const order = standings(lifted.season).map((racer) => racer.id);
     expect(order.indexOf(last.id)).toBeLessThan(order.indexOf(safe.id));
 
-    // Credits, experience and components land in the garage.
+    // Credits, experience and a copy of a part land in the garage.
     // The mod goes to the person: a rival shops as the stage ends, and what it holds afterwards is its own business.
     const [a, b] = table.filter((racer) => !racer.isPlayer);
     const c = table.find((racer) => racer.isPlayer);
@@ -611,8 +618,10 @@ describe('the end of a stage', () => {
     const of = (season: Season, id: string) => season.racers.find((racer) => racer.id === id)?.garage;
     const level = (season: Season, id: string): number => (of(season, id)?.level ?? 0) * 100 + (of(season, id)?.xp ?? 0);
     expect(level(paid, b.id)).toBeGreaterThan(level(bare, b.id));
+    // Copies of it, in the mod or waiting as spares.
     const drives = (season: Season): number =>
-      [...(of(season, c.id)?.parts ?? []), ...(of(season, c.id)?.bench ?? [])].find((part) => part.id === 'fusion-drive')?.copies ?? 0;
+      ([...(of(season, c.id)?.parts ?? []), ...(of(season, c.id)?.bench ?? [])].find((part) => part.id === 'fusion-drive')?.copies ?? 0) +
+      (of(season, c.id)?.loose ?? []).filter((id) => id === 'fusion-drive').length;
     const hadRoom = drives(paid) > drives(bare);
     // The part, or — with nowhere to put it — what it costs.
     expect(hadRoom || (of(paid, c.id)?.credits ?? 0) > (of(bare, c.id)?.credits ?? 0)).toBe(true);

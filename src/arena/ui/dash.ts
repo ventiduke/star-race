@@ -25,10 +25,10 @@ import {
   type Reward,
 } from '../sim/dash';
 import { starsOf } from '../sim/build';
-import { costOf, type Garage } from '../sim/garage';
+import { costOf, waitingOf, type Garage } from '../sim/garage';
 import { partById } from '../sim/parts';
 import { playerOf, type Season } from '../sim/season';
-import { DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, KIT, TICK_HZ } from '../sim/tuning';
+import { COPIES_FOR, DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, KIT, TICK_HZ } from '../sim/tuning';
 import { CREDIT } from './icons';
 import type { SheetSpec } from './sheet';
 
@@ -370,38 +370,46 @@ export function mountDashHud(root: HTMLElement): DashHud {
 // Afterwards
 // ---------------------------------------------------------------------------
 
-/** How many components of a part a garage holds built into a mod, on the ship or the bench. */
+/** How many copies of a part a garage holds in its mod, on the ship or the bench. */
 const builtCopies = (garage: Garage, id: string): number =>
   [...garage.parts, ...garage.bench].filter((owned) => owned.id === id).reduce((sum, owned) => sum + owned.copies, 0);
 
 /**
- * What became of a part the dash gave the player, read from the garage before
- * and after: a mod with nowhere to go is paid out in credits instead, and the
- * sheet has to say which of the two happened.
+ * What became of a copy the dash gave the player, read from the garage before
+ * and after. It is one copy, by the rule the shop goes by: a new mod fits (or
+ * stands on the bench), a spare waits, the third spare is a star — and one
+ * with nowhere to go is paid out in credits instead. The sheet has to say
+ * which happened.
  */
 export function prizeLanding(before: Garage, after: Garage, id: string): { text: string; cashed: number } {
   const had = builtCopies(before, id);
-  if (builtCopies(after, id) <= had) {
-    const cashed = KIT * costOf(id);
+  const spares = waitingOf(after, id);
+  if (builtCopies(after, id) <= had && spares <= waitingOf(before, id)) {
+    const cashed = costOf(id);
     return {
       cashed,
       text:
-        had > 0
+        had >= COPIES_FOR[2]
           ? `Yours already has three stars, so there was nothing to add: it was paid out instead, ${CREDIT} ${cashed}.`
-          : `No free slot and no room on the bench, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`,
+          : had > 0
+            ? `No room on the bench for a spare, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`
+            : `No free slot and no room on the bench, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`,
     };
   }
   const now = [...after.parts, ...after.bench].find((owned) => owned.id === id);
-  const stars = '★'.repeat(now === undefined ? 1 : starsOf(now.copies));
+  const count = now === undefined ? 1 : starsOf(now.copies);
+  const stars = '★'.repeat(count);
   const onShip = after.parts.some((owned) => owned.id === id);
   return {
     cashed: 0,
     text:
       had > 0
-        ? `A whole mod, added to yours: it is ${stars} now${onShip ? '' : ', on the bench'}.`
+        ? builtCopies(after, id) > had
+          ? `The spare that makes the star: yours is ${stars} now${onShip ? '' : ', on the bench'}.`
+          : `A spare for yours: ${spares} of ${KIT} toward ${'★'.repeat(Math.min(3, count + 1))}, waiting on the bench.`
         : onShip
-          ? 'A mod, built and working: it is on your ship.'
-          : 'A mod, built — on the bench, because no slot is free. Fit it in the garage.',
+          ? 'A mod, and it fits: it is on your ship.'
+          : 'A mod — on the bench, because no slot is free. Fit it in the garage.',
   };
 }
 

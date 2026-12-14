@@ -9,6 +9,7 @@
 import { finishDash, takesOf } from '../src/arena/sim/dash';
 import { partById } from '../src/arena/sim/parts';
 import { endStage, newDash, newSeason, playRound, soloDue, type Racer, type Season } from '../src/arena/sim/season';
+import { COPIES_FOR } from '../src/arena/sim/tuning';
 
 type Hand = Partial<Racer['garage']>;
 
@@ -47,17 +48,21 @@ const MODS = [
   'shield-cell',
 ];
 const r5 = at(5);
-/** A full garage: nine slots, three stars and one, a mod and components on the bench, a shop of every kind of card. */
+/**
+ * A full garage: nine slots, mods at three stars, two and one, a mod and spares on the bench, and a
+ * shop of every kind of card — the spare that adds a star, one that will wait, a spare for the mod on
+ * the bench, and two new things with no slot to go to.
+ */
 const nine = (slots: number, unlocks: number): Season =>
   hand(r5, () => ({
     credits: 34,
     slots,
     benchSlots: 5,
     unlocks,
-    parts: MODS.slice(0, slots).map((id, i) => ({ id, copies: i % 3 === 0 ? 9 : i % 3 === 1 ? 3 : 1 })),
-    bench: [{ id: 'gyro', copies: 3 }],
-    loose: ['afterburner', 'afterburner', 'emp'],
-    shop: ['afterburner', 'emp', 'ion-thruster', 'jammer', 'fusion-drive'],
+    parts: MODS.slice(0, slots).map((id, i) => ({ id, copies: COPIES_FOR[i % 3 === 0 ? 2 : i % 3 === 1 ? 1 : 0] })),
+    bench: [{ id: 'gyro', copies: COPIES_FOR[0] }],
+    loose: [MODS[1] as string, MODS[1] as string, MODS[2] as string],
+    shop: [MODS[1] as string, MODS[2] as string, 'gyro', 'jammer', 'fusion-drive'],
   }));
 
 /** The last race of a stage run and its dash flown by nobody: the season as the augment choice finds it. */
@@ -72,13 +77,17 @@ const saves: Record<string, Season> = {
   fresh: newSeason(7),
   nine: nine(9, 0),
   levelup: nine(6, 1),
-  /** A bench with no room on it and a shop that wants some: what "Bench is full" looks like. */
-  full: hand(r5, () => ({
+  /**
+   * A full ship, a bench with no room on it and a shop that wants some: what "no room" looks like —
+   * for something new, and for a spare — beside the one spare that needs none, because it adds the star.
+   */
+  full: hand(r5, (racer) => ({
     credits: 20,
-    benchSlots: 3,
+    parts: MODS.slice(0, racer.garage.slots).map((id) => ({ id, copies: COPIES_FOR[0] })),
+    benchSlots: 5,
     bench: [],
-    loose: ['afterburner', 'emp', 'gyro'],
-    shop: ['jammer', 'fusion-drive', 'afterburner', 'winglets', 'air-brake'],
+    loose: [MODS[0] as string, MODS[0] as string, MODS[1] as string, MODS[1] as string, MODS[2] as string],
+    shop: ['jammer', 'fusion-drive', MODS[2] as string, MODS[0] as string, 'afterburner'],
   })),
   nonav: hand(r5, (racer) => ({ credits: 20, parts: racer.garage.parts.filter((owned) => partById(owned.id).cls !== 'nav') })),
   solo: rich(at(2, true)),
