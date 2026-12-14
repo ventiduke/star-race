@@ -187,7 +187,8 @@ describe('the shop: five cards with everything on them', () => {
     expect(button?.getAttribute('data-k')).toBe('loose');
     expect(button?.getAttribute('data-i')).toBe('1');
     // It is a spare that goes, and the button says so: the mod of the same name is on the ship, and is not for sale here.
-    expect(text(button)).toBe(`Sell spare+◈ ${costOf('air-brake')}Air Brake · makes room`);
+    expect(text(button)).toBe(`Sell spare+◈ ${costOf('air-brake')}Air Brakemakes room`);
+    expect(button?.querySelector('em')?.innerHTML).toBe('Air Brake<br>makes room');
     expect(button?.getAttribute('aria-label')).toBe(`Sell a spare Air Brake for ${costOf('air-brake')} credits: makes room`);
     expect(card(3).querySelector('[data-do="buy"]')).toBeNull();
   });
