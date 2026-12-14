@@ -60,6 +60,7 @@ import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
+import { RULE_LINE } from './ui/partText';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
@@ -292,7 +293,7 @@ let camera: View = store.profile.settings.camera;
 /** Things said once, in the garage's strip, and put away with a tap. */
 let lostNotice = found.lost;
 const HINT_TEXT: Record<Hint, string> = {
-  howto: 'Tap anything to see what it is. Tap a part, then where it should go. Three alike from the Shop build a mod.',
+  howto: `Tap anything to see what it is. Tap a part, then where it should go. ${RULE_LINE}`,
   install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
 };
 function faceOf(): GarageFace {

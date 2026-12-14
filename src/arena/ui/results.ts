@@ -12,7 +12,7 @@ import { augmentById } from '../sim/augments';
 import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
-import { KIT, PACING_LAPS, ROUNDS, SOLO_PRIZE } from '../sim/tuning';
+import { PACING_LAPS, ROUNDS, SOLO_PRIZE } from '../sim/tuning';
 import { CREDIT } from './icons';
 import { colourOf, shortName } from './route';
 import type { SheetSpec } from './sheet';
@@ -43,7 +43,7 @@ export function shipNote(after: Season): { tone: 'note'; title: string; detail: 
     title: fitted === 0 ? 'Nothing fitted yet' : `${fitted} of ${garage.slots} slots filled`,
     detail: `${left > 0 ? `${count(left, 'warm-up lap')} left before race 1` : 'Race 1 is next, and it scores'}. ${
       waiting > 0 ? `${waiting} on the bench, not racing. ` : ''
-    }${CREDIT} ${garage.credits} to spend${fitted < garage.slots ? `: ${KIT} alike from the Shop build a mod` : ''}.`,
+    }${CREDIT} ${garage.credits} to spend${fitted < garage.slots ? ': a part bought in the Shop fits at once' : ''}.`,
   };
 }
 

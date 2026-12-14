@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { withPlayerGarage, newSeason, playerOf, type Season } from '../../src/arena/sim/season';
-import type { Garage } from '../../src/arena/sim/garage';
+import { costOf, type Garage } from '../../src/arena/sim/garage';
+import { partById } from '../../src/arena/sim/parts';
+import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { mountGarage, type GarageFace, type GarageHooks } from '../../src/arena/ui/garage';
 import { mountSheets } from '../../src/arena/ui/sheet';
 
@@ -17,7 +19,7 @@ function stand(face: GarageFace = { canFull: true }) {
     (...args: unknown[]): void => {
       calls.push(`${name}(${args.join(',')})`);
     };
-  const hooks: GarageHooks = {
+  const hooks: { -readonly [K in keyof GarageHooks]: GarageHooks[K] } = {
     onBuy: note('buy'),
     onSell: note('sell'),
     onStow: note('stow'),
@@ -43,7 +45,7 @@ function stand(face: GarageFace = { canFull: true }) {
     if (hit === null) throw new Error(`nothing matches ${selector}`);
     hit.click();
   };
-  return { garage, calls, said, tap, el };
+  return { garage, calls, said, tap, el, hooks };
 }
 
 const having = (season: Season, change: Partial<Garage>): Season =>
@@ -127,19 +129,100 @@ describe('the garage, drawn', () => {
     }
   });
 
-  it('buys from the shop by its button, and by a second tap on the tile', () => {
+  it('buys from the shop at one tap of a card\'s button; touching the card buys nothing', () => {
     const { garage, calls, tap } = stand();
-    garage.render(season);
+    garage.render(having(season, { credits: 20 }));
     tap('[data-do="openshop"]');
-    // The first offer is shown without a tap, with its button.
-    tap('[data-do="buy"]');
-    expect(calls).toEqual(['buy(0)']);
-    // A tile tapped once is chosen, not bought; tapped again, it is bought.
-    tap('[data-do="offer"][data-i="2"]');
-    expect(calls).toEqual(['buy(0)']);
-    expect(document.querySelector('[data-do="buy"]')?.getAttribute('data-i')).toBe('2');
-    tap('[data-do="offer"][data-i="2"]');
-    expect(calls).toEqual(['buy(0)', 'buy(2)']);
+    // Every card has its own button: no card has to be chosen first.
+    expect(document.querySelectorAll('#shop .s-card')).toHaveLength(SHOP_SIZE);
+    expect(document.querySelectorAll('#shop button[data-do="buy"]')).toHaveLength(SHOP_SIZE);
+    tap('#shop button[data-do="buy"][data-i="2"]');
+    expect(calls).toEqual(['buy(2)']);
+    // Touching a card is for reading about it: the strip under the cards, and nothing bought.
+    tap('#shop .s-card[data-i="3"] .c-name');
+    tap('#shop .s-card[data-i="3"] .c-name');
+    expect(calls).toEqual(['buy(2)']);
+    expect(document.querySelector('#shop .s-card[data-i="3"]')?.classList.contains('touched')).toBe(true);
+  });
+
+  it('shows what was bought arriving: said where the card was, and lit on the slot it took when the shop is put away', () => {
+    // The purchase is made by hand — the rule that decides where a copy lands is the sim's, and not this screen's.
+    const before = having(season, { credits: 20, slots: 3, parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: [] });
+    const offer = playerOf(before).garage.shop[1] as string;
+    const sold = playerOf(before).garage.shop.map((id, i) => (i === 1 ? null : id));
+    const page = stand();
+    const after = having(before, { credits: 19, shop: sold, parts: [...playerOf(before).garage.parts, { id: offer, copies: COPIES_FOR[0] }] });
+    // What the game does with a purchase: change the garage and draw it again.
+    page.hooks.onBuy = () => page.garage.render(after);
+    page.garage.render(before);
+    page.tap('[data-do="openshop"]');
+    page.tap('#shop button[data-do="buy"][data-i="1"]');
+    const place = document.querySelectorAll('#shop .s-card')[1];
+    expect(place?.classList.contains('sold')).toBe(true);
+    expect(place?.textContent).toContain(`${partById(offer).name}: fitted to your ship`);
+    // Behind the shop nothing is lit yet; put away, the slot it took is — once.
+    page.tap('[data-do="closeshop"]');
+    const lit = [...document.querySelectorAll('#over .mod.arrived')];
+    expect(lit).toHaveLength(1);
+    expect(lit[0]?.getAttribute('data-i')).toBe('1');
+    expect(lit[0]?.textContent).toContain(partById(offer).name);
+    expect(lit[0]?.querySelector('.news')?.textContent).toBe('new');
+    page.tap('[data-do="bank"]');
+    expect(document.querySelectorAll('.arrived')).toHaveLength(0);
+  });
+
+  it('lights a star added, and a spare that went to wait, the same way', () => {
+    const before = having(season, { credits: 20, parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: ['gyro'], shop: ['gyro', 'gyro', null, null, null] });
+    const page = stand();
+    const waiting = having(before, { credits: 18, loose: ['gyro', 'gyro'], shop: [null, 'gyro', null, null, null] });
+    const starred = having(before, { credits: 16, loose: [], parts: [{ id: 'gyro', copies: COPIES_FOR[1] }], shop: [null, null, null, null, null] });
+    page.garage.render(before);
+    page.tap('[data-do="openshop"]');
+    page.hooks.onBuy = () => page.garage.render(waiting);
+    page.tap('#shop button[data-do="buy"][data-i="0"]');
+    expect(document.querySelectorAll('#shop .s-card')[0]?.textContent).toContain(`Gyro: spare 2 of ${KIT}, on the bench`);
+    page.tap('[data-do="closeshop"]');
+    // The spare that came is the one lit: the last of its kind on the bench.
+    const cells = [...document.querySelectorAll('#deck .cell.loose')];
+    expect(cells.map((cell) => cell.classList.contains('arrived'))).toEqual([false, true]);
+    // And then the one that makes the kit: the mod on the ship is lit, a star better.
+    page.tap('[data-do="openshop"]');
+    page.hooks.onBuy = () => page.garage.render(starred);
+    page.tap('#shop button[data-do="buy"][data-i="1"]');
+    expect(document.querySelectorAll('#shop .s-card')[1]?.textContent).toContain('Gyro is now ★★');
+    page.tap('[data-do="closeshop"]');
+    expect(document.querySelector('#over .mod.arrived .news')?.textContent).toBe('+★');
+    expect(document.querySelectorAll('#deck .cell.arrived')).toHaveLength(0);
+  });
+
+  it('shows the bench the sim starts a season with, every place of it, and the rule beside it', () => {
+    const { garage } = stand();
+    garage.render(season);
+    const bench = playerOf(season).garage.benchSlots;
+    expect(bench).toBe(BENCH_START);
+    expect(document.querySelectorAll('#deck .bench .cell:not(.more):not(.locked)')).toHaveLength(BENCH_START);
+    // The deck is laid out for the most the bench can ever be: a place for each, bought or not.
+    expect(document.querySelectorAll('#deck .bench .cell')).toHaveLength(BENCH_MOST);
+    expect(document.querySelector('.benchhead')?.textContent).toBe(`Bench${KIT} spares add a star`);
+  });
+
+  it('reads a spare on the bench as how many of the kit there are and the star they are for, a pip each', () => {
+    const { garage, tap } = stand();
+    garage.render(having(season, { parts: [{ id: 'gyro', copies: COPIES_FOR[1] }], bench: [], loose: ['gyro', 'gyro'] }));
+    const cells = [...document.querySelectorAll('#deck .cell.loose')];
+    expect(cells).toHaveLength(2);
+    for (const cell of cells) {
+      expect(cell.querySelector('.wait')?.textContent).toBe(`2 of ${KIT} → ★★★`);
+      expect(cell.querySelectorAll('.pips i')).toHaveLength(KIT);
+      expect(cell.querySelectorAll('.pips i.on')).toHaveLength(2);
+      expect(cell.getAttribute('aria-label')).toBe(`Gyro: spare 2 of ${KIT}`);
+    }
+    // Tapped, the strip says what it is waiting for, and what it sells for: what it cost.
+    tap('#deck .cell.loose');
+    const strip = document.querySelector('.inspect')?.textContent ?? '';
+    expect(strip).toContain('Gyro · spare');
+    expect(strip).toContain(`${KIT} spares make the one on your ship ★★★`);
+    expect(document.querySelector('.inspect [data-do="sell"]')?.textContent).toBe(`Sell+◈ ${costOf('gyro')}`);
   });
 
   it('says the next race in the bar in a class of its own', () => {

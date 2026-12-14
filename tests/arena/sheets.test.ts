@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
-import { costOf, gain, garageStats, newGarage, type Garage } from '../../src/arena/sim/garage';
+import { gain, newGarage, type Garage } from '../../src/arena/sim/garage';
 import {
   dashDue,
   endStage,
@@ -14,11 +14,10 @@ import {
   type RoundResult,
   type Season,
 } from '../../src/arena/sim/season';
-import { KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
 import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
-import { shopHtml, shownOffer, spareComponent } from '../../src/arena/ui/shop';
 
 /** Play a season on from where it is — a person who never buys anything — until `stop` says to. */
 function playUntil(start: Season, stop: (season: Season, last: RoundResult | undefined) => boolean): { season: Season; last: RoundResult | undefined } {
@@ -104,7 +103,7 @@ describe('what a race said', () => {
     expect(words(sheet.aside ?? '')).toMatch(/^\+◈ \d+/);
     // And in place of the praise, what is true: the ship is empty, and there is money to fill it.
     const credits = playerOf(result.season).garage.credits;
-    expect(words(sheet.body)).toContain(`Nothing fitted yet ${PACING_LAPS - 1} warm-up laps left before race 1. ◈ ${credits} to spend: ${KIT} alike from the Shop build a mod.`);
+    expect(words(sheet.body)).toContain(`Nothing fitted yet ${PACING_LAPS - 1} warm-up laps left before race 1. ◈ ${credits} to spend: a part bought in the Shop fits at once.`);
   });
 
   it('says of a warm-up what is on the ship, what is waiting and what is left to spend', () => {
@@ -112,13 +111,13 @@ describe('what a race said', () => {
     const built: Season = withPlayerGarage({ ...season, pacing: 0 }, {
       ...playerOf(season).garage,
       credits: 4,
-      parts: [{ id: 'gyro', copies: KIT }],
+      parts: [{ id: 'gyro', copies: COPIES_FOR[0] }],
       loose: ['emp'],
     });
     expect(shipNote(built)).toEqual({
       tone: 'note',
       title: `1 of ${playerOf(season).garage.slots} slots filled`,
-      detail: `Race 1 is next, and it scores. 1 on the bench, not racing. ◈ 4 to spend: ${KIT} alike from the Shop build a mod.`,
+      detail: 'Race 1 is next, and it scores. 1 on the bench, not racing. ◈ 4 to spend: a part bought in the Shop fits at once.',
     });
     const one: Season = { ...built, pacing: 1 };
     expect(shipNote(one).detail).toMatch(/^1 warm-up lap left before race 1\. /);
@@ -185,14 +184,19 @@ describe('what a race said', () => {
 });
 
 describe('what the dash gave', () => {
+  // What a gift of a part does is the sim's rule, and the rule has changed once already. The sheet reads
+  // what happened off the garage before and after, so these garages are made by hand, one for each thing
+  // that can happen — and the ones that go through `gain` say only what is true whatever the rule is.
+  const mod = (id: string, star: 1 | 2 | 3 = 1) => ({ id, copies: COPIES_FOR[star - 1] as number });
+  const base = (): Garage => ({ ...newGarage(3), parts: [], bench: [], loose: [] });
+
   /** A garage with every slot filled and no place left on the bench. */
   const full = (): Garage => {
-    const garage = newGarage(3);
+    const garage = base();
     return {
       ...garage,
-      parts: ['winglets', 'air-brake', 'gyro'].slice(0, garage.slots).map((id) => ({ id, copies: KIT })),
-      bench: [],
-      loose: ['emp', 'jammer', 'capacitor'].slice(0, garage.benchSlots),
+      parts: ['winglets', 'air-brake', 'gyro'].slice(0, garage.slots).map((id) => mod(id)),
+      loose: ['winglets', 'air-brake', 'gyro', 'winglets', 'air-brake', 'gyro'].slice(0, garage.benchSlots),
     };
   };
 
@@ -201,23 +205,35 @@ describe('what the dash gave', () => {
     expect(before.parts.length).toBe(before.slots);
     expect(before.loose.length).toBe(before.benchSlots);
     const after = gain(before, 'salvage-rig');
-    // The rule: nowhere to put it, so it is credits.
-    expect(after.credits - before.credits).toBe(KIT * costOf('salvage-rig'));
+    // The rule, whichever it is: nowhere to put it, so it is credits.
+    expect(after.credits).toBeGreaterThan(before.credits);
     expect([...after.parts, ...after.bench].some((owned) => owned.id === 'salvage-rig')).toBe(false);
     const landing = prizeLanding(before, after, 'salvage-rig');
-    expect(landing.cashed).toBe(KIT * costOf('salvage-rig'));
-    expect(landing.text).toMatch(/could not be kept: it was paid out instead/);
+    expect(landing.cashed).toBe(after.credits - before.credits);
+    expect(landing.text).toMatch(new RegExp(`could not be kept: it was paid out instead, ◈ ${landing.cashed}\\.$`));
   });
 
   it('says where a mod went when there was somewhere for it', () => {
-    const empty = newGarage(3);
-    expect(prizeLanding(empty, gain(empty, 'gyro'), 'gyro')).toEqual({ cashed: 0, text: 'A mod, built and working: it is on your ship.' });
+    const empty = base();
+    // Through the sim: a part given to an empty ship is on it, and to a full ship with room on the bench, there.
+    expect(prizeLanding(empty, gain(empty, 'gyro'), 'gyro')).toEqual({ cashed: 0, text: 'A mod, working at once: it is on your ship.' });
     const noSlot = { ...full(), loose: [] };
     expect(prizeLanding(noSlot, gain(noSlot, 'emp'), 'emp').text).toMatch(/on the bench, because no slot is free/);
-    const held = full();
-    expect(prizeLanding(held, gain(held, 'gyro'), 'gyro').text).toBe('A whole mod, added to yours: it is ★★ now.');
-    const most = { ...full(), parts: [{ id: 'gyro', copies: 9 }] };
-    expect(prizeLanding(most, gain(most, 'gyro'), 'gyro').text).toMatch(/already has three stars/);
+    // By hand: a star onto the one on the ship, and onto one on the bench.
+    const one = { ...base(), parts: [mod('gyro')] };
+    expect(prizeLanding(one, { ...one, parts: [mod('gyro', 2)] }, 'gyro').text).toBe('It added a star to yours: it is ★★ now.');
+    const benched = { ...base(), bench: [mod('gyro', 2)] };
+    expect(prizeLanding(benched, { ...benched, bench: [mod('gyro', 3)] }, 'gyro').text).toBe('It added a star to yours: it is ★★★ now, on the bench.');
+    // A spare, which waits: how many of the kit there are now, and the star they are for.
+    expect(prizeLanding(one, { ...one, loose: ['gyro'] }, 'gyro')).toEqual({
+      cashed: 0,
+      text: `A spare for yours: 1 of ${KIT} toward ★★, waiting on the bench.`,
+    });
+    // Every star already: paid out, and said to be.
+    const most = { ...base(), parts: [mod('gyro', 3)] };
+    const paid = gain(most, 'gyro');
+    expect(paid.credits).toBeGreaterThan(most.credits);
+    expect(prizeLanding(most, paid, 'gyro').text).toMatch(/already has every star/);
   });
 
   it('puts that on the sheet, from the season before the prizes and the season after', () => {
@@ -226,81 +242,12 @@ describe('what the dash gave', () => {
     const before = withPlayerGarage(raced, { ...playerOf(raced).garage, ...(({ parts, bench, loose }) => ({ parts, bench, loose }))(full()) });
     const takes: DashTake[] = [{ id: 'player', kind: 'part', amount: 1, part: 'salvage-rig', leaf: 0, leftover: false }];
     const after = endStage(before, takes).season;
+    const paid = playerOf(after).garage.credits - playerOf(before).garage.credits;
+    expect(paid).toBeGreaterThan(0);
     const sheet = dashDoneSheet(before, after, takes);
     expect(sheet.detail).toMatch(/You were first to it\. .*paid out instead/);
-    expect(sheet.detail).not.toMatch(/built and working/);
-    expect(words(sheet.aside ?? '')).toBe(`+◈ ${KIT * costOf('salvage-rig')} paid out instead`);
-    expect(playerOf(after).garage.credits - playerOf(before).garage.credits).toBe(KIT * costOf('salvage-rig'));
+    expect(sheet.detail).not.toMatch(/working at once/);
+    expect(words(sheet.aside ?? '')).toBe(`+◈ ${paid} paid out instead`);
     expect(sheet.actions).toEqual([{ act: 'dashdone', label: 'Continue' }]);
-  });
-});
-
-describe('the shop', () => {
-  const garage = (change: Partial<Garage> = {}): Garage => ({
-    ...newGarage(3),
-    credits: 20,
-    shop: ['jammer', 'fusion-drive', 'afterburner', 'winglets', 'air-brake'],
-    ...change,
-  });
-
-  it('is five tiles and one panel with a Buy button', () => {
-    const g = garage();
-    const html = shopHtml(g, garageStats(g), undefined);
-    expect(html.match(/class="s-tile /g)).toHaveLength(5);
-    expect(html.match(/data-do="offer"/g)).toHaveLength(5);
-    expect(html.match(/class="s-detail"/g)).toHaveLength(1);
-    // With nothing tapped the panel is about the first offer, and its button buys that one.
-    expect(shownOffer(g, undefined)).toBe(0);
-    expect(html).toMatch(/<button class="s-buy " data-do="buy" data-i="0" data-primary>Buy/);
-    expect(html).toContain('Jammer');
-  });
-
-  it('shows the tile that was tapped, armed for a second tap', () => {
-    const g = garage();
-    const html = shopHtml(g, garageStats(g), 3);
-    expect(html).toMatch(/<button class="s-buy armed" data-do="buy" data-i="3"/);
-    expect(html).toMatch(/class="s-tile sel armed[^"]*" data-do="offer" data-i="3"/);
-  });
-
-  it('skips a tile that is sold, and says so when every one is', () => {
-    const g = garage({ shop: [null, 'fusion-drive', null, null, null] });
-    expect(shownOffer(g, undefined)).toBe(1);
-    expect(shownOffer(g, 0)).toBe(1);
-    const none = garage({ shop: [null, null, null, null, null] });
-    expect(shownOffer(none, undefined)).toBeUndefined();
-    expect(shopHtml(none, garageStats(none), undefined)).toContain('Nothing left on offer');
-  });
-
-  it('offers the way out of a full bench: the odd component, sold', () => {
-    const g = garage({ benchSlots: 3, loose: ['afterburner', 'emp', 'gyro'] });
-    const html = shopHtml(g, garageStats(g), 0);
-    expect(html).toContain('Bench is full');
-    expect(html).not.toContain('data-do="buy"');
-    // Not the Afterburner: there is another of those in this very shop.
-    const spare = spareComponent(g, 'jammer');
-    expect(spare).toBeDefined();
-    expect(spare?.id).not.toBe('afterburner');
-    expect(html).toContain(`data-do="sell" data-k="loose" data-i="${spare?.index}"`);
-  });
-
-  it('chooses what to let go: nothing like it on offer, then the one that stands alone, then the cheaper', () => {
-    // Two of one and one of another: the single goes first.
-    const pair = garage({ shop: [null, null, null, null, 'jammer'], loose: ['emp', 'emp', 'gyro'] });
-    expect(spareComponent(pair, 'jammer')).toEqual({ index: 2, id: 'gyro' });
-    // Never the part being bought, even when it is all there is.
-    const same = garage({ shop: ['jammer', null, null, null, null], loose: ['jammer'] });
-    expect(spareComponent(same, 'jammer')).toBeUndefined();
-    // A bench of built mods has no component to sell.
-    const mods = garage({ loose: [], bench: [{ id: 'gyro', copies: 3 }] });
-    expect(spareComponent(mods, 'jammer')).toBeUndefined();
-    const g = garage({ benchSlots: 1, loose: [], bench: [{ id: 'gyro', copies: 3 }] });
-    expect(shopHtml(g, garageStats(g), 0)).toContain('Fit or sell a mod from the bench');
-  });
-
-  it('says why when it is the money', () => {
-    const g = garage({ credits: 0 });
-    const html = shopHtml(g, garageStats(g), 1);
-    expect(html).toContain('Not enough credits');
-    expect(html).not.toContain('data-do="buy"');
   });
 });
