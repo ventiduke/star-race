@@ -56,7 +56,9 @@ src/arena/     THE GAME.
                (`star-race.profile.v1`, migrated, never dropped: settings, hints
                seen, and `setup`, the hull and the league last chosen for a
                season). profile.ts and
-               run.ts are pure; stageLoader.ts fetches the 3D stage when there is a
+               run.ts are pure, and so are venue.ts, which names where each stage
+               of a season is flown, and roadside.ts, which says where each stretch
+               is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is a
                race to watch and not before (stageKit.ts is the only file that
                names three.js); device.ts is full screen, the
                home screen and the wake lock.
@@ -185,7 +187,11 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
 correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 `hold(bool)`, `camera('pack' | 'chase')`, and `ticksOf(kind)` with
-`seekTick(tick)` to go and look at a particular wreck or shot; `sound()` says
+`seekTick(tick)` to go and look at a particular wreck or shot, and
+`ticksNear(kind)` for when the player's ship comes up to a well, a storm or a
+dock; `venue(name)` stages every race from then on at one of the four places a
+season is flown (`app/venue.ts`), to look at any sky under any race, and
+`state().venue` says where the race on the stage is; `sound()` says
 whether sound is on and how loud it is this instant, which is as near as a
 script gets to hearing it; `dash()` says what the player's ship is doing in a
 dash, `aim(reward)` and `go()` choose a reward and start it, and `press(left,

@@ -35,6 +35,8 @@ interface BodySpec {
    * pointed at it shows the planet and nothing racing across it.
    */
   readonly shade?: number;
+  /** How much of their light its rings keep, 1 if not said: for rings a camera behind a ship looks along. */
+  readonly ringShade?: number;
 }
 
 export interface Venue {
@@ -42,7 +44,8 @@ export interface Venue {
   readonly caption: string;
   readonly sun: { azimuth: number; elevation: number; colour: number; size: number };
   readonly bodies: readonly BodySpec[];
-  readonly blackHole?: { azimuth: number; elevation: number; size: number };
+  /** `shade` is how much of its light the disc keeps, 1 if not said. */
+  readonly blackHole?: { azimuth: number; elevation: number; size: number; shade?: number };
   readonly station?: { azimuth: number; elevation: number };
   /**
    * The galaxy, edge on: a band of dust and far stars right round the sky. It
@@ -115,6 +118,61 @@ const VENUES: Record<string, Venue> = {
     rocks: 0,
     bounce: 0x2f6fb0,
   },
+  // Three more places the same ring is flown, and one for the strip: each
+  // written, like Tessaly's, for a camera that mostly looks down — so what
+  // the place is lies under the circuit, turned down far enough to race across.
+  'Halo Deep': {
+    caption: 'Over the Halo rings',
+    sun: { azimuth: 1.6, elevation: 0.5, colour: 0xffe2b8, size: 0.9 },
+    bodies: [
+      { kind: 'gas', azimuth: 0.35, elevation: -1.1, size: 0.72, rings: true, tilt: 0.32, seed: 11, shade: 0.24, ringShade: 0.6 },
+      { kind: 'moon', azimuth: -1.0, elevation: 0.4, size: 0.035, seed: 12 },
+      { kind: 'moon', azimuth: 2.4, elevation: -0.66, size: 0.03, seed: 13 },
+    ],
+    band: { azimuth: -1.2, elevation: -0.7, lean: 0.5 },
+    rocks: 0,
+    bounce: 0xf5c26b,
+  },
+  'Cinder Reach': {
+    caption: 'The Cinder belt · over the molten moon',
+    sun: { azimuth: -2.2, elevation: 0.46, colour: 0xffcf9c, size: 0.7 },
+    bodies: [
+      { kind: 'lava', azimuth: 0.7, elevation: -1.08, size: 0.56, tilt: 0.2, seed: 6, shade: 0.26 },
+      { kind: 'gas', azimuth: -0.9, elevation: 0.3, size: 0.16, seed: 8 },
+      { kind: 'moon', azimuth: 2.2, elevation: -0.6, size: 0.03, seed: 9 },
+    ],
+    band: { azimuth: 2.6, elevation: -0.72, lean: -0.3 },
+    rocks: 0,
+    bounce: 0xff7a3a,
+  },
+  'Umbra Gate': {
+    caption: 'Umbra · the last four',
+    // The sun is low over the far side of it, so the line between its day and
+    // its night runs under the circuit: lower, and what is under the road is black.
+    sun: { azimuth: 0.4, elevation: 0.62, colour: 0xcfe2ff, size: 0.8 },
+    bodies: [
+      { kind: 'ice', azimuth: 0.5, elevation: -1.14, size: 0.64, rings: true, tilt: -0.28, seed: 7, shade: 0.3 },
+      { kind: 'moon', azimuth: 2.0, elevation: -0.7, size: 0.04, seed: 18 },
+    ],
+    // Smaller than Event Horizon's and well under its light: there it is the
+    // circuit, here it is what is on the horizon — and at full heat its disc is a white bar.
+    blackHole: { azimuth: -0.6, elevation: 0.26, size: 0.13, shade: 0.3 },
+    band: { azimuth: 1.4, elevation: -0.8, lean: 0.36 },
+    rocks: 0,
+    bounce: 0x3a5cff,
+  },
+  'The Strip': {
+    caption: 'The strip · open space',
+    sun: { azimuth: 2.0, elevation: 0.56, colour: 0xfff1dc, size: 0.9 },
+    bodies: [
+      // No rings: ten lanes of thin lines are drawn over it, and lit bands under them are all that is seen.
+      { kind: 'ice', azimuth: -0.2, elevation: -1.02, size: 0.46, tilt: 0.5, seed: 21, shade: 0.26 },
+      { kind: 'moon', azimuth: 1.3, elevation: -0.74, size: 0.05, seed: 22 },
+    ],
+    band: { azimuth: 0.2, elevation: -0.84, lean: 0.18 },
+    rocks: 0,
+    bounce: 0x2f6fb0,
+  },
   'Halo Ringway': {
     caption: 'Inside the Halo rings',
     sun: { azimuth: 1.8, elevation: 0.36, colour: 0xffecc8, size: 0.9 },
@@ -154,6 +212,9 @@ const VENUES: Record<string, Venue> = {
     bounce: 0x3a5cff,
   },
 };
+
+/** Whether a sky has been written for a name, rather than one being drawn from it. */
+export const hasSky = (name: string): boolean => Object.hasOwn(VENUES, name);
 
 /** A venue for any track: the authored one, or one drawn from its name. */
 export function venueOf(name: string): Venue {
@@ -295,7 +356,8 @@ const BODY_FRAGMENT = /* glsl */ `
       float crack = abs(fbm(p * 6.0 + uSeed * 3.0) - 0.5);
       crack = 1.0 - smoothstep(0.0, 0.045, crack);
       colour = mix(vec3(0.10, 0.08, 0.07), vec3(0.24, 0.19, 0.16), crust);
-      glow = vec3(1.0, 0.36, 0.06) * crack * (0.6 + 0.4 * fbm(p * 9.0 + uTime * 0.05)) * 1.6;
+      // Turned down with the rest of it: under a circuit, cracks at full heat are brighter than the road.
+      glow = vec3(1.0, 0.36, 0.06) * crack * (0.6 + 0.4 * fbm(p * 9.0 + uTime * 0.05)) * 1.6 * uShade;
     } else {
       // An airless moon.
       float crater = fbm(p * 7.0 + uSeed);
@@ -315,6 +377,7 @@ const RING_FRAGMENT = /* glsl */ `
   uniform vec3 uSun;
   uniform float uSeed;
   uniform float uPlanet;
+  uniform float uShade;
   varying vec3 vObject;
   varying vec3 vNormalW;
   varying vec3 vViewW;
@@ -336,7 +399,7 @@ const RING_FRAGMENT = /* glsl */ `
     vec3 colour = mix(vec3(0.62, 0.52, 0.40), vec3(0.88, 0.80, 0.66), bands);
     // Dimmer than the planet they circle. A circuit can sit right over a ring,
     // and lit ice at full brightness is then the whole picture and the road is gone.
-    gl_FragColor = vec4(colour * shadow * 0.4, density * 0.8);
+    gl_FragColor = vec4(colour * shadow * 0.4 * uShade, density * 0.8);
     // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -345,6 +408,7 @@ const RING_FRAGMENT = /* glsl */ `
 
 const HOLE_FRAGMENT = /* glsl */ `
   uniform float uTime;
+  uniform float uShade;
   varying vec2 vUv;
   ${NOISE}
   void main() {
@@ -371,7 +435,7 @@ const HOLE_FRAGMENT = /* glsl */ `
     vec3 hot = mix(vec3(0.96, 0.52, 0.12), vec3(1.0, 0.93, 0.78), clamp(bright * 0.8, 0.0, 1.0));
     float alpha = clamp(bright + (1.0 - hole), 0.0, 1.0);
     alpha = max(alpha, (1.0 - smoothstep(0.9, 1.0, r)));
-    gl_FragColor = vec4(hot * bright * 2.2, alpha);
+    gl_FragColor = vec4(hot * bright * 2.2 * uShade, alpha);
     // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -633,6 +697,7 @@ export class Sky {
           uSun: { value: new THREE.Vector3() },
           uSeed: { value: (spec.seed ?? 1) * 0.73 },
           uPlanet: { value: radius },
+          uShade: { value: spec.ringShade ?? 1 },
         },
         transparent: true,
         side: THREE.DoubleSide,
@@ -651,7 +716,7 @@ export class Sky {
     this.root.add(holder);
   }
 
-  private buildHole(spec: { azimuth: number; elevation: number; size: number }): void {
+  private buildHole(spec: { azimuth: number; elevation: number; size: number; shade?: number }): void {
     const clock = { value: 0 };
     this.clocks.push(clock);
     const material = new THREE.ShaderMaterial({
@@ -663,7 +728,7 @@ export class Sky {
         }
       `,
       fragmentShader: HOLE_FRAGMENT,
-      uniforms: { uTime: clock },
+      uniforms: { uTime: clock, uShade: { value: spec.shade ?? 1 } },
       transparent: true,
       depthWrite: false,
     });

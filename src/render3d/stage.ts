@@ -67,11 +67,15 @@ export interface ShipNow {
 }
 
 export interface FixtureNow {
-  readonly kind: 'mine' | 'black-hole';
+  readonly kind: 'mine' | 'black-hole' | 'well';
   readonly distance: number;
   readonly route: number;
   readonly offset: number;
   readonly mine: boolean;
+  /** How much bigger than it was made it is drawn: for a camera a long way off. Life size, if not said. */
+  readonly scale?: number;
+  /** The colour a well is drawn in: the colour its sign is written in. */
+  readonly tint?: number;
 }
 
 export interface FrameInput {
@@ -525,7 +529,7 @@ export class Stage {
     this.arena = undefined;
     this.packEye = undefined;
     this.scene.add(this.course.group);
-    this.sky = new Sky(track.name, this.course.centre, this.course.span);
+    this.sky = new Sky(road.venue ?? track.name, this.course.centre, this.course.span);
     if (this.sky.rocks !== undefined) this.scene.add(this.sky.rocks);
 
     this.sun.color.copy(this.sky.sunColour);
@@ -535,7 +539,7 @@ export class Stage {
     this.settled = false;
     this.activeSpot = undefined;
     if (this.skyPass !== undefined) this.skyPass.scene = this.sky.scene;
-    for (const group of this.fixtures.values()) group.removeFromParent();
+    for (const group of this.fixtures.values()) this.dropFixture(group);
     this.fixtures.clear();
   }
 
@@ -857,9 +861,10 @@ export class Stage {
       live.add(key);
       let group = this.fixtures.get(key);
       if (group === undefined) {
-        group = fixtureMesh(fixture.kind, fixture.mine);
-        const pose = course.pose(fixture.distance, fixture.route, fixture.offset, 2.4);
+        group = fixtureMesh(fixture.kind, fixture.mine, fixture.tint);
+        const pose = course.pose(fixture.distance, fixture.route, fixture.offset, 2.4 * (fixture.scale ?? 1));
         group.position.copy(pose.position);
+        group.scale.setScalar(fixture.scale ?? 1);
         this.scene.add(group);
         this.fixtures.set(key, group);
       }
@@ -874,10 +879,19 @@ export class Stage {
     }
     for (const [key, group] of this.fixtures) {
       if (!live.has(key)) {
-        group.removeFromParent();
+        this.dropFixture(group);
         this.fixtures.delete(key);
       }
     }
+  }
+
+  /** Take a fixture off the stage and give back what it was made of. */
+  private dropFixture(group: THREE.Group): void {
+    group.removeFromParent();
+    group.traverse((child) => {
+      if (child instanceof THREE.Mesh) child.geometry.dispose();
+      if (child instanceof THREE.Mesh || child instanceof THREE.Sprite) (child.material as THREE.Material).dispose();
+    });
   }
 
   /** The rim light rides with the camera: it is there to cut a dark hull out of a dark sky. */
