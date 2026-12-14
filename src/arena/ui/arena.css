@@ -812,6 +812,8 @@ svg {
   margin: var(--s1) 0 0;
   font-size: var(--t-body);
   line-height: 1.25;
+  /* Not one word left alone on a last line, where the browser knows how. */
+  text-wrap: pretty;
 }
 .info p.facts {
   font-weight: 600;
