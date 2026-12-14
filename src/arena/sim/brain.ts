@@ -438,7 +438,8 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       }
       // Look again, while there is money for it and for what it might show: early on, only for a third.
       const hunting = g.loose.some((id) => waitingOf(g, id) === KIT - 1);
-      const rolls = q.rerolls + habit.rolls + (hunting && q.rerolls > 0 ? 2 : 0);
+      // A roller rolls more than its league — but a league that hardly rolls at all has rollers that hardly do.
+      const rolls = q.rerolls + Math.min(habit.rolls, q.rerolls + 1) + (hunting && q.rerolls > 0 ? 2 : 0);
       if (rerolled < rolls && left >= REROLL_COST + (last ? 1 : RB.rerollFloor) && (round >= 3 || hunting)) {
         g = reroll(g, seed);
         rerolled += 1;
