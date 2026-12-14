@@ -308,7 +308,7 @@ describe('the deal', () => {
         for (const pick of ['first', 'last'] as const) {
           let plan = ringPlan(layout);
           for (const f of layout.forks) plan = withArm(plan, f.sector, pick === 'first' ? 1 : f.arms.length - 1);
-          const race = runRace(layout, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 3 }], plan, wander: false }], seed, undefined, 1);
+          const race = runRace(layout, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 6 }], plan, wander: false }], seed, undefined, 1);
           expect(race.reports[0]?.finished).toBe(true);
           expect(race.plans[0]).toEqual(plan);
         }
@@ -473,12 +473,16 @@ describe('navigation is a part', () => {
     expect(of('prospector', 9).keen).toBeGreaterThan(of('prospector', 1).keen);
   });
 
-  it('is bought in the shop and takes a slot like any other part', () => {
+  it('is bought in the shop, three components like any other part, and takes a slot', () => {
     const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
-    let garage = offering({ ...newGarage(1), credits: 20 }, 'debris-scanner', 'ion-thruster');
+    let garage = offering({ ...newGarage(1), credits: 20 }, 'debris-scanner', 'debris-scanner', 'debris-scanner');
     expect(canNavigate(garage)).toBe(false);
     expect(wanders(garage)).toBe(true);
-    garage = buy(garage, 0);
+    // Two of them are a pair on the bench, and a pair steers nothing.
+    garage = buy(buy(garage, 0), 1);
+    expect(garage.loose).toEqual(['debris-scanner', 'debris-scanner']);
+    expect(canNavigate(garage)).toBe(false);
+    garage = buy(garage, 2);
     expect(garage.parts.map((owned) => owned.id)).toEqual(['debris-scanner']);
     expect(garage.parts.length).toBeLessThanOrEqual(garage.slots);
     expect(canNavigate(garage)).toBe(true);
@@ -511,7 +515,7 @@ describe('navigation is a part', () => {
     }
     // With none, the plan is not what decides.
     const ways = new Set<string>();
-    for (let seed = 1; seed <= 30; seed += 1) ways.add(told([['ion-thruster', 1]], seed).join(''));
+    for (let seed = 1; seed <= 30; seed += 1) ways.add(told([['ion-thruster', 3]], seed).join(''));
     expect(ways.size).toBeGreaterThan(6);
   });
 });
@@ -540,7 +544,7 @@ describe('a ship with no navigation part', () => {
 
   it('goes the same way given the same race, and flies it every lap', () => {
     expect(lost(FULL, 7)).toEqual(lost(FULL, 7));
-    const race = runRace(FULL, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 3 }] }], 12);
+    const race = runRace(FULL, [{ id: 'a', name: 'a', parts: [{ id: 'hull-plating', copies: 6 }] }], 12);
     expect(race.reports[0]?.finished).toBe(true);
     expect(race.plans).toHaveLength(1);
   });
@@ -584,18 +588,18 @@ describe('the one thing more each navigation part does', () => {
   });
 
   it('plots round enemy fire: a share of everything sent at it misses, a mine and a pulse included', () => {
-    const GUNS: Kit = [['pulse-laser', 3], ['mine-layer', 3], ['emp', 3], ['missile-rack', 3], ['capacitor', 3]];
+    const GUNS: Kit = [['pulse-laser', 6], ['mine-layer', 6], ['emp', 6], ['missile-rack', 6], ['capacitor', 6]];
     const missed: Record<string, number> = { laser: 0, missile: 0, mine: 0, emp: 0 };
     const landed: Record<string, number> = { laser: 0, missile: 0, mine: 0, emp: 0 };
     for (let seed = 1; seed <= 40; seed += 1) {
       const race = runRace(
         FULL,
         [
-          ship('dodger', [['evasion-plotter', 9], ['hull-plating', 9], ['ion-thruster', 1]]),
+          ship('dodger', [['evasion-plotter', 9], ['hull-plating', 9], ['ion-thruster', 3]]),
           ship('a', GUNS),
           ship('b', GUNS),
           ship('c', GUNS),
-          ship('plain', [['hull-plating', 9], ['ion-thruster', 1]]),
+          ship('plain', [['hull-plating', 9], ['ion-thruster', 3]]),
         ],
         seed,
       );
@@ -627,10 +631,10 @@ describe('the one thing more each navigation part does', () => {
     expect(plain.reports[0]?.salvaged).toBe(plain.laps * SALVAGE_PAY);
     expect(better.reports[0]?.salvaged).toBe(better.laps * SALVAGE_PAY * 2);
     // A salvage lane pays in whole credits, so even the first star of it is one more.
-    const first = runRace(FULL, [ship('a', [['prospector', 1]], SALVAGE)], 5);
+    const first = runRace(FULL, [ship('a', [['prospector', 3]], SALVAGE)], 5);
     expect(first.reports[0]?.salvaged).toBe(first.laps * (SALVAGE_PAY + 1));
 
-    const tough: Kit = [['hull-plating', 3]];
+    const tough: Kit = [['hull-plating', 6]];
     const both = way('north', 'The Pit Lane', BREAKERS);
     const mended = (parts: Kit): number => runRace(FULL, [ship('a', parts, both)], 5).reports[0]?.mended ?? 0;
     expect(mended(tough)).toBeGreaterThan(10);
@@ -648,10 +652,10 @@ describe('the one thing more each navigation part does', () => {
 
 describe('a race with outings in it', () => {
   const GUNS: Kit = [
-    ['pulse-laser', 2],
-    ['mine-layer', 1],
-    ['emp', 1],
-    ['afterburner', 1],
+    ['pulse-laser', 3],
+    ['mine-layer', 3],
+    ['emp', 3],
+    ['afterburner', 3],
   ];
   const field = (): Entrant[] => [
     ship('a', GUNS, RING),
@@ -660,8 +664,8 @@ describe('a race with outings in it', () => {
     ship('d', GUNS, BREAKERS),
     ship('e', GUNS, way('north', 'The Pit Lane', ION)),
     ship('f', GUNS, way('south', 'The Salvage Lane', way('west', 'The Ion Loop', BOW))),
-    ship('g', [['missile-rack', 2], ['ion-thruster', 1]], PIT),
-    ship('h', [['missile-rack', 2]], way('south', 'The Salvage Lane', BOW)),
+    ship('g', [['missile-rack', 3], ['ion-thruster', 3]], PIT),
+    ship('h', [['missile-rack', 3]], way('south', 'The Salvage Lane', BOW)),
   ];
 
   it('is the same race twice', () => {
@@ -682,7 +686,7 @@ describe('a race with outings in it', () => {
 
   it('flies the plan every lap', () => {
     const plan = way('south', 'The Salvage Lane', way('north', 'The Pit Lane', way('west', 'The Breakers', BOW)));
-    const race = runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 3);
+    const race = runRace(FULL, [ship('a', [['hull-plating', 6]], plan)], 3);
     const seen = new Set<string>();
     race.frames.forEach((frame, tick) => {
       const d = frame[0]?.d ?? -1;
@@ -757,7 +761,7 @@ describe('a race with outings in it', () => {
   });
 
   it('fires nothing in the storm, and charges everything in it', () => {
-    const race = runRace(FULL, [ship('a', [['afterburner', 1], ['repair-drone', 1], ['hull-plating', 3]], ION)], 9);
+    const race = runRace(FULL, [ship('a', [['afterburner', 3], ['repair-drone', 3], ['hull-plating', 6]], ION)], 9);
     const storm = readingOf(FULL, ION).storm;
     const inStorm = (tick: number): boolean => {
       const d = race.frames[tick]?.[0]?.d ?? -1;
@@ -796,7 +800,7 @@ describe('a race with outings in it', () => {
 
   it('costs hull on the Breakers that the ring through that end does not', () => {
     const debris = (plan: Plan): number =>
-      runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 5).reports[0]?.taken.debris ?? 0;
+      runRace(FULL, [ship('a', [['hull-plating', 6]], plan)], 5).reports[0]?.taken.debris ?? 0;
     expect(debris(BREAKERS)).toBeGreaterThan(debris(RING) * 1.8);
     expect(Math.abs(debris(BOW) - debris(RING))).toBeLessThan(3);
     // Round the Field by the Pit Lane, there is no debris left on the lap at all.
@@ -804,7 +808,7 @@ describe('a race with outings in it', () => {
   });
 
   it('mends in the Pit Lane what the Breakers broke, and never past whole', () => {
-    const tough: Kit = [['hull-plating', 3]];
+    const tough: Kit = [['hull-plating', 6]];
     const both = runRace(FULL, [ship('a', tough, way('north', 'The Pit Lane', BREAKERS))], 5);
     const rough = runRace(FULL, [ship('a', tough, BREAKERS)], 5);
     const whole = runRace(FULL, [ship('a', tough, PIT)], 5);
@@ -812,7 +816,7 @@ describe('a race with outings in it', () => {
     expect(rough.reports[0]?.mended).toBe(0);
     // Nothing broken, nothing to mend.
     expect(whole.reports[0]?.mended).toBe(0);
-    const full = statsOf([{ id: 'hull-plating', copies: 3 }]).hull;
+    const full = statsOf([{ id: 'hull-plating', copies: 6 }]).hull;
     for (const frame of both.frames) expect(frame[0]?.hull ?? 0).toBeLessThanOrEqual(full + 1e-6);
     expect(both.frames.some((frame) => ((frame[0]?.flags ?? 0) & FLAG.dock) !== 0)).toBe(true);
     // It finishes with more hull than the ship that skipped the pits.
@@ -833,13 +837,13 @@ describe('a race with outings in it', () => {
 describe('what an outing is worth to a ship', () => {
   const bare = statsOf([]);
   const fast = statsOf([
-    { id: 'ion-thruster', copies: 3 },
-    { id: 'fusion-drive', copies: 3 },
-    { id: 'torque-coil', copies: 1 },
+    { id: 'ion-thruster', copies: 6 },
+    { id: 'fusion-drive', copies: 6 },
+    { id: 'torque-coil', copies: 3 },
   ]);
   const grippy = statsOf([
-    { id: 'winglets', copies: 3 },
-    { id: 'ground-effect', copies: 3 },
+    { id: 'winglets', copies: 6 },
+    { id: 'ground-effect', copies: 6 },
   ]);
   const lap = (stats: typeof bare, plan: Plan): number => estimateLap(FULL, stats, plan).time;
 
@@ -847,9 +851,9 @@ describe('what an outing is worth to a ship', () => {
     // The sum is a flying lap with running wide averaged in; the race is three
     // laps from a standing start. Close is what it has to be, not equal.
     // Armoured, so that three laps of rock are three laps and not a wreck: armour changes no lap time.
-    const tough = statsOf([{ id: 'hull-plating', copies: 3 }]);
+    const tough = statsOf([{ id: 'hull-plating', copies: 6 }]);
     for (const plan of [RING, ...ALL]) {
-      const race = runRace(FULL, [ship('a', [['hull-plating', 3]], plan)], 11);
+      const race = runRace(FULL, [ship('a', [['hull-plating', 6]], plan)], 11);
       expect(race.reports[0]?.wrecks).toBe(0);
       const flying = race.reports[0]?.laps[2] ?? 0;
       expect(Math.abs(flying - lap(tough, plan))).toBeLessThan(0.6);
@@ -931,7 +935,7 @@ describe('the season, with a route in it', () => {
     ...season,
     racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, garage: change(racer.garage) } : racer)),
   });
-  const fitted = (id: string) => (garage: Garage): Garage => ({ ...garage, parts: [...garage.parts, { id, copies: 1 }] });
+  const fitted = (id: string) => (garage: Garage): Garage => ({ ...garage, parts: [...garage.parts, { id, copies: 3 }] });
   /** A bot's season, played up to the race `round`, and then handed to a person. */
   const handedOver = (seed: number, round: number): Season => {
     let season = newSeason(seed, 'allrounder', 0);

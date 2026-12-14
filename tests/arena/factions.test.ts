@@ -12,7 +12,7 @@ import { FACTION_SETS, LANES, ROAD_HALF_WIDTH } from '../../src/arena/sim/tuning
  * across parts that it says it does, in a race.
  */
 
-const own = (...ids: string[]): Owned[] => ids.map((id) => ({ id, copies: 1 }));
+const own = (...ids: string[]): Owned[] => ids.map((id) => ({ id, copies: 3 }));
 const ship = (name: string, parts: Owned[], augments: string[] = []): Entrant => ({
   id: name,
   name,
@@ -37,7 +37,7 @@ describe('the grid', () => {
   it('counts a faction the way it counts a class: each part once', () => {
     const { leagues } = setsOf([
       { id: 'afterburner', copies: 9 },
-      { id: 'pulse-laser', copies: 1 },
+      { id: 'pulse-laser', copies: 3 },
     ]);
     const helix = leagues.find((league) => league.key === 'helix');
     expect(helix?.count).toBe(2);
@@ -84,7 +84,7 @@ describe('what each faction does, in a race', () => {
   });
 
   it('Forge: a weapon that lands slows what it landed on', () => {
-    const guns = [{ id: 'missile-rack', copies: 9 }, { id: 'air-brake', copies: 1 }, { id: 'torque-coil', copies: 1 }];
+    const guns = [{ id: 'missile-rack', copies: 9 }, { id: 'air-brake', copies: 3 }, { id: 'torque-coil', copies: 3 }];
     let slowed = false;
     for (const seed of SEEDS) {
       const race = runRace(ARENA, [ship('target', own('torque-coil', 'hull-plating')), ship('forge', guns)], seed, [0, 1]);

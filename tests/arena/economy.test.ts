@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { copiesToNext, setsOf, starsOf, statsOf } from '../../src/arena/sim/build';
+import { copiesToNext, setsOf, starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import {
   benchPrice,
+  benchUsed,
   buy,
   buyBench,
   buyXp,
+  completes,
   gainXp,
   costOf,
   fit,
@@ -16,10 +18,12 @@ import {
   reroll,
   sell,
   sellBench,
+  sellLoose,
   sellValue,
   stow,
   unlockBench,
   unlockSlot,
+  waitingOf,
   whyNot,
   xpNeeded,
   type Garage,
@@ -33,6 +37,7 @@ import {
   BENCH_START,
   INTEREST_MOST,
   INTEREST_PER,
+  KIT,
   MOST_SLOTS,
   PLACE_INCOME,
   REROLL_COST,
@@ -55,6 +60,8 @@ import {
 
 const rich = (garage: Garage, credits = 99): Garage => ({ ...garage, credits });
 const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
+/** A mod, built: three components to a star. */
+const mod = (id: string, stars = 1): Owned => ({ id, copies: KIT * stars });
 
 describe('the catalogue', () => {
   it('has four parts in each of six classes, every one with something to say', () => {
@@ -90,15 +97,15 @@ describe('the catalogue', () => {
 });
 
 describe('stars and sets', () => {
-  it('takes three copies for two stars and nine for three', () => {
-    expect([1, 2, 3, 8, 9, 12].map(starsOf)).toEqual([1, 1, 2, 2, 3, 3]);
-    expect([1, 2, 3, 8, 9].map(copiesToNext)).toEqual([2, 1, 6, 1, 0]);
+  it('takes three components for a star, six for two and nine for three', () => {
+    expect([3, 5, 6, 8, 9, 12].map(starsOf)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([3, 6, 9].map(copiesToNext)).toEqual([3, 3, 0]);
   });
 
   it('adds up what is fitted, at the star it is at', () => {
     const stats = statsOf([
-      { id: 'ion-thruster', copies: 3 },
-      { id: 'hull-plating', copies: 1 },
+      mod('ion-thruster', 2),
+      mod('hull-plating'),
     ]);
     expect(stats.speed).toBe(partById('ion-thruster').stats?.speed?.[1]);
     expect(stats.hull).toBe(BASE_HULL + (partById('hull-plating').stats?.hull?.[0] ?? 0));
@@ -142,15 +149,125 @@ describe('stars and sets', () => {
   });
 });
 
-describe('the bench', () => {
-  /** A full ship of three, with one part on the bench. */
-  const full = (): Garage => {
-    let garage = offering(rich(newGarage(1)), 'winglets', 'ion-thruster', 'hull-plating', 'gyro');
-    for (let i = 0; i < 4; i += 1) garage = buy(garage, i);
-    return garage;
-  };
+describe('three alike', () => {
+  it('sells components, and one alone does nothing but take a place on the bench', () => {
+    const garage = offering(newGarage(1), 'winglets', 'winglets', 'winglets');
+    expect(landsOn(garage, 'winglets')).toBe('wait');
+    const one = buy(garage, 0);
+    expect(one.credits).toBe(garage.credits - TIER_COST[0]);
+    expect(one.parts).toEqual([]);
+    expect(one.bench).toEqual([]);
+    expect(one.loose).toEqual(['winglets']);
+    expect(benchUsed(one)).toBe(1);
+    expect(one.shop[0]).toBeNull();
+    expect(whyNot(one, 0)).toBe('Sold');
+    // Bought, and the ship is exactly the ship it was.
+    expect(garageStats(one)).toEqual(garageStats(garage));
+    const two = buy(one, 1);
+    expect(two.loose).toEqual(['winglets', 'winglets']);
+    expect(waitingOf(two, 'winglets')).toBe(2);
+    expect(benchUsed(two)).toBe(2);
+    expect(two.parts).toEqual([]);
+    expect(garageStats(two)).toEqual(garageStats(garage));
+  });
 
-  it('holds what is owned and not fitted, and none of it races', () => {
+  it('builds the mod out of the third, onto the ship, and gives the bench its two places back', () => {
+    let garage = offering(newGarage(1), 'winglets', 'winglets', 'winglets');
+    garage = buy(buy(garage, 0), 1);
+    expect(completes(garage, 'winglets')).toBe(true);
+    expect(landsOn(garage, 'winglets')).toBe('ship');
+    const built = buy(garage, 2);
+    expect(built.parts).toEqual([{ id: 'winglets', copies: KIT }]);
+    expect(built.loose).toEqual([]);
+    expect(benchUsed(built)).toBe(0);
+    expect(built.credits).toBe(START_CREDITS - KIT * (TIER_COST[0] as number));
+    expect(garageStats(built).grip).toBeGreaterThan(garageStats(garage).grip);
+    expect(KIT).toBe(3);
+  });
+
+  it('makes the next three a star on the mod already built, wherever it is — up to three stars', () => {
+    let garage = offering({ ...rich(newGarage(1)), parts: [mod('gyro')] }, ...Array.from({ length: 7 }, () => 'gyro'));
+    garage = buy(buy(garage, 0), 1);
+    // Two more like a mod that is racing are still only two components on the bench.
+    expect(garage.parts).toEqual([mod('gyro')]);
+    expect(garage.loose).toEqual(['gyro', 'gyro']);
+    expect(landsOn(garage, 'gyro')).toBe('star');
+    garage = buy(garage, 2);
+    expect(garage.parts).toEqual([mod('gyro', 2)]);
+    expect(garage.loose).toEqual([]);
+    garage = buy(buy(buy(garage, 3), 4), 5);
+    expect(garage.parts).toEqual([mod('gyro', 3)]);
+    expect(whyNot(garage, 6)).toMatch(/three stars/i);
+    expect(buy(garage, 6)).toBe(garage);
+
+    // And a mod on the bench earns its star there.
+    let benched = offering({ ...rich(newGarage(1)), bench: [mod('gyro')], loose: ['gyro', 'gyro'] }, 'gyro');
+    benched = buy(benched, 0);
+    expect(benched.bench).toEqual([mod('gyro', 2)]);
+    expect(benched.parts).toEqual([]);
+    expect(benchUsed(benched)).toBe(1);
+  });
+
+  it('puts a mod built with no slot free onto the bench, in one place where there were two', () => {
+    const garage = offering(
+      { ...rich(newGarage(1)), parts: [mod('winglets'), mod('ion-thruster'), mod('hull-plating')], loose: ['gyro', 'gyro'] },
+      'gyro',
+    );
+    expect(garage.parts).toHaveLength(garage.slots);
+    expect(landsOn(garage, 'gyro')).toBe('bench');
+    const built = buy(garage, 0);
+    expect(built.parts).toEqual(garage.parts);
+    expect(built.bench).toEqual([mod('gyro')]);
+    expect(built.loose).toEqual([]);
+    expect(benchUsed(built)).toBe(1);
+  });
+
+  it('refuses a component the bench has no room for — unless it is the third', () => {
+    const crowded = offering({ ...rich(newGarage(1)), loose: ['gyro', 'gyro', 'emp'] }, 'tow-scoop', 'emp', 'gyro');
+    expect(benchUsed(crowded)).toBe(crowded.benchSlots);
+    expect(whyNot(crowded, 0)).toMatch(/bench is full/i);
+    // A second of something wants a place as much as a first does.
+    expect(whyNot(crowded, 1)).toMatch(/bench is full/i);
+    expect(landsOn(crowded, 'emp')).toBeUndefined();
+    expect(buy(crowded, 0)).toBe(crowded);
+    expect(buy(crowded, 1)).toBe(crowded);
+    // The third takes no place: it gives two back.
+    expect(whyNot(crowded, 2)).toBeUndefined();
+    expect(benchUsed(buy(crowded, 2))).toBe(1);
+    // A mod standing on the bench is a place taken like any other.
+    const mixed = offering({ ...rich(newGarage(1)), bench: [mod('capacitor')], loose: ['gyro', 'emp'] }, 'tow-scoop');
+    expect(whyNot(mixed, 0)).toMatch(/bench is full/i);
+    // And a longer bench has room again.
+    expect(whyNot({ ...mixed, benchSlots: mixed.benchSlots + 1 }, 0)).toBeUndefined();
+  });
+
+  it('keeps the components that are alike together', () => {
+    let garage = offering(rich(newGarage(1)), 'gyro', 'emp', 'gyro');
+    garage = buy(buy(buy(garage, 0), 1), 2);
+    expect(garage.loose).toEqual(['gyro', 'gyro', 'emp']);
+  });
+
+  it('sells a component for what it cost, and a mod for a little less than its three', () => {
+    const garage = offering(newGarage(1), 'gyro');
+    const one = buy(garage, 0);
+    const sold = sellLoose(one, 0);
+    expect(sold.loose).toEqual([]);
+    expect(sold.credits).toBe(garage.credits);
+    expect(sellLoose(one, 5)).toBe(one);
+    expect(sellValue(mod('gyro'))).toBe(KIT * costOf('gyro') - SELL_LOSS);
+    expect(sellValue(mod('gyro', 2))).toBe(2 * KIT * costOf('gyro') - SELL_LOSS);
+  });
+});
+
+describe('the bench', () => {
+  /** A full ship of three, with one more mod built and on the bench. */
+  const full = (): Garage => ({
+    ...rich(newGarage(1)),
+    parts: [mod('winglets'), mod('ion-thruster'), mod('hull-plating')],
+    bench: [mod('gyro')],
+  });
+
+  it('holds what is built and not fitted, and none of it races', () => {
     const garage = full();
     expect(garage.bench.map((p) => p.id)).toEqual(['gyro']);
     // The Gyro steadies a ship. On the bench it steadies nothing.
@@ -158,14 +275,7 @@ describe('the bench', () => {
     expect(garageStats(garage).types.aero).toBe(1);
   });
 
-  it('still takes copies, and a star earned on the bench is a star', () => {
-    let garage = offering(full(), 'gyro', 'gyro');
-    garage = buy(buy(garage, 0), 1);
-    expect(garage.bench).toEqual([{ id: 'gyro', copies: 3 }]);
-    expect(garage.parts).toHaveLength(START_SLOTS);
-  });
-
-  it('swaps a benched part with a fitted one, and nothing is lost', () => {
+  it('swaps a benched mod with a fitted one, and nothing is lost', () => {
     const garage = full();
     const swapped = fit(garage, 0, 1);
     expect(swapped.parts.map((p) => p.id)).toEqual(['winglets', 'gyro', 'hull-plating']);
@@ -182,92 +292,56 @@ describe('the bench', () => {
     expect(roomy.bench).toHaveLength(0);
   });
 
-  it('takes a part off the ship onto the bench, until the bench is full', () => {
+  it('takes a mod off the ship onto the bench, until the bench is full — of mods or of components', () => {
     const garage = full();
     const stowed = stow(garage, 0);
     expect(stowed.parts.map((p) => p.id)).toEqual(['ion-thruster', 'hull-plating']);
     expect(stowed.bench.map((p) => p.id)).toEqual(['gyro', 'winglets']);
-    const crowded: Garage = {
-      ...garage,
-      bench: Array.from({ length: BENCH_START }, () => ({ id: 'gyro', copies: 1 })),
-    };
+    const crowded: Garage = { ...garage, loose: ['emp', 'emp'] };
+    expect(benchUsed(crowded)).toBe(BENCH_START);
     expect(stow(crowded, 0)).toBe(crowded);
     // A longer bench has room again.
-    expect(stow({ ...crowded, benchSlots: BENCH_START + 1 }, 0).bench).toHaveLength(BENCH_START + 1);
+    expect(benchUsed(stow({ ...crowded, benchSlots: BENCH_START + 1 }, 0))).toBe(BENCH_START + 1);
   });
 
-  it('refuses a new part only when the ship and the bench are both full', () => {
-    const crowded: Garage = offering(
-      {
-        ...full(),
-        bench: ['gyro', 'air-brake', 'capacitor'].map((id) => ({ id, copies: 1 })),
-      },
-      'tow-scoop',
-      'gyro',
-    );
-    expect(crowded.bench).toHaveLength(crowded.benchSlots);
-    expect(whyNot(crowded, 0)).toMatch(/full/i);
-    // A copy of something already owned always has somewhere to go.
-    expect(whyNot(crowded, 1)).toBeUndefined();
-  });
-
-  it('sells off the bench for what a fitted part would fetch', () => {
+  it('sells off the bench for what a fitted mod would fetch', () => {
     const garage = full();
     const sold = sellBench(garage, 0);
     expect(sold.bench).toHaveLength(0);
-    expect(sold.credits).toBe(garage.credits + costOf('gyro') - SELL_LOSS);
+    expect(sold.credits).toBe(garage.credits + KIT * costOf('gyro') - SELL_LOSS);
     expect(sellBench(garage, 5)).toBe(garage);
   });
 });
 
 describe('the garage', () => {
-  it('opens with credits, three slots and a full shop, the same for the same seed', () => {
+  it('opens with credits, three slots, nothing on the bench and a full shop, the same for the same seed', () => {
     const garage = newGarage(5);
     expect(garage.credits).toBe(START_CREDITS);
     expect(garage.slots).toBe(START_SLOTS);
+    expect(garage.loose).toEqual([]);
+    expect(garage.bench).toEqual([]);
     expect(garage.shop).toHaveLength(SHOP_SIZE);
     expect(newGarage(5).shop).toEqual(garage.shop);
   });
 
-  it('buys a part into a free slot and takes it off the shelf', () => {
-    const garage = offering(newGarage(1), 'winglets', 'winglets');
-    const after = buy(garage, 0);
-    expect(after.credits).toBe(garage.credits - TIER_COST[0]);
-    expect(after.parts).toEqual([{ id: 'winglets', copies: 1 }]);
-    expect(after.shop[0]).toBeNull();
-    expect(whyNot(after, 0)).toBe('Sold');
-  });
-
-  it('puts a copy of a part already aboard onto that part, and a new part on the bench when the ship is full', () => {
-    let garage = offering(rich(newGarage(1)), 'winglets', 'ion-thruster', 'hull-plating', 'winglets', 'gyro');
-    garage = buy(buy(buy(garage, 0), 1), 2);
-    expect(garage.parts).toHaveLength(START_SLOTS);
-    expect(landsOn(garage, 'winglets')).toBe('copy');
-    expect(landsOn(garage, 'gyro')).toBe('bench');
-    const stacked = buy(garage, 3);
-    expect(stacked.parts.find((p) => p.id === 'winglets')?.copies).toBe(2);
-    expect(stacked.parts).toHaveLength(START_SLOTS);
-    expect(stacked.bench).toHaveLength(0);
-    const benched = buy(stacked, 4);
-    expect(benched.parts).toHaveLength(START_SLOTS);
-    expect(benched.bench).toEqual([{ id: 'gyro', copies: 1 }]);
-  });
-
   it('refuses what it cannot afford and changes nothing', () => {
-    const garage = offering({ ...newGarage(1), credits: 1 }, 'winglets');
+    const garage = offering({ ...newGarage(1), credits: (TIER_COST[0] as number) - 1 }, 'winglets');
     expect(whyNot(garage, 0)).toMatch(/credits/i);
     expect(buy(garage, 0)).toBe(garage);
   });
 
-  it('gives back what was paid, less a little, and frees the slot', () => {
-    let garage = offering(rich(newGarage(1)), 'gyro', 'gyro');
-    garage = buy(buy(garage, 0), 1);
-    const owned = garage.parts[0];
-    expect(owned).toEqual({ id: 'gyro', copies: 2 });
-    expect(sellValue(owned as { id: string; copies: number })).toBe(2 * costOf('gyro') - SELL_LOSS);
+  it('gives back what a mod cost, less a little, and frees the slot', () => {
+    const garage: Garage = { ...rich(newGarage(1)), parts: [mod('gyro', 2)] };
     const sold = sell(garage, 0);
     expect(sold.parts).toHaveLength(0);
-    expect(sold.credits).toBe(garage.credits + 2 * costOf('gyro') - SELL_LOSS);
+    expect(sold.credits).toBe(garage.credits + 2 * KIT * costOf('gyro') - SELL_LOSS);
+  });
+
+  it('has nine slots to grow into, each level dearer than the last', () => {
+    expect(MOST_SLOTS).toBe(9);
+    // As many levels as there are things to unlock: six slots, three bench places.
+    expect(XP_FOR).toHaveLength(MOST_SLOTS - START_SLOTS + (BENCH_MOST - BENCH_START));
+    for (let i = 1; i < XP_FOR.length; i += 1) expect(XP_FOR[i] as number).toBeGreaterThan(XP_FOR[i - 1] as number);
   });
 
   it('turns experience into levels, and a level into one thing unlocked', () => {

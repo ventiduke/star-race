@@ -89,8 +89,10 @@ export function mountResults(
             : report.place === 1
               ? `${report.time.toFixed(1)}s`
               : `+${(report.time - (winner?.time ?? report.time)).toFixed(1)}`;
+          // Whoever the cut took on this race is marked where they finished it.
+          const cut = result.cuts.includes(entrant.id) ? ' <u class="outmark">cut</u>' : '';
           return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-            <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}${wayOf(ship)}</span>
+            <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}${cut}${wayOf(ship)}</span>
             <em>${time}</em><b>${
               result.solo !== undefined
                 ? (result.payouts[ship]?.total ?? 0) > 0
@@ -116,10 +118,15 @@ export function mountResults(
         .map((line) => `<div class="pline ${line.idle ? 'idle' : ''}"><b>${line.name}</b><span>${line.text}</span></div>`)
         .join('');
 
-      const cutNames = result.cuts.map((id) =>
-        id === 'player' ? 'You' : (entrants.find((entrant) => entrant.id === id)?.name ?? 'Someone'),
-      );
+      // The cut falls on the race, so this sheet is where it is said: in the line under the place, and on
+      // the rows of the racers it took. Not in a box of its own, which pushed Continue off a phone.
       const playerCut = result.cuts.includes('player');
+      const cutLine =
+        result.cuts.length === 0
+          ? ''
+          : playerCut
+            ? ' · <u class="cutsay">the cut: you are out</u>'
+            : ` · <u class="cutsay">the cut: the bottom ${result.cuts.length} are out</u>`;
 
       const payLine =
         pay === undefined
@@ -141,7 +148,7 @@ export function mountResults(
             result.solo !== undefined
               ? `Solo run ${result.solo} · alone, against the clock · no points`
               : result.pacing === undefined
-                ? `Race ${result.round + 1} of ${ROUNDS}${result.season.dash === true ? ' · next: the dash, a lap you fly yourself — then the cut' : ''}`
+                ? `Race ${result.round + 1} of ${ROUNDS}${cutLine}${result.season.dash === true ? ' · next: the dash, for a reward' : ''}`
                 : `Pacing lap ${result.pacing} of ${PACING_LAPS} · nothing scored`
           }</span><em>${debrief.gap}</em></div>
         </header>
@@ -152,7 +159,6 @@ export function mountResults(
             ${findings === '' ? '' : `<h3>Your race</h3>${findings}`}
             ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}
             ${payLine}
-            ${result.cuts.length === 0 ? '' : `<div class="cut ${playerCut ? 'me' : ''}">The cut: ${cutNames.join(' and ')} ${cutNames.length === 1 && !playerCut ? 'is' : 'are'} out.</div>`}
           </div>
         </div>
         <footer>
@@ -206,7 +212,7 @@ export function mountResults(
         })
         .join('');
       root.innerHTML = `<div class="sheet one">
-        <header><b>The cut</b><div><span>You are through</span><em>Take one. It is yours for the rest of the season.</em></div></header>
+        <header><b>New stage</b><div><span>An augment</span><em>Take one. It is yours for the rest of the season.</em></div></header>
         <div class="augments">${cards}</div>
       </div>`;
       root.classList.add('on');

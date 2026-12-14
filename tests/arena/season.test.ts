@@ -3,11 +3,15 @@ import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
 import { ARENA } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
+import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { partById } from '../../src/arena/sim/parts';
 import {
   activeRacers,
   cutAfter,
+  dashDue,
+  endStage,
   gridOf,
+  newDash,
   newSeason,
   playerOf,
   playRound,
@@ -57,7 +61,9 @@ describe('a season', () => {
     const season = raceSeason(11);
     expect(season.racers).toHaveLength(FIELD);
     expect(playerOf(season).garage.parts).toHaveLength(0);
-    expect(season.racers.filter((r) => !r.isPlayer).some((r) => r.garage.parts.length > 0)).toBe(true);
+    // One visit buys components, and seldom three alike: a rival has shopped if it holds anything at all.
+    const holds = (r: Season['racers'][number]): number => r.garage.parts.length + r.garage.bench.length + r.garage.loose.length;
+    expect(season.racers.filter((r) => !r.isPlayer).every((r) => holds(r) > 0)).toBe(true);
   });
 
   it('is the same season for the same seed', () => {
@@ -125,16 +131,38 @@ describe('a season', () => {
     });
   });
 
-  it('ends after the last race, or the moment the player is cut', () => {
+  it('ends after the last race — a bot in the seat is cut like a rival, and the season runs on without it', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const { seasons, results } = play(seed);
       const last = seasons[seasons.length - 1] as Season;
-      const player = playerOf(last);
       expect(last.over).toBe(true);
-      if (player.out) expect(results[results.length - 1]?.cuts).toContain('player');
       // Every race, and the solo runs between them, which are not races.
-      else expect(results.filter((result) => result.solo === undefined)).toHaveLength(ROUNDS);
+      expect(results.filter((result) => result.solo === undefined)).toHaveLength(ROUNDS);
+      const cut = results.find((result) => result.cuts.includes('player'));
+      // Cut, it is in no race after the one it was cut on.
+      if (cut !== undefined) {
+        for (const result of results.filter((r) => r.round > cut.round)) {
+          expect(result.entrants.map((entrant) => entrant.id)).not.toContain('player');
+        }
+      }
     }
+  });
+
+  it('ends for a person the moment they are cut: on the race, with no dash to fly after it', () => {
+    // Nobody shops for a person, so a person who never does is on a bare hull, and is cut at the first cut.
+    let season = raceSeason(3);
+    let last: ReturnType<typeof playRound> | undefined;
+    while (!season.over) {
+      last = playRound(season, undefined, true);
+      season = last.season;
+      // The dashes on the way there are flown for them.
+      if (dashDue(season)) season = endStage(season, takesOf(finishDash(newDash(season)))).season;
+    }
+    expect(last?.cuts).toContain('player');
+    expect(last?.round).toBe((CUT_AFTER[0] as number) - 1);
+    expect(playerOf(season).out).toBe(true);
+    expect(dashDue(season)).toBe(false);
+    expect(season.offer).toBeUndefined();
   });
 
   it('runs a field of ten down to a final four', () => {
@@ -237,9 +265,10 @@ describe('the pacing laps', () => {
       const was = season.racers.find((r) => r.id === racer.id);
       const gained =
         holding(racer.garage) - holding(was?.garage ?? racer.garage) - (XP_PER_RACE * XP_COST) / XP_BUY;
-      // Rerolls cost and selling loses, so a little less than the pay is fine; more is not.
+      // Rerolls cost — more of them now, with a pair on the bench waiting on a third — and so does a place
+      // on the bench bought outright, so some less than the pay is fine; more is not.
       expect(gained).toBeLessThanOrEqual(win + INTEREST_MOST);
-      expect(gained).toBeGreaterThanOrEqual(win - 4);
+      expect(gained).toBeGreaterThanOrEqual(win - 8);
     }
   });
 
@@ -252,15 +281,24 @@ describe('the pacing laps', () => {
     }
   });
 
-  it('puts ten real ships on the grid for race one', () => {
-    for (const seed of [1, 2, 3]) {
+  it('puts ships with something built on the grid for race one', () => {
+    let rivals = 0;
+    let mods = 0;
+    let bare = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
       let season = newSeason(seed, 'allrounder');
       while (season.pacing > 0) season = playRound(season, ARENA).season;
       for (const racer of season.racers) {
-        // Four visits to the shop: nobody is on a bare hull any more.
-        if (!racer.isPlayer) expect(racer.garage.parts.length).toBeGreaterThanOrEqual(3);
+        if (racer.isPlayer) continue;
+        rivals += 1;
+        mods += racer.garage.parts.length;
+        bare += racer.garage.parts.length === 0 ? 1 : 0;
       }
     }
+    // Four visits to the shop, three components to a mod: two built, near enough, and hardly anybody on a
+    // bare hull. It was five parts when a part worked the moment it was bought.
+    expect(mods / rivals).toBeGreaterThan(1.5);
+    expect(bare / rivals).toBeLessThan(0.1);
   });
 
   it('can be left out, for a season that starts at race one', () => {
@@ -337,7 +375,7 @@ describe('the rivals who build a faction', () => {
   it('has every rival buy something before the first race', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       for (const racer of raceSeason(seed).racers) {
-        if (!racer.isPlayer) expect(racer.garage.parts.length).toBeGreaterThan(0);
+        if (!racer.isPlayer) expect(racer.garage.parts.length + racer.garage.loose.length).toBeGreaterThan(0);
       }
     }
   });

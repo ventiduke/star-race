@@ -12,18 +12,36 @@
 import { augmentById } from './augments';
 import { tally } from './build';
 import {
+  benchPrice,
+  benchUsed,
+  builtOf,
   buy,
+  buyBench,
   buyXp,
+  completes,
   costOf,
+  fit,
   reroll,
+  sellLoose,
   unlockBench,
   unlockSlot,
+  waitingOf,
   whyNot,
   xpNeeded,
   type Garage,
 } from './garage';
 import { partById, type Faction, type PartClass, type StatKey } from './parts';
-import { INTEREST_PER, MOST_SLOTS, REROLL_COST, ROUNDS, SET_SIZES, STAGE_END, XP_COST } from './tuning';
+import {
+  BENCH_MOST,
+  COPIES_FOR,
+  INTEREST_PER,
+  MOST_SLOTS,
+  REROLL_COST,
+  ROUNDS,
+  SET_SIZES,
+  STAGE_END,
+  XP_COST,
+} from './tuning';
 
 export type Style =
   | 'racer'
@@ -147,23 +165,54 @@ const NAV_SPARE = 0.5;
 
 const isNav = (id: string): boolean => partById(id).cls === 'nav';
 
-/** A rival spends a level on a slot while there is one to unlock, and on the bench after that. */
+/** Whatever is built and standing on the bench goes onto the ship while there is a slot for it. */
+function fitAll(garage: Garage): Garage {
+  let now = garage;
+  while (now.bench.length > 0 && now.parts.length < now.slots) now = fit(now, 0);
+  return now;
+}
+
+/**
+ * A rival spends a level where it is short. A ship with every slot filled
+ * wants a slot; a ship with slots to spare is short of things to put in them,
+ * and that is the bench's doing — a longer bench collects two kits at once.
+ */
 function spend(garage: Garage): Garage {
   let now = garage;
   while (now.unlocks > 0) {
-    const next = now.slots < MOST_SLOTS ? unlockSlot(now) : unlockBench(now);
+    const slot = now.slots < MOST_SLOTS;
+    const bench = now.benchSlots < BENCH_MOST;
+    const full = now.parts.length + now.bench.length >= now.slots;
+    const next = slot && (full || !bench) ? unlockSlot(now) : unlockBench(now);
     if (next === now) break;
-    now = next;
+    now = fitAll(next);
   }
   return now;
 }
+
+/** What an offer has to be worth to be bought at all. */
+const BUY_BAR = 1.2;
+/** The last free place on the bench, to the first of something new: mostly it is kept for a second of something. */
+const LAST_PLACE = 0.5;
+/** Rerolls a rival will pay for on top of its own, while it has a pair waiting on a third. */
+const HUNT_ROLLS = 2;
 
 /** How much more a racer wants a part of its own faction. */
 const HOUSE_PULL = 1.35;
 
 const TIER_WORTH = [1, 1.45, 2.1] as const;
 
-/** How much this racer wants this offer right now. 0 is not at all. */
+/** A third component is the one that does something; a second is most of the way to it. */
+const KIT_PULL = [1, 1.6, 2.6] as const;
+/** A star on a mod already racing, against a mod there is a slot for. */
+const STAR_PULL = 0.85;
+/** A mod there is no slot for yet, while there are still slots to be had. */
+const BENCHED_PULL = 0.45;
+
+/**
+ * How much this racer wants one more component of this part right now. 0 is
+ * not at all. Whether there is room on the bench for it is not asked here.
+ */
 function want(garage: Garage, style: StyleDef, id: string, round: number): number {
   const part = partById(id);
   let score = style.lean[part.cls] * (TIER_WORTH[part.tier - 1] as number);
@@ -179,12 +228,17 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
   // Money that pays later is worth less the less later there is.
   if (id === 'salvage-rig') score *= Math.max(0, (ROUNDS - 2 - round) / ROUNDS) * 1.6;
 
-  const held = garage.parts.find((owned) => owned.id === id);
-  if (held !== undefined) {
-    // A copy toward a star is the best thing a credit buys.
-    return score * 1.7;
+  // The nearer a kit is to built, the more its next component is worth.
+  score *= KIT_PULL[Math.min(waitingOf(garage, id), KIT_PULL.length - 1)] as number;
+  const held = builtOf(garage, id);
+  if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 0 : score * STAR_PULL;
+  // A new mod wants a slot: one that is free, or one that can still be unlocked.
+  const building = new Set(garage.loose).size + garage.parts.length + garage.bench.length;
+  const starting = waitingOf(garage, id) === 0;
+  if (building + (starting ? 1 : 0) > garage.slots) {
+    if (garage.slots >= MOST_SLOTS) return 0;
+    score *= BENCHED_PULL;
   }
-  if (garage.parts.length >= garage.slots) return 0;
   // One short of a set is worth reaching for.
   const counts = tally(garage.parts, garage.augments);
   if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= 1.3;
@@ -192,8 +246,29 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
 }
 
 /**
- * One visit to the shop: buy what it wants, grow the ship when it is full,
- * reroll a little, stop when the money it means to keep is all that is left.
+ * The component on the bench a rival would soonest be without: one of a kind,
+ * and the one it wants least. Not `keep`, which is what it is making room for.
+ */
+function spare(garage: Garage, style: StyleDef, round: number, keep: string): number {
+  let worst = -1;
+  let least = Infinity;
+  garage.loose.forEach((id, index) => {
+    if (id === keep || waitingOf(garage, id) !== 1) return;
+    const without = { ...garage, loose: garage.loose.filter((_, i) => i !== index) };
+    const score = want(without, style, id, round);
+    if (score < least) {
+      least = score;
+      worst = index;
+    }
+  });
+  return worst;
+}
+
+/**
+ * One visit to the shop: buy the components it wants, make room on the bench
+ * for a pair by letting an odd one go, grow the ship when it is full, reroll
+ * — more while there is a pair waiting on a third — and stop when the money it
+ * means to keep is all that is left.
  */
 export function shopAs(garage: Garage, styleId: Style, round: number, seed: number): Garage {
   const style = STYLES[styleId];
@@ -203,33 +278,53 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
   const keep = round >= ROUNDS - 1 ? 0 : style.bank(round);
 
   // A level waiting to be spent is spent before anything is bought.
-  now = spend(now);
+  now = fitAll(spend(now));
 
-  for (let step = 0; step < 40; step += 1) {
-    const spare = now.credits - keep;
+  for (let step = 0; step < 60; step += 1) {
+    const left = now.credits - keep;
+    const room = benchUsed(now) < now.benchSlots;
 
     let best = -1;
-    let bestScore = 1.2;
+    let bestScore = BUY_BAR;
     now.shop.forEach((id, offer) => {
-      if (id === null || whyNot(now, offer) !== undefined || costOf(id) > spare) return;
-      const score = want(now, style, id, round) / Math.sqrt(costOf(id));
+      if (id === null || costOf(id) > left) return;
+      const no = whyNot(now, offer);
+      // A bench with no room is not the end of it: room can be made for a second of something.
+      const squeeze = no === 'Bench is full' && waitingOf(now, id) > 0;
+      if (no !== undefined && !squeeze) return;
+      // The last place on the bench is not for the first of something new.
+      const last = room && benchUsed(now) + 1 >= now.benchSlots && waitingOf(now, id) === 0 && !completes(now, id);
+      const score = (want(now, style, id, round) / Math.sqrt(costOf(id))) * (last && now.loose.length > 0 ? LAST_PLACE : 1);
       if (score > bestScore) {
         bestScore = score;
         best = offer;
       }
     });
     if (best >= 0) {
-      now = buy(now, best);
+      const id = now.shop[best] as string;
+      if (whyNot(now, best) === 'Bench is full') {
+        // Make the room: another place if it can be afforded with the component, or an odd one sold.
+        const price = benchPrice(now);
+        const odd = spare(now, style, round, id);
+        if (odd >= 0) now = sellLoose(now, odd);
+        else if (price !== undefined && price + costOf(id) <= left) now = buyBench(now);
+        else break;
+        continue;
+      }
+      now = fitAll(buy(now, best));
       continue;
     }
 
-    // A full ship with money left over buys the experience that makes it bigger.
-    if (now.parts.length >= now.slots && now.slots < MOST_SLOTS && xpNeeded(now) !== undefined && XP_COST <= spare) {
+    // A ship with nowhere to put the next mod and money left over buys the experience that makes it bigger.
+    const full = now.parts.length + now.bench.length >= now.slots;
+    if (full && now.slots < MOST_SLOTS && xpNeeded(now) !== undefined && XP_COST <= left) {
       now = spend(buyXp(now));
       continue;
     }
 
-    if (rerolled < style.rerolls && spare >= REROLL_COST + 2) {
+    // A pair on the bench is a reason to look again: the third is the one that counts.
+    const pairs = now.loose.some((id) => waitingOf(now, id) === 2);
+    if (rerolled < style.rerolls + (pairs ? HUNT_ROLLS : 0) && left >= REROLL_COST + 1) {
       now = reroll(now, seed);
       rerolled += 1;
       continue;

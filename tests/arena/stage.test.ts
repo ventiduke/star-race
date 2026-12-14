@@ -317,7 +317,7 @@ describe('the strip', () => {
       return runRace(strip.layout, [alone(kit)], 9, undefined, 1, strip.distance).reports[0]?.time ?? 0;
     };
     const mixed = ['debris', 'slalom', 'storm'] as const;
-    expect(time(mixed, [['ion-thruster', 3], ['torque-coil', 3]])).toBeLessThan(time(mixed, []) - 1);
+    expect(time(mixed, [['ion-thruster', 6], ['torque-coil', 6]])).toBeLessThan(time(mixed, []) - 1);
     // Grip is worth more where there is a slalom than where there is none.
     const grip: Kit = [['winglets', 9]];
     const withKinks = time(['slalom', 'storm', 'slalom'], []) - time(['slalom', 'storm', 'slalom'], grip);
@@ -326,7 +326,7 @@ describe('the strip', () => {
     // Two fields of rock wreck a bare hull, and not one with armour on it.
     const rocky = buildStrip(['debris', 'storm', 'debris']);
     const bare = runRace(rocky.layout, [alone([])], 9, undefined, 1, rocky.distance).reports[0];
-    const armoured = runRace(rocky.layout, [alone([['hull-plating', 3]])], 9, undefined, 1, rocky.distance).reports[0];
+    const armoured = runRace(rocky.layout, [alone([['hull-plating', 6]])], 9, undefined, 1, rocky.distance).reports[0];
     expect(bare?.wrecks).toBeGreaterThan(0);
     expect(armoured?.wrecks).toBe(0);
     expect(armoured?.time ?? 0).toBeLessThan(bare?.time ?? 0);
@@ -444,22 +444,22 @@ describe('the solo run', () => {
 describe('the simulator', () => {
   const uplink = (garage: Garage): Garage => ({
     ...garage,
-    parts: [...garage.parts.filter((owned) => partById(owned.id).cls !== 'nav').slice(0, garage.slots - 1), { id: 'race-uplink', copies: 1 }],
+    parts: [...garage.parts.filter((owned) => partById(owned.id).cls !== 'nav').slice(0, garage.slots - 1), { id: 'race-uplink', copies: 3 }],
   });
 
   it('is the Race Uplink, the dear one, and costs a credit a time', () => {
     expect(partById('race-uplink').tier).toBe(3);
-    expect(statsOf([{ id: 'race-uplink', copies: 1 }]).scout).toBe(true);
+    expect(statsOf([{ id: 'race-uplink', copies: 3 }]).scout).toBe(true);
     const bare = { ...newGarage(1), credits: 5 };
     expect(canSimulate(bare)).toBe(false);
     expect(paySim(bare)).toBe(bare);
-    const fitted = { ...bare, parts: [{ id: 'race-uplink', copies: 1 }] };
+    const fitted = { ...bare, parts: [{ id: 'race-uplink', copies: 3 }] };
     expect(canSimulate(fitted)).toBe(true);
     const paid = paySim(fitted);
     expect(paid.credits).toBe(5 - SIM_COST);
     expect(paid.sims).toBe(1);
     // On the bench it simulates nothing, and it is not on credit.
-    expect(canSimulate({ ...bare, bench: [{ id: 'race-uplink', copies: 1 }] })).toBe(false);
+    expect(canSimulate({ ...bare, bench: [{ id: 'race-uplink', copies: 3 }] })).toBe(false);
     const broke = { ...fitted, credits: SIM_COST - 1 };
     expect(paySim(broke)).toBe(broke);
   });
@@ -496,10 +496,10 @@ describe('the simulator', () => {
         { id: 'winglets', copies: 9 },
         { id: 'gyro', copies: 9 },
         { id: 'hull-plating', copies: 9 },
-        { id: 'race-uplink', copies: 1 },
+        { id: 'race-uplink', copies: 3 },
       ],
     }));
-    const weak = withPlayer(season, (garage) => ({ ...garage, parts: [{ id: 'race-uplink', copies: 1 }] }));
+    const weak = withPlayer(season, (garage) => ({ ...garage, parts: [{ id: 'race-uplink', copies: 3 }] }));
     const place = (of: Season): number => rehearse(of, 1)?.place ?? 0;
     expect(place(strong)).toBeLessThan(place(season));
     expect(place(weak)).toBeGreaterThan(place(strong) + 1);

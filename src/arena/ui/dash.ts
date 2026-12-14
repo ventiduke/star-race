@@ -26,7 +26,7 @@ import {
 } from '../sim/dash';
 import { partById } from '../sim/parts';
 import type { Season } from '../sim/season';
-import { CUT_AFTER, DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, TICK_HZ } from '../sim/tuning';
+import { DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, TICK_HZ } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 const KIND_SHORT: Record<PrizeKind, string> = { points: 'PTS', credits: CREDIT, xp: 'XP', part: '' };
@@ -263,8 +263,6 @@ export interface DashHudView {
   readonly started: boolean;
   readonly left: boolean;
   readonly right: boolean;
-  /** Whether a cut follows this dash. */
-  readonly cut: boolean;
 }
 
 export function mountDashHud(root: HTMLElement): DashHud {
@@ -277,7 +275,7 @@ export function mountDashHud(root: HTMLElement): DashHud {
     write();
   };
   return {
-    update({ dash, mine, started, left, right, cut }) {
+    update({ dash, mine, started, left, right }) {
       if (!built) {
         built = true;
         cache.clear();
@@ -293,7 +291,7 @@ export function mountDashHud(root: HTMLElement): DashHud {
       const place = `${mine + 1}${mine === 0 ? 'st' : mine === 1 ? 'nd' : mine === 2 ? 'rd' : 'th'} of ${dash.ships.length}`;
 
       const say = !started
-        ? `<b>The dash.</b> Tap a reward to go for it. One each: the first ship there has it. Miss, and you are given one of what is left. The bottom of the table goes first — you go <b>${place}</b>. The pips show where everybody is heading.${cut ? ' Then the cut.' : ''}`
+        ? `<b>The dash.</b> Tap a reward to go for it. One each: the first ship there has it. Miss, and you are given one of what is left. The bottom of the table goes first — you go <b>${place}</b>. The pips show where everybody is heading. Nobody is cut after it.`
         : me.done >= 0
           ? mineNow !== undefined
             ? `Yours: <b style="color:${KIND_COLOUR[mineNow.kind]}">${rewardText(mineNow)}</b>`
@@ -369,23 +367,19 @@ export function mountDashHud(root: HTMLElement): DashHud {
 // Afterwards
 // ---------------------------------------------------------------------------
 
-/** What everybody took, in the order they were let go, and who the cut took. */
-export function doneHtml(season: Season, takes: readonly DashTake[], cuts: readonly string[]): string {
+/** What everybody took, in the order they were let go. Nobody is cut here: a cut falls on the race before. */
+export function doneHtml(season: Season, takes: readonly DashTake[]): string {
   const mine = takes.find((take) => take.id === 'player');
   const rows = takes
     .map((take, k) => {
       const look = lookOf(take.id);
-      const out = cuts.includes(take.id);
       return `<li class="${take.id === 'player' ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${k + 1}</i><span>${nameOf(season, take.id)}${out ? ' <u class="outmark">cut</u>' : ''}</span>
+        <i>${k + 1}</i><span>${nameOf(season, take.id)}</span>
         <em>${take.leftover ? 'left over' : ''}</em>
         <b style="color:${KIND_COLOUR[take.kind]}">${rewardText(take)}</b>
       </li>`;
     })
     .join('');
-  const cutNames = cuts.map((id) => nameOf(season, id));
-  const playerCut = cuts.includes('player');
-  const cutNext = (CUT_AFTER as readonly number[]).find((round) => round > season.round);
   return `<div class="sheet dashdone">
     <header class="${mine !== undefined && !mine.leftover ? 'won' : ''}">
       <b>${mine === undefined ? '—' : rewardText(mine)}</b>
@@ -395,16 +389,11 @@ export function doneHtml(season: Season, takes: readonly DashTake[], cuts: reado
           : mine.leftover
             ? 'You did not get to one of your own in time: this is one of what was left.'
             : mine.kind === 'part'
-              ? 'A component: on your ship if there was a slot for it, on the bench if not.'
+              ? 'A mod, built and working: a star on yours if you had one, on your ship if there was a slot, on the bench if not.'
               : 'You were first to it.'
       }</em></div>
     </header>
     <ol class="order">${rows}</ol>
-    ${
-      cuts.length === 0
-        ? `<div class="cut none">Nobody is cut this time${cutNext === undefined ? '' : `: the first cut is after race ${cutNext}`}.</div>`
-        : `<div class="cut ${playerCut ? 'me' : ''}">The cut, after the rewards: ${cutNames.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${cutNames.length === 1 && !playerCut ? 'is' : 'are'} out.</div>`
-    }
     <footer><button data-do="dashdone">Continue</button></footer>
   </div>`;
 }

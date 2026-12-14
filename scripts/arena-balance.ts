@@ -14,7 +14,7 @@ import { starsOf } from '../src/arena/sim/build';
 import { STYLES, type Style } from '../src/arena/sim/bots';
 import { PARTS } from '../src/arena/sim/parts';
 import { newSeason, playRound, standings, type Season } from '../src/arena/sim/season';
-import { CUT_AFTER, FIELD, ROUNDS, STAGE_RACES } from '../src/arena/sim/tuning';
+import { CUT_AFTER, FIELD, STAGE_RACES } from '../src/arena/sim/tuning';
 
 const arg = (name: string, fallback: string): string => {
   const i = process.argv.indexOf(`--${name}`);
@@ -58,7 +58,6 @@ const rankCount: number[] = [];
 const dashes = new Map<string, { runs: number; points: number; credits: number; xp: number; part: number; nothing: number }>();
 let stageEnds = 0;
 let cutEnds = 0;
-let cutsChanged = 0;
 /** The solo runs, per style: where it finished as a share of the field, what it was paid, wrecks and seconds a run. */
 const solos = new Map<string, { runs: number; place: number; pay: number; wrecks: number; time: number }>();
 
@@ -98,17 +97,10 @@ for (let s = 0; s < seasons; s += 1) {
     });
     // The leader when the first stage ends: is the season decided by then?
     if (result.round === STAGE_RACES - 1) leaderAtThree = standings(result.season)[0]?.id ?? '';
-    // The dash that ended the stage: what each style took, and whether the prizes changed who was cut.
+    // The dash that ended the stage: what each style took. A cut, where there was one, fell before it.
     if (result.dash !== undefined) {
       stageEnds += 1;
-      const pointsOf = (id: string): number => result.dash?.takes.find((t) => t.id === id && t.kind === 'points')?.amount ?? 0;
-      const before = [...result.dash.season.racers]
-        .filter((r) => result.entrants.some((e) => e.id === r.id))
-        .sort((a, b) => b.points - pointsOf(b.id) - (a.points - pointsOf(a.id)))
-        .slice(-result.cuts.length)
-        .map((r) => r.id);
       if (result.cuts.length > 0) cutEnds += 1;
-      if (result.cuts.length > 0 && before.some((id) => !result.cuts.includes(id))) cutsChanged += 1;
       for (const take of result.dash.takes) {
         const key = season.racers.find((r) => r.id === take.id)?.style ?? 'player';
         const row = dashes.get(key) ?? { runs: 0, points: 0, credits: 0, xp: 0, part: 0, nothing: 0 };
@@ -168,9 +160,9 @@ for (let s = 0; s < seasons; s += 1) {
         ways.set(key, way);
       }
     });
-    // A bot in the player's seat is never "out" in the sense that ends a season
-    // for a person; here the season runs on regardless so every style is measured.
-    season = { ...result.season, over: result.season.round >= ROUNDS };
+    // A bot in the player's seat does not end the season by being cut: it runs
+    // on without it, so every style is measured over whole seasons.
+    season = result.season;
   }
   const table = standings(season);
   if (table[0]?.id === firstWinner) firstWinnerTitles += 1;
@@ -226,7 +218,7 @@ for (const [key, row] of dashes) {
     `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${(row.part / row.runs).toFixed(2)} parts   ${pct(row.nothing, row.runs)} left over`,
   );
 }
-console.log(`${stageEnds} stage ends, ${cutEnds} with a cut; the prizes changed who was cut at ${cutsChanged} of those`);
+console.log(`${stageEnds} stage ends, ${cutEnds} of them after a cut: the cut falls on the race, and the dash is flown by who is left`);
 
 console.log('\nthe solo runs: place as a share of the field (lower is better), credits a run, wrecks a run, seconds a run');
 for (const [key, row] of solos) {
