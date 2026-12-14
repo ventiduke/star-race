@@ -21,6 +21,7 @@ import {
   sellLoose,
   sellValue,
   stow,
+  takeAugment,
   unlockBench,
   unlockSlot,
   waitingOf,
@@ -30,6 +31,7 @@ import {
 } from '../../src/arena/sim/garage';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import {
+  FIELD,
   BASE_HULL,
   BASE_INCOME,
   BENCH_COST,
@@ -434,7 +436,7 @@ describe('the garage', () => {
   it('pays a race: the base, the place, the interest and any salvage', () => {
     const garage: Garage = { ...newGarage(1), credits: INTEREST_PER * 2, parts: [{ id: 'salvage-rig', copies: 1 }] };
     const first = payoutFor(garage, 1);
-    expect(first).toEqual({
+    expect(first).toMatchObject({
       base: BASE_INCOME,
       place: PLACE_INCOME[0],
       interest: 2,
@@ -447,5 +449,27 @@ describe('the garage', () => {
     const off = payoutFor(garage, 1, 3);
     expect(off.road).toBe(3);
     expect(off.total).toBe(first.total + 3);
+  });
+
+  it('itemises what it paid, each line named for what paid it, and the lines add up', () => {
+    const rig: Garage = { ...newGarage(1), credits: INTEREST_PER * 2, parts: [{ id: 'salvage-rig', copies: 3 }] };
+    const sponsored = takeAugment({ ...newGarage(1), credits: INTEREST_PER * 2 }, 'sponsor');
+    const both = takeAugment(rig, 'sponsor');
+    const kinds = (garage: Garage, place = 1, road = 0): string[] => payoutFor(garage, place, road).lines.map((line) => line.kind);
+    const sum = (garage: Garage, place = 1, road = 0): number =>
+      payoutFor(garage, place, road).lines.reduce((total, line) => total + line.amount, 0);
+
+    expect(kinds(rig, 1, 3)).toEqual(['race', 'place', 'interest', 'salvage', 'road']);
+    // A Sponsor is not salvage: a ship with no Salvage Rig is not told it has one.
+    expect(kinds(sponsored)).toEqual(['race', 'place', 'interest', 'augment']);
+    expect(payoutFor(sponsored, 1).lines.find((line) => line.kind === 'augment')).toMatchObject({ label: 'Sponsor', amount: 2 });
+    expect(payoutFor(both, 1).lines.find((line) => line.kind === 'salvage')).toMatchObject({ label: 'Salvage Rig', amount: 1 });
+    // Nothing at nought is a line: last place is paid no prize, and a poor racer no interest.
+    expect(kinds({ ...newGarage(1), credits: 0 }, FIELD)).toEqual(['race']);
+    for (const garage of [rig, sponsored, both]) {
+      for (const place of [1, 4, FIELD]) expect(sum(garage, place, 2)).toBe(payoutFor(garage, place, 2).total);
+    }
+    // The old fields are as they were: `salvage` is still everything that pays after a race.
+    expect(payoutFor(both, 1).salvage).toBe(3);
   });
 });

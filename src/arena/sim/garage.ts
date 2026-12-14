@@ -404,16 +404,56 @@ export function takeAugment(garage: Garage, id: string): Garage {
 export const interestOn = (credits: number, more = 0): number =>
   Math.min(INTEREST_MOST + more, Math.floor(Math.max(0, credits) / INTEREST_PER));
 
+/** What a line of a payout is for. `prize` is a solo run's, which pays by place and nothing else. */
+export type PayKind = 'race' | 'place' | 'interest' | 'salvage' | 'augment' | 'road' | 'prize';
+
+/** One thing that paid, and what it paid: a line of the results sheet. */
+export interface PayLine {
+  readonly kind: PayKind;
+  /** What paid it, as it would be said: "race", "interest", or the part or augment by name. */
+  readonly label: string;
+  readonly amount: number;
+}
+
 export interface Payout {
   readonly base: number;
   readonly place: number;
   readonly interest: number;
-  /** From parts that pay, and from augments that do. */
+  /**
+   * From parts that pay, and from augments that do, together — as it has
+   * always been. It is not all salvage: `lines` tells a Salvage Rig from a
+   * Sponsor, and is what to show.
+   */
   readonly salvage: number;
   /** Picked up on the road during the race. */
   readonly road: number;
   readonly total: number;
+  /**
+   * The same money, itemised: one line for each thing that paid, named for
+   * what it was, in the order it is said, and nothing that paid nothing. The
+   * lines add up to `total`.
+   */
+  readonly lines: readonly PayLine[];
 }
+
+/** A payout from its lines: the old fields are the lines of each kind, added up. */
+export function payoutOf(lines: readonly PayLine[]): Payout {
+  const paid = lines.filter((line) => line.amount !== 0);
+  const of = (...kinds: PayKind[]): number =>
+    paid.reduce((sum, line) => sum + (kinds.includes(line.kind) ? line.amount : 0), 0);
+  return {
+    base: of('race'),
+    place: of('place', 'prize'),
+    interest: of('interest'),
+    salvage: of('salvage', 'augment'),
+    road: of('road'),
+    total: paid.reduce((sum, line) => sum + line.amount, 0),
+    lines: paid,
+  };
+}
+
+/** Nothing paid: a pace ship's, and anybody's who was not there. */
+export const NO_PAYOUT: Payout = payoutOf([]);
 
 /**
  * What a race pays a racer who finished in `place` (from 1) holding this
@@ -421,11 +461,23 @@ export interface Payout {
  */
 export function payoutFor(garage: Garage, place: number, road = 0): Payout {
   const perks = perksOf(garage.augments);
-  const base = BASE_INCOME;
-  const prize = PLACE_INCOME[place - 1] ?? 0;
-  const interest = interestOn(garage.credits, perks.interest);
-  const salvage = garageStats(garage).salvage + perks.income;
-  return { base, place: prize, interest, salvage, road, total: base + prize + interest + salvage + road };
+  const lines: PayLine[] = [
+    { kind: 'race', label: 'race', amount: BASE_INCOME },
+    { kind: 'place', label: 'place', amount: PLACE_INCOME[place - 1] ?? 0 },
+    { kind: 'interest', label: 'interest', amount: interestOn(garage.credits, perks.interest) },
+  ];
+  // Each part that pays, and each augment that does, by its own name: a Sponsor is not salvage.
+  for (const owned of garage.parts) {
+    const part = partById(owned.id);
+    if (part.passive?.id !== 'salvage') continue;
+    lines.push({ kind: 'salvage', label: part.name, amount: part.passive.value[starsOf(owned.copies) - 1] as number });
+  }
+  for (const id of garage.augments) {
+    const augment = augmentById(id);
+    if (augment.income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: augment.income });
+  }
+  lines.push({ kind: 'road', label: 'off the road', amount: road });
+  return payoutOf(lines);
 }
 
 /** What the next race pays before anybody has finished it: everything but the prize. */

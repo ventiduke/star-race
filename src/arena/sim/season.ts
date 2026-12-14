@@ -31,7 +31,9 @@ import {
   gainXp,
   garageStats,
   newGarage,
+  NO_PAYOUT,
   payoutFor,
+  payoutOf,
   reroll,
   takeAugment,
   xpNeeded,
@@ -350,7 +352,7 @@ function playPacing(season: Season, layout: Layout, options: RoundOptions): Roun
   const payouts: Payout[] = entrants.map((_, ship) =>
     ship === 0
       ? payoutFor(me.garage, place, race.reports[0]?.salvaged ?? 0)
-      : { base: 0, place: 0, interest: 0, salvage: 0, road: 0, total: 0 },
+      : NO_PAYOUT,
   );
   const racers = season.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
@@ -446,14 +448,9 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
   const race = together(runs);
 
   const prize = (ship: number): number => SOLO_PRIZE[(race.reports[ship]?.place ?? 99) - 1] ?? 0;
-  const payouts: Payout[] = entrants.map((_, ship) => ({
-    base: 0,
-    place: prize(ship),
-    interest: 0,
-    salvage: 0,
-    road: 0,
-    total: prize(ship),
-  }));
+  const payouts: Payout[] = entrants.map((_, ship) =>
+    payoutOf([{ kind: 'prize', label: 'solo run', amount: prize(ship) }]),
+  );
   const racers = season.racers.map((racer, index) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
