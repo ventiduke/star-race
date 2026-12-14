@@ -6,7 +6,7 @@
 // own: no tow, nobody to shoot, nobody to be shot by.
 //
 // It is dealt, like the circuit: which obstacles, in what order, and one more
-// of them after every cut.
+// of them in every stage after the first.
 //
 // A track in this repo is a closed loop, so the strip is one side of a long,
 // thin one: the run is from the line to the finish gate, and the road goes on
@@ -121,7 +121,7 @@ export function buildStrip(obstacles: readonly Obstacle[]): Strip {
 
 /**
  * Deal the obstacles for the solo run of one stage of one season: three to
- * begin with and one more after every cut, no two the same until there has
+ * begin with and one more in every stage after, no two the same until there has
  * been one of each.
  */
 export function dealObstacles(seed: number, stage: number): Obstacle[] {

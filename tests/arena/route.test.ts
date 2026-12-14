@@ -203,7 +203,7 @@ describe('the ring, and the forks dealt onto it', () => {
 });
 
 describe('the deal', () => {
-  it('is nothing before the first cut, and more forks after each', () => {
+  it('is nothing in the first stage, and more forks in each stage after', () => {
     expect(STAGE_END).toEqual([4, 8, 12]);
     expect(Array.from({ length: ROUNDS }, (_, round) => stageOf(round))).toEqual([
       0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
@@ -220,7 +220,7 @@ describe('the deal', () => {
     }
   });
 
-  it('is the same for a season every time, and the same circuit for the races between two cuts', () => {
+  it('is the same for a season every time, and the same forks for every race of a stage', () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       for (let stage = 0; stage < FORKS_BY_STAGE.length; stage += 1) {
         expect(dealSplits(seed, stage)).toEqual(dealSplits(seed, stage));
@@ -238,7 +238,7 @@ describe('the deal', () => {
     }
   });
 
-  it('is dealt afresh at a cut: what was there before is not what is there after', () => {
+  it('is dealt afresh when a stage ends: what was there before is not what is there after', () => {
     const key = (seed: number, stage: number): string => JSON.stringify(dealSplits(seed, stage));
     let changed = 0;
     let kept = 0;
@@ -958,7 +958,7 @@ describe('the season, with a route in it', () => {
     expect(least).toBeGreaterThan(0.2);
   });
 
-  it('races on the ring until the first cut, and on a circuit with forks after it', () => {
+  it('races on the ring for the first stage, and on a circuit with forks after it', () => {
     let season = newSeason(23, 'allrounder', 0);
     let before = 0;
     let after = 0;

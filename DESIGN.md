@@ -413,11 +413,16 @@ worth what is left of the season to spend it in — and nothing at all to a
 rival within two places of the cut.**
 
 A navigation part is a part like any other to a rival until the visit before
-the first cut. From then, one with none fitted wants its first two and a half
-times as much as its leaning says; and a second, hardly at all. The shop does
-not always oblige, and a full ship has nowhere to put one — **so a little
-over half the rivals are steering in any race with forks, and the rest
-wander.** That is on purpose: the field shows a player both.
+the last race of the first stage — race four; the forks come at race five.
+From then, one with none fitted wants its first two and a half times as much
+as its leaning says; and a second, hardly at all. A navigation part is three
+components like any other mod, the shop does not always oblige, and a full
+ship has nowhere to put one — **so about a quarter of the rivals are steering
+at the first race with forks, three quarters by the first cut, and nearly all
+of them after it**: 27%, 45%, 65% and 75% at races five to eight, and 84% to
+99% from race nine on (200 seasons). The second stage shows a player both
+kinds; after that a rival that wanders is rare. It was meant to be a little
+over half in any race with forks, and was when a part was bought whole.
 
 ## The solo run
 

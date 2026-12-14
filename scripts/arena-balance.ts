@@ -4,10 +4,16 @@
  *
  *   npx tsx scripts/arena-balance.ts [--seasons 200] [--seat allrounder]
  *
- * Six seats, six styles: the five rivals shop as themselves and `--seat` puts
- * a style in the player's chair. What comes out is, per style, how often it
- * won the title, where it finished on average, how often the cut took it and
- * when; then which parts the champions were carrying.
+ * Ten seats: the nine rivals shop as themselves and `--seat` puts a style in
+ * the player's chair, where it shops once a round as they do. What comes out
+ * is, per style, how often it won the title, where it finished on average,
+ * how often the cut took it and when; then roads, dashes, solo runs and which
+ * parts the champions were carrying.
+ *
+ * `--seat` with any style but the All-rounder puts two of that style in the
+ * field and no All-rounder: the nine rivals are always the same nine.
+ *
+ * No film is kept: 200 seasons take about half a minute.
  */
 
 import { starsOf } from '../src/arena/sim/build';

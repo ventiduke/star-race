@@ -90,7 +90,7 @@ describe('a season', () => {
     });
   });
 
-  it('cuts two racers after rounds four, six and eight, and nobody else', () => {
+  it('cuts three racers after rounds eight and twelve, and nobody else', () => {
     for (const seed of [1, 2, 3]) {
       const { seasons, results } = play(seed);
       results.forEach((result, i) => {
@@ -108,10 +108,12 @@ describe('a season', () => {
     }
   });
 
-  it('does not cut anyone before race four', () => {
-    expect(Math.min(...CUT_AFTER)).toBeGreaterThanOrEqual(4);
+  it('does not cut anyone before race eight: everybody sees a whole stage first', () => {
+    expect(CUT_AFTER).toEqual([8, 12]);
+    expect(CUT_COUNT).toBe(3);
+    expect(Math.min(...CUT_AFTER)).toBeGreaterThan(STAGE_END[0]);
     const { results } = play(6);
-    for (const result of results.slice(0, 3)) expect(result.cuts).toHaveLength(0);
+    for (const result of results.filter((r) => r.round + 1 < Math.min(...CUT_AFTER))) expect(result.cuts).toHaveLength(0);
   });
 
   it('cuts whoever is last on points when the cut falls', () => {

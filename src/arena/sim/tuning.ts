@@ -47,9 +47,9 @@ export const GRID_GAP = 22;
 export const RACE_LIMIT = 120;
 
 /**
- * The road, for drawing: half its width, and the six lanes ships are drawn in.
+ * The road, for drawing: half its width, and the ten lanes ships are drawn in.
  * Ships do not touch and a lane changes nothing about a race — it is only how
- * six ships in one place are shown as six. Pole takes the first, and so on.
+ * ten ships in one place are shown as ten. Pole takes the first, and so on.
  */
 export const ROAD_HALF_WIDTH = 28;
 export const LANES = [2.6, -2.6, 7.8, -7.8, 13, -13, 18.2, -18.2, 23.4, -23.4] as const;
@@ -104,13 +104,13 @@ export const DEBRIS_DAMAGE = 30;
 // THE ROUTE
 //
 // In the middle of each side of the circuit the road can fork. Which forks
-// there are, and what is on them, is dealt again after every cut.
+// there are, and what is on them, is dealt again at the end of every stage.
 // ---------------------------------------------------------------------------
 
 /**
- * How many sides have a fork at each stage of the season: before the first
- * cut, and after each of the three. None to begin with: the circuit starts as
- * the ring, and grows — and each time it grows it is dealt afresh.
+ * How many sides have a fork at each stage of the season: the first, and each
+ * of the three after it. None to begin with: the circuit starts as the ring,
+ * and grows — and at the end of each stage its forks are dealt afresh.
  */
 export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
 /**
@@ -224,8 +224,8 @@ export const EMP_DRAIN = 0.6;
 // THE FACTIONS: the sets
 //
 // Every part has a type, which says what it does — a drive, a wing, armour, a
-// weapon, a gadget — and a faction, which says who built it. Five types by
-// four factions is twenty: one part in every square. **A set is a faction**:
+// weapon, a gadget, a navigator — and a faction, which says who built it. Six
+// types by four factions is twenty-four: one part in every square. **A set is a faction**:
 // two of one, and four of one. Because a faction makes exactly one part of
 // each type, a set is never four of the same thing — it is an engine and a
 // wing and a gun that were built to work together, and its bonus is a rule
@@ -340,11 +340,12 @@ export const COPIES_FOR = [KIT, KIT * 2, KIT * 3] as const;
  *
  * **A ship of three slots is offered the first tier and nothing else.** It
  * was 72/28, and with three alike to a mod that made the opening a lottery:
- * twenty-one different components in the window, so who had a kit built by
+ * nineteen different components in the window, so who had a kit built by
  * race one was luck, and the luck kept — over 200 seasons the winner of race
- * one took the title 36% of the time, where it had been 22%. Eleven
- * components to collect from instead of twenty-one, and everybody builds
- * their first mods at about the same rate: 23%.
+ * one took the title 36% of the time, where it had been 22%. Nine components
+ * to collect from instead of nineteen (the first tier is nine of the
+ * twenty-four parts, the second ten), and everybody builds their first mods
+ * at about the same rate: 23%.
  */
 export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
   3: [1, 0, 0],
@@ -358,8 +359,9 @@ export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
 
 /** Paid to everyone who starts a race. */
 export const BASE_INCOME = 6;
-/** On top, by finishing place. */
 /**
+ * On top, by finishing place.
+ *
  * It was 4, 3, 2, 1 on a base of 5, and the winner took home eighty per cent
  * more to spend than the back of the field: winning bought winning. Points
  * are what a win is for. Credits now say only a little about it.
@@ -395,7 +397,11 @@ export const FIELD = 10;
  */
 export const ROUNDS = 16;
 export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
-/** How many races there are in a stage. */
+/**
+ * How many races there are in a stage. `STAGE_END` and `ROUNDS` are this many
+ * apart, and `tests/arena/tuning.test.ts` holds them to it: the season reads
+ * those two, not this.
+ */
 export const STAGE_RACES = 4;
 /**
  * After these rounds (counted from one) a stage ends: the dash is flown, the
@@ -431,7 +437,7 @@ export const SOLO_LANE = 18;
 export const SOLO_SWAY = 4.5;
 /** What a solo run pays, fastest first. Nothing below fifth. */
 export const SOLO_PRIZE = [5, 4, 3, 2, 1] as const;
-/** How many obstacles the strip has before the first cut, and how many more after each. */
+/** How many obstacles the strip has in the first stage, and how many more in each stage after. */
 export const SOLO_OBSTACLES = 3;
 export const SOLO_OBSTACLES_MORE = 1;
 

@@ -1,7 +1,8 @@
-// The rivals: five racers who shop by the same rules the player does.
+// The rivals: nine racers who shop by the same rules the player does.
 //
-// Each has a style — a class it leans toward and a way with money — because a
-// field of five identical shoppers is a field with nothing to read. A player
+// Each has a style — a type it leans toward, or a faction it builds, and a way
+// with money — because a field of identical shoppers is a field with nothing
+// to read. A player
 // who sees the gunner two places behind them on the grid should be able to
 // guess what is coming, and be right.
 //
@@ -156,8 +157,14 @@ export const STYLES: Record<Style, StyleDef> = {
 
 /**
  * Navigation is a part like any other until the circuit is about to fork.
- * From the visit before the first cut, a rival with none fitted wants its
- * first this much; and a second, when it has one, hardly at all.
+ * From the visit before the last race of the first stage — race four; the
+ * forks come at race five — a rival with none fitted wants its first this
+ * much; and a second, when it has one, hardly at all.
+ *
+ * A navigation part is three components like any other mod, so wanting one
+ * from race four is not having one at race five: over 200 seasons 27% of
+ * rivals steer at race five, 45% at six, 65% at seven, 75% at eight, and 84%
+ * to 99% from then on. `NAV_FROM` was set when a part was bought whole.
  */
 const NAV_FROM = STAGE_END[0] - 1;
 const NAV_NEED = 2.6;

@@ -557,7 +557,3 @@ export const worthOf = (garage: Garage): number =>
   garage.credits +
   [...garage.parts, ...garage.bench].reduce((sum, part) => sum + part.copies * costOf(part.id), 0) +
   garage.loose.reduce((sum, id) => sum + costOf(id), 0);
-
-/** Stars across the ship, for a one-number read of how developed a build is. */
-export const starTotal = (garage: Garage): number =>
-  garage.parts.reduce((sum, part) => sum + starsOf(part.copies), 0);

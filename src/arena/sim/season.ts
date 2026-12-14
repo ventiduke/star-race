@@ -14,8 +14,8 @@
 // Before any of that, three pacing laps: the player alone against two pace
 // ships, slower than a bare hull, for a winner's pay and no points. Every
 // rival is paid the same and shops the same, off the track, so when the first
-// race starts all ten have had three visits to the shop and a ship to show
-// for it.
+// race starts all ten have had four visits to the shop — one before each
+// lap, and one before the race — and a ship to show for it.
 //
 // The cut is the risk that makes saving a decision. Banked credits earn
 // interest and a slot bought early is a bigger ship all season — but both
@@ -176,8 +176,8 @@ export function newSeason(seed: number, playerStyle?: Style, pacing: number = PA
 
 /**
  * The circuit the race the season is waiting on is flown on. The ring alone
- * until the first cut; after every cut, forks — more of them each time, and
- * dealt afresh.
+ * for the first stage; in every stage after, forks — more of them each time,
+ * and dealt afresh.
  */
 export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round);
 
@@ -335,10 +335,6 @@ export function withPlayerGarage(season: Season, garage: Garage): Season {
 export const playerOf = (season: Season): Racer =>
   season.racers.find((racer) => racer.isPlayer) as Racer;
 
-/**
- * Run the race the season is waiting on, pay it out, apply the cut, deal
- * everybody a fresh shop and send the rivals to theirs.
- */
 /**
  * A pacing lap: the player against the two pace ships, and nothing scored.
  * Everyone is paid as a winner — the player for winning, the rivals for the
@@ -836,7 +832,3 @@ export function chooseFor(season: Season): Season {
   return taken === undefined ? season : chooseAugment(season, taken);
 }
 
-/** Where the player ended up: 1 for the title. */
-export function playerRank(season: Season): number {
-  return standings(season).findIndex((racer) => racer.isPlayer) + 1;
-}

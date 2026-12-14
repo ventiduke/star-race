@@ -115,7 +115,7 @@ describe('the season is sixteen races, four to a stage', () => {
 });
 
 describe('the ring grows', () => {
-  it('by one piece at every cut, and keeps every piece it has been given', () => {
+  it('by one piece in the middle of each of the first three stages, and keeps every piece it has been given', () => {
     for (let seed = 1; seed <= 60; seed += 1) {
       expect(dealGrowth(seed, 0)).toEqual([]);
       for (let stage = 1; stage < FORKS_BY_STAGE.length; stage += 1) {
@@ -246,7 +246,7 @@ describe('the ring grows', () => {
 });
 
 describe('the strip', () => {
-  it('has three things in the way, and one more after every cut', () => {
+  it('has three things in the way, and one more in every stage after the first', () => {
     for (let seed = 1; seed <= 40; seed += 1) {
       for (let stage = 0; stage <= STAGE_END.length; stage += 1) {
         const dealt = dealObstacles(seed, stage);
