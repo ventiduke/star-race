@@ -564,6 +564,11 @@ export interface RoundOptions {
  * stage leaves the dash that follows it unflown — `dashDue` — for a person to
  * fly; without, the dash is flown by autopilots there and then.
  *
+ * Asked for a round while the season waits on a person — a dash unflown, an
+ * augment unchosen — it does that for them first and then runs the round:
+ * nothing a person was owed is lost by not having been taken. Asked for one
+ * when the season is over, it throws.
+ *
  * **The cut falls on the race, not on the dash.** It used to fall after the
  * dash, on the table as the prizes left it, and the owner found that bad: a
  * reward run and then out. Now whoever the cut takes is gone before the dash
@@ -575,6 +580,10 @@ export function playRound(
   hold = false,
   options: RoundOptions = {},
 ): RoundResult {
+  // Nothing is left to run. Said loudly: a seventeenth race, scored and paid, is not a thing to do quietly.
+  if (season.over) throw new Error('The season is over: there is no round left to play.');
+  // An augment left unchosen, and somebody asks for the next round: one is taken for them.
+  if (season.offer !== undefined) return playRound(chooseFor(season), layout, hold, options);
   // A dash left waiting, and somebody asks for the next round: fly it for them.
   if (dashDue(season)) {
     return playRound(endStage(season, takesOf(finishDash(newDash(season)))).season, undefined, hold, options);
@@ -802,6 +811,21 @@ export function chooseAugment(season: Season, id: string): Season {
     solos: season.solos,
   };
   return withPlayerGarage(rest, takeAugment(playerOf(season).garage, id));
+}
+
+/** Whose judgement stands in for a person's when the season has to choose for them. */
+const STAND_IN: Style = 'allrounder';
+
+/**
+ * The season chooses an augment for a person who has not: the one a rival with
+ * no particular leaning would take. For anything that runs a person's season
+ * on without them — a script, a test, a season finished headless — so that
+ * what they were offered is never simply dropped.
+ */
+export function chooseFor(season: Season): Season {
+  if (season.offer === undefined) return season;
+  const taken = pickAugment(playerOf(season).garage, STAND_IN, season.offer, season.round) ?? season.offer[0];
+  return taken === undefined ? season : chooseAugment(season, taken);
 }
 
 /** Where the player ended up: 1 for the title. */

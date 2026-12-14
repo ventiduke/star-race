@@ -318,6 +318,44 @@ describe('the pacing laps', () => {
   });
 });
 
+describe('asking for a round the season is not waiting on', () => {
+  it('refuses to run a race after the last one', () => {
+    const { seasons } = play(2);
+    const done = seasons[seasons.length - 1] as Season;
+    expect(done.over).toBe(true);
+    expect(done.round).toBe(ROUNDS);
+    expect(() => playRound(done, ARENA)).toThrow(/over/i);
+  });
+
+  /** A person's season, the dash held, up to the first thing that is waiting on the person. */
+  const toFirstDash = (seed: number): Season => {
+    let season = raceSeason(seed);
+    while (!dashDue(season)) season = playRound(season, ARENA, true).season;
+    return season;
+  };
+
+  it('never loses a person their augment when the dash is flown for them', () => {
+    const waiting = toFirstDash(7);
+    expect(playerOf(waiting).garage.augments).toHaveLength(0);
+    // Asked for the next round with the dash unflown: the dash is flown, and the choice it leads to is made.
+    const result = playRound(waiting, ARENA);
+    expect(result.round).toBe(waiting.round);
+    expect(result.season.offer).toBeUndefined();
+    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(1);
+  });
+
+  it('takes one of the augments on offer for a person who races on without choosing', () => {
+    const waiting = toFirstDash(7);
+    const offered = endStage(waiting, takesOf(finishDash(newDash(waiting)))).season;
+    expect(offered.offer).toHaveLength(3);
+    const result = playRound(offered, ARENA);
+    expect(result.season.offer).toBeUndefined();
+    const taken = playerOf(result.season).garage.augments;
+    expect(taken).toHaveLength(1);
+    expect(offered.offer).toContain(taken[0]);
+  });
+});
+
 describe('the rivals', () => {
   it('never spend what they do not have or fit more than their slots', () => {
     for (const style of Object.keys(STYLES) as Style[]) {
