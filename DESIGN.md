@@ -953,8 +953,9 @@ side's roads on the side of the map they are on**: north along the top, south
 along the bottom, west down the left, east down the right. Each card is the
 colour of what its road is made of. Tap a card, or the road itself, and that
 is the way the ship goes. A side with no fork this stage says so. The bar
-along the top names the navigation part that is fitted, how many forks there
-are and when they are dealt again.
+along the top names the navigation part that is fitted and **what the circuit
+is made of** — its name, and how much of it is straights and how much
+corners, which is what a ship is built for.
 
 **With no navigation part fitted nothing can be tapped**: every road is drawn
 dashed, each card says _At random_ and carries no numbers, and the bar says
@@ -963,13 +964,14 @@ fitted. With one fitted every card carries the road measured for this ship;
 with a Race Uplink, the tags of the rivals going that way, and how many
 rivals have no navigation and so no way anybody can know.
 
-Before the first cut the screen is the ring and a sentence: when the forks
-come, and that a ship without a navigation part will take them at random. On
+Before the first cut the screen is the ring, as large as the sheet allows,
+and a sentence under it: when the forks come, and that a ship without a
+navigation part will take them at random. On
 the first visit after a cut the Route button is lit and says _new forks ·
 choose_, until something has been chosen. Under the map, in small type, is
-what the circuit is — its name, and how much of it is straights and how much
-corners — and what the season has done to it: how many forks and since when,
-and every piece the ring has grown by.
+what the season has done to the circuit: how many forks and since when, and
+every piece the ring has grown by. (With no navigation part fitted the bar is
+taken up by the warning, and what the circuit is made of is said here too.)
 
 **With a Race Uplink fitted there is a Simulate button in the bar**, with its
 price. What it says is a line under the bar: the places it finished in, the

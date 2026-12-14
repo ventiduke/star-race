@@ -950,6 +950,7 @@ svg {
   font: 500 clamp(8px, 2.5vh, 10px) / 1.15 var(--display);
   font-style: normal;
   letter-spacing: 0.08em;
+  text-wrap: balance;
   color: var(--dim);
 }
 .bench {
@@ -1775,6 +1776,16 @@ svg {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 10px;
 }
+/* Before any fork is dealt there are no cards: the ring is the whole sheet. */
+.routebody.ring {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.routebody.ring .mapsay {
+  font-size: var(--t-body);
+  padding: var(--s3) 12%;
+  text-wrap: balance;
+}
 .fork {
   display: flex;
   flex-direction: column;
@@ -2297,7 +2308,6 @@ svg {
   text-align: center;
   font-size: var(--t-micro);
   line-height: 1.2;
-  text-wrap: balance;
   color: var(--soft);
   pointer-events: none;
 }
