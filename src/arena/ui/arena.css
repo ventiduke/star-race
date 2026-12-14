@@ -1,32 +1,8 @@
-/* The arena game's one stylesheet.
+/* The arena game's garage, route sheet, race HUD and dash.
    One screen, never scrolled: the page is exactly as tall as the window and
-   everything in it is sized to fit, on a phone held upright first. */
-
-:root {
-  --space: #06090f;
-  --carbon: #0c1016;
-  --plate: #121821;
-  --plate-2: #18202b;
-  --rule: #27313d;
-  --ink: #e6e9ed;
-  --soft: #8a95a3;
-  --dim: #5b6572;
-  --cyan: #38d9ff;
-  --amber: #f5a623;
-  --red: #ff5a5a;
-  --green: #5bd38c;
-
-  /* The six classes. A part, a set chip and an ability bar all take theirs. */
-  --drive: #f5a623;
-  --aero: #38d9ff;
-  --bulwark: #5bd38c;
-  --arms: #ff5a5a;
-  --tech: #b48cff;
-  --nav: #f2e86d;
-
-  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --body: 'Barlow', system-ui, sans-serif;
-}
+   everything in it is sized to fit a phone held on its side. Sizes, gaps and
+   colours come from tokens.css; the sheets and the shop have files of their
+   own (sheets.css, shop.css). */
 
 * {
   box-sizing: border-box;
@@ -70,8 +46,7 @@ svg {
   inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
 
 #view {
@@ -105,12 +80,36 @@ svg {
   grid-template-rows: minmax(0, 1fr);
 }
 
+/* The way to the game this one replaced: small to look at, a whole thumb to hit. */
 .classic {
-  font: 500 9px var(--display);
-  letter-spacing: 0.14em;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: var(--tap);
+  height: var(--tap);
+  font: 500 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--dim);
   text-decoration: none;
+  -webkit-touch-callout: none;
+}
+
+/* A race has been run and the stage it is watched on has not arrived yet. */
+#veil {
+  display: none;
+}
+#app.loading #veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  font: 600 var(--t-title) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--soft);
 }
 
 
@@ -190,70 +189,77 @@ svg {
 /* --- The bar ------------------------------------------------------------- */
 
 #top {
-  padding: clamp(4px, 1.4vh, 10px) 10px;
+  padding: 0 var(--s3);
   background: var(--carbon);
   border-bottom: 1px solid var(--rule);
 }
 .bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
+  height: var(--tap);
 }
 .brand {
-  font: 700 clamp(14px, 4.2vh, 18px) var(--display);
-  letter-spacing: 0.2em;
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-wide);
   color: var(--cyan);
   white-space: nowrap;
 }
 .brand b {
   color: var(--ink);
 }
+/* On a phone the name of the game gives its room to what the next race is. */
+@media (max-width: 760px) {
+  .brand {
+    display: none;
+  }
+}
 .round {
   display: flex;
-  gap: 5px;
+  gap: var(--s2);
   align-items: baseline;
-  font: 600 clamp(11px, 3.4vh, 14px) var(--display);
-  letter-spacing: 0.14em;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
   white-space: nowrap;
 }
 .round b {
   color: var(--ink);
-  font-size: 1.15em;
+  font-size: var(--t-body);
 }
-.note {
+/* What the next race is. It takes a second line before it loses a word. */
+.topnote {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   text-align: center;
-  font: 600 clamp(10px, 3vh, 12px) var(--display);
-  letter-spacing: 0.16em;
+  font: 600 var(--t-micro) / 1.2 var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
+  text-wrap: balance;
 }
-.note.warn {
+.topnote.warn {
   color: var(--red);
 }
 .bank {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 2px 10px;
+  gap: var(--s3);
+  height: var(--tap);
+  padding: 0 var(--s4);
   border: 1px solid var(--rule);
   background: var(--plate);
   white-space: nowrap;
 }
 .bank b {
-  font: 700 clamp(15px, 4.8vh, 20px) var(--display);
+  font: 700 var(--t-head) var(--display);
   color: var(--amber);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-name);
 }
 .bank span {
-  font: 500 clamp(9px, 2.8vh, 11px) var(--display);
-  letter-spacing: 0.12em;
+  font: 500 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
 }
@@ -276,9 +282,9 @@ svg {
   margin-bottom: 5px;
 }
 .tabs button {
-  height: clamp(22px, 6.6vh, 30px);
-  font: 600 clamp(10px, 3.2vh, 13px) var(--display);
-  letter-spacing: 0.16em;
+  height: var(--tap);
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
   background: var(--plate);
@@ -314,12 +320,14 @@ svg {
   font-size: clamp(12px, 3.8vh, 16px);
 }
 .stat .lb {
-  font: 600 clamp(10px, 3vh, 12px) var(--display);
-  letter-spacing: 0.14em;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-name);
   text-transform: uppercase;
   color: var(--soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* A number with a change beside it needs the room the picture had. */
+.stat.moved .ico {
+  display: none;
 }
 .stat b {
   display: flex;
@@ -394,7 +402,7 @@ svg {
   background: rgba(230, 233, 237, 0.14);
 }
 .set.none {
-  color: var(--dim);
+  color: var(--faint);
 }
 .set.none .ico,
 .set.none b {
@@ -527,61 +535,64 @@ svg {
   padding: 0 8px clamp(4px, 1.4vh, 8px);
   pointer-events: auto;
 }
-/* Written over the corner of the drawing rather than above it: the ship needs the height. */
+/* What the ship is, down the one edge of the drawing no module ever reaches:
+   the nose is a single module on the centre line, so the corner beside it is
+   empty on a ship of any size. Only its two buttons take a touch. */
 .shiphead {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: clamp(3px, 1.2vh, 8px);
+  right: 0;
+  top: var(--s2);
+  width: 17%;
+  min-width: 78px;
   display: flex;
-  /* The top right is the one corner no ship reaches: the wings sweep back from the nose. */
-  justify-content: flex-end;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  /* Two short lines in that corner rather than one long one across the hull. */
-  margin-left: 58%;
-  min-width: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
   pointer-events: none;
   z-index: 1;
 }
-.shiphead .aug {
-  pointer-events: auto;
-}
-.shiphead b {
-  font: 700 clamp(12px, 4vh, 17px) var(--display);
-  letter-spacing: 0.16em;
+.shiphead > b {
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--c);
   white-space: nowrap;
 }
 .shiphead > span {
-  font: 600 clamp(10px, 3vh, 12px) var(--display);
-  letter-spacing: 0.14em;
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
   white-space: nowrap;
 }
-.augs {
-  flex: 0 1 auto;
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-}
+/* The augments, as one button: what they are is said in the strip. */
 .aug {
-  padding: 1px 6px;
-  font: 600 clamp(9px, 2.8vh, 11px) var(--display);
-  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  font: 700 var(--t-body) var(--display);
+  letter-spacing: var(--ls-name);
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--amber);
-  border: 1px solid rgba(245, 166, 35, 0.45);
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  pointer-events: auto;
+}
+.aug b {
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
+  color: var(--soft);
 }
 .shipbox {
+  position: relative;
   flex: 1;
   min-height: 0;
-  padding: clamp(2px, 1vh, 8px) 0;
+  margin: var(--s2) 0;
 }
 /* The ship fills the space it is given, in both directions: it is a diagram,
    and a diagram that is the wrong shape for its page is drawn to fit. */
@@ -619,11 +630,11 @@ svg {
    sized off the module's own box, so three slots and seven are drawn alike. */
 .mod {
   position: absolute;
-  display: flex;
+  display: grid;
+  grid-template: 'ico stars' auto 'nm nm' minmax(0, 1fr) / auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 6px;
+  column-gap: var(--s2);
+  padding: var(--s1) 5px 3px;
   container-type: size;
   background: var(--plate-2);
   border-top: 3px solid var(--k, var(--rule));
@@ -631,69 +642,93 @@ svg {
   text-align: left;
   overflow: hidden;
 }
+/* Along the top: the faction's mark, the type's picture, and the stars. */
 .mod .ico {
-  flex: none;
+  grid-area: ico;
+  margin-left: 11px;
   color: var(--k);
-  font-size: 50cqh;
+  font-size: clamp(12px, 30cqh, 22px);
 }
+/* The name has the module's whole width, and is sized so that the longest word
+   there is fits across it: a name is two lines at most and never broken inside a word. */
 .mod .nm {
-  font: 600 clamp(9px, 25cqh, 17px) / 1.04 var(--display);
+  grid-area: nm;
+  align-self: center;
+  font: 600 clamp(var(--t-micro), min(24cqh, 15.5cqi), 17px) / 1.04 var(--display);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   min-width: 0;
-  /* One long word still has to fit: break it rather than cut it off. */
-  overflow-wrap: anywhere;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 .mod .stars {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  font-size: clamp(7px, 17cqh, 11px);
+  grid-area: stars;
+  justify-self: end;
+  font-size: clamp(8px, 17cqh, 12px);
 }
 .mod .fac {
   position: absolute;
-  left: 4px;
-  top: 4px;
-  font-size: clamp(6px, 14cqh, 9px);
+  left: 5px;
+  top: 5px;
+  font-size: clamp(7px, 14cqh, 10px);
   color: var(--soft);
+}
+/* A slot with nothing in it, and the slot that could be next, are a word in the middle. */
+.mod.empty,
+.mod.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .mod.empty {
   background: rgba(18, 24, 33, 0.55);
   border: 1px dashed var(--rule);
 }
 .mod.empty span {
-  font: 500 clamp(8px, 20cqh, 12px) var(--display);
-  letter-spacing: 0.14em;
+  font: 500 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--dim);
 }
+/* The slot that could be next: "+ slot" on one line, and what it takes under it. */
 .mod.add {
+  flex-wrap: wrap;
+  align-content: center;
   background: rgba(18, 24, 33, 0.35);
   border: 1px dashed var(--amber);
   color: var(--amber);
-  gap: 4px;
+  gap: 0 var(--s2);
 }
 .mod.add .plus {
   font: 700 clamp(12px, 40cqh, 22px) / 0.8 var(--display);
 }
 .mod.add .nm {
-  -webkit-line-clamp: 1;
+  display: block;
+  overflow: visible;
+  font-size: var(--t-label);
+  line-height: 1;
 }
 .mod.add b {
-  font: 700 clamp(10px, 26cqh, 15px) var(--display);
+  flex-basis: 100%;
+  text-align: center;
+  font: 700 var(--t-label) / 1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 /* Stood on its tail, a module is taller than it is wide: stack what is in it. */
 .ship.tall .mod {
+  display: flex;
+  justify-content: center;
   flex-direction: column;
   gap: 1px;
   padding: 0 2px;
   text-align: center;
 }
 .ship.tall .mod .ico {
+  margin-left: 0;
   font-size: 30cqh;
 }
 .ship.tall .mod .nm {
@@ -738,37 +773,40 @@ svg {
 
 /* --- The strip that explains ------------------------------------------------ */
 
+/* Not there until something is picked. Then it is as tall as what it has to
+   say, up to half the drawing; past that it scrolls rather than cut a word. */
 .inspect {
   flex: none;
   display: flex;
-  gap: 8px;
+  gap: var(--s3);
   align-items: stretch;
-  height: clamp(54px, 16.5vh, 100px);
-  padding: clamp(3px, 1.1vh, 9px) 10px;
-  background: rgba(18, 24, 33, 0.94);
+  max-height: 50%;
+  padding: var(--s2) var(--s3);
+  background: var(--panel);
   border-left: 3px solid var(--rule);
-  overflow: hidden;
 }
 .info {
   flex: 1;
   min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .info b {
-  font: 700 clamp(13px, 4.2vh, 18px) var(--display);
-  letter-spacing: 0.06em;
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-name);
   text-transform: uppercase;
   color: var(--k, var(--ink));
-  margin-right: 8px;
+  margin-right: var(--s3);
 }
 .info .cls {
-  font: 600 clamp(10px, 2.9vh, 12px) var(--display);
-  letter-spacing: 0.12em;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--soft);
 }
 .info p {
-  margin: clamp(1px, 0.6vh, 4px) 0 0;
-  font-size: clamp(11px, 3.5vh, 15px);
+  margin: var(--s1) 0 0;
+  font-size: var(--t-body);
   line-height: 1.25;
 }
 .info p.facts {
@@ -777,6 +815,15 @@ svg {
 .info .off {
   font-style: normal;
   color: var(--amber);
+}
+/* Something said once: it reads as a note, not as a thing that was picked. */
+.info.hint {
+  display: flex;
+  align-items: center;
+}
+.info.hint p {
+  margin: 0;
+  color: var(--ink);
 }
 .bonus span {
   display: block;
@@ -789,17 +836,30 @@ svg {
   content: '✓ ';
   color: var(--k, var(--green));
 }
+/* A faction's name where a part is described: drawn small, and a whole thumb to hit —
+   the box reaches past what is drawn, above and below. */
 .lnk {
+  position: relative;
   display: inline-flex;
   align-items: center;
   margin-right: 6px;
+  min-width: var(--tap);
   padding: 1px 6px;
-  font: 600 clamp(9px, 2.8vh, 11px) var(--display);
-  letter-spacing: 0.12em;
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   color: var(--k, var(--ink));
   border: 1px solid var(--rule);
   background: var(--plate-2);
+}
+.lnk::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--tap);
+  transform: translateY(-50%);
 }
 .fi {
   display: inline-block;
@@ -823,15 +883,16 @@ svg {
 .act {
   flex: none;
   width: clamp(72px, 10vw, 112px);
+  min-height: var(--tap);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
   background: var(--cyan);
-  color: #04202a;
-  font: 700 clamp(12px, 3.9vh, 16px) var(--display);
-  letter-spacing: 0.12em;
+  color: var(--on-accent);
+  font: 700 var(--t-body) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
 }
 .act b {
@@ -839,8 +900,8 @@ svg {
   letter-spacing: 0.04em;
 }
 .act small {
-  font: 600 10px/1.1 var(--display);
-  letter-spacing: 0.06em;
+  font: 600 var(--t-micro) / 1.1 var(--display);
+  letter-spacing: var(--ls-name);
   padding: 0 4px;
 }
 .act.sell,
@@ -854,27 +915,9 @@ svg {
 }
 .act:disabled {
   background: var(--plate-2);
-  color: var(--dim);
+  color: var(--faint);
   border: 1px solid var(--rule);
 }
-.mini {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font: 600 11px var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-.mini svg {
-  color: var(--k);
-  font-size: 12px;
-}
-.mini em {
-  font-style: normal;
-  color: var(--ink);
-}
-
 /* --- Along the bottom: the bench, Shop and Race ------------------------------ */
 
 #deck {
@@ -996,9 +1039,9 @@ svg {
   text-transform: uppercase;
 }
 .shopbtn em {
-  font: 600 clamp(9px, 2.6vh, 11px) / 1.3 var(--display);
+  font: 600 var(--t-micro) / 1.15 var(--display);
   font-style: normal;
-  letter-spacing: 0.16em;
+  letter-spacing: var(--ls-label);
   color: var(--soft);
 }
 .routebtn {
@@ -1007,10 +1050,10 @@ svg {
 }
 .routebtn em {
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  letter-spacing: 0.08em;
+  padding: 0 var(--s1);
+  text-align: center;
+  letter-spacing: var(--ls-name);
+  text-wrap: balance;
 }
 .shopbtn.fresh {
   background: var(--amber);
@@ -1061,7 +1104,7 @@ svg {
     width: 46px;
     font-size: 11px;
   }
-  .note {
+  .topnote {
     display: none;
   }
   .round {
@@ -1069,22 +1112,26 @@ svg {
   }
   /* The strip is narrow here: what it says on top, what it can do underneath. */
   .inspect {
-    height: 132px;
     flex-wrap: wrap;
     align-content: space-between;
-    gap: 4px;
+    gap: var(--s2);
   }
   .info {
     flex: 1 1 100%;
-    overflow: hidden;
-    max-height: 88px;
+    max-height: 120px;
   }
   .act {
     flex: 1;
     width: auto;
-    height: 30px;
     flex-direction: row;
     gap: 6px;
+  }
+  .shiphead {
+    width: 34%;
+  }
+  .shopbtn,
+  .acts .go {
+    height: 46px;
   }
   .stat {
     padding: 0 6px 3px;
@@ -1183,20 +1230,20 @@ svg {
 
 .r-ctl {
   position: absolute;
-  right: 8px;
-  top: 8px;
+  right: var(--s3);
+  top: var(--s3);
   display: flex;
-  gap: 4px;
+  gap: var(--s3);
   pointer-events: auto !important;
 }
 .r-ctl button {
-  min-width: 40px;
-  height: 30px;
-  padding: 0 9px;
-  background: rgba(12, 16, 22, 0.82);
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 var(--s3);
+  background: var(--panel);
   border: 1px solid var(--rule);
-  font: 600 12px var(--display);
-  letter-spacing: 0.14em;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
 }
 
@@ -1328,7 +1375,7 @@ svg {
 .warn {
   color: var(--amber);
 }
-.r-pop.note {
+.r-pop.faint {
   color: var(--soft);
 }
 @keyframes pop {
@@ -1527,7 +1574,7 @@ svg {
   .r-tower {
     left: 6px;
     right: 6px;
-    top: 44px;
+    top: 60px;
     width: auto;
     height: 46px;
   }
@@ -1559,617 +1606,6 @@ svg {
   }
   .r-row u {
     left: 0;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Results, and the end of a season
-   ------------------------------------------------------------------------ */
-
-#modal {
-  position: absolute;
-  inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-  background: rgba(6, 9, 15, 0.78);
-  backdrop-filter: blur(3px);
-  z-index: 10;
-}
-#modal.on {
-  display: flex;
-}
-.sheet {
-  width: min(460px, 100%);
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 12px 14px 14px;
-  background: var(--carbon);
-  border-top: 3px solid var(--cyan);
-}
-.sheet header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--rule);
-}
-.sheet header > b {
-  font: 700 38px/1 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.sheet header.won > b {
-  color: var(--amber);
-}
-.sheet header div {
-  display: flex;
-  flex-direction: column;
-}
-.sheet header span {
-  font: 600 11px var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.sheet header em {
-  font-style: normal;
-  font-size: 14px;
-}
-.order {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-.order li {
-  display: grid;
-  grid-template-columns: 24px 1fr auto 34px;
-  align-items: center;
-  gap: 8px;
-  height: 25px;
-  margin-bottom: 2px;
-  background: var(--plate);
-  font-size: 13px;
-}
-.order li i {
-  font: 700 14px/25px var(--display);
-  font-style: normal;
-  text-align: center;
-  background: var(--c);
-  color: #06090f;
-}
-.order li em {
-  font: 500 12px ui-monospace, monospace;
-  font-style: normal;
-  color: var(--soft);
-}
-.order li b {
-  font: 700 13px var(--display);
-  color: var(--cyan);
-  text-align: right;
-  padding-right: 8px;
-}
-.order li .way {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: 7px;
-  vertical-align: 1px;
-  text-decoration: none;
-}
-.order li .way s {
-  width: 7px;
-  height: 7px;
-  background: var(--k);
-  text-decoration: none;
-}
-.myway {
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: var(--soft);
-}
-.myway b {
-  font: 700 12px var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.myway em {
-  margin-left: 8px;
-  font-style: normal;
-  font-size: 10px;
-  color: var(--dim);
-}
-.order li.me {
-  background: #14283a;
-  font-weight: 600;
-}
-.order li.out {
-  opacity: 0.45;
-}
-.sheet h3 {
-  margin: 10px 0 4px;
-  font: 600 11px var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--cyan);
-}
-.find {
-  padding: 5px 9px;
-  margin-bottom: 3px;
-  background: var(--plate);
-  border-left: 3px solid var(--rule);
-}
-.find.bad {
-  border-left-color: var(--red);
-}
-.find.good {
-  border-left-color: var(--green);
-}
-.find.note {
-  border-left-color: var(--amber);
-}
-.find b {
-  display: block;
-  font: 700 14px var(--display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.find span {
-  font-size: 12px;
-  color: var(--soft);
-}
-.pline {
-  display: flex;
-  gap: 8px;
-  padding: 3px 0;
-  font-size: 12px;
-  border-bottom: 1px solid var(--rule);
-}
-.pline b {
-  font: 600 12px var(--display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  min-width: 104px;
-}
-.pline span {
-  color: var(--soft);
-}
-.pline.idle span {
-  color: var(--amber);
-}
-.pay {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 6px 9px;
-  background: var(--plate);
-}
-.pay b {
-  font: 700 20px var(--display);
-  color: var(--amber);
-}
-.pay span {
-  font-size: 12px;
-  color: var(--soft);
-}
-.augments {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-}
-.augment {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  background: var(--plate);
-  border-left: 3px solid var(--amber);
-  text-align: left;
-}
-.augment span {
-  font: 600 10px var(--display);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.augment b {
-  font: 700 18px var(--display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-.augment em {
-  font-style: normal;
-  font-size: 13px;
-}
-.augment.money {
-  border-left-color: var(--green);
-}
-.augment.rule {
-  border-left-color: var(--tech);
-}
-.augment.emblem {
-  border-left-color: var(--cyan);
-}
-.augment:active {
-  background: var(--plate-2);
-}
-.sheet footer {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-}
-.sheet footer button {
-  flex: 1;
-  height: 44px;
-  background: var(--cyan);
-  color: #04202a;
-  font: 700 16px var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.sheet footer button.quiet {
-  flex: 0.7;
-  background: var(--plate-2);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-}
-
-/* ---------------------------------------------------------------------------
-   The shop: over everything, five cards with nothing left out
-   ------------------------------------------------------------------------ */
-
-#shop {
-  position: absolute;
-  inset: 0;
-  display: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
-  background: rgba(6, 9, 15, 0.94);
-  backdrop-filter: blur(4px);
-  z-index: 8;
-}
-#shop.on {
-  display: block;
-}
-.shopsheet {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5px, 1.6vh, 12px);
-  height: 100%;
-  padding: clamp(6px, 2vh, 16px) 12px;
-}
-.shopsheet header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.shopsheet header > b {
-  font: 700 clamp(18px, 5.6vh, 26px) / 1 var(--display);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--amber);
-}
-.shopsheet .cr {
-  font: 700 clamp(16px, 5vh, 22px) / 1 var(--display);
-  color: var(--amber);
-  white-space: nowrap;
-}
-.shopsheet .have {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px 10px;
-  flex-wrap: wrap;
-  max-height: 2.9em;
-  overflow: hidden;
-  font-size: 12px;
-}
-.shopsheet .have > em {
-  font: 600 10px var(--display);
-  font-style: normal;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.shopsheet .x {
-  flex: none;
-  height: clamp(34px, 10vh, 46px);
-  padding: 0 22px;
-  background: var(--cyan);
-  color: #04202a;
-  font: 700 clamp(14px, 4.4vh, 18px) var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.offers {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-}
-/* A card is the button. Tap it to choose it; tap it again to buy it. The band
-   along its foot is pinned there and says which of those the next tap is — so
-   however much a part has to say about itself, that is never pushed off the card. */
-.offer {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: clamp(2px, 1vh, 6px);
-  min-width: 0;
-  min-height: 0;
-  padding: clamp(6px, 1.8vh, 12px) 9px calc(clamp(26px, 8vh, 38px) + 6px);
-  background: var(--plate);
-  border-top: 3px solid var(--k, var(--rule));
-  text-align: left;
-  overflow: hidden;
-}
-.offer.chosen {
-  outline: 2px solid var(--cyan);
-  outline-offset: -2px;
-  background: var(--plate-2);
-}
-/* A part already owned: lit, and labelled, so it is the first card the eye finds. */
-.offer.owned {
-  background: color-mix(in srgb, var(--green) 11%, var(--plate));
-  box-shadow: inset 0 0 0 1px var(--green);
-}
-.offer .own {
-  align-self: flex-start;
-  margin: calc(-1 * clamp(6px, 1.8vh, 12px)) 0 0 -9px;
-  padding: 1px 8px 2px;
-  background: var(--green);
-  color: #04200f;
-  font: 700 clamp(9px, 2.8vh, 11px) / 1.3 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: clamp(26px, 8vh, 38px);
-  padding: 0 6px;
-  background: var(--carbon);
-  border-top: 1px solid var(--rule);
-  font: 600 clamp(10px, 3vh, 12px) / 1.1 var(--display);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-align: center;
-  color: var(--soft);
-}
-.offer.chosen .foot {
-  background: var(--cyan);
-  border-top-color: var(--cyan);
-  color: #04202a;
-  font-weight: 700;
-  font-size: clamp(11px, 3.4vh, 14px);
-}
-.foot.cant,
-.offer.chosen .foot.cant {
-  background: var(--carbon);
-  border-top-color: var(--rule);
-  color: var(--amber);
-}
-.offer.sold {
-  align-items: center;
-  justify-content: center;
-  border-top-color: var(--rule);
-  background: rgba(18, 24, 33, 0.5);
-  font: 600 12px var(--display);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.oh {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.oh .ico {
-  flex: none;
-  color: var(--k);
-  font-size: clamp(18px, 5.6vh, 26px);
-}
-.oh b {
-  flex: 1;
-  min-width: 0;
-  font: 700 clamp(13px, 4.2vh, 17px) / 1.05 var(--display);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.oh .cost {
-  flex: none;
-  font: 700 clamp(13px, 4.2vh, 17px) var(--display);
-  color: var(--amber);
-}
-.offer .blurb,
-.offer .facts,
-.offer .copy {
-  display: block;
-  font-size: clamp(11px, 3.5vh, 14px);
-  line-height: 1.25;
-}
-/* What it is for can be cut short. What it does cannot. */
-.offer .blurb {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  flex: 0 1 auto;
-  min-height: 1.25em;
-}
-.offer .facts,
-.offer .copy,
-.offer .oh,
-.offer .ties {
-  flex: none;
-}
-.offer .blurb {
-  color: var(--soft);
-}
-.offer .facts {
-  font-weight: 600;
-}
-.offer .copy {
-  color: var(--amber);
-  font-weight: 600;
-}
-.offer .copy.up {
-  color: var(--green);
-}
-.ties {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: auto;
-}
-.tie {
-  display: block;
-  padding: 2px 6px;
-  font: 600 clamp(10px, 3vh, 12px) var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--soft);
-  background: var(--plate-2);
-  border-left: 2px solid var(--k, var(--soft));
-}
-.tie .ti {
-  display: inline-block;
-  width: 0.85em;
-  height: 0.85em;
-  margin-right: 4px;
-  color: var(--k, var(--ink));
-  vertical-align: -1px;
-}
-.tie .ti svg {
-  width: 100%;
-  height: 100%;
-}
-.tie b {
-  color: var(--ink);
-}
-.tie em {
-  display: block;
-  font: 500 clamp(10px, 3vh, 12px) / 1.2 var(--body);
-  font-style: normal;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink);
-}
-/* It would finish a set: that is the thing worth seeing from across the room. */
-.tie.hit {
-  color: var(--green);
-  background: rgba(91, 211, 140, 0.14);
-  border-left-color: var(--green);
-}
-.tie.hit b {
-  color: var(--green);
-}
-.offer.no .oh,
-.offer.no .blurb,
-.offer.no .facts {
-  opacity: 0.6;
-}
-.shopsheet footer {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.shopsheet footer button {
-  height: clamp(34px, 10vh, 46px);
-  padding: 0 16px;
-  background: var(--plate-2);
-  border: 1px solid var(--rule);
-  font: 600 clamp(12px, 3.8vh, 15px) var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.shopsheet footer button:disabled {
-  opacity: 0.4;
-}
-.shopsheet .tip {
-  flex: 1;
-  text-align: right;
-  font-size: clamp(10px, 3vh, 12px);
-  color: var(--dim);
-}
-
-/* On a tall screen a card need not be as tall as the screen. */
-@media (min-aspect-ratio: 1/1) and (min-height: 560px) {
-  .offers {
-    align-content: center;
-    grid-auto-rows: minmax(0, 460px);
-  }
-}
-
-/* Upright: the same cards, one under another, and here the page may scroll. */
-@media (max-aspect-ratio: 1/1) {
-  .offers {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
-    align-content: start;
-  }
-  .offer {
-    padding: 8px 10px 40px;
-    gap: 3px;
-  }
-  .offer .blurb,
-  .offer .facts,
-  .offer .copy {
-    font-size: 13px;
-  }
-  .ties {
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin-top: 2px;
-  }
-  .tie,
-  .tie em {
-    font-size: 11px;
-  }
-  .foot {
-    height: 32px;
-    font-size: 12px;
-  }
-  .offer.sold {
-    min-height: 44px;
-  }
-  .shopsheet .tip {
-    display: none;
-  }
-  .shopsheet footer button {
-    flex: 1;
-    height: 42px;
-    font-size: 13px;
-  }
-  .shopsheet .x {
-    height: 38px;
-    font-size: 15px;
-  }
-  .shopsheet header > b {
-    font-size: 20px;
-  }
-  .shopsheet .cr {
-    font-size: 18px;
-  }
-  .shopbtn,
-  .acts .go {
-    height: 46px;
   }
 }
 
@@ -2207,12 +1643,14 @@ svg {
   }
 }
 
+/* The two glyph buttons in the bar: full screen, and sound. */
 .full {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
   border: 1px solid var(--rule);
   background: var(--plate);
-  font-size: 15px;
+  font-size: var(--t-title);
   line-height: 1;
   color: var(--soft);
 }
@@ -2221,11 +1659,8 @@ svg {
   color: var(--cyan);
 }
 #app.muted .snd {
-  color: var(--dim);
+  color: var(--faint);
   text-decoration: line-through;
-}
-.full.snd {
-  margin-left: -4px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -2259,52 +1694,6 @@ svg {
 }
 
 /* ---------------------------------------------------------------------------
-   Results and the augment choice, on their side
-   ------------------------------------------------------------------------ */
-
-@media (min-aspect-ratio: 1/1) {
-  .sheet {
-    width: min(880px, 100%);
-    padding: 10px 14px 12px;
-  }
-  /* The order on the left, what it meant on the right. */
-  .cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 18px;
-    align-items: start;
-  }
-  .sheet header > b {
-    font-size: 30px;
-  }
-  .why > h3:first-child {
-    margin-top: 8px;
-  }
-  .order li {
-    height: clamp(18px, 5.2vh, 25px);
-  }
-  .order li i {
-    line-height: clamp(18px, 5.2vh, 25px);
-  }
-  .sheet h3:first-of-type {
-    margin-top: 0;
-  }
-  .sheet footer {
-    margin-top: 8px;
-  }
-  .sheet footer button {
-    height: clamp(36px, 10vh, 46px);
-  }
-  .augments {
-    flex-direction: row;
-  }
-  .augment {
-    flex: 1;
-  }
-}
-
-
-/* ---------------------------------------------------------------------------
    The route: over everything. The circuit from above in the middle, and each
    side's roads on the side of it they are on.
    ------------------------------------------------------------------------ */
@@ -2313,8 +1702,7 @@ svg {
   position: absolute;
   inset: 0;
   display: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   background: rgba(6, 9, 15, 0.95);
   backdrop-filter: blur(4px);
   z-index: 8;
@@ -2355,13 +1743,15 @@ svg {
 .routesheet .say {
   flex: 1;
   min-width: 0;
-  font-size: clamp(10px, 2.9vh, 12px);
+  font-size: var(--t-label);
   line-height: 1.25;
   color: var(--soft);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+}
+/* A side of the circuit with no fork on it this stage. */
+.fork.bare p {
+  margin: 0;
+  font-size: var(--t-label);
+  color: var(--dim);
 }
 .routesheet .cr {
   font: 700 clamp(16px, 5vh, 22px) / 1 var(--display);
@@ -2370,45 +1760,13 @@ svg {
 }
 .routesheet .x {
   flex: none;
-  height: clamp(34px, 10vh, 46px);
-  padding: 0 22px;
+  min-height: var(--tap);
+  padding: 0 var(--s6);
   background: var(--cyan);
-  color: #04202a;
-  font: 700 clamp(14px, 4.4vh, 18px) var(--display);
-  letter-spacing: 0.2em;
+  color: var(--on-accent);
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-wide);
   text-transform: uppercase;
-}
-.navbuy {
-  flex: 0 1 clamp(190px, 30vw, 330px);
-  min-width: 0;
-  height: clamp(34px, 10vh, 46px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-  padding: 0 10px;
-  text-align: left;
-  background: var(--plate-2);
-  border: 1px solid var(--green);
-  color: var(--green);
-  overflow: hidden;
-}
-.navbuy b {
-  font: 700 clamp(11px, 3.5vh, 14px) / 1.1 var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.navbuy em {
-  font: 500 clamp(8px, 2.4vh, 10.5px) / 1.15 var(--body);
-  font-style: normal;
-  color: var(--soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.navbuy:disabled {
-  opacity: 0.45;
 }
 .routebody {
   flex: 1;
@@ -2487,11 +1845,6 @@ svg {
   border-color: var(--k);
   box-shadow: inset 0 0 0 1px var(--k);
 }
-.arm.shut {
-  opacity: 0.6;
-  border-style: dashed;
-  border-left-style: solid;
-}
 .arm .ah {
   display: flex;
   align-items: baseline;
@@ -2522,9 +1875,6 @@ svg {
   background: var(--k);
   color: #06090f;
 }
-.arm .lock {
-  color: var(--amber);
-}
 .arm .what {
   font-size: clamp(8.5px, 2.6vh, 11px);
   line-height: 1.2;
@@ -2533,12 +1883,6 @@ svg {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-.arm .sooner {
-  font: 600 clamp(8px, 2.4vh, 10px) / 1.2 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--green);
 }
 .arm .nums,
 .arm .going {
@@ -2585,7 +1929,7 @@ svg {
 }
 .arm .going i.none {
   background: none;
-  color: var(--dim);
+  color: var(--faint);
   padding: 0;
 }
 .map .road {
@@ -2600,11 +1944,6 @@ svg {
 .map .road.open {
   stroke-width: 9;
   opacity: 0.55;
-}
-.map .road.shut {
-  stroke-width: 5;
-  stroke-dasharray: 12 18;
-  opacity: 0.32;
 }
 .map .band {
   fill: none;
@@ -2736,11 +2075,16 @@ svg {
    ------------------------------------------------------------------------ */
 
 .shiphead .xp {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
-  pointer-events: auto;
+  justify-content: flex-end;
+  gap: var(--s2);
+  width: 100%;
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
   color: var(--soft);
+  white-space: nowrap;
 }
 .xp em,
 .xp i {
@@ -2750,7 +2094,8 @@ svg {
   color: var(--amber);
 }
 .xp u {
-  width: clamp(34px, 7vw, 70px);
+  flex: 1;
+  min-width: 12px;
   height: 5px;
   background: var(--rule);
   text-decoration: none;
@@ -2764,17 +2109,21 @@ svg {
   color: var(--green);
 }
 .xpbuy {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 1px 7px;
-  background: var(--plate-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  background: var(--panel);
   border: 1px solid var(--amber);
   color: var(--amber);
-  font: 700 clamp(9px, 2.9vh, 12px) var(--display);
-  letter-spacing: 0.12em;
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
   text-transform: uppercase;
   white-space: nowrap;
+  pointer-events: auto;
 }
 .xpbuy b {
   font: inherit;
@@ -2822,15 +2171,6 @@ svg {
 .info.levelup b {
   color: var(--green);
 }
-.shopsheet footer button em {
-  margin-left: 8px;
-  font: 500 clamp(9px, 2.6vh, 11px) var(--body);
-  font-style: normal;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--soft);
-}
-
 /* ---------------------------------------------------------------------------
    The route, for a ship with no navigation: roads it may take, none it chose
    ------------------------------------------------------------------------ */
@@ -2851,13 +2191,6 @@ svg {
   color: var(--amber);
   font-weight: 600;
 }
-.navbuy.urge {
-  background: var(--green);
-  color: #04200f;
-}
-.navbuy.urge em {
-  color: #0b3a1f;
-}
 .navnote {
   flex: 0 1 clamp(190px, 30vw, 330px);
   font-size: clamp(9px, 2.6vh, 11px);
@@ -2871,8 +2204,10 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 1px;
-  padding: clamp(3px, 1vh, 6px) 10px;
+  min-height: var(--tap);
+  padding: 0 var(--s4);
   border: 1px solid var(--nav);
   background: rgba(242, 232, 109, 0.1);
   color: var(--nav);
@@ -2960,8 +2295,9 @@ svg {
 .mapsay {
   flex: none;
   text-align: center;
-  font-size: clamp(8px, 2.3vh, 10.5px);
+  font-size: var(--t-micro);
   line-height: 1.2;
+  text-wrap: balance;
   color: var(--soft);
   pointer-events: none;
 }
@@ -3105,31 +2441,6 @@ svg {
 .d-both.on {
   color: #fff;
   background: rgba(255, 60, 60, 0.7);
-}
-.dashdone .order li {
-  grid-template-columns: 24px 1fr auto 96px;
-}
-.dashdone .order li b {
-  white-space: nowrap;
-}
-.dashdone .order li em {
-  font-style: normal;
-  color: var(--soft);
-}
-.order .outmark {
-  text-decoration: none;
-  margin-left: 6px;
-  padding: 0 5px;
-  background: var(--red);
-  color: #fff;
-  font: 700 10px / 1.4 var(--display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-/* The cut, said in the line under the place on the results sheet. */
-.sheet header .cutsay {
-  text-decoration: none;
-  color: var(--red);
 }
 .d-say.brief {
   bottom: 10px;

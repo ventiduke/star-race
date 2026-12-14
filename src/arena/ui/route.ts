@@ -329,7 +329,9 @@ export function routeHtml(
       ? `${grows} ${steers ? 'Your Nav part will let you choose your roads when it is.' : 'A ship with no Nav part fitted will take each fork at random.'}`
       : 'Tap a road to fly it.';
   // What the season has done to the circuit: said on the map, where it can be seen.
-  const mapSays = `${forked ? grows : ''} ${grownLine(layout)}`.trim();
+  // And what the circuit is made of, which is what a ship is built for: it is said here and nowhere else.
+  const made = `${layout.track.name}: ${Math.round(layout.makeup.straight * 100)}% straights, ${Math.round(layout.makeup.corner * 100)}% corners.`;
+  const mapSays = `${made} ${forked ? grows : ''} ${grownLine(layout)}`.replace(/\s+/g, ' ').trim();
 
   const wandering = rivals.filter((rival) => rival.plan === undefined).length;
   const note =

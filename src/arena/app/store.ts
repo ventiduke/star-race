@@ -1,0 +1,240 @@
+// Everything the game keeps between visits, and the only code that touches
+// localStorage.
+//
+// Two records, kept apart because they live for different lengths of time:
+//
+//   star-race.run          the season being played: `{ v, season, stand? }`.
+//                          `v` is the shape of a season. When the rules change
+//                          that shape, RUN_VERSION goes up, a run of another
+//                          version is not carried over, and the player is told
+//                          so once — never silently handed a different season.
+//   star-race.profile.v1   the player: settings, hints seen, and later what
+//                          they have earned. Versioned inside and migrated
+//                          (`profile.ts`), so nothing a change to the season
+//                          does can drop it.
+//
+// A run is written the moment a season is made, and again whenever it moves.
+// It also says where the season *stands* when that is not "in the garage": a
+// race is committed when it is run, not when its sheet is closed, so a reload
+// on the results cannot be used to take the same race again on the same dice
+// with a different ship.
+//
+// The storage itself is handed in, so all of this runs under Node in a test.
+
+import type { DashTake } from '../sim/dash';
+import type { Season } from '../sim/season';
+import { FIELD } from '../sim/tuning';
+import { defaultProfile, migrateProfile, withSettings, type Profile } from './profile';
+
+export const RUN_KEY = 'star-race.run';
+export const PROFILE_KEY = 'star-race.profile.v1';
+/** The shape of a season. Raise it when `Season` changes in a way an old save cannot be read as. */
+export const RUN_VERSION = 1;
+
+/** Keys this game once wrote and no longer reads: the season under each of its fourteen shapes, and the sound switch. */
+const OLD_SEASONS = Array.from({ length: 14 }, (_, i) => `star-race.arena.v${i + 1}`);
+const OLD_SOUND = 'star-race.sound';
+
+/** As much of `Storage` as is used. */
+export interface Backend {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/**
+ * Where a season stands when it is not simply waiting in the garage.
+ *
+ * `results`: the race the season is about to run has been run. The season
+ * stored is the one it was run *from*; the race is computed again from it —
+ * the rules are pure, so it is the same race — and its sheet is shown.
+ *
+ * `dashdone`: the dash has been flown, by hand, and this is what everybody
+ * took. That cannot be computed again, so it is kept.
+ */
+export type Stand =
+  | { readonly kind: 'results' }
+  | { readonly kind: 'dashdone'; readonly takes: readonly DashTake[] };
+
+export interface Run {
+  readonly season: Season;
+  readonly stand?: Stand;
+}
+
+export interface Loaded {
+  readonly run: Run | undefined;
+  /** A season was being played and could not be read back: the player is owed a sentence. */
+  readonly lost: boolean;
+}
+
+export interface Store {
+  loadRun(): Loaded;
+  saveRun(run: Run): void;
+  /** The season is over: there is nothing to come back to. */
+  clearRun(): void;
+  readonly profile: Profile;
+  /** Change the profile and keep it. */
+  update(change: (profile: Profile) => Profile): Profile;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Enough of a look at a stored season to trust the rest of it to the rules. */
+export function isSeason(value: unknown): value is Season {
+  if (!isRecord(value)) return false;
+  const racers = value['racers'];
+  return (
+    typeof value['seed'] === 'number' &&
+    typeof value['round'] === 'number' &&
+    typeof value['pacing'] === 'number' &&
+    typeof value['solos'] === 'number' &&
+    Array.isArray(racers) &&
+    racers.length === FIELD &&
+    racers.every((racer: unknown) => {
+      const garage = isRecord(racer) ? racer['garage'] : undefined;
+      return (
+        isRecord(racer) &&
+        typeof racer['id'] === 'string' &&
+        isRecord(garage) &&
+        Array.isArray(garage['parts']) &&
+        Array.isArray(garage['augments']) &&
+        Array.isArray(garage['bench']) &&
+        Array.isArray(garage['loose']) &&
+        Array.isArray(garage['plan']) &&
+        Array.isArray(garage['shop']) &&
+        typeof garage['credits'] === 'number' &&
+        typeof garage['benchSlots'] === 'number' &&
+        typeof garage['sims'] === 'number' &&
+        typeof garage['xp'] === 'number'
+      );
+    })
+  );
+}
+
+const isTake = (value: unknown): value is DashTake =>
+  isRecord(value) &&
+  typeof value['id'] === 'string' &&
+  typeof value['kind'] === 'string' &&
+  typeof value['amount'] === 'number' &&
+  typeof value['leaf'] === 'number' &&
+  typeof value['leftover'] === 'boolean';
+
+/** Where a stored season stands, if it says so in a way that still makes sense for it. */
+function standOf(value: unknown, season: Season): Stand | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value['kind'] === 'results' && season.dash !== true && season.offer === undefined) return { kind: 'results' };
+  const takes = value['takes'];
+  if (value['kind'] === 'dashdone' && season.dash === true && Array.isArray(takes) && takes.every(isTake)) {
+    return { kind: 'dashdone', takes };
+  }
+  return undefined;
+}
+
+/** The browser's storage, or nothing where a page is not allowed any. */
+export function browserBackend(): Backend | undefined {
+  try {
+    const storage = window.localStorage;
+    // Asking is not enough: private modes hand over a storage that throws on use.
+    storage.getItem(RUN_KEY);
+    return storage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function createStore(backend: Backend | undefined): Store {
+  const read = (key: string): string | null => {
+    try {
+      return backend?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const write = (key: string, value: string): void => {
+    try {
+      backend?.setItem(key, value);
+    } catch {
+      // Full, or forbidden: it is simply not remembered.
+    }
+  };
+  const drop = (key: string): void => {
+    try {
+      backend?.removeItem(key);
+    } catch {
+      // Nothing to do about it.
+    }
+  };
+  const parse = (text: string | null): unknown => {
+    if (text === null) return undefined;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+
+  // The profile is read once and held: every later change goes through `update`.
+  let profile = defaultProfile();
+  const kept = read(PROFILE_KEY);
+  if (kept !== null) {
+    profile = migrateProfile(parse(kept));
+  } else {
+    // The one setting there used to be, under its old key: carried in, once.
+    const sound = read(OLD_SOUND);
+    if (sound !== null) {
+      profile = withSettings(profile, { sound: sound !== '0' });
+      write(PROFILE_KEY, JSON.stringify(profile));
+    }
+  }
+  drop(OLD_SOUND);
+
+  return {
+    loadRun() {
+      // A season saved by an earlier shape of the game cannot be played by this one.
+      let lost = false;
+      for (const key of OLD_SEASONS) {
+        if (read(key) !== null) {
+          lost = true;
+          drop(key);
+        }
+      }
+      const text = read(RUN_KEY);
+      if (text === null) return { run: undefined, lost };
+      const stored = parse(text);
+      if (!isRecord(stored) || stored['v'] !== RUN_VERSION || !isSeason(stored['season'])) {
+        drop(RUN_KEY);
+        return { run: undefined, lost: true };
+      }
+      const season = stored['season'];
+      // A season that had ended is not one that was lost.
+      if (season.over) {
+        drop(RUN_KEY);
+        return { run: undefined, lost };
+      }
+      const stand = standOf(stored['stand'], season);
+      return { run: stand === undefined ? { season } : { season, stand }, lost };
+    },
+
+    saveRun(run) {
+      write(RUN_KEY, JSON.stringify({ v: RUN_VERSION, season: run.season, ...(run.stand === undefined ? {} : { stand: run.stand }) }));
+    },
+
+    clearRun() {
+      drop(RUN_KEY);
+    },
+
+    get profile() {
+      return profile;
+    },
+
+    update(change) {
+      const next = change(profile);
+      if (next !== profile) {
+        profile = next;
+        write(PROFILE_KEY, JSON.stringify(profile));
+      }
+      return profile;
+    },
+  };
+}

@@ -1,0 +1,495 @@
+// Every screen of the arena game on three phones, measured.
+//
+//   npm run dev -- --port 5191 --strictPort        (in another shell)
+//   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
+//                                   [--only 844x390,667x375] [--legacy]
+//
+// Drives the garage, the shop, the route sheet, a race, its results, the dash's
+// result, the augment choice and the end of a season under headless Chromium at
+// 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
+// home bar emulated — and fails (exit 1) on any of four things a phone cannot
+// forgive:
+//
+//   primary   a button that moves the game on is not wholly on the screen
+//   small     something tappable is under 44 px either way
+//   clipped   an element's text is bigger than the box that cuts it off
+//   inset     words or a button are under the notch or the home bar
+//
+// What is allowed to break a rule is listed in ALLOW below, each with its
+// reason; nothing else is. It needs Playwright, which this repository does not
+// depend on (a global install is found by itself), so it is not part of
+// `npm test`. Software GL draws the race slowly: nothing here judges motion.
+//
+// `--legacy` opens the saves the way the game before the storage module read
+// them, which is how the "before" numbers of the change that added this script
+// were taken.
+
+// This file runs in Node, and hands functions to a page: it names the globals of both.
+/* global process, console, window, document, getComputedStyle, SVGElement, localStorage, sessionStorage */
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const flag = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i < 0 ? fallback : (args[i + 1] ?? fallback);
+};
+const URL_BASE = flag('url', 'http://localhost:5191/star-race/');
+const SHOTS = flag('shots', '');
+const JSON_OUT = flag('json', '');
+const LEGACY = args.includes('--legacy');
+const ONLY = flag('only', '');
+
+/** Playwright, wherever it is: beside the repository, or installed for the whole machine. */
+function findPlaywright() {
+  const roots = [here, '/'];
+  try {
+    roots.push(`${execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim()}/`);
+  } catch {
+    // No npm: the two places already listed will have to do.
+  }
+  for (const root of roots) {
+    try {
+      return createRequire(root)('playwright');
+    } catch {
+      // Not here.
+    }
+  }
+  throw new Error('Playwright is not installed: npm install -g playwright');
+}
+const { chromium } = findPlaywright();
+
+/** The phones. A notch on both ends and a home bar, as an iPhone on its side has them. */
+const NOTCH = { top: 0, right: 47, bottom: 21, left: 47 };
+const PHONES = [
+  { name: '844x390', width: 844, height: 390 },
+  { name: '667x375', width: 667, height: 375 },
+  { name: '740x320', width: 740, height: 320 },
+  { name: '844x390-notch', width: 844, height: 390, inset: NOTCH },
+].filter((phone) => ONLY === '' || ONLY.split(',').includes(phone.name));
+
+/**
+ * What may break a rule, and why. A selector, the rule it is excused from, and
+ * the reason in a sentence: the list is meant to be short enough to read.
+ */
+const ALLOW = [
+  { rule: 'small', selector: '.racer', why: 'the field rail: ten rows cannot be 44 px in a phone on its side; it becomes a sheet when the garage is re-laid' },
+  { rule: 'small', selector: '.stat', why: 'six numbers and a tab in the height of a phone: 44 px wide rows, a little under it tall, until the garage is re-laid' },
+  { rule: 'small', selector: '.set.league', why: 'as the stat rows: the same column' },
+  { rule: 'small', selector: '.cell', why: 'a bench place is as wide as a sixth of the bench: 44 px at 667 wide and a little under at the narrowest' },
+  { rule: 'small', selector: '.mod', why: 'a module is the size the hull gives it' },
+  { rule: 'small', selector: '.lnk', why: 'a faction named in a sentence: the Factions tab is the 44 px way to the same thing' },
+  { rule: 'clipped', selector: '.mod .nm, .cell .nm', why: 'a part name on a module is clamped to two lines; its full name is in the strip when tapped' },
+  { rule: 'clipped', selector: '.arm *, .fork *', why: 'the route sheet is re-laid in a later stage' },
+];
+
+/** Measured inside the page. */
+const AUDIT = ({ inset, allow, primary }) => {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const safe = { left: inset.left, top: inset.top, right: W - inset.right, bottom: H - inset.bottom };
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    for (let p = el; p !== null; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) return false;
+    }
+    return true;
+  };
+  /**
+   * What of an element can be seen: its box, less whatever an ancestor that
+   * scrolls or clips has cut away. Something scrolled out of a sheet's middle
+   * is not on the screen, wherever its box says it is.
+   */
+  const seenBox = (el) => {
+    const r = el.getBoundingClientRect();
+    const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    for (let p = el.parentElement; p !== null; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = p.getBoundingClientRect();
+      box.left = Math.max(box.left, c.left);
+      box.top = Math.max(box.top, c.top);
+      box.right = Math.min(box.right, c.right);
+      box.bottom = Math.min(box.bottom, c.bottom);
+    }
+    return box;
+  };
+  /** Whether the element is what a finger at its middle would touch. */
+  const topmost = (el) => {
+    const r = el.getBoundingClientRect();
+    const x = Math.min(W - 1, Math.max(0, r.left + r.width / 2));
+    const y = Math.min(H - 1, Math.max(0, r.top + r.height / 2));
+    const hit = document.elementFromPoint(x, y);
+    return hit !== null && (el.contains(hit) || hit.contains(el));
+  };
+  const nameOf = (el) => {
+    const chain = [];
+    for (let p = el; p !== null && p !== document.body && chain.length < 3; p = p.parentElement) {
+      const cls = typeof p.className === 'string' ? p.className.trim().split(/\s+/).filter((c) => c !== '' && c !== 'picked' && c !== 'on') : [];
+      chain.unshift((p.id ? `#${p.id}` : '') + (cls.length > 0 ? `.${cls.join('.')}` : p.id ? '' : p.tagName.toLowerCase()));
+    }
+    return chain.join(' > ');
+  };
+  const textOf = (el) => (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 50);
+  const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '');
+  // What the allow list let through is counted too: an entry that excuses nothing should go.
+  const let_ = {};
+  const excused = (rule, el) => {
+    const by = allow.find((a) => a.rule === rule && el.matches(a.selector));
+    if (by !== undefined) let_[`${rule} ${by.selector}`] = (let_[`${rule} ${by.selector}`] ?? 0) + 1;
+    return by !== undefined;
+  };
+  const boxOf = (el) => {
+    const r = el.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)];
+  };
+
+  // A button under a sheet is not one the player is being asked to press: the
+  // way on is looked for in whatever is on top.
+  const layer = ['#modal.on', '#shop.on', '#route.on'].map((selector) => document.querySelector(selector)).find((el) => el !== null) ?? null;
+
+  const all = [...document.querySelectorAll('#app *')].filter((el) => !(el instanceof SVGElement) && shown(el));
+  const out = { primary: [], small: [], clipped: [], inset: [], allowed: let_, counted: { taps: 0, primary: 0 } };
+
+  for (const el of all) {
+    const r = el.getBoundingClientRect();
+    const seen = seenBox(el);
+    const tappable = el.matches('button, a, [data-do]');
+    const top = topmost(el);
+
+    if (el.matches(primary) && (layer === null || layer.contains(el))) {
+      out.counted.primary += 1;
+      const inside = r.left >= safe.left - 0.5 && r.top >= safe.top - 0.5 && r.right <= safe.right + 0.5 && r.bottom <= safe.bottom + 0.5;
+      // All of it has to be there: a button half scrolled away is a button that is not on the screen.
+      const whole = seen.right - seen.left >= r.width - 1 && seen.bottom - seen.top >= r.height - 1;
+      if (!inside || !whole || !top) {
+        out.primary.push({ el: nameOf(el), text: textOf(el), box: boxOf(el), why: !inside ? 'outside' : !whole ? 'scrolled away' : 'covered' });
+      }
+    }
+    // Scrolled out of sight, or under something else: nothing more to hold it to.
+    if (seen.right - seen.left < 1 || seen.bottom - seen.top < 1 || !top) continue;
+
+    if (tappable) {
+      out.counted.taps += 1;
+      if ((r.width < 43.5 || r.height < 43.5) && !excused('small', el)) {
+        out.small.push({ el: nameOf(el), text: textOf(el), size: `${Math.round(r.width)}x${Math.round(r.height)}` });
+      }
+    }
+
+    const cs = getComputedStyle(el);
+    const cuts = /hidden|clip/.test(cs.overflowX + cs.overflowY);
+    if (cuts && textOf(el) !== '' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && !excused('clipped', el)) {
+      out.clipped.push({
+        el: nameOf(el),
+        text: textOf(el),
+        box: `${el.clientWidth}x${el.clientHeight}`,
+        needs: `${el.scrollWidth}x${el.scrollHeight}`,
+      });
+    }
+
+    if ((inset.left > 0 || inset.right > 0 || inset.top > 0 || inset.bottom > 0) && (tappable || ownText(el))) {
+      const under = seen.left < safe.left - 1 || seen.right > safe.right + 1 || seen.top < safe.top - 1 || seen.bottom > safe.bottom + 1;
+      if (under && !excused('inset', el)) out.inset.push({ el: nameOf(el), text: textOf(el), box: boxOf(el) });
+    }
+  }
+  return out;
+};
+
+/** The buttons that move the game on. */
+const PRIMARY = [
+  '[data-primary]',
+  '[data-do=race]',
+  '[data-do=continue]',
+  '[data-do=new]',
+  '[data-do=dashdone]',
+  '[data-do=closeshop]',
+  '[data-do=closeroute]',
+  '[data-do=buy]',
+  '#modal [data-do=augment]',
+].join(', ');
+
+const saves = JSON.parse(
+  execFileSync('npx', ['tsx', resolve(here, 'arena-ui-saves.ts')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
+);
+if (SHOTS !== '') mkdirSync(SHOTS, { recursive: true });
+
+// Software GL, so the race draws with no GPU; and nothing asked of the network but the page itself.
+const browser = await chromium.launch({
+  args: [
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--disable-component-update',
+    '--disable-background-networking',
+  ],
+});
+
+const report = [];
+const errors = [];
+
+for (const phone of PHONES) {
+  const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+
+  const open = async (save) => {
+    const context = await browser.newContext({
+      viewport: { width: phone.width, height: phone.height },
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`${phone.name} ${save}: ${String(error).slice(0, 300)}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`${phone.name} ${save}: console: ${message.text().slice(0, 300)}`);
+    });
+    if (LEGACY) {
+      await page.addInitScript((text) => {
+        if (sessionStorage.getItem('once') === null) {
+          localStorage.setItem('star-race.arena.v14', text);
+          sessionStorage.setItem('once', '1');
+        }
+      }, JSON.stringify(saves[save]));
+    }
+    if (phone.inset !== undefined) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: phone.inset });
+    }
+    await page.goto(`${URL_BASE}?q=low`);
+    await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: 20000 });
+    if (!LEGACY) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    await page.waitForTimeout(700);
+    return page;
+  };
+
+  const snap = async (page, state) => {
+    await page.waitForTimeout(250);
+    if (SHOTS !== '') await page.screenshot({ path: `${SHOTS}/${phone.name}-${state}.png` });
+    const found = await page.evaluate(AUDIT, { inset, allow: ALLOW, primary: PRIMARY });
+    report.push({ phone: phone.name, state, ...found });
+    const n = (list) => String(list.length).padStart(2);
+    console.log(
+      `${phone.name.padEnd(14)} ${state.padEnd(18)} primary ${n(found.primary)}  small ${n(found.small)}  clipped ${n(found.clipped)}  inset ${n(found.inset)}   (${found.counted.taps} tappable)`,
+    );
+  };
+
+  const tap = async (page, selector, nth = 0) => {
+    try {
+      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 3000 });
+      await page.waitForTimeout(200);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const until = async (page, want, timeout = 30000) => {
+    await page.waitForFunction((m) => m.includes(window.__arena.state().mode), want, { timeout });
+  };
+  /** Press Race, wait for the film, and go straight to the end of it. */
+  const race = async (page) => {
+    await tap(page, '[data-do=race]');
+    await until(page, ['race']);
+    await page.waitForTimeout(600);
+  };
+  const skip = async (page) => {
+    await tap(page, '[data-do=skip]');
+    await until(page, ['results']);
+    await page.waitForTimeout(500);
+  };
+
+  const scenarios = {
+    async fresh() {
+      const page = await open('fresh');
+      await snap(page, 'garage-empty');
+      await tap(page, '[data-do=bank]');
+      await snap(page, 'garage-bank');
+      await tap(page, '[data-do=openshop]');
+      await snap(page, 'shop-fresh');
+      await tap(page, '[data-do=closeshop]');
+      await tap(page, '[data-do=openroute]');
+      await snap(page, 'route-pacing');
+      await tap(page, '[data-do=closeroute]');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-pacing');
+      await page.close();
+    },
+    async nine() {
+      const page = await open('nine');
+      await snap(page, 'garage-nine');
+      await tap(page, '.mod.part');
+      await snap(page, 'garage-part');
+      await tap(page, '.mod.part');
+      await tap(page, '.cell.loose');
+      await snap(page, 'garage-loose');
+      await tap(page, '.cell.loose');
+      await tap(page, '.stat');
+      await snap(page, 'garage-stat');
+      await tap(page, '.stat');
+      await tap(page, '[data-do=tab][data-k=sets]');
+      await tap(page, '.set.league');
+      await snap(page, 'garage-faction');
+      await tap(page, '[data-do=tab][data-k=stats]');
+      await tap(page, '.racer:not(.me)');
+      await snap(page, 'garage-rival');
+      await tap(page, '[data-do=back]');
+      await tap(page, '[data-do=openshop]');
+      await snap(page, 'shop');
+      await tap(page, '[data-do=offer]', 1);
+      await snap(page, 'shop-picked');
+      await tap(page, '[data-do=closeshop]');
+      await tap(page, '[data-do=openroute]');
+      await snap(page, 'route-forks');
+      await tap(page, '[data-do=closeroute]');
+      await race(page);
+      await page.evaluate(() => {
+        window.__arena.hold(true);
+        window.__arena.seek(0.4);
+      });
+      await page.waitForTimeout(2500);
+      await snap(page, 'race');
+      await page.evaluate(() => window.__arena.hold(false));
+      await skip(page);
+      await snap(page, 'results-race');
+      await page.close();
+    },
+    async levelup() {
+      const page = await open('levelup');
+      await snap(page, 'garage-levelup');
+      await page.close();
+    },
+    async full() {
+      const page = await open('full');
+      await tap(page, '[data-do=openshop]');
+      await tap(page, '[data-do=offer]', 0);
+      await snap(page, 'shop-benchfull');
+      await page.close();
+    },
+    async late() {
+      const page = await open('r15');
+      await snap(page, 'garage-final');
+      await tap(page, '[data-do=augment], [data-do=augments]');
+      await snap(page, 'garage-augment');
+      await tap(page, '[data-do=openroute]');
+      await snap(page, 'route-final');
+      await tap(page, '[data-do=closeroute]');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-final');
+      await tap(page, '[data-do=continue]');
+      await until(page, ['over']);
+      await snap(page, 'season-over');
+      await page.close();
+    },
+    async cut() {
+      const page = await open('r7');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-cut');
+      await page.close();
+    },
+    async out() {
+      const page = await open('r7out');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-out');
+      await page.close();
+    },
+    async solo() {
+      const page = await open('solo');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-solo');
+      await page.close();
+    },
+    async dash() {
+      const page = await open('r3');
+      await race(page);
+      await skip(page);
+      await snap(page, 'results-stage-end');
+      await tap(page, '[data-do=continue]');
+      await until(page, ['dash']);
+      await snap(page, 'dash-brief');
+      await page.evaluate(() => window.__arena.go());
+      await until(page, ['dashdone'], 60000);
+      await snap(page, 'dash-done');
+      await tap(page, '[data-do=dashdone]');
+      await page.waitForTimeout(500);
+      await snap(page, 'augment');
+      await page.close();
+    },
+  };
+
+  for (const [name, run] of Object.entries(scenarios)) {
+    try {
+      await run();
+    } catch (error) {
+      errors.push(`${phone.name} ${name}: ${String(error).slice(0, 300)}`);
+      console.log(`${phone.name} ${name}: FAILED TO RUN — ${String(error).slice(0, 200)}`);
+    }
+  }
+}
+await browser.close();
+
+// One line per kind of thing that is wrong, however many screens it is wrong on.
+const RULES = ['primary', 'small', 'clipped', 'inset'];
+const totals = Object.fromEntries(RULES.map((rule) => [rule, 0]));
+const kinds = Object.fromEntries(RULES.map((rule) => [rule, new Map()]));
+for (const entry of report) {
+  for (const rule of RULES) {
+    totals[rule] += entry[rule].length;
+    for (const found of entry[rule]) {
+      const kind = kinds[rule].get(found.el) ?? { count: 0, where: new Set(), example: found };
+      kind.count += 1;
+      kind.where.add(`${entry.phone}/${entry.state}`);
+      kinds[rule].set(found.el, kind);
+    }
+  }
+}
+console.log('');
+for (const rule of RULES) {
+  console.log(`${rule}: ${totals[rule]} in ${report.length} screens, ${kinds[rule].size} kinds`);
+  for (const [el, kind] of [...kinds[rule]].sort((a, b) => b[1].count - a[1].count)) {
+    const { example } = kind;
+    const detail = example.size ?? (example.needs === undefined ? JSON.stringify(example.box) : `${example.box} needs ${example.needs}`);
+    console.log(`  ${String(kind.count).padStart(3)}×  ${el}  [${detail}]  "${example.text}"  e.g. ${[...kind.where][0]}`);
+  }
+}
+// What was let through, by the entry that let it: the cost of the allow list, in the open.
+const allowed = new Map();
+for (const entry of report) {
+  for (const [key, n] of Object.entries(entry.allowed)) {
+    const row = allowed.get(key) ?? { count: 0, screens: 0 };
+    row.count += n;
+    row.screens += 1;
+    allowed.set(key, row);
+  }
+}
+console.log('\nallowed:');
+for (const a of ALLOW) {
+  const row = allowed.get(`${a.rule} ${a.selector}`) ?? { count: 0, screens: 0 };
+  console.log(`  ${String(row.count).padStart(4)}× in ${String(row.screens).padStart(3)} screens  ${a.rule.padEnd(7)} ${a.selector}  — ${a.why}`);
+}
+if (errors.length > 0) {
+  console.log(`\n${errors.length} errors while driving the page:`);
+  for (const error of errors) console.log(`  ${error}`);
+}
+if (JSON_OUT !== '') {
+  writeFileSync(
+    JSON_OUT,
+    JSON.stringify(
+      { totals, kinds: Object.fromEntries(RULES.map((rule) => [rule, kinds[rule].size])), allowed: Object.fromEntries(allowed), errors, report },
+      null,
+      1,
+    ),
+  );
+}
+const failed = RULES.some((rule) => totals[rule] > 0) || errors.length > 0;
+console.log(failed ? '\nFAILED' : '\nok');
+process.exit(failed ? 1 : 0);

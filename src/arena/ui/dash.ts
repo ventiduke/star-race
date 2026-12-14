@@ -24,10 +24,13 @@ import {
   type PrizeKind,
   type Reward,
 } from '../sim/dash';
+import { starsOf } from '../sim/build';
+import { costOf, type Garage } from '../sim/garage';
 import { partById } from '../sim/parts';
-import type { Season } from '../sim/season';
-import { DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, TICK_HZ } from '../sim/tuning';
+import { playerOf, type Season } from '../sim/season';
+import { DASH_FORKS, DASH_RISE, DASH_TIMER, DASH_WIDTH, KIT, TICK_HZ } from '../sim/tuning';
 import { CREDIT } from './icons';
+import type { SheetSpec } from './sheet';
 
 const KIND_SHORT: Record<PrizeKind, string> = { points: 'PTS', credits: CREDIT, xp: 'XP', part: '' };
 export const KIND_COLOUR: Record<PrizeKind, string> = { points: '#38d9ff', credits: '#f5a623', xp: '#b6e86a', part: '#ff7ad9' };
@@ -367,33 +370,76 @@ export function mountDashHud(root: HTMLElement): DashHud {
 // Afterwards
 // ---------------------------------------------------------------------------
 
-/** What everybody took, in the order they were let go. Nobody is cut here: a cut falls on the race before. */
-export function doneHtml(season: Season, takes: readonly DashTake[]): string {
+/** How many components of a part a garage holds built into a mod, on the ship or the bench. */
+const builtCopies = (garage: Garage, id: string): number =>
+  [...garage.parts, ...garage.bench].filter((owned) => owned.id === id).reduce((sum, owned) => sum + owned.copies, 0);
+
+/**
+ * What became of a part the dash gave the player, read from the garage before
+ * and after: a mod with nowhere to go is paid out in credits instead, and the
+ * sheet has to say which of the two happened.
+ */
+export function prizeLanding(before: Garage, after: Garage, id: string): { text: string; cashed: number } {
+  const had = builtCopies(before, id);
+  if (builtCopies(after, id) <= had) {
+    const cashed = KIT * costOf(id);
+    return {
+      cashed,
+      text:
+        had > 0
+          ? `Yours already has three stars, so there was nothing to add: it was paid out instead, ${CREDIT} ${cashed}.`
+          : `No free slot and no room on the bench, so it could not be kept: it was paid out instead, ${CREDIT} ${cashed}.`,
+    };
+  }
+  const now = [...after.parts, ...after.bench].find((owned) => owned.id === id);
+  const stars = '★'.repeat(now === undefined ? 1 : starsOf(now.copies));
+  const onShip = after.parts.some((owned) => owned.id === id);
+  return {
+    cashed: 0,
+    text:
+      had > 0
+        ? `A whole mod, added to yours: it is ${stars} now${onShip ? '' : ', on the bench'}.`
+        : onShip
+          ? 'A mod, built and working: it is on your ship.'
+          : 'A mod, built — on the bench, because no slot is free. Fit it in the garage.',
+  };
+}
+
+/**
+ * What everybody took, in the order they were let go, as a sheet. Nobody is
+ * cut here: a cut falls on the race before. `after` is the season once the
+ * prizes have been handed out.
+ */
+export function dashDoneSheet(before: Season, after: Season, takes: readonly DashTake[]): SheetSpec {
   const mine = takes.find((take) => take.id === 'player');
   const rows = takes
     .map((take, k) => {
       const look = lookOf(take.id);
       return `<li class="${take.id === 'player' ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${k + 1}</i><span>${nameOf(season, take.id)}</span>
+        <i>${k + 1}</i><span>${nameOf(before, take.id)}</span>
         <em>${take.leftover ? 'left over' : ''}</em>
         <b style="color:${KIND_COLOUR[take.kind]}">${rewardText(take)}</b>
       </li>`;
     })
     .join('');
-  return `<div class="sheet dashdone">
-    <header class="${mine !== undefined && !mine.leftover ? 'won' : ''}">
-      <b>${mine === undefined ? '—' : rewardText(mine)}</b>
-      <div><span>The dash · in the order they were let go</span><em>${
-        mine === undefined
-          ? ''
-          : mine.leftover
-            ? 'You did not get to one of your own in time: this is one of what was left.'
-            : mine.kind === 'part'
-              ? 'A mod, built and working: a star on yours if you had one, on your ship if there was a slot, on the bench if not.'
-              : 'You were first to it.'
-      }</em></div>
-    </header>
-    <ol class="order">${rows}</ol>
-    <footer><button data-do="dashdone">Continue</button></footer>
-  </div>`;
+  const landing =
+    mine === undefined || mine.kind !== 'part' || mine.part === undefined || mine.part === ''
+      ? undefined
+      : prizeLanding(playerOf(before).garage, playerOf(after).garage, mine.part);
+  const how =
+    mine === undefined
+      ? ''
+      : mine.leftover
+        ? 'You did not get to one of your own in time: this is one of what was left.'
+        : 'You were first to it.';
+  return {
+    kind: 'dashdone',
+    ...(mine !== undefined && !mine.leftover ? { tone: 'won' as const } : {}),
+    title: mine === undefined ? '—' : rewardText(mine),
+    label: 'The dash · in the order they were let go',
+    detail: [how, landing?.text ?? ''].filter((line) => line !== '').join(' '),
+    aside: landing !== undefined && landing.cashed > 0 ? `<b>+${CREDIT} ${landing.cashed}</b><span>paid out instead</span>` : '',
+    body: `<ol class="res-order res-takes">${rows}</ol>`,
+    actions: [{ act: 'dashdone', label: 'Continue' }],
+  };
 }

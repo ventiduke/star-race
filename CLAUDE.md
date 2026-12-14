@@ -50,10 +50,22 @@ src/arena/     THE GAME.
                what a way round is worth to a ship; garage.ts the shop; season.ts
                the season, the solo runs, the dashes and the simulator; bots.ts the
                rivals; debrief.ts what a race said.
-  ui/          The one-screen garage, the route screen, the race HUD, the results,
-               dash.ts (the dash, drawn flat on a canvas of its own), arena.css,
-               and audio.ts: every sound, synthesised, no files.
-  main.ts      Garage → race → results, and a cursor through a film.
+  app/         What the shell stands on, none of it a screen. store.ts is the ONLY
+               code that touches localStorage: the season (`star-race.run`, with a
+               version inside and where the season stands) and the profile
+               (`star-race.profile.v1`, migrated, never dropped). profile.ts and
+               run.ts are pure; stageLoader.ts fetches the 3D stage when there is a
+               race to watch and not before (stageKit.ts is the only file that
+               names three.js); device.ts is full screen, the
+               home screen and the wake lock.
+  ui/          The one-screen garage, shop.ts (five tiles and a panel), the route
+               screen, the race HUD, sheet.ts (the one thing laid over the game:
+               results.ts and dash.ts describe their sheets as data), dash.ts (the
+               dash, drawn flat on a canvas of its own), and audio.ts: every sound,
+               synthesised, no files. tokens.css holds every size, gap and colour;
+               sheets.css and shop.css are written on it, arena.css is the rest.
+  main.ts      Garage → race → results, and a cursor through a film. Imports
+               nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
                no imports from render/ or ui/.
@@ -172,10 +184,29 @@ correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 whether sound is on and how loud it is this instant, which is as near as a
 script gets to hearing it; `dash()` says what the player's ship is doing in a
 dash, `aim(reward)` and `go()` choose a reward and start it, and `press(left,
-right)` and `release()` hold its two buttons for a script; `?seed=7` starts a known season. The classic page has `window.__race` with `state()`,
+right)` and `release()` hold its two buttons for a script; `open(season)` puts a
+whole season in place, which is how a script reaches a particular screen;
+`sound().heard` is the last few sounds a tap made; `state()` also says whether
+the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
+being kept `awake`. `?seed=7` starts a known season, or picks it up where it was left. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
+
+**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
+garage, the shop, the route sheet, a race, its results, the dash's result, the
+augment choice and the end of a season at 844x390, 667x375 and 740x320 — and at
+844x390 with a notch and a home bar emulated — from seasons it makes itself
+(`scripts/arena-ui-saves.ts`), and fails on four things: a button that moves
+the game on not wholly on the screen; anything tappable under 44 px; text bigger
+than the box that cuts it; words or a button under the notch or the home bar.
+What may break a rule is the short `ALLOW` list at the top of the script, each
+entry with its reason. `--shots <dir>` keeps a screenshot of every state: look
+at them. It wants a dev server on port 5191 (`npm run dev -- --port 5191
+--strictPort`) and Playwright, which the repository does not depend on — a
+global install is found by itself — so it is not part of `npm test`; run it
+after any change to `src/arena/ui`. It takes about six minutes.
+`node scripts/arena-icons.mjs` renders `public/icons` again from the mark.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.
 Before opening a PR, also `npm run build`, or use the `deploy-checker`

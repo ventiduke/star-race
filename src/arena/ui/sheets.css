@@ -1,0 +1,384 @@
+/* The sheet: what is laid over the game to say something and wait for an
+   answer. One object for results, the augment choice, the dash's result and
+   the end of a season: a header that never scrolls, a middle that does when
+   it must, and a footer of buttons that is always on the screen. */
+
+#modal {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  place-items: center;
+  /* #modal lies over #app's padding, so the notch and the home bar are kept clear here. */
+  padding: max(var(--s3), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s3), var(--safe-b))
+    max(var(--s3), var(--safe-l));
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+}
+#modal.on {
+  display: grid;
+}
+
+.sh {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 860px);
+  max-height: 100%;
+  min-height: 0;
+  background: var(--carbon);
+  border-top: 3px solid var(--cyan);
+}
+.sh.won {
+  border-top-color: var(--amber);
+}
+.sh.lost {
+  border-top-color: var(--red);
+}
+
+/* --- The header: what this is, and what it paid --------------------------- */
+
+.sh-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--rule);
+}
+.sh-title {
+  flex: none;
+  font: 700 var(--t-big) / 1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+}
+.sh.won .sh-title {
+  color: var(--amber);
+}
+.sh.lost .sh-title {
+  color: var(--red);
+}
+.sh-say {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.sh-say span {
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.sh-say em {
+  font-style: normal;
+  font-size: var(--t-body);
+  line-height: 1.2;
+}
+/* What was earned: the answer to "what did I get", where it cannot be scrolled away. */
+.sh-aside {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 44%;
+  text-align: right;
+}
+.sh-aside b {
+  font: 700 var(--t-head) / 1.1 var(--display);
+  color: var(--amber);
+  white-space: nowrap;
+}
+.sh-aside b.none {
+  color: var(--soft);
+}
+.sh-aside span {
+  font-size: var(--t-micro);
+  line-height: 1.2;
+  color: var(--soft);
+}
+
+/* --- The band: the one thing that must not be missed ---------------------- */
+
+.sh-band {
+  flex: none;
+  padding: var(--s3) var(--s4);
+  background: color-mix(in srgb, var(--red) 16%, var(--carbon));
+  border-left: 3px solid var(--red);
+  font-size: var(--t-body);
+  line-height: 1.25;
+}
+.sh-band b {
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--red);
+  margin-right: var(--s2);
+}
+
+/* --- The middle: the only thing that scrolls ------------------------------ */
+
+.sh-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--s3) var(--s4);
+  /* Where there is more above or below, the edge fades rather than ending in a cut line. */
+  --fade-up: 0px;
+  --fade-down: 0px;
+  --fade: linear-gradient(to bottom, transparent 0, #000 var(--fade-up), #000 calc(100% - var(--fade-down)), transparent 100%);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+.sh-body.more-up {
+  --fade-up: var(--s6);
+}
+.sh-body.more-down {
+  --fade-down: var(--s6);
+}
+
+/* --- The footer: always there --------------------------------------------- */
+
+.sh-foot {
+  flex: none;
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--rule);
+}
+.sh-foot button {
+  flex: 1;
+  min-height: var(--tap);
+  background: var(--cyan);
+  color: var(--on-accent);
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+}
+.sh-foot button.quiet {
+  flex: 0.6;
+  background: var(--plate-2);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+.sh-foot button:active,
+.res-aug:active {
+  filter: brightness(1.15);
+}
+
+/* ---------------------------------------------------------------------------
+   What goes in a sheet: an order of racers, what a race said, the augments
+   ------------------------------------------------------------------------ */
+
+.res-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.res-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.res-order li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 38px;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 22px;
+  margin-bottom: var(--s1);
+  background: var(--plate);
+  font-size: var(--t-label);
+}
+.res-order li i {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  font: 700 var(--t-body) var(--display);
+  font-style: normal;
+  background: var(--c);
+  color: var(--space);
+}
+.res-order li em {
+  font: 500 var(--t-micro) ui-monospace, monospace;
+  font-style: normal;
+  color: var(--soft);
+}
+.res-order li b {
+  font: 700 var(--t-label) var(--display);
+  color: var(--cyan);
+  text-align: right;
+  padding-right: var(--s3);
+  white-space: nowrap;
+}
+.res-order li.me {
+  background: var(--me);
+  font-weight: 600;
+}
+.res-order li.out {
+  opacity: 0.5;
+}
+/* What everybody took from the dash: the prize is a name, and needs the room. */
+.res-takes li {
+  grid-template-columns: 24px minmax(0, 1fr) auto minmax(96px, auto);
+}
+.res-way {
+  display: inline-flex;
+  gap: var(--s1);
+  margin-left: 7px;
+  vertical-align: 1px;
+  text-decoration: none;
+}
+.res-way s {
+  width: 7px;
+  height: 7px;
+  background: var(--k);
+  text-decoration: none;
+}
+.res-cut {
+  text-decoration: none;
+  margin-left: 6px;
+  padding: 0 5px;
+  background: var(--red);
+  color: #fff;
+  font: 700 var(--t-micro) / 1.4 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+.res-myway {
+  margin-bottom: var(--s2);
+  font-size: var(--t-label);
+  color: var(--soft);
+}
+.res-myway b {
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+.res-myway em {
+  display: block;
+  font-style: normal;
+  font-size: var(--t-micro);
+  color: var(--dim);
+}
+.res-why h3 {
+  margin: var(--s3) 0 var(--s2);
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.res-why h3:first-child {
+  margin-top: 0;
+}
+/* A finding: what the build did, and — on a bad one — what to reach for. */
+.res-find {
+  padding: var(--s2) var(--s3);
+  margin-bottom: var(--s1);
+  background: var(--plate);
+  border-left: 3px solid var(--rule);
+}
+.res-find.f-bad {
+  border-left-color: var(--red);
+}
+.res-find.f-good {
+  border-left-color: var(--green);
+}
+.res-find.f-note {
+  border-left-color: var(--amber);
+}
+.res-find b {
+  display: block;
+  font: 700 var(--t-body) var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+}
+.res-find span {
+  font-size: var(--t-label);
+  line-height: 1.25;
+  color: var(--soft);
+}
+.res-part {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s1) 0;
+  font-size: var(--t-label);
+  border-bottom: 1px solid var(--rule);
+}
+.res-part b {
+  flex: none;
+  min-width: 104px;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+}
+.res-part span {
+  color: var(--soft);
+}
+.res-part.idle span {
+  color: var(--amber);
+}
+
+/* The augments: three cards side by side, each one a button. */
+.res-augs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.res-aug {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-height: var(--tap);
+  padding: var(--s4);
+  background: var(--plate);
+  border-left: 3px solid var(--amber);
+  text-align: left;
+}
+.res-aug span {
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.res-aug b {
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.res-aug em {
+  font-style: normal;
+  font-size: var(--t-body);
+  line-height: 1.25;
+}
+.res-aug.money {
+  border-left-color: var(--green);
+}
+.res-aug.rule {
+  border-left-color: var(--tech);
+}
+.res-aug.emblem {
+  border-left-color: var(--cyan);
+}
+
+/* Upright there is no room for two columns, or for three cards abreast. */
+@media (max-aspect-ratio: 1/1) {
+  .res-cols,
+  .res-augs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sh-head {
+    flex-wrap: wrap;
+  }
+  .sh-aside {
+    max-width: none;
+    flex: 1 1 100%;
+    align-items: flex-start;
+    text-align: left;
+  }
+}

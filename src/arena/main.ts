@@ -10,13 +10,20 @@ import '@fontsource/barlow-condensed/700.css';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
-import * as THREE from 'three';
+import './ui/tokens.css';
 import './ui/arena.css';
+import './ui/sheets.css';
+import './ui/shop.css';
 
 import { cssOf, lookOf } from '../render3d/livery';
-import { Stage, type Quality, type ShipSpec } from '../render3d/stage';
+import type { Quality, ShipSpec, Stage } from '../render3d/stage';
+import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
+import { hasSeen, RATES, VIEWS, withSeen, withSettings, type Hint, type View } from './app/profile';
+import { momentOf, runRound } from './app/run';
+import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
+import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
-import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash } from './sim/dash';
+import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
 import {
   buy,
   buyBench,
@@ -42,7 +49,6 @@ import {
   newDash,
   newSeason,
   playerOf,
-  playRound,
   soloDue,
   withPlayerGarage,
   type RoundResult,
@@ -50,15 +56,15 @@ import {
   type StageEnd,
 } from './sim/season';
 import { BASE_TOP_SPEED, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
-import { doneHtml, drawDash, mountDashHud, rewardAt } from './ui/dash';
+import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
-import { mountGarage } from './ui/garage';
+import { mountGarage, type GarageFace } from './ui/garage';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
-import { mountResults } from './ui/results';
+import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
+import { mountSheets } from './ui/sheet';
 
-const SAVE = 'star-race.arena.v14';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -68,20 +74,23 @@ const SCALE_FULL = 5.4;
 const SCALE_LEAST = 2;
 /** In a solo run, where a ship has to fit in its lane. */
 const SCALE_SOLO = 1.5;
-/** The two ways to watch: from above, close enough to see every ship, and from behind your own. */
-type View = 'pack' | 'chase';
-const VIEWS: readonly View[] = ['pack', 'chase'];
-const RATES = [1, 2, 4] as const;
-
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const app = $('app');
 const view = $('view');
 const canvas = $<HTMLCanvasElement>('stage');
 
+// What is kept between visits: the season being played, and the player's own settings.
+const store = createStore(browserBackend());
+
 const query = new URLSearchParams(window.location.search);
 const wantedQuality = query.get('q');
+/** How much the stage draws: what the address asks for, else what the player chose, else what the machine can do. */
 const quality: Quality | undefined =
-  wantedQuality === 'low' || wantedQuality === 'high' ? wantedQuality : undefined;
+  wantedQuality === 'low' || wantedQuality === 'high'
+    ? wantedQuality
+    : store.profile.settings.quality === 'auto'
+      ? undefined
+      : store.profile.settings.quality;
 
 /** The sign that stands over each kind of stretch. */
 const SIGNS: Record<Stretch, { text: string; colour: number }> = {
@@ -92,13 +101,28 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
   salvage: { text: 'SALVAGE', colour: 0xf5c542 },
 };
 
+/**
+ * The 3D stage. It is most of what the game weighs, and the garage, the shop,
+ * the route sheet and the dash draw none of it — so none of them fetches it.
+ * It is asked for when there is a race to watch: the first press of Race, or
+ * coming back to a race's results. That race waits for it, behind a veil; every
+ * one after finds it here. (To fetch it ahead of time instead, while the player
+ * is in the garage, is one call to `wantStage()` after the first render.)
+ */
 let stage: Stage | undefined;
-try {
-  if (Stage.supported()) stage = new Stage(canvas, quality);
-} catch {
-  stage = undefined;
+let above: LoadedStage['above'] | undefined;
+let stageAsked: Promise<void> | undefined;
+function wantStage(): Promise<void> {
+  stageAsked ??= loadStage(canvas, quality).then((loaded) => {
+    stage = loaded?.stage;
+    above = loaded?.above;
+    // Where there is no 3D view the race is told by its HUD alone.
+    app.classList.toggle('flat', stage === undefined);
+    // A device that could draw it and did not get it — the link dropped — asks again at the next race.
+    if (stage === undefined && canDraw3d()) stageAsked = undefined;
+  });
+  return stageAsked;
 }
-app.classList.toggle('flat', stage === undefined);
 
 type Label = { at: number; route: number; sector: number; text: string; kind: string };
 
@@ -168,49 +192,24 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-function load(): Season {
-  const asked = query.get('seed');
-  if (asked !== null && asked !== '') return newSeason(Number(asked) >>> 0);
-  try {
-    const saved = window.localStorage.getItem(SAVE);
-    if (saved !== null) {
-      const season = JSON.parse(saved) as Season;
-      const whole =
-        Array.isArray(season.racers) &&
-        season.racers.length === FIELD &&
-        typeof season.round === 'number' &&
-        typeof season.pacing === 'number' &&
-        typeof season.solos === 'number' &&
-        season.racers.every(
-          (racer) =>
-            Array.isArray(racer.garage?.augments) &&
-            Array.isArray(racer.garage?.bench) &&
-            Array.isArray(racer.garage?.plan) &&
-            typeof racer.garage?.benchSlots === 'number' &&
-            typeof racer.garage?.sims === 'number' &&
-            typeof racer.garage?.xp === 'number',
-        );
-      if (whole && !season.over) return season;
-    }
-  } catch {
-    // A save that will not read is a save that is not there.
-  }
-  return newSeason(freshSeed());
+/** A new season, kept from the moment it exists: a reload must find this one, not deal another. */
+function startSeason(seed: number): Season {
+  const fresh = newSeason(seed);
+  store.saveRun({ season: fresh });
+  return fresh;
 }
 
-function save(): void {
-  try {
-    window.localStorage.setItem(SAVE, JSON.stringify(season));
-  } catch {
-    // Private mode, or full: the season simply does not survive a reload.
-  }
+/** The season moved: keep it. Every change to it goes through here. */
+function commit(next: Season): void {
+  season = next;
+  store.saveRun({ season });
 }
 
 // ---------------------------------------------------------------------------
 // Sound. Nothing exists until the first tap: a browser will not let it.
 // ---------------------------------------------------------------------------
 
-const sound = createSound();
+const sound = createSound(store.profile.settings.sound);
 app.classList.toggle('muted', !sound.on);
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 
@@ -221,39 +220,93 @@ const TAP: Record<string, UiSound> = {
   closeshop: 'close',
   closeroute: 'close',
   offer: 'pick',
+  hint: 'close',
   arm: 'pick',
   slot: 'pick',
   bench: 'pick',
   racer: 'pick',
   augment: 'pick',
 };
-document.addEventListener(
-  'click',
-  (event) => {
-    const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-do]');
-    if (hit === null || hit === undefined) return;
-    const what = hit.dataset['do'] ?? '';
-    // The race has a sound of its own, and the switch should not click itself off.
-    if (what === 'race' || what === 'sound') return;
-    sound.ui(TAP[what] ?? 'tap');
-  },
-  true,
-);
+/**
+ * Whether the tap being handled has already been heard: a buy, a sale, a
+ * refusal and an augment each have a sound of their own, and a tap is one
+ * sound, not two on top of each other.
+ */
+let spoke = false;
+/** The last few of those sounds, newest last: as near as a script gets to hearing them. */
+const heard: UiSound[] = [];
+function ui(kind: UiSound): void {
+  heard.push(kind);
+  if (heard.length > 12) heard.shift();
+  sound.ui(kind);
+}
+function say(kind: UiSound): void {
+  spoke = true;
+  ui(kind);
+}
+// On the way back up, after whatever the tap did: it clicks only if nothing else spoke.
+document.addEventListener('click', (event) => {
+  const heard = spoke;
+  spoke = false;
+  if (heard) return;
+  const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-do]');
+  if (hit === null || hit === undefined) return;
+  const what = hit.dataset['do'] ?? '';
+  // The switch should not click itself off.
+  if (what === 'sound') return;
+  ui(TAP[what] ?? 'tap');
+});
 
 function flipSound(): void {
   const now = sound.toggle();
+  store.update((profile) => withSettings(profile, { sound: now }));
   app.classList.toggle('muted', !now);
   if (now) sound.unlock();
 }
 
-let season = load();
-let mode: 'garage' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
+// A phone left alone for the length of a race dims and locks: not while one is playing.
+const wake = createWake();
+
+// What was being played, if anything was; and whether a season was there that this game can no longer read.
+const found = store.loadRun();
+const askedSeed = query.get('seed');
+/** A season asked for by its seed in the address is that season: begun, or picked up where it was left. */
+const wanted = askedSeed === null || askedSeed === '' ? undefined : Number(askedSeed) >>> 0;
+const resumed = found.run !== undefined && (wanted === undefined || found.run.season.seed === wanted) ? found.run : undefined;
+
+let season: Season = resumed?.season ?? startSeason(wanted ?? freshSeed());
+/**
+ * What is on screen. `loading` is a race that has been run and is waiting for
+ * the stage to arrive; `results` and `dashdone` are a sheet over what was just
+ * watched; `over` is the end of a season.
+ */
+let mode: 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
 let pending: RoundResult | undefined;
 let reel: Reel | undefined;
 let cursor = 0;
-let rate: (typeof RATES)[number] = 1;
+// How the last film was watched is how the next one starts.
+let rate = store.profile.settings.rate;
 let paused = false;
-let camera: View = 'pack';
+let camera: View = store.profile.settings.camera;
+
+/** Things said once, in the garage's strip, and put away with a tap. */
+let lostNotice = found.lost;
+const HINT_TEXT: Record<Hint, string> = {
+  howto: 'Tap anything to see what it is. Tap a part, then where it should go. Three alike from the Shop build a mod.',
+  install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
+};
+function faceOf(): GarageFace {
+  const profile = store.profile;
+  const full = canFullscreen();
+  const hint = lostNotice
+    ? { id: 'lost', text: 'Your last season could not be carried over: the game has changed since it was saved. This is a new one.' }
+    : !hasSeen(profile, 'howto')
+      ? { id: 'howto', text: HINT_TEXT.howto }
+      : !full && isTouch() && !isInstalled() && !hasSeen(profile, 'install')
+        ? { id: 'install', text: HINT_TEXT.install }
+        : undefined;
+  return hint === undefined ? { canFull: full } : { canFull: full, hint };
+}
 
 // ---------------------------------------------------------------------------
 // The three screens
@@ -282,32 +335,28 @@ const garage = mountGarage(
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
   onRace: startRace,
   onSimulate: () => shop(paySim),
-  onFull: () => {
-    // Full screen first: a page may only ask for an orientation once it has
-    // the whole screen, and some phones will not let it ask at all.
-    const root = document.documentElement;
-    const lock = (): void => {
-      const orientation = screen.orientation as ScreenOrientation & {
-        lock?: (kind: string) => Promise<void>;
-      };
-      orientation.lock?.('landscape').catch(() => undefined);
-    };
-    if (document.fullscreenElement !== null) void document.exitFullscreen();
-    else root.requestFullscreen?.().then(lock, () => undefined);
-  },
+  onFull: toggleFullscreen,
   onSound: flipSound,
+  onHint: (id) => {
+    if (id === 'lost') lostNotice = false;
+    else if (id === 'howto' || id === 'install') store.update((profile) => withSeen(profile, id));
+    garage.render(season);
+  },
+  face: faceOf,
   },
 );
 
 const hud = mountRaceHud($('hud'), {
   onRate: () => {
     rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length] ?? 1;
+    store.update((profile) => withSettings(profile, { rate }));
   },
   onPause: () => {
     paused = !paused;
   },
   onCamera: () => {
     camera = VIEWS[(VIEWS.indexOf(camera) + 1) % VIEWS.length] ?? 'pack';
+    store.update((profile) => withSettings(profile, { camera }));
   },
   onSkip: () => {
     if (reel !== undefined) cursor = reel.race.ticks - 1;
@@ -316,43 +365,53 @@ const hud = mountRaceHud($('hud'), {
   onSound: flipSound,
 });
 
-const results = mountResults($('modal'), {
-  onContinue: () => {
+/** The one owner of the sheet layer: results, the augment choice, the dash's result, the end of a season. */
+const sheets = mountSheets($('modal'));
+
+/** What a race said. Continue is the only way on; the film can be watched again first. */
+function showResults(result: RoundResult): void {
+  mode = 'results';
+  sound.scene('results');
+  sheets.open(resultSheet(result), (act) => {
     if (pending === undefined) return;
-    season = pending.season;
-    pending = undefined;
-    reel = undefined;
-    save();
-    results.hide();
-    if (season.over) {
-      mode = 'over';
-      setScreen('garage');
-      garage.clear();
-      results.over(season);
-      window.localStorage.removeItem(SAVE);
-    } else {
-      toGarage();
+    if (act === 'replay') {
+      sheets.close();
+      toFilm(pending);
+    } else if (act === 'continue') {
+      const next = pending.season;
+      pending = undefined;
+      reel = undefined;
+      sheets.close();
+      commit(next);
+      if (season.over) finishSeason();
+      else toGarage();
     }
-  },
-  onReplay: () => {
-    if (reel === undefined || pending === undefined) return;
-    results.hide();
-    beginFilm(pending);
-  },
-  onNewSeason: () => {
-    season = newSeason(freshSeed());
-    save();
-    results.hide();
-    toGarage();
-  },
-  onAugment: (id) => {
-    sound.ui('augment');
-    season = chooseAugment(season, id);
-    save();
-    results.hide();
-    toGarage();
-  },
-});
+  });
+}
+
+/**
+ * The season is over. The one place that happens, whichever way it ended: on
+ * the last race, or on a cut. What a finished season is worth — a summary, a
+ * record, the pass — is added here.
+ */
+function finishSeason(): void {
+  mode = 'over';
+  hud.stop();
+  setScreen('garage');
+  garage.clear();
+  store.clearRun();
+  sheets.open(overSheet(season), (act) => {
+    if (act !== 'new') return;
+    sheets.close();
+    beginSeason();
+  });
+}
+
+/** A new season, from nothing. Whatever is chosen before a season starts is chosen on the way into here. */
+function beginSeason(): void {
+  season = startSeason(freshSeed());
+  toGarage();
+}
 
 function setScreen(screen: 'garage' | 'race'): void {
   sound.scene(screen);
@@ -361,14 +420,14 @@ function setScreen(screen: 'garage' | 'race'): void {
 }
 
 function shop(change: (g: Garage) => Garage): void {
+  if (mode !== 'garage') return;
   const before = playerOf(season).garage;
   const after = change(before);
   // Money going out is something bought; money coming in is something sold.
-  if (after.credits < before.credits) sound.ui('buy');
-  else if (after.credits > before.credits) sound.ui('sell');
-  else if (after === before) sound.ui('no');
-  season = withPlayerGarage(season, after);
-  save();
+  if (after.credits < before.credits) say('buy');
+  else if (after.credits > before.credits) say('sell');
+  else if (after === before) say('no');
+  commit(withPlayerGarage(season, after));
   garage.render(season);
 }
 
@@ -383,25 +442,39 @@ function toGarage(): void {
   setScreen('garage');
   garage.render(season);
   // A stage has just ended: the season is waiting on a choice before anything else.
-  if (season.offer !== undefined) results.augments(season.offer);
+  if (season.offer !== undefined) {
+    sheets.open(augmentSheet(season.offer), (act, id) => {
+      if (act !== 'augment') return;
+      say('augment');
+      sheets.close();
+      commit(chooseAugment(season, id));
+      toGarage();
+    });
+  }
 }
 
 function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number): ShipSpec {
   return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield };
 }
 
-function beginFilm(result: RoundResult): void {
+/** Put a race on the stage: its circuit, its ships, and the film of it. Nothing moves yet. */
+function stageFilm(result: RoundResult): void {
   showCircuit(result.layout, result.solo !== undefined);
   const race = result.race;
-  const filmEntrants = result.entrants;
   reel = reelOf(race, result.layout);
+  stage?.setField(
+    result.entrants.map((entrant, i) => specOf(entrant.id, entrant.parts, race.stats[i]?.shield ?? 0)),
+  );
+}
+
+function beginFilm(result: RoundResult): void {
+  stageFilm(result);
+  const race = result.race;
+  const filmEntrants = result.entrants;
   cursor = 0;
   paused = false;
   mode = 'race';
   setScreen('race');
-  stage?.setField(
-    filmEntrants.map((entrant, i) => specOf(entrant.id, entrant.parts, race.stats[i]?.shield ?? 0)),
-  );
   const ships: HudShip[] = filmEntrants.map((entrant, i) => {
     const look = lookOf(entrant.id);
     const stats = race.stats[i];
@@ -418,20 +491,43 @@ function beginFilm(result: RoundResult): void {
   hud.start(ships);
 }
 
+/** Watch a race that has been run, as soon as there is a stage to watch it on. */
+function toFilm(result: RoundResult): void {
+  mode = 'loading';
+  app.classList.add('loading');
+  void wantStage().then(() => {
+    app.classList.remove('loading');
+    if (mode === 'loading' && pending === result) beginFilm(result);
+  });
+}
+
 function startRace(): void {
   if (mode !== 'garage' || season.over || season.offer !== undefined) return;
   // The whole race, now. What follows is only watching it.
   // A person flies the dash at the end of a stage themselves: the season waits there for them.
-  pending = playRound(season, undefined, true);
-  sound.ui('race');
-  beginFilm(pending);
+  pending = runRound(season);
+  // And it is run for good: coming back finds its results, not the garage and the same dice.
+  store.saveRun({ season, stand: { kind: 'results' } });
+  say('race');
+  toFilm(pending);
+}
+
+/** Coming back to a race that had been run: straight to what it said, with the finish behind it when the stage arrives. */
+function resumeResults(result: RoundResult): void {
+  pending = result;
+  hud.stop();
+  garage.clear();
+  setScreen('race');
+  showResults(result);
+  void wantStage().then(() => {
+    if (pending === result && mode === 'results') stageFilm(result);
+  });
 }
 
 // ---------------------------------------------------------------------------
 // The dash: the one part of the game that is flown by hand, and a mode of its own
 // ---------------------------------------------------------------------------
 
-const modalRoot = $('modal');
 const dashCanvas = $<HTMLCanvasElement>('dashmap');
 const dashHud = mountDashHud($('hud'));
 let dash: Dash | undefined;
@@ -466,7 +562,7 @@ view.addEventListener('pointerdown', (event) => {
     const leaf = rewardAt(x, event.clientY - box.top, box.width, box.height);
     if (leaf >= 0) {
       dash = aimAt(dash, dashMine, leaf);
-      sound.ui('pick');
+      say('pick');
     }
     return;
   }
@@ -514,7 +610,7 @@ function beginDash(): void {
   if (dash === undefined || dashStarted) return;
   dashStarted = true;
   dashOwed = 0;
-  sound.ui('race');
+  say('race');
 }
 
 $('hud').addEventListener('click', (event) => {
@@ -527,44 +623,36 @@ $('hud').addEventListener('click', (event) => {
 function endDash(): void {
   if (dash === undefined) return;
   const takes = takesOf(finishDash(dash));
-  const before = season;
-  dashEnded = endStage(season, takes);
-  mode = 'dashdone';
-  sound.scene('results');
+  // Flown, and for good: it was flown by hand, so what was taken is what is kept.
+  store.saveRun({ season, stand: { kind: 'dashdone', takes } });
   const mine = takes.find((take) => take.id === 'player');
-  sound.ui(mine !== undefined && !mine.leftover ? 'augment' : 'no');
-  modalRoot.innerHTML = doneHtml(before, takes);
-  modalRoot.classList.add('on');
+  ui(mine !== undefined && !mine.leftover ? 'augment' : 'no');
+  showDashDone(takes, endStage(season, takes));
 }
 
-modalRoot.addEventListener('click', (event) => {
-  if (mode !== 'dashdone' || dashEnded === undefined) return;
-  const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-do="dashdone"]');
-  if (hit === null || hit === undefined) return;
-  season = dashEnded.season;
-  dashEnded = undefined;
-  dash = undefined;
-  dashHud.stop();
-  app.classList.remove('dashing');
-  modalRoot.classList.remove('on');
-  modalRoot.innerHTML = '';
-  save();
-  if (season.over) {
-    mode = 'over';
-    setScreen('garage');
-    garage.clear();
-    results.over(season);
-    window.localStorage.removeItem(SAVE);
-  } else {
-    toGarage();
-  }
-});
+/** What everybody took from the dash. Continue is the only way on. */
+function showDashDone(takes: readonly DashTake[], end: StageEnd): void {
+  dashEnded = end;
+  mode = 'dashdone';
+  sound.scene('results');
+  sheets.open(dashDoneSheet(season, end.season, takes), (act) => {
+    if (act !== 'dashdone' || dashEnded === undefined) return;
+    const next = dashEnded.season;
+    dashEnded = undefined;
+    dash = undefined;
+    dashHud.stop();
+    app.classList.remove('dashing');
+    sheets.close();
+    commit(next);
+    if (season.over) finishSeason();
+    else toGarage();
+  });
+}
 
 // ---------------------------------------------------------------------------
 // The frame
 // ---------------------------------------------------------------------------
 
-const ABOVE = new THREE.Vector3(0, 2.6, 0);
 let previous = performance.now();
 
 type Spot = { x: number; y: number; visible: boolean };
@@ -668,7 +756,7 @@ function frame(now: number): void {
       frames: race.frames[tick] ?? [],
       screen: spread(
         ships.map((_, i) =>
-          stage === undefined ? { x: 0, y: 0, visible: false } : stage.screenOf(i, ABOVE),
+          stage === undefined ? { x: 0, y: 0, visible: false } : stage.screenOf(i, above),
         ),
         camera === 'chase' ? 0 : 23,
       ),
@@ -676,7 +764,7 @@ function frame(now: number): void {
         stage === undefined || camera === 'chase'
           ? []
           : labels.map((s) => {
-              const spot = stage.screenAt(s.at, 0, 2, s.route);
+              const spot = stage?.screenAt(s.at, 0, 2, s.route) ?? { x: 0, y: 0, visible: false };
               // Not under the running order: a label there names nothing anybody can see.
               const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
               return { ...spot, visible: spot.visible && clear, text: s.text, kind: s.kind };
@@ -689,11 +777,7 @@ function frame(now: number): void {
       progress: cursor / Math.max(1, race.ticks - 1),
     });
 
-    if (done) {
-      mode = 'results';
-      sound.scene('results');
-      results.show(pending);
-    }
+    if (done) showResults(pending);
   } else if (mode === 'results' && reel !== undefined && pending !== undefined) {
     // The finish, held, behind the results.
     stage?.frame({
@@ -749,10 +833,24 @@ function frame(now: number): void {
     if (dashAfter > 1.8) endDash();
   }
   // The garage draws nothing here: its ship is a diagram, and the page draws that.
+  // While something is playing the screen stays on; a film that is paused may sleep.
+  wake.hold((mode === 'race' && !paused) || (mode === 'dash' && dashStarted));
   requestAnimationFrame(frame);
 }
 
-toGarage();
+// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not.
+const moment = resumed === undefined ? undefined : momentOf(resumed);
+if (moment?.at === 'results') {
+  resumeResults(moment.result);
+} else if (moment?.at === 'dashdone') {
+  hud.stop();
+  garage.clear();
+  setScreen('race');
+  app.classList.add('dashing');
+  showDashDone(moment.takes, moment.end);
+} else {
+  toGarage();
+}
 requestAnimationFrame(frame);
 
 // The ship's diagram stands on its tail in a tall space and lies down in a wide one.
@@ -781,8 +879,27 @@ window.__arena = {
     flown: reel?.race.plans,
     quality: stage?.currentQuality,
     camera,
+    rate,
     zoom: stage?.zoom,
+    /** Whether the 3D stage has arrived, and whether the screen is being kept awake. */
+    stage: stage !== undefined,
+    awake: wake.held,
+    sheet: sheets.isOpen,
   }),
+  /** Put a season in place of the one being played, as if it had been saved here: for a script that wants a particular screen. */
+  open: (next: Season) => {
+    sheets.close();
+    hud.stop();
+    dashHud.stop();
+    app.classList.remove('dashing', 'loading');
+    pending = undefined;
+    reel = undefined;
+    dash = undefined;
+    dashEnded = undefined;
+    commit(next);
+    if (season.over) finishSeason();
+    else toGarage();
+  },
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>
     (reel?.race.events ?? [])
@@ -834,6 +951,6 @@ window.__arena = {
   release: () => {
     scripted = undefined;
   },
-  /** Whether sound is on, and how loud it is this instant. */
-  sound: () => ({ on: sound.on, level: sound.level() }),
+  /** Whether sound is on, how loud it is this instant, and the last few sounds a tap or a purchase made. */
+  sound: () => ({ on: sound.on, level: sound.level(), heard: [...heard] }),
 };

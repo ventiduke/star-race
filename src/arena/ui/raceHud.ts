@@ -183,11 +183,11 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
             .join('')}
         </div>
         <div class="r-ctl">
-          <button data-do="pause" class="pause">❚❚</button>
-          <button data-do="rate" class="rate">×1</button>
-          <button data-do="cam" class="cam">Top down</button>
-          <button data-do="skip">Skip</button>
-          <button data-do="sound" class="snd" title="Sound on or off">♪</button>
+          <button data-do="pause" class="pause" aria-label="Pause">❚❚</button>
+          <button data-do="rate" class="rate" aria-label="Film speed">×1</button>
+          <button data-do="cam" class="cam" aria-label="Camera">Top down</button>
+          <button data-do="skip" aria-label="Skip to the finish">Skip</button>
+          <button data-do="sound" class="snd" title="Sound on or off" aria-label="Sound on or off">♪</button>
         </div>
         <div class="r-tags">
           ${ships
@@ -347,6 +347,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
       });
       put('pause', `${frame.paused}`, () => {
         q('.pause').textContent = frame.paused ? '▶' : '❚❚';
+        q('.pause').setAttribute('aria-label', frame.paused ? 'Play' : 'Pause');
       });
       put('cam', frame.camera, () => {
         // Says what is showing, not what the next press would show.
@@ -381,7 +382,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           }
           break;
         case 'miss':
-          if (event.ship === me || event.other === me) pop(event.ship, 'MISS', 'note');
+          if (event.ship === me || event.other === me) pop(event.ship, 'MISS', 'faint');
           break;
         case 'thread':
           if (event.ship === me) pop(event.ship, 'THREADED', 'good');
