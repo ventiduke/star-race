@@ -17,6 +17,7 @@
     "balance": "tsx scripts/balance.ts",
     "arena:balance": "tsx scripts/arena-balance.ts",
     "arena:parts": "tsx scripts/arena-parts.ts",
+    "arena:digest": "tsx scripts/arena-digest.ts",
     "feel": "tsx scripts/feel.ts",
     "pars": "tsx scripts/pars.ts"
   },
