@@ -29,6 +29,7 @@ import {
   BRANCH_CHANCE,
   BRANCH_FROM,
   BRANCH_HOLD,
+  DEBRIS_FIELD,
   FORKS_BY_STAGE,
   GROW_END,
   GROW_ROUGH,
@@ -37,6 +38,7 @@ import {
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
+  ROUNDS,
   SOLO_AFTER,
   STAGE_END,
   TIGHT_RADIUS,
@@ -67,8 +69,8 @@ const HAIRPIN = B(40, 90);
 /** How much straight is left plain at each end of one, either side of its fork. */
 const APRON = 60;
 const LANE_SPAN = STRAIGHT - 2 * APRON;
-/** The debris on the north straight, and the clear road either side of it inside the fork. */
-const FIELD = 118;
+/** The debris on the north straight (`DEBRIS_FIELD`), and the clear road either side of it inside the fork. */
+const FIELD = DEBRIS_FIELD;
 const FIELD_APRON = (LANE_SPAN - FIELD) / 2;
 
 /**
@@ -101,12 +103,12 @@ const ringOf = (more: Record<Side, readonly Piece[]>) => [
 // gate out, so a ship on any road through a fork is in the same place at both
 // ends. What differs in between is how far it is and what it flies through.
 //
-// **Which forks there are, and what is on them, changes with every cut.** A
-// season starts on the ring alone. After the first cut two sides have a fork,
-// after the second three, and after the third all four — and each time they
-// are dealt again: which sides, what shape the road is, and what it is made
-// of. A racer chooses a way round a circuit they have not flown, three times
-// a season, and flies it for the two races until the next cut.
+// **Which forks there are, and what is on them, changes with every stage.** A
+// season starts on the ring alone. In the second stage two sides have a fork,
+// in the third three, and in the last all four — and each time they are dealt
+// again: which sides, what shape the road is, and what it is made of. A racer
+// chooses a way round a circuit they have not flown, three times a season,
+// and flies it for the four races of the stage.
 //
 // Every outing is banked: its bends hold a ship harder than open road does,
 // by an amount that goes with what it is made of. That is what lets a road
@@ -172,7 +174,6 @@ const laid = (pieces: readonly Piece[]): Piece[] =>
 
 /** What a stretch of road is, read back off what it was written as. */
 export type Stretch = 'debris' | 'storm' | 'well' | 'dock' | 'salvage';
-export const STRETCHES: readonly Stretch[] = ['debris', 'storm', 'well', 'dock', 'salvage'];
 
 // What a stretch is made of, in the track module's words. It has no words for
 // a well, a dock or salvage, so those borrow the nearest it has: a shadow for
@@ -268,7 +269,12 @@ const lengthOf = (pieces: readonly Piece[]): number =>
     0,
   );
 
-/** What a road is called, by its shape and what it is made of. */
+/**
+ * What a road is called, by its shape and what it is made of. A lane is only
+ * ever dealt salvage, a dock or a storm (`LANE_EFFECTS`): the Bypass, the
+ * Slipway and the Gauntlet are what a lane of the other three kinds is called
+ * when a circuit is built by hand with one, and the deal never makes one.
+ */
 const LANE_NAME: Record<Effect, string> = {
   plain: 'The Bypass',
   salvage: 'The Salvage Lane',
@@ -511,7 +517,7 @@ export interface Layout extends Reading {
   readonly forks: readonly Fork[];
   /** How many sectors a plan has to speak for. */
   readonly sectors: number;
-  /** What has been added to the ring, a piece for every cut so far. */
+  /** What has been added to the ring: a piece for every stage whose solo run has been flown, for the first few. */
   readonly grown: readonly GrowSpec[];
   /** Share of the lap that is straight, corner and debris: what the ring asks for. */
   readonly makeup: { readonly straight: number; readonly corner: number; readonly debris: number };
@@ -823,13 +829,13 @@ const LOOP_EFFECTS: readonly Effect[] = ['plain', 'debris', 'storm', 'well', 'do
 /** What a road that splits off a loop may be made of. Not rock: a longer road that also hurts is nobody's choice. */
 const BRANCH_EFFECTS: readonly Effect[] = ['storm', 'well', 'dock', 'salvage'];
 
-/** Which stage of the season a race is in: how many cuts there have been before it. */
+/** Which stage of the season a race is in, from 0: how many stages have ended before it. */
 export const stageOf = (round: number): number => STAGE_END.filter((end) => end <= round).length;
 
 /**
  * Deal the forks for one stage of one season: how many, on which sides, and
- * what each is. None to begin with, and more after every cut; and whatever
- * was there before the cut, this is dealt afresh.
+ * what each is. None to begin with, and more in every stage; and whatever
+ * was there in the stage before, this is dealt afresh.
  */
 export function dealSplits(seed: number, stage: number): SplitSpec[] {
   const count = FORKS_BY_STAGE[Math.max(0, Math.min(FORKS_BY_STAGE.length - 1, stage))] ?? 0;
@@ -874,8 +880,12 @@ export function dealSplits(seed: number, stage: number): SplitSpec[] {
 
 const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm', 'well'];
 
-/** The race a stage begins with, from 0. */
-const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? 0));
+/**
+ * The race a stage begins with, from 0. A stage past the last one there is
+ * begins when the season ends — never — and not at race one. The one place
+ * this is worked out: the season asks here.
+ */
+export const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? ROUNDS));
 
 /**
  * How many pieces the ring has grown by when a race is run: one for every

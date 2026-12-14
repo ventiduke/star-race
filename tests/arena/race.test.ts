@@ -57,6 +57,19 @@ describe('the circuit', () => {
 });
 
 describe('a race is a function of who is in it and a seed', () => {
+  it('is the same race without its film: every result, and no frames', () => {
+    for (const seed of SEEDS) {
+      const watched = runRace(ARENA, FIELD, seed);
+      const { frames, ...unwatched } = runRace(ARENA, FIELD, seed, { film: false });
+      expect(frames).toHaveLength(0);
+      expect(unwatched.ticks).toBe(watched.frames.length);
+      // Everything a race says but the film itself: reports, events, mines, order, stats, plans, ticks.
+      const { frames: film, ...rest } = watched;
+      expect(film.length).toBeGreaterThan(0);
+      expect(unwatched).toEqual(rest);
+    }
+  });
+
   it('comes out the same twice', () => {
     const a = runRace(ARENA, FIELD, 42);
     const b = runRace(ARENA, FIELD, 42);
@@ -64,6 +77,16 @@ describe('a race is a function of who is in it and a seed', () => {
     expect(b.ticks).toBe(a.ticks);
     expect(b.events).toEqual(a.events);
     expect(b.frames[b.ticks - 1]).toEqual(a.frames[a.ticks - 1]);
+  });
+
+  it('times its laps from the lights, so they add up to the race', () => {
+    for (const seed of SEEDS) {
+      const report = runRace(ARENA, [ship('a')], seed).reports[0];
+      expect(report?.laps).toHaveLength(LAPS);
+      const sum = (report?.laps ?? []).reduce((total, lap) => total + lap, 0);
+      // A lap is timed to the tick and the race to a fraction of one: no further apart than that, a lap.
+      expect(Math.abs(sum - (report?.time ?? 0))).toBeLessThan((LAPS + 1) / TICK_HZ);
+    }
   });
 
   it('can come out differently on another seed', () => {
@@ -210,7 +233,7 @@ describe('ships reach each other', () => {
     let lost = 0;
     for (const seed of SEEDS) {
       // The target starts on pole with the gunship right behind it.
-      const race = runRace(ARENA, [ship('target', [['torque-coil', 3]]), ship('guns', guns)], seed, [0, 1]);
+      const race = runRace(ARENA, [ship('target', [['torque-coil', 3]]), ship('guns', guns)], seed, { grid: [0, 1] });
       wrecks += race.reports[0]?.wrecks ?? 0;
       lost += race.reports[0]?.wreckLost ?? 0;
       expect(race.reports[1]?.dealt).toBeGreaterThan(0);
@@ -224,7 +247,7 @@ describe('ships reach each other', () => {
     const wrecksOf = (target: readonly (readonly [string, number])[]): number =>
       SEEDS.reduce(
         (sum, seed) =>
-          sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, [0, 1]).reports[0]?.wrecks ?? 0),
+          sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, { grid: [0, 1] }).reports[0]?.wrecks ?? 0),
         0,
       );
     expect(wrecksOf([['torque-coil', 3], ['hull-plating', 9], ['shield-cell', 9]])).toBeLessThan(
@@ -248,12 +271,40 @@ describe('ships reach each other', () => {
     expect(alone.reports[0]?.uses.every((n) => n === 0)).toBe(true);
   });
 
+  it('lets a ship that is being lapped be shot at and towed off like any ship ahead on the road', () => {
+    // A ship held to two-fifths of its pace: a quick one comes round behind it again, most of a lap up.
+    const slow: Entrant = { ...ship('slow', [['hull-plating', 9]]), handicap: 0.4 };
+    const drives: [string, number][] = [['fusion-drive', 9], ['ground-effect', 9]];
+    const gunship = ship('quick', [...drives, ['pulse-laser', 9], ['missile-rack', 9], ['emp', 9]]);
+    const towing = ship('quick', [...drives, ['tow-scoop', 9]]);
+    const { length } = ARENA;
+    /** The ticks on which the quick ship, still racing, is more than half a lap up on the slow one. */
+    const lapping = (race: Race): number[] =>
+      race.frames.flatMap((frame, tick) => {
+        const q = frame[0];
+        const s = frame[1];
+        return q !== undefined && s !== undefined && (q.flags & FLAG.done) === 0 && q.d - s.d > length / 2 ? [tick] : [];
+      });
+    for (const grid of [[0, 1], [1, 0]]) {
+      const shot = runRace(ARENA, [gunship, slow], 11, { grid });
+      const when = new Set(lapping(shot));
+      expect(when.size, 'the quick ship got most of a lap up').toBeGreaterThan(100);
+      const fired = shot.events.filter((event) => event.kind === 'fire' && event.ship === 0 && when.has(event.tick));
+      expect(fired.length, `grid ${grid.join()}: weapons fired at the ship being lapped`).toBeGreaterThan(0);
+      expect(fired.every((event) => event.kind === 'fire' && event.other === 1)).toBe(true);
+
+      const towed = runRace(ARENA, [towing, slow], 11, { grid });
+      const inTow = lapping(towed).filter((tick) => ((towed.frames[tick]?.[0]?.flags ?? 0) & FLAG.tow) !== 0);
+      expect(inTow.length, `grid ${grid.join()}: ticks in the tow of the ship being lapped`).toBeGreaterThan(0);
+    }
+  });
+
   it('throws damage back off reactive armour', () => {
     const race = runRace(
       ARENA,
       [ship('armour', [['reactive-armor', 9]]), ship('guns', [['pulse-laser', 9], ['torque-coil', 6]])],
       9,
-      [0, 1],
+      { grid: [0, 1] },
     );
     expect(race.reports[1]?.taken.reflect).toBeGreaterThan(0);
   });

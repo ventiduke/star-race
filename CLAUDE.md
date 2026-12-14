@@ -97,10 +97,46 @@ npm run lint         # eslint .
 npm test             # vitest run
 npm run build        # vite build → dist/ (base path /star-race/)
 npm run mechanics-page   # design/catalogue/ → public/design/mechanics.html
-npm run arena:balance    # the arena game: whole seasons, style against style
-npm run arena:parts      # the arena game: what each part is worth alone, in seconds
+npm run arena:digest     # whole seasons, hashed: the proof a refactor changed no result
+npm run arena:census     # whole seasons: titles, head to head, the rivals race by race, what is flown
+npm run arena:worth      # what each part, star, set step and augment is worth in a full field, with errors
+npm run arena:ladder     # scripted players of rising skill in the seat: how far each gets
+npm run arena:sweep -- WIDE_CHANCE=0.08,0.12,0.16    # the same seasons under other numbers; no file edited
+npm run arena:report     # all of it → balance/baseline.json and public/design/balance.html
+npm run arena:check      # a fresh run against the baseline; exit 1 if anything moved beyond the noise
+npm run arena:balance    # the older text report: roads, dashes and solo runs by style
 npm run balance          # the classic game: whole seasons, policy against policy
 ```
+
+**The balance tools.** Every `arena:` tool but `digest` and `balance` takes
+`--help`, `--seasons N`, `--from N`, `--jobs N`, `--json FILE` and
+`--set NAME=value`. Season `i` is seed `1000 + 7919·i` in all of them, so two
+runs with the same `--from` and `--seasons` are about the same seasons.
+
+- **Cores.** Seasons are flown in child processes, one a core, and added up in
+  season order, so the output is the same whatever `--jobs` is
+  (`scripts/arena/pool.ts`). 200 census seasons: 48 s on one core, 25 s on two and 18 s
+  on four, measured on a machine busy with other work.
+- **Changing a number for a run.** `--set WIDE_CHANCE=0.1`,
+  `--set RIVAL_WEIGHTS.styles.racer.rerolls=3`,
+  `--set PARTS.ion-thruster.stats.speed=[16,26,40]`: any `export const` of
+  `tuning.ts`, `parts.ts` or `augments.ts`, with dots to reach into a table.
+  Nothing in the repository is edited and the sim's constants stay constants:
+  the override is made in the *text* of a temporary copy of the sim, and the
+  seasons are flown from the copy (`scripts/arena/overrides.ts`, `mirror.ts`).
+  `arena:sweep` is that, for a list of values, with every difference taken
+  season against the same season.
+- **The baseline.** `balance/baseline.json` is what `arena:report` last
+  measured, and `public/design/balance.html` is the same as tables (served at
+  `/star-race/design/balance.html`). A change meant to move the balance fails
+  `arena:check`; run `arena:report` again and commit both files — the diff of
+  the baseline is the balance review. `arena:check` is a script, not part of
+  `npm test`: it takes a minute and is meant to fail when the balance is
+  meant to move.
+- **Where it lives.** `scripts/arena/`: `census.ts`, `worth.ts`, `ladder.ts`
+  (one season in, one record out, pure), `stats.ts` (means, standard errors,
+  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`.
+  Their pure parts are tested in `tests/arena/tools.test.ts`.
 
 **Previews.** Every open pull request is built to
 `/star-race/preview/<number>/`, listed at `/star-race/preview/`, and rebuilt on
@@ -147,8 +183,8 @@ subagent.
 
 ## Subagents (`.claude/agents/`)
 
-- `sim-engineer`: implements changes in `src/sim` with tests.
-- `balance-analyst`: read-only; runs seeded race batches and reports stats.
+- `sim-engineer`: implements changes in `src/arena/sim` with tests in `tests/arena`.
+- `balance-analyst`: read-only; runs the arena balance tools and reports what they say.
 - `deploy-checker`: read-only; confirms typecheck, tests and Pages build pass.
 
 ## Working style

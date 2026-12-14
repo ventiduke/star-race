@@ -18,7 +18,7 @@
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
 import { starsOf, statsOf, type Owned, type ShipStats } from './build';
-import { partById, partsOfTier } from './parts';
+import { partById, partsOfTier, type PartDef } from './parts';
 import {
   BASE_INCOME,
   COPIES_FOR,
@@ -80,14 +80,35 @@ export const garageStats = (garage: Garage): ShipStats => statsOf(garage.parts, 
 
 export const costOf = (id: string): number => TIER_COST[partById(id).tier - 1] as number;
 
-/** A fresh window of offers, weighted by how big the ship is. */
-export function rollShop(slots: number, rng: Rng): string[] {
+/**
+ * What may be dealt at a tier: its parts, less the ones in `done`. When that
+ * leaves nothing, the nearest tier that has something — the cheaper one first
+ * — and when nothing is left anywhere, the tier as it stands: a window is
+ * never short.
+ */
+function dealable(tier: 1 | 2 | 3, done: readonly string[]): readonly PartDef[] {
+  if (done.length === 0) return partsOfTier(tier);
+  const near: (1 | 2 | 3)[] = tier === 1 ? [1, 2, 3] : tier === 2 ? [2, 1, 3] : [3, 2, 1];
+  for (const from of near) {
+    const pool = partsOfTier(from).filter((part) => !done.includes(part.id));
+    if (pool.length > 0) return pool;
+  }
+  return partsOfTier(tier);
+}
+
+/**
+ * A fresh window of offers, weighted by how big the ship is. `done` is the
+ * mods that already have every star: a component of one could not be bought,
+ * so it is not dealt — the same two throws of the dice an offer, from a pool
+ * without it. With nothing in `done` the deal is the deal it always was.
+ */
+export function rollShop(slots: number, rng: Rng, done: readonly string[] = []): string[] {
   const odds = SHOP_ODDS[Math.max(START_SLOTS, Math.min(MOST_SLOTS, slots))] ?? [1, 0, 0];
   const offers: string[] = [];
   for (let i = 0; i < SHOP_SIZE; i += 1) {
     const draw = rng.unitInterval();
     const tier = draw < odds[0] ? 1 : draw < odds[0] + odds[1] ? 2 : 3;
-    const pool = partsOfTier(tier);
+    const pool = dealable(tier, done);
     const pick = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
     if (pick !== undefined) offers.push(pick.id);
   }
@@ -118,9 +139,31 @@ export function newGarage(seed: number): Garage {
 // Experience: what makes the ship, and the bench, bigger
 // ---------------------------------------------------------------------------
 
+/** Slots and bench places not yet unlocked. */
+const locked = (garage: Garage): number => MOST_SLOTS - garage.slots + (BENCH_MOST - garage.benchSlots);
+
 /** How many more things this garage could still unlock: slots and bench places, less what is waiting to be spent. */
-const stillLocked = (garage: Garage): number =>
-  MOST_SLOTS - garage.slots + (BENCH_MOST - garage.benchSlots) - garage.unlocks;
+const stillLocked = (garage: Garage): number => locked(garage) - garage.unlocks;
+
+/**
+ * A level is something to unlock, and experience is the way to a level: when
+ * a slot or a place is had some other way — bought, or given — neither may be
+ * left with nothing to be spent on. A level that has outlived everything it
+ * could open goes, and so does experience toward a level that cannot come.
+ * The same garage back when there was nothing to put right.
+ */
+function settled(garage: Garage): Garage {
+  const unlocks = Math.min(garage.unlocks, locked(garage));
+  const xp = locked(garage) - unlocks <= 0 ? 0 : garage.xp;
+  return unlocks === garage.unlocks && xp === garage.xp ? garage : { ...garage, unlocks, xp };
+}
+
+/**
+ * Whether a slot given outright would be a slot the ship would not have had
+ * anyway: it has one still locked, and not every locked thing is already
+ * spoken for by a level waiting to be spent.
+ */
+export const slotWouldCount = (garage: Garage): boolean => garage.slots < MOST_SLOTS && stillLocked(garage) > 0;
 
 /** What the next level takes, or undefined when there is nothing left for a level to unlock. */
 export function xpNeeded(garage: Garage): number | undefined {
@@ -159,16 +202,29 @@ export function unlockBench(garage: Garage): Garage {
   return { ...garage, unlocks: garage.unlocks - 1, benchSlots: garage.benchSlots + 1 };
 }
 
-/** What another place on the bench costs outright, or undefined when it is as long as it gets. */
+/** Whether every level waiting is needed for what is still locked: buying any of it outright would strand one. */
+const levelMustPay = (garage: Garage): boolean => garage.unlocks > 0 && stillLocked(garage) <= 0;
+
+/**
+ * What another place on the bench costs outright, or undefined when it is as
+ * long as it gets. Nothing, when a level is waiting that has nowhere else to
+ * go: the level is what pays.
+ */
 export function benchPrice(garage: Garage): number | undefined {
-  return garage.benchSlots >= BENCH_MOST ? undefined : BENCH_COST[garage.benchSlots - BENCH_START];
+  if (garage.benchSlots >= BENCH_MOST) return undefined;
+  return levelMustPay(garage) ? 0 : BENCH_COST[garage.benchSlots - BENCH_START];
 }
 
-/** Buy a place on the bench with credits rather than with a level. */
+/**
+ * Buy a place on the bench with credits rather than with a level — unless a
+ * level is waiting that could open nothing else afterwards, and then the
+ * level is spent on it and the credits are kept.
+ */
 export function buyBench(garage: Garage): Garage {
   const price = benchPrice(garage);
   if (price === undefined || price > garage.credits) return garage;
-  return { ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 };
+  if (levelMustPay(garage)) return unlockBench(garage);
+  return settled({ ...garage, credits: garage.credits - price, benchSlots: garage.benchSlots + 1 });
 }
 
 /** Whether the ship carries a simulator: the Race Uplink, fitted. */
@@ -290,6 +346,12 @@ export function gain(garage: Garage, id: string): Garage {
   return built(garage, id) ?? { ...garage, credits: garage.credits + KIT * costOf(id) };
 }
 
+/**
+ * Whether a mod handed over would be kept as a mod: there is a star left to
+ * put it on, or somewhere to stand it. When not, `gain` pays its price.
+ */
+export const takesMod = (garage: Garage, id: string): boolean => built(garage, id) !== undefined;
+
 /** What selling a mod gives back: what its components cost, less a little. */
 export const sellValue = (owned: Owned): number =>
   Math.max(0, owned.copies * costOf(owned.id) - SELL_LOSS);
@@ -365,6 +427,10 @@ export function fit(garage: Garage, index: number, slot?: number): Garage {
   };
 }
 
+/** The mods this garage has taken as far as they go: three stars, on the ship or on the bench. */
+const finished = (garage: Garage): string[] =>
+  [...garage.parts, ...garage.bench].filter((owned) => owned.copies >= COPIES_FOR[2]).map((owned) => owned.id);
+
 /** What the next reroll costs: nothing, while there are free ones left. */
 export const rerollPrice = (garage: Garage): number => (garage.freeRolls > 0 ? 0 : REROLL_COST);
 
@@ -379,7 +445,7 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
   return {
     ...garage,
     credits: garage.credits - price,
-    shop: rollShop(garage.slots, makeRng(seed).fork(garage.rolls)),
+    shop: rollShop(garage.slots, makeRng(seed).fork(garage.rolls), finished(garage)),
     rolls: garage.rolls + 1,
     freeRolls: fresh
       ? perksOf(garage.augments).rerolls
@@ -391,29 +457,70 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
 export function takeAugment(garage: Garage, id: string): Garage {
   if (garage.augments.includes(id)) return garage;
   const augment = augmentById(id);
-  return {
+  // A slot handed over may be the one a level was waiting to open: see `settled`.
+  return settled({
     ...garage,
     augments: [...garage.augments, id],
     credits: garage.credits + (augment.credits ?? 0),
     slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
     freeRolls: garage.freeRolls + (augment.rerolls ?? 0),
-  };
+  });
 }
 
 /** The interest the bank will pay on what is held right now. `more` raises the cap. */
 export const interestOn = (credits: number, more = 0): number =>
   Math.min(INTEREST_MOST + more, Math.floor(Math.max(0, credits) / INTEREST_PER));
 
+/** What a line of a payout is for. `prize` is a solo run's, which pays by place and nothing else. */
+export type PayKind = 'race' | 'place' | 'interest' | 'salvage' | 'augment' | 'road' | 'prize';
+
+/** One thing that paid, and what it paid: a line of the results sheet. */
+export interface PayLine {
+  readonly kind: PayKind;
+  /** What paid it, as it would be said: "race", "interest", or the part or augment by name. */
+  readonly label: string;
+  readonly amount: number;
+}
+
 export interface Payout {
   readonly base: number;
   readonly place: number;
   readonly interest: number;
-  /** From parts that pay, and from augments that do. */
+  /**
+   * From parts that pay, and from augments that do, together — as it has
+   * always been. It is not all salvage: `lines` tells a Salvage Rig from a
+   * Sponsor, and is what to show.
+   */
   readonly salvage: number;
   /** Picked up on the road during the race. */
   readonly road: number;
   readonly total: number;
+  /**
+   * The same money, itemised: one line for each thing that paid, named for
+   * what it was, in the order it is said, and nothing that paid nothing. The
+   * lines add up to `total`.
+   */
+  readonly lines: readonly PayLine[];
 }
+
+/** A payout from its lines: the old fields are the lines of each kind, added up. */
+export function payoutOf(lines: readonly PayLine[]): Payout {
+  const paid = lines.filter((line) => line.amount !== 0);
+  const of = (...kinds: PayKind[]): number =>
+    paid.reduce((sum, line) => sum + (kinds.includes(line.kind) ? line.amount : 0), 0);
+  return {
+    base: of('race'),
+    place: of('place', 'prize'),
+    interest: of('interest'),
+    salvage: of('salvage', 'augment'),
+    road: of('road'),
+    total: paid.reduce((sum, line) => sum + line.amount, 0),
+    lines: paid,
+  };
+}
+
+/** Nothing paid: a pace ship's, and anybody's who was not there. */
+export const NO_PAYOUT: Payout = payoutOf([]);
 
 /**
  * What a race pays a racer who finished in `place` (from 1) holding this
@@ -421,11 +528,23 @@ export interface Payout {
  */
 export function payoutFor(garage: Garage, place: number, road = 0): Payout {
   const perks = perksOf(garage.augments);
-  const base = BASE_INCOME;
-  const prize = PLACE_INCOME[place - 1] ?? 0;
-  const interest = interestOn(garage.credits, perks.interest);
-  const salvage = garageStats(garage).salvage + perks.income;
-  return { base, place: prize, interest, salvage, road, total: base + prize + interest + salvage + road };
+  const lines: PayLine[] = [
+    { kind: 'race', label: 'race', amount: BASE_INCOME },
+    { kind: 'place', label: 'place', amount: PLACE_INCOME[place - 1] ?? 0 },
+    { kind: 'interest', label: 'interest', amount: interestOn(garage.credits, perks.interest) },
+  ];
+  // Each part that pays, and each augment that does, by its own name: a Sponsor is not salvage.
+  for (const owned of garage.parts) {
+    const part = partById(owned.id);
+    if (part.passive?.id !== 'salvage') continue;
+    lines.push({ kind: 'salvage', label: part.name, amount: part.passive.value[starsOf(owned.copies) - 1] as number });
+  }
+  for (const id of garage.augments) {
+    const augment = augmentById(id);
+    if (augment.income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: augment.income });
+  }
+  lines.push({ kind: 'road', label: 'off the road', amount: road });
+  return payoutOf(lines);
 }
 
 /** What the next race pays before anybody has finished it: everything but the prize. */
@@ -438,7 +557,3 @@ export const worthOf = (garage: Garage): number =>
   garage.credits +
   [...garage.parts, ...garage.bench].reduce((sum, part) => sum + part.copies * costOf(part.id), 0) +
   garage.loose.reduce((sum, id) => sum + costOf(id), 0);
-
-/** Stars across the ship, for a one-number read of how developed a build is. */
-export const starTotal = (garage: Garage): number =>
-  garage.parts.reduce((sum, part) => sum + starsOf(part.copies), 0);

@@ -1,0 +1,270 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { STYLES } from '../../src/arena/sim/bots';
+import { RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
+import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
+import { censusSeason, summariseCensus } from '../../scripts/arena/census';
+import { LADDER, type LadderRecord } from '../../scripts/arena/ladder';
+import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
+import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
+import { renderPage } from '../../scripts/arena/page';
+import { runSeasons } from '../../scripts/arena/pool';
+import { addInto, foldSums, inOrder, meanSe, paired, seedOf, share, sigmas, table, type Sums } from '../../scripts/arena/stats';
+
+const TUNING = readFileSync(join(ROOT, 'src/arena/sim/tuning.ts'), 'utf8');
+const PARTS = readFileSync(join(ROOT, 'src/arena/sim/parts.ts'), 'utf8');
+
+describe('the balance tools: the arithmetic', () => {
+  it('gives a mean and the standard error of it', () => {
+    const est = meanSe([2, 4, 4, 4, 5, 5, 7, 9]);
+    expect(est.mean).toBe(5);
+    // Sample standard deviation sqrt(32/7), over sqrt(8).
+    expect(est.se).toBeCloseTo(Math.sqrt(32 / 7 / 8), 12);
+    expect(est.n).toBe(8);
+  });
+
+  it('does not pretend to know the error of one number, or the mean of none', () => {
+    expect(meanSe([3]).mean).toBe(3);
+    expect(meanSe([3]).se).toBeNaN();
+    expect(meanSe([]).mean).toBeNaN();
+  });
+
+  it('gives a share its binomial error', () => {
+    const est = share(20, 200);
+    expect(est.mean).toBe(0.1);
+    expect(est.se).toBeCloseTo(Math.sqrt((0.1 * 0.9) / 200), 12);
+    expect(share(0, 0).mean).toBeNaN();
+  });
+
+  it('measures a difference season against the same season, where the luck of the seeds cancels', () => {
+    const base = [1, 9, 3, 7, 5, 2, 8, 4];
+    const now = base.map((x, i) => x + 0.5 + (i % 2 === 0 ? 0.1 : -0.1));
+    const together = paired(base, now);
+    expect(together.mean).toBeCloseTo(0.5, 12);
+    // The two means are each uncertain by about one; their paired difference by a small fraction of that.
+    expect(together.se).toBeLessThan(meanSe(base).se / 10);
+    expect(() => paired([1, 2], [1])).toThrow(/2 seasons against 1/);
+  });
+
+  it('counts how far apart two estimates are in standard errors of the difference', () => {
+    expect(sigmas({ mean: 1, se: 3, n: 9 }, { mean: 6, se: 4, n: 9 })).toBe(1);
+    expect(sigmas({ mean: 1, se: 0, n: 9 }, { mean: 1, se: 0, n: 9 })).toBe(0);
+    expect(sigmas({ mean: 1, se: NaN, n: 1 }, { mean: 2, se: NaN, n: 1 })).toBe(Infinity);
+    expect(sigmas({ mean: NaN, se: NaN, n: 0 }, { mean: 2, se: 1, n: 4 })).toBe(0);
+  });
+
+  it('adds one season into the total leaf by leaf, and leaves what it added alone', () => {
+    const season: Sums = { races: 2, stage: [1, 2], by: { a: { n: 1 } } };
+    const total = addInto(addInto(undefined, season), { races: 3, stage: [10, 20, 30], by: { a: { n: 4 }, b: { n: 5 } } });
+    expect(total).toEqual({ races: 5, stage: [11, 22, 30], by: { a: { n: 5 }, b: { n: 5 } } });
+    expect(season).toEqual({ races: 2, stage: [1, 2], by: { a: { n: 1 } } });
+    expect(foldSums([])).toBeUndefined();
+  });
+
+  it('adds floats up in the order given, which is why the order is fixed', () => {
+    const seasons = [{ x: 0.1 }, { x: 0.2 }, { x: 0.3 }];
+    expect(foldSums(seasons)?.x).toBe(0.1 + 0.2 + 0.3);
+    expect(foldSums([...seasons].reverse())?.x).toBe(0.3 + 0.2 + 0.1);
+    // The two are not the same number: 0.6000000000000001 and 0.6.
+    expect(0.1 + 0.2 + 0.3).not.toBe(0.3 + 0.2 + 0.1);
+  });
+
+  it('hands records on in season order whatever order they arrive in', () => {
+    const taken: string[] = [];
+    const put = inOrder<string>(5, (record, index) => taken.push(`${index}:${record}`));
+    put(7, 'c');
+    put(6, 'b');
+    expect(taken).toEqual([]);
+    put(5, 'a');
+    expect(taken).toEqual(['5:a', '6:b', '7:c']);
+    put(9, 'e');
+    put(8, 'd');
+    expect(taken).toEqual(['5:a', '6:b', '7:c', '8:d', '9:e']);
+  });
+
+  it('plays the same seeds as arena:balance and arena:digest', () => {
+    expect([seedOf(0), seedOf(1), seedOf(10)]).toEqual([1000, 8919, 80190]);
+  });
+
+  it('lays a table out with every column as wide as what is in it', () => {
+    expect(table(['who', 'n'], [['a', '10'], ['long name', '5']])).toBe('who         n\n---------  --\na          10\nlong name   5');
+  });
+});
+
+describe('the balance tools: changing a number without editing a file', () => {
+  it('reads NAME=value, and a path into a table', () => {
+    expect(parseOverride('WIDE_CHANCE=0.1')).toEqual({ path: 'WIDE_CHANCE', value: 0.1 });
+    expect(parseOverride('SOLO_PRIZE=[0,0,0,0,0]')).toEqual({ path: 'SOLO_PRIZE', value: [0, 0, 0, 0, 0] });
+    expect(parseOverride('RIVAL_WEIGHTS.styles.racer.rerolls=3').path).toBe('RIVAL_WEIGHTS.styles.racer.rerolls');
+    expect(() => parseOverride('WIDE_CHANCE')).toThrow(/not NAME=value/);
+    expect(() => parseOverride('wide=1')).toThrow(/not the name of a number/);
+    expect(() => parseOverride('WIDE_CHANCE=lots')).toThrow(/not JSON/);
+  });
+
+  it('reads the values of a sweep, keeping a list in one piece', () => {
+    expect(parseSweep('WIDE_CHANCE=0.08,0.12,0.16')).toEqual({ path: 'WIDE_CHANCE', values: [0.08, 0.12, 0.16] });
+    expect(parseSweep('SOLO_PRIZE=[5,4,3,2,1],[0,0,0,0,0]').values).toEqual([[5, 4, 3, 2, 1], [0, 0, 0, 0, 0]]);
+    expect(() => parseSweep('WIDE_CHANCE=')).toThrow(/no values/);
+  });
+
+  it('crosses two sweeps into every pair, the first name slowest', () => {
+    const arms = armsOf([parseSweep('A=1,2'), parseSweep('B=10,20,30')]);
+    expect(arms.map((arm) => arm.map((o) => o.value))).toEqual([[1, 10], [1, 20], [1, 30], [2, 10], [2, 20], [2, 30]]);
+  });
+
+  it('changes the one number named and nothing else, and putting it back restores the file', () => {
+    const patched = patchSource(TUNING, { path: 'WIDE_CHANCE', value: 0.3 });
+    expect(patched?.was).toBe(String(WIDE_CHANCE));
+    expect(patched?.source).toContain('export const WIDE_CHANCE = 0.3;');
+    expect(patched?.source).not.toBe(TUNING);
+    // Everything but that one initialiser is as it was: put the old text back and the file is the file.
+    expect(patched?.source.replace('export const WIDE_CHANCE = 0.3;', `export const WIDE_CHANCE = ${patched.was};`)).toBe(TUNING);
+  });
+
+  it('reaches into a table by key, by index, and by the id of a thing in a list', () => {
+    const rerolls = patchSource(TUNING, { path: 'RIVAL_WEIGHTS.styles.racer.rerolls', value: 7 });
+    expect(rerolls?.was).toBe(String(RIVAL_WEIGHTS.styles.racer.rerolls));
+    expect(rerolls?.source).toContain('aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 }, rerolls: 7, greed: 0.5 }');
+    expect(patchSource(TUNING, { path: 'SHOP_ODDS.3', value: [0.8, 0.2, 0] })?.was).toBe('[1, 0, 0]');
+    expect(patchSource(TUNING, { path: 'RIVAL_WEIGHTS.kitPull.2', value: 3 })?.was).toBe('2.6');
+    expect(patchSource(TUNING, { path: 'DASH_REWARDS.0.amount', value: 9 })?.was).toBe('8');
+    // A derived number is an expression, and may be replaced by a number.
+    expect(patchSource(TUNING, { path: 'DT', value: 0.02 })?.was).toBe('1 / TICK_HZ');
+    const part = patchSource(PARTS, { path: 'PARTS.ion-thruster.tier', value: 2 });
+    expect(part?.was).toBe('1');
+  });
+
+  it('refuses a name that is not there, a path that leads nowhere, and a value of the wrong shape', () => {
+    expect(patchSource(TUNING, { path: 'NOT_A_NUMBER', value: 1 })).toBeUndefined();
+    const sources = { 'tuning.ts': TUNING, 'parts.ts': PARTS };
+    expect(() => patchAll(sources, [{ path: 'NOT_A_NUMBER', value: 1 }])).toThrow(/Nothing called NOT_A_NUMBER/);
+    expect(() => patchSource(TUNING, { path: 'RIVAL_WEIGHTS.styles.nobody.rerolls', value: 1 })).toThrow(/has no "nobody"/);
+    expect(() => patchSource(TUNING, { path: 'SOLO_PRIZE', value: [1, 2] })).toThrow(/has 5 entries/);
+    expect(() => patchSource(TUNING, { path: 'WIDE_CHANCE', value: [1] })).toThrow(/is a number/);
+    expect(() => patchSource(TUNING, { path: 'SOLO_PRIZE', value: 3 })).toThrow(/is a list/);
+  });
+
+  it('applies several in order, each to the file its name is in, and no override at all is the files as they are', () => {
+    const none = patchedNumbers([]);
+    for (const name of NUMBER_FILES) expect(none.sources[name]).toBe(readFileSync(join(ROOT, name), 'utf8'));
+    const both = patchedNumbers([
+      { path: 'WIDE_CHANCE', value: 0.3 },
+      { path: 'PARTS.ion-thruster.tier', value: 2 },
+    ]);
+    expect(both.was).toEqual([String(WIDE_CHANCE), '1']);
+    expect(both.sources['src/arena/sim/tuning.ts']).not.toBe(TUNING);
+    expect(both.sources['src/arena/sim/parts.ts']).not.toBe(PARTS);
+    expect(both.sources['src/arena/sim/augments.ts']).toBe(none.sources['src/arena/sim/augments.ts']);
+  });
+
+  it('writes its changes to a copy that it takes away again, and never to the repository', () => {
+    const mirror = mirrorWith([{ path: 'WIDE_CHANCE', value: 0.3 }]);
+    try {
+      expect(mirror.root).not.toBe(ROOT);
+      expect(readFileSync(join(mirror.root, 'src/arena/sim/tuning.ts'), 'utf8')).toContain('export const WIDE_CHANCE = 0.3;');
+      expect(readFileSync(join(mirror.root, 'src/arena/sim/race.ts'), 'utf8')).toBe(readFileSync(join(ROOT, 'src/arena/sim/race.ts'), 'utf8'));
+      expect(readFileSync(join(ROOT, 'src/arena/sim/tuning.ts'), 'utf8')).toBe(TUNING);
+    } finally {
+      mirror.remove();
+    }
+    expect(existsSync(mirror.root)).toBe(false);
+    expect(existsSync(join(ROOT, 'node_modules'))).toBe(true);
+    expect(() => mirrorWith([{ path: 'NOT_A_NUMBER', value: 1 }])).toThrow(/Nothing called/);
+  });
+});
+
+describe('the balance tools: seasons across the cores', () => {
+  const run = { task: 'ladder', params: { script: 'novice' }, from: 3, seasons: 3 } as const;
+
+  it('flies the same seasons in two processes as in one, and adds them up in the same order', async () => {
+    const one = await runSeasons<LadderRecord>({ ...run, jobs: 1 });
+    const two = await runSeasons<LadderRecord>({ ...run, jobs: 2 });
+    expect(two).toEqual(one);
+    expect(one).toHaveLength(3);
+    // A different window of seasons is different seasons: the records are not all alike.
+    const later = await runSeasons<LadderRecord>({ ...run, from: 4, seasons: 2, jobs: 1 });
+    expect(later).toEqual(one.slice(1));
+  });
+
+  it('flies the stock game from a mirror when a number is set to what it already is, and another game when it is not', async () => {
+    const stock = await runSeasons<LadderRecord>({ ...run, jobs: 1 });
+    const same = await runSeasons<LadderRecord>({ ...run, jobs: 2, overrides: [{ path: 'START_CREDITS', value: 6 }] });
+    expect(same).toEqual(stock);
+    const rich = await runSeasons<LadderRecord>({ ...run, jobs: 2, overrides: [{ path: 'START_CREDITS', value: 30 }] });
+    expect(rich).not.toEqual(stock);
+    // The novice buys whatever is leftmost and keeps the rest: twenty-four more credits to start with are still there at the end.
+    expect(rich[0]?.endCredits).toBeGreaterThan(stock[0]?.endCredits ?? Infinity);
+  });
+
+  it('summarises a census the same whether its seasons were counted here or anywhere', () => {
+    const records = [0, 1].map((index) => censusSeason(seedOf(index), index, { seat: 'allrounder' }));
+    const summary = summariseCensus(records, 0, 'allrounder');
+    expect(summary.styles).toHaveLength(10);
+    expect(summary.styles.reduce((sum, style) => sum + style.titles.mean, 0)).toBeCloseTo(1, 12);
+    // Every pair of racers: one finished above the other, every season.
+    const [a, b] = [summary.styles[0]?.id ?? '', summary.styles[1]?.id ?? ''];
+    expect((summary.matrix[a]?.[b] ?? 0) + (summary.matrix[b]?.[a] ?? 0)).toBe(1);
+    // Through a process boundary and a JSON file, the summary is the same summary.
+    expect(summariseCensus(structuredClone(records), 0, 'allrounder')).toEqual(summary);
+  });
+});
+
+describe('the balance tools: the rivals’ weights', () => {
+  it('builds every style from RIVAL_WEIGHTS and from nowhere else', () => {
+    expect(Object.keys(STYLES).sort()).toEqual(Object.keys(RIVAL_WEIGHTS.styles).sort());
+    for (const [id, style] of Object.entries(STYLES)) {
+      const weighed = RIVAL_WEIGHTS.styles[id as keyof typeof RIVAL_WEIGHTS.styles];
+      expect(style.lean).toEqual(weighed.lean);
+      expect(style.rerolls).toBe(weighed.rerolls);
+      expect(style.greed).toBe(weighed.greed);
+      expect(style.bank(0)).toBe(0);
+      expect(style.bank(RIVAL_WEIGHTS.bank.from)).toBe(RIVAL_WEIGHTS.bank.credits);
+      expect(style.bank(RIVAL_WEIGHTS.bank.until)).toBe(0);
+    }
+  });
+});
+
+describe('the balance tools: the baseline', () => {
+  const baseline = readBaseline(join(ROOT, BASELINE_FILE));
+
+  it('is committed, and holds every style and every script of the ladder', () => {
+    expect(baseline.v).toBe(1);
+    expect(baseline.census.styles).toHaveLength(10);
+    expect(baseline.ladder.map((row) => row.script)).toEqual([...LADDER]);
+    // It is written one way, so writing it again changes nothing.
+    expect(baselineText(baseline)).toBe(readFileSync(join(ROOT, BASELINE_FILE), 'utf8'));
+  });
+
+  it('is what the committed page was rendered from', () => {
+    expect(renderPage(baseline)).toBe(readFileSync(join(ROOT, PAGE_FILE), 'utf8'));
+  });
+
+  it('is not said to have moved when held against itself', () => {
+    const rows = compare(baseline, baseline, 3);
+    expect(rows.length).toBeGreaterThan(40);
+    expect(rows.filter((row) => row.moved)).toEqual([]);
+  });
+
+  it('is said to have moved when a number is further off than the noise in both runs allows', () => {
+    const first = baseline.census.styles[0];
+    if (first === undefined) throw new Error('no styles');
+    const shifted = {
+      ...baseline.census,
+      styles: baseline.census.styles.map((style, i) =>
+        i === 0 ? { ...style, rank: { ...style.rank, mean: style.rank.mean + 10 * style.rank.se } } : style,
+      ),
+    };
+    const moved = compare(baseline, { census: shifted }, 3).filter((row) => row.moved);
+    expect(moved.map((row) => row.what)).toEqual([`${first.label}: average rank`]);
+    // And a nudge inside the band is not.
+    const nudged = {
+      ...baseline.census,
+      styles: baseline.census.styles.map((style, i) =>
+        i === 0 ? { ...style, rank: { ...style.rank, mean: style.rank.mean + 2 * style.rank.se } } : style,
+      ),
+    };
+    expect(compare(baseline, { census: nudged }, 3).filter((row) => row.moved)).toEqual([]);
+  });
+});
