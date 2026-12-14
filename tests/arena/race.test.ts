@@ -271,6 +271,34 @@ describe('ships reach each other', () => {
     expect(alone.reports[0]?.uses.every((n) => n === 0)).toBe(true);
   });
 
+  it('lets a ship that is being lapped be shot at and towed off like any ship ahead on the road', () => {
+    // A ship held to two-fifths of its pace: a quick one comes round behind it again, most of a lap up.
+    const slow: Entrant = { ...ship('slow', [['hull-plating', 9]]), handicap: 0.4 };
+    const drives: [string, number][] = [['fusion-drive', 9], ['ground-effect', 9]];
+    const gunship = ship('quick', [...drives, ['pulse-laser', 9], ['missile-rack', 9], ['emp', 9]]);
+    const towing = ship('quick', [...drives, ['tow-scoop', 9]]);
+    const { length } = ARENA;
+    /** The ticks on which the quick ship, still racing, is more than half a lap up on the slow one. */
+    const lapping = (race: Race): number[] =>
+      race.frames.flatMap((frame, tick) => {
+        const q = frame[0];
+        const s = frame[1];
+        return q !== undefined && s !== undefined && (q.flags & FLAG.done) === 0 && q.d - s.d > length / 2 ? [tick] : [];
+      });
+    for (const grid of [[0, 1], [1, 0]]) {
+      const shot = runRace(ARENA, [gunship, slow], 11, { grid });
+      const when = new Set(lapping(shot));
+      expect(when.size, 'the quick ship got most of a lap up').toBeGreaterThan(100);
+      const fired = shot.events.filter((event) => event.kind === 'fire' && event.ship === 0 && when.has(event.tick));
+      expect(fired.length, `grid ${grid.join()}: weapons fired at the ship being lapped`).toBeGreaterThan(0);
+      expect(fired.every((event) => event.kind === 'fire' && event.other === 1)).toBe(true);
+
+      const towed = runRace(ARENA, [towing, slow], 11, { grid });
+      const inTow = lapping(towed).filter((tick) => ((towed.frames[tick]?.[0]?.flags ?? 0) & FLAG.tow) !== 0);
+      expect(inTow.length, `grid ${grid.join()}: ticks in the tow of the ship being lapped`).toBeGreaterThan(0);
+    }
+  });
+
   it('throws damage back off reactive armour', () => {
     const race = runRace(
       ARENA,

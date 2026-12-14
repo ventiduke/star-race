@@ -610,18 +610,37 @@ export function runRace(
     return true;
   };
 
-  /** The nearest running ship ahead of `ship` within `reach`, or undefined. */
+  /**
+   * How far ahead of `from` the ship `to` is **on the road**: from nothing up
+   * to a lap. Not how far ahead it is in the race — a ship being lapped is a
+   * lap behind and right in front, and it is what is in front that a gun, a
+   * tow, a mine and a pulse care about. Everything two ships do to each other
+   * at a distance is measured with this.
+   */
+  const roadGap = (from: Ship, to: Ship): number => {
+    const gap = to.d - from.d;
+    // Nearly always they are on the same lap, and it is what it looks like.
+    return gap >= 0 && gap < length ? gap : ((gap % length) + length) % length;
+  };
+  /** How far apart two ships are on the road, whichever is in front. */
+  const roadApart = (a: Ship, b: Ship): number => {
+    const gap = roadGap(a, b);
+    return Math.min(gap, length - gap);
+  };
+
+  /** The nearest running ship ahead of `ship` on the road within `reach`, or undefined. */
   const ahead = (ship: Ship, reach: number, floor = 0, anyRoad = false): Ship | undefined => {
     let best: Ship | undefined;
-    const d = ship.d;
+    let nearest = Infinity;
     const check = forked && !anyRoad;
     for (let k = 0; k < n; k += 1) {
       const other = ships[k] as Ship;
       if (other === ship || other.finished !== undefined) continue;
       if (check && apart(ship.road, other.road)) continue;
-      const gap = other.d - d;
-      if (gap <= floor || gap > reach) continue;
-      if (best === undefined || gap < best.d - d) best = other;
+      const gap = roadGap(ship, other);
+      if (gap <= floor || gap > reach || gap >= nearest) continue;
+      nearest = gap;
+      best = other;
     }
     return best;
   };
@@ -688,14 +707,11 @@ export function runRace(
       }
       case 'mine': {
         // Worth dropping only with somebody behind to run into it.
-        const chased = ships.some(
-          (other) =>
-            other !== ship &&
-            running(other) &&
-            ship.d - other.d > TOW_NEAREST &&
-            ship.d - other.d < MINE_TRIGGER &&
-            !parted(ship, other),
-        );
+        const chased = ships.some((other) => {
+          if (other === ship || !running(other) || parted(ship, other)) return false;
+          const back = roadGap(other, ship);
+          return back > TOW_NEAREST && back < MINE_TRIGGER;
+        });
         if (!chased || ship.d < 0) return false;
         mines.push({
           owner: ship.index,
@@ -715,7 +731,7 @@ export function runRace(
           (other) =>
             other !== ship &&
             running(other) &&
-            Math.abs(other.d - ship.d) <= reach &&
+            roadApart(ship, other) <= reach &&
             tick >= other.safeUntil &&
             !parted(ship, other),
         );
@@ -938,7 +954,7 @@ export function runRace(
       let crowded = false;
       for (let k = 0; k < n; k += 1) {
         const other = ships[k] as Ship;
-        if (other !== ship && Math.abs(other.d - ship.d) < COMPANY && !(forked && apart(ship.road, other.road))) {
+        if (other !== ship && roadApart(ship, other) < COMPANY && !(forked && apart(ship.road, other.road))) {
           crowded = true;
           break;
         }
