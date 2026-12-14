@@ -24,6 +24,9 @@ export const INK = {
   green: 0x6ee7a8,
 } as const;
 
+/** Ceramic as a hull wears it: white to the eye, and under the glow's threshold when lit. */
+const CERAMIC_LIT = 0xc6cad0;
+
 export type MatKey =
   | 'carbon'
   | 'gunmetal'
@@ -98,8 +101,10 @@ export function shipMaterials(
       roughness: 0.42,
       metalness: 0.85,
     }),
+    // A step down from the palette's white: in full sun the palette's own
+    // is brighter than anything that is meant to glow.
     ceramic: new THREE.MeshStandardMaterial({
-      color: INK.ceramic,
+      color: CERAMIC_LIT,
       roughness: 0.62,
       metalness: 0.08,
     }),

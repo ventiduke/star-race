@@ -109,8 +109,12 @@ const ARENA_PITCH_TALL = (70 * Math.PI) / 180;
  * The glow. Enough that an engine and a gate edge read as light; little enough
  * that a gate filling the frame as the ship goes through it does not wash the
  * whole picture its colour, which at strength 0.55 and radius 0.6 it did.
+ *
+ * The threshold is 1: what glows is what gives off light — an engine, a lens,
+ * a rail — and never a hull that is merely white and in the sun. At 0.88 a
+ * lit ceramic hull was over it, and a white ship was a white blur.
  */
-const BLOOM = { strength: 0.34, radius: 0.32, threshold: 0.88 } as const;
+const BLOOM = { strength: 0.34, radius: 0.32, threshold: 1 } as const;
 
 const HOVER = 2.1;
 /** Ships fly one line; each is drawn in its own lane so three are three. */
@@ -162,7 +166,6 @@ class Actor {
         opacity: 0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.holder.add(this.flash);
@@ -316,7 +319,10 @@ export class Stage {
   ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      // For the picture drawn straight to the screen (low quality): with a
+      // composer the frame is anti-aliased in its own target, and this is
+      // only the resolve of one full-screen quad.
+      antialias: true,
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -405,7 +411,7 @@ export class Stage {
       new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.82, metalness: 0.35 }),
     );
     deck.position.y = -0.25;
-    const ringMaterial = new THREE.MeshBasicMaterial({ color: INK.cyan, toneMapped: false });
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: INK.cyan });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(7.05, 0.05, 6, 96), ringMaterial);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.03;

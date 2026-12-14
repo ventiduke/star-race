@@ -60,7 +60,6 @@ export class Plume {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
-      toneMapped: false,
     };
     this.sheathMaterial = new THREE.MeshBasicMaterial({ ...base, color: nozzle.tint ?? INK.cyan });
     this.sheath = new THREE.Mesh(PLUME, this.sheathMaterial);
@@ -72,7 +71,6 @@ export class Plume {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.group.position.copy(nozzle.position);
@@ -155,6 +153,9 @@ export class Trail {
           // Soft across its width: a wake, not a strip of tape.
           float soft = 1.0 - abs(vSide);
           gl_FragColor = vec4(uColour * vAlpha * soft * soft * 1.6, 1.0);
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
       transparent: true,
@@ -235,6 +236,9 @@ export class Sparks {
           float d = length(gl_PointCoord - 0.5);
           float a = 1.0 - smoothstep(0.0, 0.5, d);
           gl_FragColor = vec4(vColour.rgb * a * vColour.a * 2.0, 1.0);
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
       transparent: true,
@@ -334,6 +338,9 @@ const SHIELD_FRAGMENT = /* glsl */ `
     float a = rim * (0.02 + 0.13 * uLevel) + cell * (0.006 * uLevel + 0.5 * uFlash) * (0.5 + sweep);
     a += uFlash * (0.2 + rim * 0.9);
     gl_FragColor = vec4(mix(uColour, vec3(1.0), uFlash * 0.6) * a, 1.0);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -447,7 +454,7 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
     );
     const spikes = new THREE.Mesh(
       new THREE.IcosahedronGeometry(2.1, 0),
-      new THREE.MeshBasicMaterial({ color: colour, wireframe: true, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: colour, wireframe: true }),
     );
     spikes.name = 'pulse';
     const glow = new THREE.Sprite(
@@ -458,7 +465,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         opacity: 0.7,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     glow.scale.setScalar(13);
@@ -472,7 +478,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     ring.rotation.x = -Math.PI / 2;
@@ -492,14 +497,13 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     disc.rotation.x = -Math.PI / 2 + 0.25;
     disc.name = 'spin';
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(3.5, 0.16, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
     );
     rim.name = 'face';
     const glow = new THREE.Sprite(
@@ -510,7 +514,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         opacity: 0.5,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     glow.scale.setScalar(34);
@@ -536,7 +539,6 @@ export class Shot {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.head = new THREE.Sprite(
@@ -546,7 +548,6 @@ export class Shot {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.beam.frustumCulled = false;
