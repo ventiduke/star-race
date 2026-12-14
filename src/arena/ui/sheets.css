@@ -128,13 +128,9 @@
   /* Where there is more above or below, the edge fades rather than ending in a cut line. */
   --fade-up: 0px;
   --fade-down: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--fade-up),
-    #000 calc(100% - var(--fade-down)),
-    transparent 100%
-  );
+  --fade: linear-gradient(to bottom, transparent 0, #000 var(--fade-up), #000 calc(100% - var(--fade-down)), transparent 100%);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 .sh-body.more-up {
   --fade-up: var(--s6);

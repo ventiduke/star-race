@@ -708,11 +708,12 @@ svg {
   display: block;
   overflow: visible;
   font-size: var(--t-label);
+  line-height: 1;
 }
 .mod.add b {
   flex-basis: 100%;
   text-align: center;
-  font: 700 var(--t-label) var(--display);
+  font: 700 var(--t-label) / 1 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
   white-space: nowrap;
@@ -2294,8 +2295,9 @@ svg {
 .mapsay {
   flex: none;
   text-align: center;
-  font-size: clamp(8px, 2.3vh, 10.5px);
+  font-size: var(--t-micro);
   line-height: 1.2;
+  text-wrap: balance;
   color: var(--soft);
   pointer-events: none;
 }
