@@ -27,6 +27,7 @@ import {
   reroll,
   sell,
   sellBench,
+  sellLoose,
   stow,
   unlockBench,
   unlockSlot,
@@ -48,7 +49,7 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, CUT_AFTER, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
 import { doneHtml, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
@@ -57,7 +58,7 @@ import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { mountResults } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
 
-const SAVE = 'star-race.arena.v13';
+const SAVE = 'star-race.arena.v14';
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
  * and the least it is ever drawn at. In between it follows the camera in, so
@@ -270,7 +271,8 @@ const garage = mountGarage(
   },
   {
   onBuy: (offer) => shop((g) => buy(g, offer)),
-  onSell: (where, index) => shop((g) => (where === 'bench' ? sellBench(g, index) : sell(g, index))),
+  onSell: (where, index) =>
+    shop((g) => (where === 'bench' ? sellBench(g, index) : where === 'loose' ? sellLoose(g, index) : sell(g, index))),
   onStow: (slot) => shop((g) => stow(g, slot)),
   onFit: (bench, slot) => shop((g) => fit(g, bench, slot)),
   onXp: () => shop(buyXp),
@@ -371,7 +373,7 @@ function shop(change: (g: Garage) => Garage): void {
 }
 
 function toGarage(): void {
-  // The last race of a stage has been run: the dash comes before anything else, and the cut after it.
+  // The last race of a stage has been run, and its cut has fallen: the dash comes before anything else.
   if (dashDue(season)) {
     toBrief();
     return;
@@ -380,7 +382,7 @@ function toGarage(): void {
   hud.stop();
   setScreen('garage');
   garage.render(season);
-  // A cut has just fallen: the season is waiting on a choice before anything else.
+  // A stage has just ended: the season is waiting on a choice before anything else.
   if (season.offer !== undefined) results.augments(season.offer);
 }
 
@@ -521,7 +523,7 @@ $('hud').addEventListener('click', (event) => {
   if (hit !== null && hit !== undefined) beginDash();
 });
 
-/** The dash is flown: give everybody what they took, let the cut fall if there is one, and say so. */
+/** The dash is flown: give everybody what they took, and say so. */
 function endDash(): void {
   if (dash === undefined) return;
   const takes = takesOf(finishDash(dash));
@@ -531,7 +533,7 @@ function endDash(): void {
   sound.scene('results');
   const mine = takes.find((take) => take.id === 'player');
   sound.ui(mine !== undefined && !mine.leftover ? 'augment' : 'no');
-  modalRoot.innerHTML = doneHtml(before, takes, dashEnded.cuts);
+  modalRoot.innerHTML = doneHtml(before, takes);
   modalRoot.classList.add('on');
 }
 
@@ -737,7 +739,6 @@ function frame(now: number): void {
       started: dashStarted,
       left: hands.left,
       right: hands.right,
-      cut: (CUT_AFTER as readonly number[]).includes(season.round),
     });
     sound.engine(
       !dashStarted || mine === undefined || dash.tick < mine.start || mine.done >= 0 ? undefined : mine.v / (BASE_TOP_SPEED * DASH_PACE),

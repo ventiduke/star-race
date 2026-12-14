@@ -1,13 +1,15 @@
-// A season: ten racers, ten races, and three cuts.
+// A season: ten racers, sixteen races in four stages, and two cuts.
 //
 // Everybody races everybody, every round — one grid, one race, the whole field
-// on the road at once. Points by finishing place. After races four, six and
-// eight the two racers with the fewest points are out, so the field goes ten,
-// eight, six and a final four, and the last race counts double.
+// on the road at once. Points by finishing place. The race that ends the
+// second stage and the race that ends the third each put out the three
+// racers with the fewest points, so the field goes ten, seven and a final
+// four, and the last race counts double.
 //
-// In the middle of each of those four stretches, a solo run: everybody flies a
-// straight strip of obstacles, one at a time, against the clock, for money
-// and no points.
+// In the middle of each stage, a solo run: everybody flies a straight strip
+// of obstacles, one at a time, against the clock, for money and no points.
+// After the last race of each stage but the last — and after its cut — the
+// dash: a road that forks to sixteen rewards, steered by hand.
 //
 // Before any of that, three pacing laps: the player alone against two pace
 // ships, slower than a bare hull, for a winner's pay and no points. Every
@@ -90,7 +92,7 @@ export interface Season {
   readonly pacing: number;
   /** Solo runs flown so far: one in the middle of each stage. */
   readonly solos: number;
-  /** The last race of a stage has been run and its dash has not: the cut waits on it. */
+  /** The last race of a stage has been run — and its cut, if it had one, has fallen — and its dash has not been flown. */
   readonly dash?: boolean;
   /**
    * Augments the player has been offered and not yet chosen between. While
@@ -250,7 +252,7 @@ export const activeRacers = (season: Season): readonly Racer[] =>
 export const cutAfter = (round: number): boolean =>
   (CUT_AFTER as readonly number[]).includes(round + 1);
 
-/** Does a stage end with the race about to be run? Then the dash follows it — and, at some of them, a cut. */
+/** Does a stage end with the race about to be run? Then the dash follows it — after the cut, at the stages that have one. */
 export const stageEnds = (round: number): boolean => (STAGE_END as readonly number[]).includes(round + 1);
 
 export const isFinal = (round: number): boolean => round === ROUNDS - 1;
@@ -300,7 +302,7 @@ export interface RoundResult {
   /** Which solo run this was, from 1, and what was in the way — and so that it was not a race either. */
   readonly solo?: number;
   readonly strip?: Strip;
-  /** The dash that followed this race, and the cut after it, when both were run without waiting. */
+  /** The dash that followed this race, when it was flown without waiting. Any cut fell before it. */
   readonly dash?: StageEnd;
 }
 
@@ -553,9 +555,13 @@ export function rehearse(season: Season, turn: number, layout: Layout = circuitO
 
 /**
  * Run whatever the season is waiting on. With `hold`, the last race of a
- * stage leaves the dash that follows it unflown and the cut unfallen —
- * `dashDue` — for a person to fly; without, the dash is flown by autopilots
- * there and then, and the result is the race and the cut together.
+ * stage leaves the dash that follows it unflown — `dashDue` — for a person to
+ * fly; without, the dash is flown by autopilots there and then.
+ *
+ * **The cut falls on the race, not on the dash.** It used to fall after the
+ * dash, on the table as the prizes left it, and the owner found that bad: a
+ * reward run and then out. Now whoever the cut takes is gone before the dash
+ * is lined up, and nobody flies one for a prize they will not get to use.
  */
 export function playRound(season: Season, layout: Layout = circuitOf(season), hold = false): RoundResult {
   // A dash left waiting, and somebody asks for the next round: fly it for them.
@@ -600,16 +606,25 @@ export function playRound(season: Season, layout: Layout = circuitOf(season), ho
   });
 
   const round = season.round + 1;
-  const raced: Season = { seed: season.seed, round, racers, over: false, pacing: 0, solos: season.solos };
-  const result = { race, entrants, payouts, scored, round: season.round, layout };
+  // Not every stage ends in a cut: the first does not, so that everybody sees a whole one.
+  const table = standings({ ...season, racers }).filter((racer) => !racer.out);
+  const cuts = cutAfter(season.round) ? table.slice(-CUT_COUNT).map((racer) => racer.id) : [];
+  const stay = racers.map((racer) => (cuts.includes(racer.id) ? { ...racer, out: true } : racer));
+  // A person who is cut has no season left. A bot in the player's seat is cut
+  // like any rival and the season runs on without it, so that a season nobody
+  // is watching is a whole one whoever went out of it.
+  const playerOut = stay.some((racer) => racer.isPlayer && racer.out && racer.style === undefined);
+  const raced: Season = { seed: season.seed, round, racers: stay, over: playerOut, pacing: 0, solos: season.solos };
+  const result = { race, entrants, payouts, scored, cuts, round: season.round, layout };
+  // Cut, and the season is over: there is no dash for a racer who is out.
+  if (playerOut) return { ...result, season: raced };
 
-  // The last race of a stage but the last: the dash, and then — at the end of
-  // some stages — the cut. A person flies the dash themselves, so the season
-  // stops here and waits.
+  // The last race of a stage but the last: the dash, for everybody the cut
+  // left. A person flies it themselves, so the season stops here and waits.
   if (stageEnds(season.round)) {
-    if (hold) return { ...result, season: { ...raced, dash: true }, cuts: [] };
+    if (hold) return { ...result, season: { ...raced, dash: true } };
     const ended = endStage({ ...raced, dash: true }, takesOf(finishDash(newDash({ ...raced, dash: true }))));
-    return { ...result, season: ended.season, cuts: ended.cuts, dash: ended };
+    return { ...result, season: ended.season, dash: ended };
   }
 
   const over = round >= ROUNDS;
@@ -617,18 +632,18 @@ export function playRound(season: Season, layout: Layout = circuitOf(season), ho
   const next: Season = {
     ...raced,
     over,
-    racers: racers.map((racer, index) =>
+    racers: stay.map((racer, index) =>
       racer.out || over ? racer : { ...racer, garage: reroll(racer.garage, racerSeed(season.seed, index), true) },
     ),
   };
-  return { ...result, season: over ? next : rivalsShop(next), cuts: [] };
+  return { ...result, season: over ? next : rivalsShop(next) };
 }
 
 // ---------------------------------------------------------------------------
 // The dash, and the end of a stage
 // ---------------------------------------------------------------------------
 
-/** Whether the season is waiting on a dash: the last race of a stage has been run, and the cut has not fallen. */
+/** Whether the season is waiting on a dash: the last race of a stage has been run, and any cut it had has fallen. */
 export const dashDue = (season: Season): boolean => season.dash === true && !season.over;
 
 /** What is at the end of each road of the dash the season is waiting on: dealt for the stage that has just been raced. */
@@ -642,13 +657,14 @@ export const dashOrder = (season: Season): readonly Racer[] =>
  * What each reward is worth to a racer. A credit is a credit; a component is
  * what it would have cost and a little more, and more again if it is a copy of
  * a part the racer already has; experience is nothing to a ship with nothing
- * left to unlock; and a racer near the cut wants points above anything.
+ * left to unlock; and a racer who would be near the next cut, as the table
+ * stands, wants points above anything.
  */
 export function dashWorth(season: Season, racer: Racer, rewards: readonly Reward[]): number[] {
   const table = standings(season).filter((r) => !r.out);
   const rank = table.findIndex((r) => r.id === racer.id);
-  const cutNext = (CUT_AFTER as readonly number[]).includes(season.round);
-  const atRisk = cutNext && rank >= table.length - CUT_COUNT - CUT_MARGIN;
+  const cutToCome = CUT_AFTER.some((cut) => cut > season.round);
+  const atRisk = cutToCome && rank >= table.length - CUT_COUNT - CUT_MARGIN;
   const owned = new Set([...racer.garage.parts, ...racer.garage.bench].map((part) => part.id));
   return rewards.map((reward) => {
     if (reward.kind === 'points') return reward.amount * (atRisk ? DASH_WORTH_AT_RISK : DASH_WORTH.points);
@@ -702,20 +718,19 @@ export function newDash(season: Season, target?: number): Dash {
   );
 }
 
-/** What the end of a stage did: the dash's prizes, and who the cut took after them. */
+/** What the end of a stage did: the dash's prizes, handed over. */
 export interface StageEnd {
   readonly season: Season;
   readonly takes: readonly DashTake[];
-  readonly cuts: readonly string[];
 }
 
 /**
  * The end of a stage: everybody is given what they took in the dash, and then
- * the cut falls — on the table as it stands after the prizes, which is the
- * point of them. Then a new shop, augments, and the rivals to theirs.
+ * a new shop, augments, and the rivals to theirs. Nobody is cut here: the cut,
+ * at the stages that have one, fell on the race before the dash was flown.
  */
 export function endStage(season: Season, takes: readonly DashTake[]): StageEnd {
-  if (!dashDue(season)) return { season, takes: [], cuts: [] };
+  if (!dashDue(season)) return { season, takes: [] };
   const { round } = season;
   let racers = season.racers.map((racer) => {
     const take = takes.find((t) => t.id === racer.id);
@@ -728,17 +743,9 @@ export function endStage(season: Season, takes: readonly DashTake[]): StageEnd {
     return { ...racer, garage: gainXp(racer.garage, take.amount) };
   });
 
-  // Not every stage ends in a cut: the first does not, so that everybody sees a whole one.
-  const table = standings({ ...season, racers }).filter((racer) => !racer.out);
-  const cuts = (CUT_AFTER as readonly number[]).includes(round)
-    ? table.slice(-CUT_COUNT).map((racer) => racer.id)
-    : [];
   // The circuit is dealt again for the new stage: a plan made for the old one is a plan for nothing.
-  racers = racers.map((racer) =>
-    cuts.includes(racer.id) ? { ...racer, out: true } : { ...racer, garage: { ...racer.garage, plan: [] } },
-  );
-  const playerOut = racers.some((racer) => racer.isPlayer && racer.out);
-  const over = round >= ROUNDS || playerOut;
+  racers = racers.map((racer) => (racer.out ? racer : { ...racer, garage: { ...racer.garage, plan: [] } }));
+  const over = round >= ROUNDS;
 
   // A free look at a new shop for everyone still in.
   racers = racers.map((racer, index) =>
@@ -777,7 +784,7 @@ export function endStage(season: Season, takes: readonly DashTake[]): StageEnd {
     solos: season.solos,
     ...(offer === undefined ? {} : { offer }),
   };
-  return { season: over ? next : rivalsShop(next), takes, cuts };
+  return { season: over ? next : rivalsShop(next), takes };
 }
 
 /** The player takes one of the augments on offer, and the season moves on. */

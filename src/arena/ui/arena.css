@@ -959,6 +959,20 @@ svg {
   background: rgba(18, 24, 33, 0.45);
   border: 1px dashed var(--rule);
 }
+/* A component that is waiting for two more like it: there, and not yet anything. */
+.cell.loose {
+  background: rgba(18, 24, 33, 0.7);
+  border-top-style: dashed;
+}
+.cell.loose .ico,
+.cell.loose .nm {
+  opacity: 0.62;
+}
+.cell .wait {
+  font: 600 clamp(7px, 14cqh, 10px) var(--display);
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
 .acts {
   flex: none;
   display: flex;
@@ -1738,15 +1752,6 @@ svg {
 .pay span {
   font-size: 12px;
   color: var(--soft);
-}
-.cut {
-  margin-top: 6px;
-  padding: 6px 9px;
-  font: 700 13px var(--display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--red);
-  border: 1px solid var(--red);
 }
 .augments {
   display: flex;
@@ -3111,7 +3116,7 @@ svg {
   font-style: normal;
   color: var(--soft);
 }
-.dashdone .outmark {
+.order .outmark {
   text-decoration: none;
   margin-left: 6px;
   padding: 0 5px;
@@ -3121,9 +3126,10 @@ svg {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.cut.none {
-  border-color: var(--soft);
-  color: var(--soft);
+/* The cut, said in the line under the place on the results sheet. */
+.sheet header .cutsay {
+  text-decoration: none;
+  color: var(--red);
 }
 .d-say.brief {
   bottom: 10px;

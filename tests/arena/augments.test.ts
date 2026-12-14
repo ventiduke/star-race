@@ -87,7 +87,7 @@ describe('what an augment does', () => {
   });
 
   it('counts an emblem as a part toward its faction, and there is one for each faction and no other', () => {
-    const one = [{ id: 'ion-thruster', copies: 1 }];
+    const one = [{ id: 'ion-thruster', copies: 3 }];
     expect(statsOf(one).leagues.find((l) => l.key === 'aegis')?.level).toBe(0);
     // Ion Thruster is Aegis: an Aegis emblem makes two of those.
     const withEmblem = statsOf(one, ['emblem-aegis']);

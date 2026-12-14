@@ -16,12 +16,16 @@
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById, perksOf } from '../sim/augments';
 import { STYLES } from '../sim/bots';
-import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
+import { starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
 import {
+  benchUsed,
+  builtOf,
+  completes,
   costOf,
   garageStats,
   landsOn,
   benchPrice,
+  waitingOf,
   rerollPrice,
   sellValue,
   sureIncome,
@@ -69,6 +73,7 @@ import {
   FACTION_SETS,
   INTEREST_MOST,
   INTEREST_PER,
+  KIT,
   MOST_SLOTS,
   PACING_LAPS,
   PLACE_INCOME,
@@ -86,7 +91,7 @@ import { grownLine, routeHtml, routeLine } from './route';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
-  readonly onSell: (where: 'ship' | 'bench', index: number) => void;
+  readonly onSell: (where: 'ship' | 'bench' | 'loose', index: number) => void;
   /** Take a fitted part off the ship. */
   readonly onStow: (slot: number) => void;
   /** Fit a part from the bench: into a named slot, swapping, or the next free one. */
@@ -128,6 +133,7 @@ export interface GarageRoots {
 type Pick =
   | { readonly kind: 'slot'; readonly index: number }
   | { readonly kind: 'bench'; readonly index: number }
+  | { readonly kind: 'loose'; readonly index: number }
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augment'; readonly id: string }
@@ -204,20 +210,32 @@ const tiesOf = (part: PartDef): string =>
   `<i class="typ" ${classStyle(part.cls)} title="${CLASS_ROLE[part.cls]}">${CLASS_NAME[part.cls]}</i>` +
   `<button class="lnk" data-do="league" data-k="${part.faction}"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</button>`;
 
-/** What goes inside a module or a bench cell: the part, its stars, its faction. */
-function partFace(owned: Owned): string {
+/**
+ * What goes inside a module or a bench cell: the mod, its stars, its faction.
+ * `waiting` is how many components like it are on the bench toward its next
+ * star — a pip each, of three — and nothing at all for a ship that is not the
+ * player's, whose bench is nobody's business.
+ */
+function partFace(owned: Owned, waiting?: number): string {
   const part = partById(owned.id);
   const star = starsOf(owned.copies);
-  const have = star === 3 ? 0 : owned.copies - (COPIES_FOR[star - 1] as number);
-  const span = star === 3 ? 0 : (COPIES_FOR[star] as number) - (COPIES_FOR[star - 1] as number);
   const pips =
-    star === 3
+    star === 3 || waiting === undefined
       ? ''
-      : `<span class="pips">${Array.from({ length: span }, (_, i) => `<i class="${i <= have ? 'on' : ''}"></i>`).join('')}</span>`;
+      : `<span class="pips">${Array.from({ length: KIT }, (_, i) => `<i class="${i < waiting ? 'on' : ''}"></i>`).join('')}</span>`;
   return `<span class="fac">${FACTION_ICON[part.faction]}</span>
     <span class="ico">${CLASS_ICON[part.cls]}</span>
     <span class="nm">${part.name}</span>
     ${stars(star)}${pips}`;
+}
+
+/** A component waiting on the bench: what it will be, and how many of the three there are. */
+function looseFace(id: string, alike: number): string {
+  const part = partById(id);
+  return `<span class="fac">${FACTION_ICON[part.faction]}</span>
+    <span class="ico">${CLASS_ICON[part.cls]}</span>
+    <span class="nm">${part.name}</span>
+    <span class="wait">${alike} of ${KIT}</span>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +246,8 @@ function partFace(owned: Owned): string {
  * Where each slot's module sits on the hull, in cells, nose to the right: the
  * column along the ship and the row across it. The order is the order slots
  * are bought in, so the ship grows the same way every time — a core and two
- * wings; then a nose; then an engine bay; then a second pair of wings.
+ * wings; then a nose; then an engine bay; then a second pair of wings; and
+ * last a third pair, forward of the first.
  */
 const CELLS: readonly (readonly [number, number])[] = [
   [0, 0],
@@ -238,6 +257,8 @@ const CELLS: readonly (readonly [number, number])[] = [
   [-1, 0],
   [-2, -1],
   [-2, 1],
+  [0, -1],
+  [0, 1],
 ];
 /** A module, in cells: a little smaller than the cell it stands in. */
 const MOD = { w: 0.92, h: 0.86 } as const;
@@ -249,11 +270,18 @@ function hullOf(slots: number): [number, number][] {
   const front = slots >= 4 ? 1 : 0;
   const tail = slots >= 5 ? -1.56 : -0.56;
   const wing = slots >= 6 ? -2.56 : -1.56;
+  // The eighth slot and the ninth stand ahead of the first wings: the leading edge comes forward for them.
+  const fore: [number, number][] =
+    slots >= 8
+      ? [[0.62, -1.5]]
+      : [
+          [0.56, -0.5],
+          [-0.4, -1.5],
+        ];
   const top: [number, number][] = [
     [front + 1.32, 0],
     [front + 0.5, -0.5],
-    [0.56, -0.5],
-    [-0.4, -1.5],
+    ...fore,
     [wing, -1.5],
     [wing - 0.16, -0.56],
     [tail, -0.5],
@@ -274,6 +302,7 @@ function shipHtml(
   picked: (slot: number) => string,
   mine: boolean,
   colour: string,
+  waiting: (id: string) => number | undefined,
 ): string {
   // One place turns a point in cells into a point on the page, either way up.
   const W = tall ? BOX.y1 - BOX.y0 : BOX.x1 - BOX.x0;
@@ -309,7 +338,7 @@ function shipHtml(
       const part = partById(owned.id);
       const tag = mine ? 'button' : 'div';
       modules.push(
-        `<${tag} class="mod part ${picked(i)}" ${mine ? `data-do="slot" data-i="${i}"` : ''} ${box};--k:var(--${part.cls})">${partFace(owned)}</${tag}>`,
+        `<${tag} class="mod part ${picked(i)}" ${mine ? `data-do="slot" data-i="${i}"` : ''} ${box};--k:var(--${part.cls})">${partFace(owned, waiting(owned.id))}</${tag}>`,
       );
     } else if (i < slots) {
       modules.push(
@@ -410,6 +439,9 @@ export function mountGarage(
           else hooks.onFit(index, from);
         } else if (garage.bench[index] !== undefined) look({ kind: 'bench', index });
         break;
+      case 'loose':
+        if (garage.loose[index] !== undefined) look({ kind: 'loose', index });
+        break;
       case 'stow':
         pick = undefined;
         hooks.onStow(index);
@@ -420,7 +452,7 @@ export function mountGarage(
         break;
       case 'sell':
         pick = undefined;
-        hooks.onSell(target.dataset['k'] === 'bench' ? 'bench' : 'ship', index);
+        hooks.onSell(target.dataset['k'] === 'bench' ? 'bench' : target.dataset['k'] === 'loose' ? 'loose' : 'ship', index);
         break;
       case 'addslot':
         look({ kind: 'addslot' });
@@ -549,9 +581,9 @@ export function mountGarage(
       : isFinal(now.round)
       ? 'Final — double points'
       : cutDue
-        ? `Then the dash — and then the bottom ${CUT_COUNT} are cut`
+        ? `The bottom ${CUT_COUNT} are cut on this race — then the dash, for whoever is left`
         : stageEnds(now.round)
-          ? 'Then the dash, for a prize. Nobody is cut yet'
+          ? 'Then the dash, for a reward. Nobody is cut yet'
         : nextCut === undefined
           ? ''
           : `Next cut after race ${nextCut}`;
@@ -647,15 +679,22 @@ export function mountGarage(
 
   /** The bottom: the bench, and the two things there are to do. */
   function deckHtml(now: Season, garage: Garage): string {
+    // Mods first, then the components that are waiting, alike together; then what is left of the bench.
     const cells: string[] = [];
-    for (let i = 0; i < garage.benchSlots; i += 1) {
-      const owned = garage.bench[i];
+    garage.bench.forEach((owned, i) => {
       const picked = pick?.kind === 'bench' && pick.index === i ? 'picked' : '';
       cells.push(
-        owned === undefined
-          ? `<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}"></button>`
-          : `<button class="cell part ${picked}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned)}</button>`,
+        `<button class="cell part ${picked}" data-do="bench" data-i="${i}" ${classStyle(partById(owned.id).cls)}>${partFace(owned, waitingOf(garage, owned.id))}</button>`,
       );
+    });
+    garage.loose.forEach((id, i) => {
+      const picked = pick?.kind === 'loose' && pick.index === i ? 'picked' : '';
+      cells.push(
+        `<button class="cell part loose ${picked}" data-do="loose" data-i="${i}" ${classStyle(partById(id).cls)}>${looseFace(id, waitingOf(garage, id))}</button>`,
+      );
+    });
+    for (let i = cells.length; i < garage.benchSlots; i += 1) {
+      cells.push(`<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}"></button>`);
     }
     // One more place, where the next would go: free with a level, or for credits.
     const place = benchPrice(garage);
@@ -671,7 +710,7 @@ export function mountGarage(
     const fresh = garage.rolls !== seenShop && offers > 0;
     return `
       <div class="benchbox">
-        <div class="benchhead">Bench<em>owned, not fitted</em></div>
+        <div class="benchhead">Bench<em>${KIT} alike build a mod</em></div>
         <div class="bench">${cells.join('')}</div>
       </div>
       <div class="acts">
@@ -699,10 +738,13 @@ export function mountGarage(
     const part = partById(id);
     const no = whyNot(garage, i);
     const lands = landsOn(garage, id);
-    const held = [...garage.parts, ...garage.bench].find((owned) => owned.id === id);
-    const copies = (held?.copies ?? 0) + 1;
-    const star = starsOf(copies);
-    // The ship with this fitted, whether or not it would be: the card says what it is worth.
+    const held = builtOf(garage, id);
+    const waiting = waitingOf(garage, id);
+    const done = completes(garage, id);
+    // What this is a component of: the mod at one star, or the one the racer has, a star better.
+    const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
+    const copies = COPIES_FOR[star - 1] as number;
+    // The ship with that built and fitted, whether or not it would be yet: the card says what it is worth.
     const onShip = garage.parts.some((owned) => owned.id === id);
     const after = statsOf(
       onShip
@@ -720,29 +762,38 @@ export function mountGarage(
       if (before === undefined || then === undefined) return '';
       const hit = then.level > before.level;
       const goal = then.level === 2 ? SET_SIZES[1] : SET_SIZES[then.level];
-      return `<span class="tie ${hit ? 'hit' : ''}" ${style}><i class="ti">${icon}</i>${name} <b>${then.count}/${hit ? SET_SIZES[then.level - 1] : goal}</b>${hit ? `<em>${then.text}</em>` : ''}</span>`;
+      // A set this would finish is finished when the mod is built and on the ship, and a card that is not the third says so.
+      return `<span class="tie ${hit ? 'hit' : ''}" ${style}><i class="ti">${icon}</i>${name} <b>${then.count}/${hit ? SET_SIZES[then.level - 1] : goal}</b>${hit ? `<em>${now ? '' : 'Once built and fitted: '}${then.text}</em>` : ''}</span>`;
     };
     const fi = stats.leagues.findIndex((league) => league.key === part.faction);
-    const progress =
-      held === undefined
-        ? ''
-        : star > starsOf(held.copies)
-          ? `<span class="copy up">This copy makes it ${'★'.repeat(star)}</span>`
-          : `<span class="copy">Copy ${copies} — ${copiesToNext(copies)} more for ${'★'.repeat(star + 1)}</span>`;
-    // A part the racer already has is the one worth a second look: say so across the top.
+    // Whether buying this card changes the ship there and then: only the third does, and only onto the ship.
+    const now = done && (lands === 'ship' || (lands === 'star' && onShip));
+    // The one thing a card has to say now: this is a third of something, and which third.
+    const progress = done
+      ? `<span class="copy up">The third — ${
+          held !== undefined
+            ? `makes yours ${'★'.repeat(star)}`
+            : lands === 'ship'
+              ? 'builds it, onto your ship'
+              : 'builds it, onto the bench: no slot free'
+        }</span>`
+      : `<span class="copy">Component ${waiting + 1} of ${KIT} · waits on the bench${held === undefined ? '' : ` · ${KIT} make yours ${'★'.repeat(star)}`}</span>`;
+    // A part the racer already has, or has begun, is the one worth a second look: say so across the top.
     const owned =
-      held === undefined
-        ? ''
-        : `<span class="own">${onShip ? 'On your ship' : 'On your bench'} ${'★'.repeat(starsOf(held.copies))}</span>`;
+      held !== undefined
+        ? `<span class="own">${onShip ? 'On your ship' : 'On your bench'} ${'★'.repeat(starsOf(held.copies))}${waiting > 0 ? ` · ${waiting} of ${KIT} waiting` : ''}</span>`
+        : waiting > 0
+          ? `<span class="own">${waiting} of ${KIT} on your bench</span>`
+          : '';
     const chosen = offerPick === i;
     // The band along the foot of the card: what the next tap does, or why it does nothing.
     const foot =
       no !== undefined
         ? `<span class="foot cant">${no}</span>`
         : chosen
-          ? `<span class="foot">${lands === 'bench' ? 'Tap again · to the bench' : 'Tap again to buy'}</span>`
+          ? `<span class="foot">${done ? 'Tap again to build it' : 'Tap again · to the bench'}</span>`
           : '<span class="foot">Tap to choose</span>';
-    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''} ${held === undefined ? '' : 'owned'}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''} ${held === undefined && waiting === 0 ? '' : 'owned'}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
       ${owned}
       <span class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></span>
       <span class="blurb">${part.blurb}</span>
@@ -761,7 +812,14 @@ export function mountGarage(
       return `<span class="mini" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
     };
     const fitted = garage.parts.map(mini).join('');
-    const benched = garage.bench.map(mini).join('');
+    const benched =
+      garage.bench.map(mini).join('') +
+      [...new Set(garage.loose)]
+        .map((id) => {
+          const part = partById(id);
+          return `<span class="mini loose" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${waitingOf(garage, id)}/${KIT}</span>`;
+        })
+        .join('');
     return `<div class="shopsheet">
       <header>
         <b>Shop</b>
@@ -773,7 +831,7 @@ export function mountGarage(
       <footer>
         <button data-do="reroll" ${garage.credits < rerollPrice(garage) ? 'disabled' : ''}>Reroll · ${rerollPrice(garage) === 0 ? 'free' : `${CREDIT} ${rerollPrice(garage)}`}</button>
         ${xpNeeded(garage) === undefined ? '' : `<button data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP · ${CREDIT} ${XP_COST}<em>${garage.xp}/${xpNeeded(garage)} to level ${garage.level + 1}</em></button>`}
-        <span class="tip">Tap a card to choose it, and again to buy it. A full ship sends a new part to the bench.</span>
+        <span class="tip">A card is one component, and one does nothing: it waits on the bench. ${KIT} alike build the mod.</span>
       </footer>
     </div>`;
   }
@@ -783,15 +841,15 @@ export function mountGarage(
   function partInfo(owned: Owned, where: 'ship' | 'bench', index: number, garage: Garage): string {
     const part = partById(owned.id);
     const star = starsOf(owned.copies);
-    const need = copiesToNext(owned.copies);
+    const waiting = waitingOf(garage, owned.id);
     const next =
       star === 3
         ? 'As good as it gets.'
-        : `${need} more ${need === 1 ? 'copy' : 'copies'} for ${'★'.repeat(star + 1)}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
+        : `${KIT} more alike for ${'★'.repeat(star + 1)}${waiting > 0 ? ` — ${waiting} waiting on the bench` : ''}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
     const room = garage.parts.length < garage.slots;
     const move =
       where === 'ship'
-        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${garage.bench.length >= garage.benchSlots ? 'disabled' : ''}>To bench</button>`
+        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${benchUsed(garage) >= garage.benchSlots ? 'disabled' : ''}>To bench</button>`
         : `<button class="act" data-do="fit" data-i="${index}" ${room ? '' : 'disabled'}>${room ? 'Fit' : '<small>Tap a slot to swap</small>'}</button>`;
     return `<div class="info" ${classStyle(part.cls)}>
         <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}${where === 'bench' ? '<i class="off">on the bench — not racing</i>' : ''}</span>
@@ -844,6 +902,20 @@ export function mountGarage(
       case 'bench': {
         const owned = garage.bench[pick.index];
         return owned === undefined ? '' : partInfo(owned, 'bench', pick.index, garage);
+      }
+      case 'loose': {
+        const id = garage.loose[pick.index];
+        if (id === undefined) return '';
+        const part = partById(id);
+        const alike = waitingOf(garage, id);
+        const held = builtOf(garage, id);
+        const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
+        return `<div class="info" ${classStyle(part.cls)}>
+            <b>${part.name} · component</b><span class="cls">${tiesOf(part)}<i class="off">${alike} of ${KIT} — waiting, not racing</i></span>
+            <p class="facts">${held === undefined ? `${KIT} alike build it` : `${KIT} alike make yours ${'★'.repeat(star)}`}: ${factsOf(part, star).join(' · ')}</p>
+            <p class="dim">Does nothing yet. ${KIT - alike} more to find.</p>
+          </div>
+          <button class="act sell" data-do="sell" data-k="loose" data-i="${pick.index}">Sell<b>+${CREDIT} ${costOf(id)}</b></button>`;
       }
       case 'addslot': {
         const need = xpNeeded(garage);
@@ -947,6 +1019,7 @@ export function mountGarage(
             : '',
       mine,
       cssOf(livery.primary),
+      (id) => (mine ? waitingOf(garage, id) : undefined),
     );
 
     top.innerHTML = topHtml(season, me);
@@ -984,6 +1057,7 @@ export function mountGarage(
       const garage = playerOf(next).garage;
       if (pick?.kind === 'slot' && garage.parts[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'bench' && garage.bench[pick.index] === undefined) pick = undefined;
+      if (pick?.kind === 'loose' && garage.loose[pick.index] === undefined) pick = undefined;
       if (pick?.kind === 'addslot' && (xpNeeded(garage) === undefined || garage.unlocks > 0)) pick = undefined;
       draw();
     },

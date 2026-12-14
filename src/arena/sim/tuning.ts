@@ -283,12 +283,15 @@ export const FACTION_SETS = {
 
 export const START_CREDITS = 6;
 export const START_SLOTS = 3;
-export const MOST_SLOTS = 7;
+/** Nine, since 2026-12-14: the owner asked for nine, with the price of each still climbing. */
+export const MOST_SLOTS = 9;
 /**
- * The bench: parts bought and not fitted. They do nothing in a race — no
- * stats, no sets, no abilities — but they are owned, so copies still go onto
- * them, and they can be swapped onto the ship between races. Three places to
- * start with, six at most.
+ * The bench: what is owned and not on the ship. It does nothing in a race —
+ * no stats, no sets, no abilities. Two kinds of thing stand on it, a place
+ * each: a mod that has been built and is not fitted, and a **component**
+ * that is waiting for two more like it (see `KIT`). Three places to start
+ * with, six at most — and since a pair in waiting takes two of them, how long
+ * the bench is says how many things a racer can be collecting at once.
  */
 export const BENCH_START = 3;
 export const BENCH_MOST = 6;
@@ -303,28 +306,54 @@ export const BENCH_COST = [2, 3, 4] as const;
  */
 export const XP_PER_RACE = 2;
 /** What each level takes, in order. There are as many as there are things to unlock. */
-export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
+export const XP_FOR = [4, 6, 8, 10, 12, 14, 16, 18, 20] as const;
 /** Bought: this much experience, for this many credits. */
 export const XP_BUY = 4;
 export const XP_COST = 4;
 
-/** What a part costs, by tier. */
-export const TIER_COST = [2, 3, 5] as const;
+/**
+ * What the shop sells is a **component**, and a component alone does nothing:
+ * it waits on the bench, taking a place, until there are this many alike.
+ * Then they are built into the mod, one star, and that is what goes on the
+ * ship. The owner's rule, 2026-12-14: a part that worked the moment it was
+ * bought left the bench with nothing to do.
+ */
+export const KIT = 3;
+/**
+ * What a component costs, by tier. A mod is three, so these are a third of
+ * what a part used to be, near enough: it was 2, 3, 5 a part.
+ */
+export const TIER_COST = [1, 2, 3] as const;
 export const REROLL_COST = 1;
 export const SHOP_SIZE = 5;
-/** Selling gives back what was paid, less this. */
+/** Selling a built mod gives back what was paid, less this. A component not yet built sells for what it cost. */
 export const SELL_LOSS = 1;
 
-/** Copies to reach two stars, and three. */
-export const COPIES_FOR = [1, 3, 9] as const;
+/**
+ * Components in a mod of one star, two and three: every `KIT` more alike is
+ * another star. Nine for three stars, as it always was.
+ */
+export const COPIES_FOR = [KIT, KIT * 2, KIT * 3] as const;
 
-/** Chance of each tier in a shop offer, by how many slots the ship has. */
+/**
+ * Chance of each tier in a shop offer, by how many slots the ship has.
+ *
+ * **A ship of three slots is offered the first tier and nothing else.** It
+ * was 72/28, and with three alike to a mod that made the opening a lottery:
+ * twenty-one different components in the window, so who had a kit built by
+ * race one was luck, and the luck kept — over 200 seasons the winner of race
+ * one took the title 36% of the time, where it had been 22%. Eleven
+ * components to collect from instead of twenty-one, and everybody builds
+ * their first mods at about the same rate: 23%.
+ */
 export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
-  3: [0.72, 0.28, 0],
+  3: [1, 0, 0],
   4: [0.58, 0.34, 0.08],
   5: [0.46, 0.38, 0.16],
   6: [0.36, 0.4, 0.24],
   7: [0.28, 0.4, 0.32],
+  8: [0.22, 0.4, 0.38],
+  9: [0.18, 0.38, 0.44],
 };
 
 /** Paid to everyone who starts a race. */
@@ -380,6 +409,9 @@ export const STAGE_END = [4, 8, 12] as const;
  * solo run, the ring growing, the dash — before anybody is cut. So two cuts,
  * after the second stage and the third, and three racers at each: ten, seven,
  * and a final four.
+ *
+ * **The cut falls on that race, before the dash that follows it** — never
+ * after a reward run, which the owner found bad. See `playRound`.
  */
 export const CUT_AFTER = [8, 12] as const;
 
@@ -394,9 +426,9 @@ export const SOLO_AFTER = 2;
  * runs are shown together, a lane each: wide enough that ten ships side by
  * side are ten ships and not a heap.
  */
-export const SOLO_LANE = 11;
+export const SOLO_LANE = 18;
 /** How far out of the middle of its lane a ship is ever drawn, when it has run wide. */
-export const SOLO_SWAY = 3.5;
+export const SOLO_SWAY = 4.5;
 /** What a solo run pays, fastest first. Nothing below fifth. */
 export const SOLO_PRIZE = [5, 4, 3, 2, 1] as const;
 /** How many obstacles the strip has before the first cut, and how many more after each. */
@@ -490,9 +522,11 @@ export const DASH_STUN = 0.6;
 export const DASH_RIVAL = 0.94;
 /**
  * What a point, a credit and a unit of experience are worth to a rival
- * choosing a reward — and a component, for each credit it would have cost: a
- * little over one, because it is also a part the shop did not have to offer.
- * And a point to a rival near the cut.
+ * choosing a reward — and a mod, for each credit its components would have
+ * cost: a little over one, because it is also three offers the shop did not
+ * have to make. And a point to a rival who would be near the next cut. That
+ * was above anything while the cut fell straight after the dash; now the cut
+ * is four races off, and the dearest mod is worth a little more to it.
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
 export const DASH_WORTH_AT_RISK = 5;

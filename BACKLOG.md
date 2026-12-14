@@ -2841,3 +2841,77 @@ cut in sixteen. No rival ever missed a reward.
   read better in the follow camera than the top-down one.
 - **Flat out still wins a fifth of seasons** (see A14). Untouched.
 - **Nothing here has been seen in motion.**
+
+## A16 — three alike make a mod, nine slots, the cut before the dash, wider solo lanes
+
+_Landed 2026-12-14, on the owner's notes after A15._ Four things:
+
+1. _Can we have 9 slots? Obviously the cost continues to grow._ →
+   `MOST_SLOTS = 9`; `XP_FOR` runs on to 18 and 20; `SHOP_ODDS` for eight and
+   nine; two more cells in the ship diagram (`CELLS`, `hullOf`: a third pair
+   of wings, forward of the first, inside the same drawing).
+2. _Bench slots are meaningless right now. This is because purchased mods
+   immediately apply. We need 3 matching to "apply", meaning you need 2
+   bench slots taken up while you wait to get the third._ → the shop sells
+   **components** (`KIT = 3`, `TIER_COST = [1, 2, 3]`). `Garage.loose` is
+   the components waiting, a bench place each; `buy` puts one there and
+   builds the mod on the third (`completes`, `built`, `landsOn` is now
+   `wait | star | ship | bench`); `gain` gives a mod whole; `sellLoose`
+   refunds a component in full. `Owned.copies` counts components, so
+   `COPIES_FOR = [3, 6, 9]`. The rivals collect kits (`want`, `spare`,
+   `fitAll` in `bots.ts`). The garage shows waiting components on the bench
+   and says on every card which third it is.
+3. _Cuts should not happen following a reward run. That feels bad._ → the
+   cut is in `playRound`, on the race; `endStage` cuts nobody and
+   `StageEnd.cuts` is gone. A person who is cut gets no dash. The results
+   sheet says the cut in the line under the place and on the rows.
+4. _Add more space between lanes in the solo run._ → `SOLO_LANE` 11 → 18,
+   `SOLO_SWAY` 3.5 → 4.5.
+
+The save key is `v14`. A bot in the player's seat no longer ends the season
+by being cut (`playRound`): a season nobody is watching runs to race sixteen,
+so the harness measures whole seasons and no longer has to un-end them.
+
+### Dead ends worth keeping
+
+- **The second tier in a three-slot shop made the opening a lottery.** With
+  twenty-one different components in the window, the winner of race one took
+  the title 36% of the time (22% the day before). First tier only for a
+  three-slot ship: 23%. Four more starting credits instead: 31%. It is the
+  number of different things, not the money. Table in `DESIGN.md`.
+- **A rival that would not sell could not shop.** Three bench places is a
+  pair and an odd one; a rival holding three odd components could buy
+  nothing that did not make a third. `spare` sells the odd one it wants
+  least when a second of something is on offer.
+- **The cut in a box of its own on the results sheet** pushed Continue off a
+  phone, again (see A12). It is in the header line and on the rows.
+- **The at-risk rival no longer always takes the points** in a dash. The cut
+  it fears is four races off now, and the dearest mod — a whole one, worth 9
+  — outscores two points at 5 each. Left as it fell out.
+
+### Balance
+
+200 seasons: 20 / 18 / 13 / 12 / 11 / 8 / 7 / 6 / 4 / 4 (was 21 / 16 / 15 /
+11 / 8 / 8 / 8 / 6 / 5 / 5). Race-1 winner takes the title 23%, stage-1
+leader 34% (22%, 32%). A rival goes into race one with 2.9 mods on 3.9
+slots (5.0 parts on 5.3), into race eight with 5.2 on 5.9 (7.0 on 7.0), and
+into the last with 7.7 on 8.4 and 17.4 stars (7.0 on 7.0, 15.8). It has every
+slot filled about a fifth of the time, where it was nearly always.
+
+### To look at
+
+- **Which reading of "3 matching to apply" the owner meant.** Built: nothing
+  works until the third. The other: one works, and the second and third wait
+  on the bench for a star. One function (`buy`) and the rivals' `want`.
+- **The opening.** Half the field flies the first pacing lap on a bare hull.
+  A longer starting bench, a sixth card in the shop, or a first kit handed
+  out are the levers; none was pulled.
+- **Rivals end with ~22 credits unspent**, stopped by the bench. They never
+  sell a built mod, never swap one, and spend a level on the bench whenever
+  the ship is not full — all guesses.
+- **Helix works and Reactor build are at 4%**; Flat out is still at 20%.
+- **A full bench and a second of something on offer** is the moment the new
+  rule is about. Whether the garage makes that moment readable — the card
+  says _Bench is full_, and the answer is to sell an odd component — has not
+  been tried by a person.
+- **Nothing here has been seen in motion**, and not on a real phone.

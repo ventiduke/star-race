@@ -41,7 +41,7 @@ sentences:
    does in an auto-battler: a bar that empties, and a consequence when it does.
 3. **Few events, each of them big and said where it happens.** A boost, a hit,
    running wide, a wreck. Not a continuous model the player has to infer.
-4. **Small numbers.** A part costs two, three or five. A plan fits in a head.
+4. **Small numbers.** A component costs one, two or three. A plan fits in a head.
 
 And three more from the owner's second read, the same day — _"definitely moving
 in the right direction"_, and then: interactions **across** mods, factions or
@@ -80,9 +80,10 @@ not be found to tap; the track wider still; **ten** racers, and the first cut
 ## The loop
 
 ```
-three pacing laps  →  garage → race → results → garage → …  sixteen races, three cuts
+three pacing laps  →  garage → race → results → garage → …  sixteen races, two cuts
 each stage of four:   race · race · SOLO RUN · the ring grows · race · race · THE DASH
-                      and after the dash of the second stage and the third: the cut
+                      and on the last race of the second stage and the third,
+                      before its dash: the cut
 ```
 
 **A season opens with three pacing laps.** Each is the player alone against
@@ -96,8 +97,10 @@ them the shop is open as usual.
 Every rival is paid the same three times and shops the same three times, off
 the track. So when the first race starts, all ten ships have had four visits
 to the shop, and nobody — the player least of all — is lining up for something
-that counts with two parts and a guess. That is what the laps are for: the
-owner asked for them as a way to **start a season warm**.
+that counts on a bare hull. That is what the laps are for: the owner asked
+for them as a way to **start a season warm**. (Warm is less than it was. A
+part used to work the moment it was bought and a rival came to race one with
+five; now three components make a mod and it comes with three. See _Parts_.)
 
 A season is **ten racers and sixteen races**. Everybody races everybody, every
 round: one grid, one race. Between races each racer visits the shop. **Four
@@ -110,6 +113,14 @@ happen the second full circuit; everyone should get a chance to see all the
 different elements._ So all ten fly a whole stage — two races, the solo run,
 the ring growing, two more races, the dash — and then the forks, before
 anybody is out. It was two at a time after races four, eight and twelve.
+
+**The cut falls on the race, and never after a reward run.** Races eight and
+twelve are each the last of a stage, and a dash follows them. The cut used to
+wait for the dash, and fall on the table as the prizes left it; the owner:
+_cuts should not happen following a reward run. That feels bad._ So the
+results of race eight say who is out, the three are gone, and **the dash is
+flown by the seven who are left** — for prizes they get to use. A person who
+is cut has no dash: the season ends on the results sheet.
 
 **Four races to a stage**: it was two between one cut and the next, and the
 owner found that too fast — _we need probably two more races between each
@@ -448,8 +459,9 @@ race after it.
 Each run is flown by the same rules as a race — it is `runRace` with one
 ship in it and a finish gate part-way round — and then **the runs are shown
 together as one film, every ship in a lane of its own**. The strip is drawn
-ten lanes wide, eleven units to a lane, with a line between each pair, and
-the player's lane is beside the middle. Nothing in that film is anything one
+ten lanes wide, **eighteen units to a lane**, with a line between each pair,
+and the player's lane is beside the middle. (Eleven to begin with; the owner
+asked for more space between the lanes.) Nothing in that film is anything one
 ship did to another; it is ten runs laid side by side, like a drag strip.
 (It took three goes. First all ten on one ordinary road, a heap. Then the
 player's ship alone, which was not what was meant either: _we should still
@@ -460,7 +472,7 @@ gate and back to the line, and nobody races the way back.
 
 ## The dash
 
-**At the end of every stage but the last, before any cut: half a minute of a
+**At the end of every stage but the last, after any cut: half a minute of a
 different game.** It has been the owner's three times. First: _a mini race at
 the end of each stage; losing positions get head starts; different rewards on
 different paths; you can see them before the start and select a target; left,
@@ -484,12 +496,15 @@ reward at the end of each.** The ships are arrowheads in their colours, lined
 up nose to tail below the first fork. The same picture is the briefing and
 the game.
 
-**The rewards are mostly credits and components.** Of the sixteen: eight are
-credits (8, 6, 5, 4, 4, 3, 3, 2), six are parts (one five-credit part, two
-three-credit, three two-credit), one is 6 experience and one is 2 points.
-Which is at the end of which road is dealt for the stage. A component goes
-where a bought one would — a copy onto a part already owned, into a free
-slot, onto the bench — and is paid for in credits if there is nowhere.
+**The rewards are mostly credits and mods.** Of the sixteen: eight are
+credits (8, 6, 5, 4, 4, 3, 3, 2), six are mods (one of the third tier, two of
+the second, three of the first), one is 6 experience and one is 2 points.
+Which is at the end of which road is dealt for the stage. **A mod won is a
+mod built**: all three components of it, working the moment it is won — worth
+9, 6 or 3 credits at shop prices, which is what the credit rewards are worth.
+It goes where a built one would — a star onto the mod if the racer has it,
+into a free slot, onto the bench — and is paid for in credits if there is
+nowhere.
 
 **Each reward can be claimed by one ship: the first to reach it.** There are
 sixteen rewards and at most ten ships, so there is always something left.
@@ -529,14 +544,17 @@ second later than one that brakes when told, a second and a half for a very
 fast ship. The one thing that can go wrong is being beaten to it.
 
 **The rivals steer and brake for themselves.** Each sets off for the reward
-worth most to it that no ship ahead of it in the queue wants — a rival near
-a cut wants the points above anything — and if a ship further up the road
+worth most to it that no ship ahead of it in the queue wants — a rival that
+would be near the next cut counts a point at 5 where the rest count it at
+2.2, which puts the points ahead of everything but the dearest mod — and if
+a ship further up the road
 turns toward the one it is going for, it turns off for the best it can still
 be first to, if there is a fork left to turn at. So a rival rarely misses,
 and a person who snipes a rival's reward sends it somewhere else.
 
-**Then the rewards are given, and then — after the second stage and the
-third — the cut falls**, on the table as it stands after them.
+**Then the rewards are given, and nobody is cut.** Points won here count
+toward the next cut, four races on; the one that was due fell before the
+dash was lined up.
 
 It is a pure function all the same (`sim/dash.ts`): the state, and which of
 two buttons are down this tick. The same presses are the same dash, and a
@@ -636,43 +654,77 @@ a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
 defence — and in an Aegis ship it is what makes the ship quick.
 
 Four parts of a faction is four of its five, so there is always one type a
-set can do without; and seven slots is one faction of four and another of two,
-or three, with room over. That is the "on average".
+set can do without; and nine slots is two factions of four with one over, or
+one of four and two of two. That is the "on average".
 
-**The bench.** A part that is owned and not fitted is on the bench: **three
-places to start with, six at most**, along the bottom of the garage. **It
-races for nothing** — no stats, no sets, no abilities — but it is owned, so
-copies still go onto it and a star earned there is a star. Buying a new part
-fits it into a free slot if there is one and sends it to the bench if there is
-not; only a full ship _and_ a full bench refuse it. Between races a benched
-part can be fitted into a free slot, or swapped with a fitted one, and a
-fitted part can be sent to the bench. None of that costs anything. The rivals
-do not use theirs. A fourth, fifth and sixth place can be bought, for 2, 3
-and 4 credits — or unlocked with a level.
+**Three alike make a mod.** The owner, 2026-12-14: _bench slots are
+meaningless right now. This is because purchased mods immediately apply. We
+need 3 matching to "apply", meaning you need 2 bench slots taken up while you
+wait to get the third._ So:
 
-It is what makes a build something that can change its mind: a part for a set
-not finished yet has somewhere to wait, and what the field is carrying this
-race can be answered without selling anything.
+- **What the shop sells is a component**, for 1, 2 or 3 credits by tier — a
+  third of what a part was.
+- **A component does nothing.** It goes onto the bench, takes a place there,
+  and waits. No stats, no set, no ability, however many slots are free.
+- **The third alike builds the mod.** The three leave the bench as one mod of
+  one star, and it goes onto the ship if there is a slot for it — and, if
+  there is not, back onto the bench as one thing where there were two.
+- **Three more alike are a star** on the mod, wherever it is: they wait on
+  the bench the same way, a place each, and the third puts the star on. Nine
+  components is three stars, which is what it always took.
+- **A component with no room is refused** — _Bench is full_ — unless it is
+  the third, which gives two places back.
+- **A component sells for what it cost.** Waiting for a third that never
+  comes loses nothing but the place it stood in. A mod sells for what its
+  components cost, less 1.
+
+**The bench** is along the bottom of the garage: **three places to start
+with, six at most**. Two kinds of thing stand on it, a place each: a mod that
+is built and not fitted, and a component that is waiting. Nothing on it
+races. So how long the bench is says how many things a racer can be
+collecting at once — three places is one pair and one odd component, and a
+shop that offers a second of something else has to be answered by selling
+the odd one. Between races a benched mod can be fitted into a free slot, or
+swapped with a fitted one, and a fitted mod can be sent to the bench if
+there is a place. None of that costs anything. A fourth, fifth and sixth
+place can be bought, for 2, 3 and 4 credits — or unlocked with a level.
+
+**The rivals shop the same way** (`bots.ts`). A second of something is worth
+more to them than a first, and a third more again; the last free place is
+kept for a second rather than a first; with the bench full and a second on
+offer they sell the odd component they want least, or buy a place; and a
+rival with a pair waiting will pay for two more rerolls than it otherwise
+would. A level goes on a slot when the ship is full and on the bench when it
+is not.
+
+**A ship of three slots is offered the first tier only** — eleven components
+to collect from, not twenty-one. With the second tier in the window from the
+start, who had a kit built by race one was luck, and the luck kept: see
+_What has been measured_.
 
 **Experience.** The owner: _we should slowly gain xp that unlocks either a
 new ship slot or a new bench slot; start with three bench slots, option to
 purchase extra._ Every race and every pacing lap is worth **2 experience**,
 to everybody. Enough of it is a level — 4 for the first, then 6, 8, 10, 12,
-14, 16 — and **a level unlocks one thing: another slot on the ship, or another
-place on the bench. The racer chooses.** Experience can also be bought, 4 for
+14, 16, 18, 20 — and **a level unlocks one thing: another slot on the ship, or
+another place on the bench. The racer chooses.** Experience can also be bought, 4 for
 4 credits. **A ship slot cannot be bought any other way**: the old price list
 for slots is gone, and what used to be "buy a slot" is "buy the experience
 that earns one" — which also earns it for nothing, slowly, if left alone.
-Thirteen outings is 26 experience, which is three levels and most of a
-fourth without spending a credit.
+Nineteen outings is 38 experience, which is four levels and most of a fifth
+without spending a credit.
 
-There are seven things to unlock — four slots and three bench places — and so
-seven levels. A bench place bought with credits is one a level can no longer
-be spent on, and once everything is unlocked, experience stops counting.
+**A ship has nine slots at most** — it was seven; the owner asked for nine,
+_and obviously the cost continues to grow_. So there are nine things to
+unlock — six slots and three bench places — and nine levels, each two
+experience dearer than the last: all six slots is 54 experience, of which a
+season gives 38 for nothing. A bench place bought with credits is one a
+level can no longer be spent on, and once everything is unlocked, experience
+stops counting.
 
-**Stars.** A second copy of a part already owned goes onto that part instead
-of into a new slot. Three copies is two stars; nine is three. A star is roughly
-1.8× the part.
+**Stars.** Three components are the mod at one star, six at two, nine at
+three. A star is roughly 1.8× the mod. The cost column below is one
+component.
 
 | Part            | Class   | Faction | Cost | One star                                        |
 | --------------- | ------- | ------- | ---- | ----------------------------------------------- |
@@ -717,7 +769,7 @@ racer, and it is where a build gets its odd corner.
 | An emblem   | one for each faction: counts as one more part of it, toward its set                            |
 
 The offer is three different augments, none already held, drawn from the
-season's seed. A ship already at seven slots is not offered Extra Bay. Rivals
+season's seed. A ship already at nine slots is not offered Extra Bay. Rivals
 take one too, by the same leaning that picks their parts, and theirs show when
 they are tapped in the standings.
 
@@ -726,11 +778,11 @@ they are tapped in the standings.
 | What                         | How much                                             |
 | ---------------------------- | ---------------------------------------------------- |
 | Start                        | 6 credits, 3 slots, 3 bench places                   |
-| A part                       | 2, 3 or 5 by tier                                    |
+| A component                  | 1, 2 or 3 by tier. Three alike are a mod: 3, 6 or 9  |
 | A reroll                     | 1. A fresh shop is free after every race.            |
 | Experience                   | 4 for 4 credits; 2 for nothing after every race      |
 | A 4th, 5th, 6th bench place  | 2, 3, 4 — or a level                                 |
-| Selling a part               | what was paid for it, less 1                         |
+| Selling                      | a component: what it cost. A mod: what its components cost, less 1 |
 | Every race                   | 6                                                    |
 | Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
 | A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
@@ -809,9 +861,12 @@ of them; nobody reaches for four of a type any more, because it pays nothing.
 - **Down the right, the field**: ten lines in championship order. Tap one and
   the diagram in the middle becomes _that_ racer's ship, in their colour;
   the player's own line is the way back.
-- **Along the bottom, the bench** — as many places as it has, then one more
-  drawn dashed with its price (or lit, with a level waiting), then the ones
-  it could still grow to — and the three things there are to do: Shop,
+- **Along the bottom, the bench** — mods that are built and not fitted,
+  then the components that are waiting, alike side by side, each dimmed,
+  dashed along the top and marked _1 of 3_ or _2 of 3_; then the empty
+  places, one more drawn dashed with its price (or lit, with a level
+  waiting), and the ones it could still grow to — and the three things there
+  are to do: Shop,
   Route and Race. The Route button says which outings the ship is taking, or
   the race after which the first of them opens.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
@@ -826,20 +881,25 @@ should go, and it goes there** — a benched part onto a slot swaps with what
 was in it; a fitted part onto an empty place on the bench comes off. The
 numbers on the left show what the move would do before it is made.
 
-**The shop is a button, and it opens over all of it.** Five cards, each big
-enough to carry everything about its part: what it does, what it costs, the
-sets it counts toward and where buying it would leave them — lit when it would
-complete one, with what that pays written out — where it would go if the ship
-is full. **A card is the button: tap it to choose it, tap it again to buy
+**The shop is a button, and it opens over all of it.** Five cards, each one
+component, and each big enough to carry everything about the mod it is a
+third of: what it does, what it costs, and **which third this is** — _Component
+1 of 3 · waits on the bench_, or _The third — builds it, onto your ship_ —
+and the sets the mod counts toward, lit when it would complete one, with
+_Once built and fitted_ in front of what that pays unless this card is the
+one that does it. **A card is the button: tap it to choose it, tap it again to buy
 it.** A band pinned along the foot of every card says which of those the next
 tap is, or why there is not one — _Tap to choose_, _Tap again to buy_, _Not
 enough credits_. (Each card used to carry a Buy button of its own, and a part
 with a lot to say about itself pushed the button off the bottom of the card.)
 Reroll and Buy experience are there too. The shop's button says how many offers
-are left and turns amber when the shop is new. **A part the player already
-owns is lit**: a green edge and a band across the top of its card — _On your
-ship ★_ or _On your bench ★_ — so a copy toward a star is the first card the
-eye finds in a new shop.
+are left and turns amber when the shop is new. **A component the player is
+already collecting is lit**: a green edge and a band across the top of its
+card — _2 of 3 on your bench_, or _On your ship ★_ — so the card that finishes
+a kit is the first the eye finds in a new shop. A mod on the ship carries
+three pips along its foot, one lit for each component like it that is
+waiting. Tapping a waiting component says what it will be, how many more it
+wants, and offers to sell it.
 
 **The route is a button too, and opens the same way.** The circuit from above
 in the middle, drawn from the same geometry the race is flown on, and **each
@@ -1053,6 +1113,71 @@ with all ten ships, and then three gone at once, is a different season from
 two gone after four races, and which of those did this has not been measured
 apart. Every ship ends with all seven slots and 13 to 14.5 stars.
 
+**Three alike to a mod, nine slots, and the cut before the dash**
+(2026-12-14) — 200 seasons flown by autopilots, against the same 200 on the
+rules of the day before:
+
+| Style         | Titles | Cut | Slots | Stars |
+| ------------- | ------ | --- | ----- | ----- |
+| Flat out      | 20%    | 34% | 7.9   | 15.7  |
+| Late braker   | 18%    | 48% | 7.4   | 14.6  |
+| All-rounder   | 13%    | 47% | 7.7   | 14.1  |
+| Drift works   | 12%    | 58% | 7.4   | 13.8  |
+| Forge works   | 11%    | 62% | 7.3   | 13.6  |
+| Gunship       | 8%     | 70% | 7.1   | 13.3  |
+| Unbreakable   | 7%     | 61% | 7.2   | 13.8  |
+| Aegis works   | 6%     | 61% | 7.3   | 14.0  |
+| Helix works   | 4%     | 84% | 6.7   | 12.3  |
+| Reactor build | 4%     | 77% | 7.4   | 12.5  |
+
+About as uneven as it was (21% to 5% the day before), and not tuned. Slots
+and stars here are averaged over every race a style ran, so they are lower
+than a ship's last race.
+
+**What a rival's ship is, on the way there** (100 seasons; the day before in
+brackets):
+
+| Going into | Mods fitted | Slots     | Stars       | Every slot filled |
+| ---------- | ----------- | --------- | ----------- | ----------------- |
+| Pacing lap 1 | 0.5 (1.9) | 3.0 (3.0) | 0.5 (2.0)   | 0% (9%)           |
+| Race 1     | 2.9 (5.0)   | 3.9 (5.3) | 4.3 (5.9)   | 7% (68%)          |
+| Race 4     | 3.4 (6.2)   | 4.3 (6.4) | 6.9 (8.2)   | 14% (80%)         |
+| Race 8     | 5.2 (7.0)   | 5.9 (7.0) | 10.4 (12.0) | 25% (100%)        |
+| Race 12    | 6.6 (7.0)   | 7.3 (7.0) | 13.6 (13.8) | 22% (100%)        |
+| Race 16    | 7.7 (7.0)   | 8.4 (7.0) | 17.4 (15.8) | 26% (100%)        |
+
+**A ship is thinner for the first half of a season and better finished at the
+end of it**, and it is almost never full: what a racer is short of is no
+longer slots but kits. Nearly half the field flies the first pacing lap on a
+bare hull (it was nobody), and nobody the first race. A rival holds two or
+three components in waiting all season, on a bench that grows from three
+places to five. It ends with about 22 credits it found nothing to spend on.
+
+**The snowball, and the one number changed for it.** With three alike to a
+mod and the shop as it was — 72% first tier and 28% second for a three-slot
+ship — the winner of race one took the title **36%** of the time and the
+leader after the first stage **45%**, from 22% and 32% the day before: who
+had a kit built by race one was luck, and the lead kept. Four shops were
+flown, 200 seasons each:
+
+| A three-slot ship's shop      | Start | Race-1 winner takes the title | Stage-1 leader | Mods at race 1 |
+| ----------------------------- | ----- | ----------------------------- | -------------- | -------------- |
+| 72% / 28%, as it was          | 6     | 36%                           | 45%            | 2.4            |
+| **first tier only** (adopted) | 6     | **23%**                       | **34%**        | 2.9            |
+| 72% / 28%                     | 10    | 31%                           | 42%            | 2.5            |
+| first tier only               | 10    | 25%                           | 36%            | 3.0            |
+
+Fewer different things to collect is what does it; more money to collect
+them with does not.
+
+**The winner's race is 39.9 seconds**, from 41.0, and first to last is 5.7
+seconds from 6.5. The champion earns 10.4 credits a race and the last racer
+7.3.
+
+**The dash, now that the cut comes first**: 600 flown, 400 of them by the
+seven or four the cut had left. A style takes about half a mod, two credits
+and a fifth of a point from one. Nobody missed a reward.
+
 **The dash**, same run, three a season, flown with nobody's hands on it.
 What a style took from one, on average:
 
@@ -1136,8 +1261,9 @@ of the time, and so does the leader at the first cut.
    before race one would give every season a different start.
    **Three pacing laps of one lap each** is the owner's number and the first
    guess at a length; they could as easily be where an opening augment goes.
-7. **The bench is free.** Swapping costs nothing and can be done every race.
-   That is generous; a cost, or a limit, is one number away.
+7. **Swapping is free.** A mod goes on and off the ship for nothing, every
+   race. A place on the bench is no longer free, though: a component waiting
+   for its third takes one, and that is the cost the bench did not have.
 8. **Nothing for the player to do during a race.**
 9. **One circuit.**
 10. **The route is flown every lap.** One choice for each fork, made in the
@@ -1174,9 +1300,11 @@ of the time, and so does the leader at the first cut.
     everybody. That is what "slowly gain xp" was read as; it also means the
     slot race — who is first to five — is now only a few credits' difference.
     Slower experience, or dearer levels, would bring it back.
-18. **A level spent on the bench is rarely right** while there is a ship slot
-    to unlock: a bench place is 2 to 4 credits and a slot is not for sale.
-    The choice is real only at the end, or for a racer holding copies.
+18. **A level spent on the bench is often right now**, early: a ship with
+    slots empty is short of kits, not slots, and a fourth place is a second
+    pair in waiting. It is still 2 to 4 credits where a slot is not for
+    sale. The rivals spend a level on the bench whenever the ship is not
+    full, which is a guess.
 19. **The Race Uplink shows the rivals' plans exactly**, because they are
     worked out from ships that are already built. And **the four "one thing
     more"s are first guesses**: which faction makes which, and the numbers.
@@ -1257,9 +1385,31 @@ of the time, and so does the leader at the first cut.
     Reactor. A cheaper, blurrier one on another navigation part ("at least
     one option of one") is not built: there is one simulator.
 
+38. **Three alike before anything works** is the owner's rule, read as it
+    was written: a first component does nothing at all. The other reading —
+    one copy works, and the second and third wait on the bench for a star —
+    would leave ships as full as they were and still give the bench a job.
+    Which was meant is the owner's to say; this one makes the bench the
+    thing a racer is short of, where it used to be slots.
+39. **Ships are thinner early and are seldom full.** Three mods at race one
+    where there were five parts; about five at the first cut where there
+    were seven; a rival has every slot filled about a fifth of the time. The
+    levers, none pulled: a longer bench to start with, a bigger shop window,
+    more to spend before race one.
+40. **A component sells for what it cost**, so holding one is free but for
+    the place it takes. A loss on it would make every purchase a bet.
+41. **A three-slot ship's shop is the first tier only.** It is there for the
+    snowball, on a measurement, not because anybody asked for it; it also
+    means the first second-tier component cannot be seen until a fourth slot.
+42. **The rivals finish a season with about 22 credits unspent**, where it
+    was about the same before — but now it is the bench that stops them, not
+    a full ship. A better rival would sell a mod it has outgrown.
+43. **A person who is cut does not fly the dash that follows that race.**
+    The season ends on the results sheet.
+
 ## Later
 
-Kept out until the above is judged: damage types and resistance; a bench;
+Kept out until the above is judged: damage types and resistance;
 shared and contested shops; streaks, and anything else that pays the back of
 the field to catch up; a map in the corner for when the camera is close in;
 more circuits; real opponents; a road changed between laps; a scrapyard — a

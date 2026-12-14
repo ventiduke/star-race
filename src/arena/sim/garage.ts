@@ -1,6 +1,11 @@
 // The shop and the money: the decisions between races.
 //
-// The numbers are small on purpose. A part costs two, three or five; a reroll
+// What the shop sells is a component, and a component does nothing: it waits
+// on the bench until there are three alike, and then the three are the mod.
+// So the bench is where a ship is collected, and how long it is says how many
+// things can be collected at once.
+//
+// The numbers are small on purpose. A component costs one, two or three; a reroll
 // costs one; a race pays six and a win two more. Small numbers can be held
 // in the head, which is the whole point of an economy a player is meant to
 // plan with: "two short of the slot" is a thought, "37 short" is a lookup.
@@ -19,6 +24,7 @@ import {
   COPIES_FOR,
   INTEREST_MOST,
   INTEREST_PER,
+  KIT,
   BENCH_COST,
   BENCH_MOST,
   BENCH_START,
@@ -42,8 +48,13 @@ export interface Garage {
   readonly slots: number;
   /** What is fitted, slot by slot. This is the ship. */
   readonly parts: readonly Owned[];
-  /** What is owned and not fitted. It races for nothing. */
+  /** Mods built and not fitted. They race for nothing, and take a place on the bench each. */
   readonly bench: readonly Owned[];
+  /**
+   * Components bought and not yet three alike, by part id, alike together.
+   * Each takes a place on the bench, and does nothing at all until it is built.
+   */
+  readonly loose: readonly string[];
   /** What is on offer. A null is an offer already taken. */
   readonly shop: readonly (string | null)[];
   /** How many shops this garage has been dealt: what makes the next one different. */
@@ -89,6 +100,7 @@ export function newGarage(seed: number): Garage {
     slots: START_SLOTS,
     parts: [],
     bench: [],
+    loose: [],
     shop: rollShop(START_SLOTS, makeRng(seed)),
     rolls: 1,
     augments: [],
@@ -179,19 +191,38 @@ export function planArm(garage: Garage, sector: number, route: number): Garage {
   return { ...garage, plan };
 }
 
-/** Where a part the racer owns is: on the ship, on the bench, or nowhere. */
+/** Where a mod the racer has built is: on the ship, on the bench, or nowhere. */
 export function whereIs(garage: Garage, id: string): 'ship' | 'bench' | undefined {
   if (garage.parts.some((part) => part.id === id)) return 'ship';
   if (garage.bench.some((part) => part.id === id)) return 'bench';
   return undefined;
 }
 
-/** Where buying an offer would put it: onto a part already owned, a free slot, or the bench. */
-export function landsOn(garage: Garage, id: string): 'copy' | 'ship' | 'bench' | undefined {
-  if (whereIs(garage, id) !== undefined) return 'copy';
-  if (garage.parts.length < garage.slots) return 'ship';
-  if (garage.bench.length < garage.benchSlots) return 'bench';
-  return undefined;
+/** The mod of this part the racer has built, wherever it is. */
+export const builtOf = (garage: Garage, id: string): Owned | undefined =>
+  [...garage.parts, ...garage.bench].find((part) => part.id === id);
+
+/** How many components of this part are waiting on the bench: none, one or two. */
+export const waitingOf = (garage: Garage, id: string): number =>
+  garage.loose.filter((held) => held === id).length;
+
+/** How many places on the bench are taken: by mods not fitted, and by components waiting. */
+export const benchUsed = (garage: Garage): number => garage.bench.length + garage.loose.length;
+
+/** Whether one more component of this part would make up the kit. */
+export const completes = (garage: Garage, id: string): boolean => waitingOf(garage, id) + 1 >= KIT;
+
+/**
+ * Where a component bought now would end up: `wait`, on the bench, until
+ * there are three; or, when it is the third — `star`, another star on the mod
+ * already built; `ship`, a new mod into a free slot; `bench`, a new mod with
+ * no slot to go to. Nowhere at all when it is not the third and the bench is
+ * full.
+ */
+export function landsOn(garage: Garage, id: string): 'wait' | 'star' | 'ship' | 'bench' | undefined {
+  if (!completes(garage, id)) return benchUsed(garage) < garage.benchSlots ? 'wait' : undefined;
+  if (whereIs(garage, id) !== undefined) return 'star';
+  return garage.parts.length < garage.slots ? 'ship' : 'bench';
 }
 
 /** Why an offer cannot be bought, or undefined if it can. */
@@ -199,65 +230,83 @@ export function whyNot(garage: Garage, offer: number): string | undefined {
   const id = garage.shop[offer];
   if (id === null || id === undefined) return 'Sold';
   if (costOf(id) > garage.credits) return 'Not enough credits';
-  const held = [...garage.parts, ...garage.bench].find((part) => part.id === id);
-  if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 'Already at three stars' : undefined;
-  if (landsOn(garage, id) === undefined) return 'Ship and bench are full';
+  if ((builtOf(garage, id)?.copies ?? 0) >= COPIES_FOR[2]) return 'Already at three stars';
+  if (landsOn(garage, id) === undefined) return 'Bench is full';
   return undefined;
 }
 
-const plusCopy = (list: readonly Owned[], id: string): Owned[] =>
-  list.map((part) => (part.id === id ? { ...part, copies: part.copies + 1 } : part));
+/** A mod the racer already has, a star better: the kit goes onto it wherever it is. */
+const plusKit = (list: readonly Owned[], id: string): Owned[] =>
+  list.map((part) => (part.id === id ? { ...part, copies: Math.min(COPIES_FOR[2], part.copies + KIT) } : part));
 
 /**
- * Buy an offer. A copy of a part already owned goes onto that part, wherever
- * it is. A new part goes into a free slot if there is one, and onto the bench
- * if there is not.
+ * A whole kit of one part, built: a star onto the mod if there is one, a new
+ * mod into a free slot if there is one, and onto the bench if not. Undefined
+ * when there is nowhere for it — the mod has every star, or the ship and the
+ * bench are both full.
+ */
+function built(garage: Garage, id: string): Garage | undefined {
+  const held = builtOf(garage, id);
+  if (held !== undefined) {
+    if (held.copies >= COPIES_FOR[2]) return undefined;
+    return { ...garage, parts: plusKit(garage.parts, id), bench: plusKit(garage.bench, id) };
+  }
+  const mod: Owned = { id, copies: KIT };
+  if (garage.parts.length < garage.slots) return { ...garage, parts: [...garage.parts, mod] };
+  if (benchUsed(garage) < garage.benchSlots) return { ...garage, bench: [...garage.bench, mod] };
+  return undefined;
+}
+
+/** One more component of a part on the bench, beside any others like it. */
+function withLoose(loose: readonly string[], id: string): string[] {
+  const last = loose.lastIndexOf(id);
+  return last < 0 ? [...loose, id] : [...loose.slice(0, last + 1), id, ...loose.slice(last + 1)];
+}
+
+/**
+ * Buy an offer: one component. It goes onto the bench and waits. When it is
+ * the third alike, the three leave the bench as one mod — onto the mod
+ * already built, for another star; into a free slot; or, with no slot free,
+ * back onto the bench as one thing where there were two.
  */
 export function buy(garage: Garage, offer: number): Garage {
   if (whyNot(garage, offer) !== undefined) return garage;
   const id = garage.shop[offer] as string;
-  const lands = landsOn(garage, id);
-  const at = whereIs(garage, id);
-  return {
+  const paid: Garage = {
     ...garage,
     credits: garage.credits - costOf(id),
-    parts:
-      at === 'ship'
-        ? plusCopy(garage.parts, id)
-        : lands === 'ship'
-          ? [...garage.parts, { id, copies: 1 }]
-          : garage.parts,
-    bench:
-      at === 'bench'
-        ? plusCopy(garage.bench, id)
-        : lands === 'bench'
-          ? [...garage.bench, { id, copies: 1 }]
-          : garage.bench,
     shop: garage.shop.map((item, i) => (i === offer ? null : item)),
   };
+  if (!completes(garage, id)) return { ...paid, loose: withLoose(garage.loose, id) };
+  return built({ ...paid, loose: garage.loose.filter((held) => held !== id) }, id) ?? garage;
 }
 
 /**
- * Be given a part, for nothing: a copy onto it if it is owned, a free slot
- * if there is one, the bench if not — and what it costs, in credits, if
- * there is nowhere to put it or it already has every star.
+ * Be given a mod, whole and built, for nothing: a star onto it if it is
+ * owned, a free slot if there is one, the bench if not — and what it would
+ * have cost, in credits, if there is nowhere to put it or it has every star.
  */
 export function gain(garage: Garage, id: string): Garage {
-  const held = [...garage.parts, ...garage.bench].find((part) => part.id === id);
-  const full = held !== undefined && held.copies >= COPIES_FOR[2];
-  const lands = landsOn(garage, id);
-  if (full || lands === undefined) return { ...garage, credits: garage.credits + costOf(id) };
-  const at = whereIs(garage, id);
-  return {
-    ...garage,
-    parts: at === 'ship' ? plusCopy(garage.parts, id) : lands === 'ship' ? [...garage.parts, { id, copies: 1 }] : garage.parts,
-    bench: at === 'bench' ? plusCopy(garage.bench, id) : lands === 'bench' ? [...garage.bench, { id, copies: 1 }] : garage.bench,
-  };
+  return built(garage, id) ?? { ...garage, credits: garage.credits + KIT * costOf(id) };
 }
 
-/** What selling a part gives back: what was paid, less a little. */
+/** What selling a mod gives back: what its components cost, less a little. */
 export const sellValue = (owned: Owned): number =>
   Math.max(0, owned.copies * costOf(owned.id) - SELL_LOSS);
+
+/**
+ * Sell a component off the bench, for what it cost. Nothing is lost by having
+ * waited for a third that never came but the place it stood in.
+ */
+export function sellLoose(garage: Garage, index: number): Garage {
+  const id = garage.loose[index];
+  if (id === undefined) return garage;
+  return {
+    ...garage,
+    credits: garage.credits + costOf(id),
+    loose: garage.loose.filter((_, i) => i !== index),
+  };
+}
 
 /** Sell a fitted part. */
 export function sell(garage: Garage, slot: number): Garage {
@@ -284,7 +333,7 @@ export function sellBench(garage: Garage, index: number): Garage {
 /** Take a fitted part off the ship and put it on the bench, if the bench has room. */
 export function stow(garage: Garage, slot: number): Garage {
   const owned = garage.parts[slot];
-  if (owned === undefined || garage.bench.length >= garage.benchSlots) return garage;
+  if (owned === undefined || benchUsed(garage) >= garage.benchSlots) return garage;
   return {
     ...garage,
     parts: garage.parts.filter((_, i) => i !== slot),
@@ -387,7 +436,8 @@ export function sureIncome(garage: Garage): number {
 /** Everything the ship is worth if it were all sold: for comparing racers. */
 export const worthOf = (garage: Garage): number =>
   garage.credits +
-  [...garage.parts, ...garage.bench].reduce((sum, part) => sum + part.copies * costOf(part.id), 0);
+  [...garage.parts, ...garage.bench].reduce((sum, part) => sum + part.copies * costOf(part.id), 0) +
+  garage.loose.reduce((sum, id) => sum + costOf(id), 0);
 
 /** Stars across the ship, for a one-number read of how developed a build is. */
 export const starTotal = (garage: Garage): number =>

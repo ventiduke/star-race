@@ -26,11 +26,11 @@ const solo = (parts: readonly (readonly [string, number])[]): number =>
 
 const FIELD: Entrant[] = [
   ship('bare'),
-  ship('drive', [['ion-thruster', 1], ['torque-coil', 1], ['afterburner', 1]]),
-  ship('aero', [['winglets', 1], ['air-brake', 1], ['gyro', 1]]),
-  ship('tank', [['hull-plating', 1], ['shield-cell', 1], ['repair-drone', 1]]),
-  ship('guns', [['pulse-laser', 1], ['missile-rack', 1], ['mine-layer', 1]]),
-  ship('tech', [['capacitor', 1], ['tow-scoop', 1], ['jammer', 1]]),
+  ship('drive', [['ion-thruster', 3], ['torque-coil', 3], ['afterburner', 3]]),
+  ship('aero', [['winglets', 3], ['air-brake', 3], ['gyro', 3]]),
+  ship('tank', [['hull-plating', 3], ['shield-cell', 3], ['repair-drone', 3]]),
+  ship('guns', [['pulse-laser', 3], ['missile-rack', 3], ['mine-layer', 3]]),
+  ship('tech', [['capacitor', 3], ['tow-scoop', 3], ['jammer', 3]]),
 ];
 
 describe('the circuit', () => {
@@ -157,21 +157,21 @@ describe('each stat does the one thing it says', () => {
   const bare = solo([]);
 
   it('Speed, Accel and Grip each make a ship quicker alone', () => {
-    expect(solo([['ion-thruster', 1]])).toBeLessThan(bare);
-    expect(solo([['torque-coil', 1]])).toBeLessThan(bare);
-    expect(solo([['winglets', 1]])).toBeLessThan(bare);
+    expect(solo([['ion-thruster', 3]])).toBeLessThan(bare);
+    expect(solo([['torque-coil', 3]])).toBeLessThan(bare);
+    expect(solo([['winglets', 3]])).toBeLessThan(bare);
   });
 
   it('pays more at more stars', () => {
     for (const id of ['ion-thruster', 'torque-coil', 'winglets']) {
-      expect(solo([[id, 3]])).toBeLessThan(solo([[id, 1]]));
-      expect(solo([[id, 9]])).toBeLessThan(solo([[id, 3]]));
+      expect(solo([[id, 6]])).toBeLessThan(solo([[id, 3]]));
+      expect(solo([[id, 9]])).toBeLessThan(solo([[id, 6]]));
     }
   });
 
   it('turns stats into pace the way the garage says', () => {
     const slow = paceOf(statsOf([]));
-    const fast = paceOf(statsOf([{ id: 'fusion-drive', copies: 1 }]));
+    const fast = paceOf(statsOf([{ id: 'fusion-drive', copies: 3 }]));
     expect(fast.top).toBeGreaterThan(slow.top);
     expect(fast.accel).toBeGreaterThan(slow.accel);
     expect(fast.grip).toBe(slow.grip);
@@ -204,13 +204,13 @@ describe('ships reach each other', () => {
     const guns: readonly (readonly [string, number])[] = [
       ['pulse-laser', 9],
       ['missile-rack', 9],
-      ['torque-coil', 1],
+      ['torque-coil', 3],
     ];
     let wrecks = 0;
     let lost = 0;
     for (const seed of SEEDS) {
       // The target starts on pole with the gunship right behind it.
-      const race = runRace(ARENA, [ship('target', [['torque-coil', 1]]), ship('guns', guns)], seed, [0, 1]);
+      const race = runRace(ARENA, [ship('target', [['torque-coil', 3]]), ship('guns', guns)], seed, [0, 1]);
       wrecks += race.reports[0]?.wrecks ?? 0;
       lost += race.reports[0]?.wreckLost ?? 0;
       expect(race.reports[1]?.dealt).toBeGreaterThan(0);
@@ -220,15 +220,15 @@ describe('ships reach each other', () => {
   });
 
   it('is wrecked less with armour on', () => {
-    const guns: readonly (readonly [string, number])[] = [['pulse-laser', 9], ['missile-rack', 9], ['torque-coil', 1]];
+    const guns: readonly (readonly [string, number])[] = [['pulse-laser', 9], ['missile-rack', 9], ['torque-coil', 3]];
     const wrecksOf = (target: readonly (readonly [string, number])[]): number =>
       SEEDS.reduce(
         (sum, seed) =>
           sum + (runRace(ARENA, [ship('target', target), ship('guns', guns)], seed, [0, 1]).reports[0]?.wrecks ?? 0),
         0,
       );
-    expect(wrecksOf([['torque-coil', 1], ['hull-plating', 9], ['shield-cell', 9]])).toBeLessThan(
-      wrecksOf([['torque-coil', 1]]),
+    expect(wrecksOf([['torque-coil', 3], ['hull-plating', 9], ['shield-cell', 9]])).toBeLessThan(
+      wrecksOf([['torque-coil', 3]]),
     );
   });
 
@@ -243,7 +243,7 @@ describe('ships reach each other', () => {
   });
 
   it('only fires a weapon at somebody, and a mine only with somebody behind', () => {
-    const alone = runRace(ARENA, [ship('guns', [['pulse-laser', 1], ['missile-rack', 1], ['mine-layer', 1], ['emp', 1]])], 3);
+    const alone = runRace(ARENA, [ship('guns', [['pulse-laser', 3], ['missile-rack', 3], ['mine-layer', 3], ['emp', 3]])], 3);
     expect(alone.events.filter((event) => event.kind === 'fire')).toHaveLength(0);
     expect(alone.reports[0]?.uses.every((n) => n === 0)).toBe(true);
   });
@@ -251,7 +251,7 @@ describe('ships reach each other', () => {
   it('throws damage back off reactive armour', () => {
     const race = runRace(
       ARENA,
-      [ship('armour', [['reactive-armor', 9]]), ship('guns', [['pulse-laser', 9], ['torque-coil', 3]])],
+      [ship('armour', [['reactive-armor', 9]]), ship('guns', [['pulse-laser', 9], ['torque-coil', 6]])],
       9,
       [0, 1],
     );

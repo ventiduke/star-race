@@ -35,6 +35,7 @@ import {
   DASH_WIDTH,
   DT,
   TICK_HZ,
+  KIT,
   TIER_COST,
 } from './tuning';
 
@@ -162,7 +163,8 @@ export function dealRewards(seed: number, stage: number): Reward[] {
     if (dealt.kind !== 'part') return { kind: dealt.kind, amount: dealt.amount };
     const pool = partsOfTier(dealt.tier);
     const part = pool[Math.floor(rng.unitInterval() * pool.length)] ?? pool[0];
-    return { kind: 'part', amount: TIER_COST[dealt.tier - 1] as number, part: part?.id ?? '' };
+    // A mod, built: three components' worth, and it works the moment it is won.
+    return { kind: 'part', amount: KIT * (TIER_COST[dealt.tier - 1] as number), part: part?.id ?? '' };
   });
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng.unitInterval() * (i + 1));
