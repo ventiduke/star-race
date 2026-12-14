@@ -362,6 +362,8 @@
   font: 600 var(--t-micro) / 1.1 var(--display);
   font-style: normal;
   letter-spacing: var(--ls-label);
+  /* "Shield Cell · / makes room", not "Shield Cell · makes / room". */
+  text-wrap: balance;
 }
 .c-buy:active {
   filter: brightness(1.15);
