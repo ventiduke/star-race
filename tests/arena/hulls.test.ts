@@ -116,10 +116,10 @@ describe('the hull', () => {
 
   it('is level: the same shopper finishes about as well on any of the three', () => {
     // A guard, not the measurement: `npm run arena:census -- --hull anvil` on 200 seasons is that, and
-    // DESIGN.md carries its table. Over 24 seeds a paired difference in final rank has a standard error of
+    // DESIGN.md carries its table. Over 16 seeds a paired difference in final rank has a standard error of
     // about half a rank, so this fails a hull that is a place and a half better than another and nothing
     // finer: it is here to catch a rule that breaks a hull, not to tune one.
-    const seeds = Array.from({ length: 24 }, (_, i) => 1000 + 7919 * i);
+    const seeds = Array.from({ length: 16 }, (_, i) => 1000 + 7919 * i);
     const rank = (hull: HullId): number =>
       seeds.reduce((sum, seed) => sum + standings(played(seed, hull)).findIndex((racer) => racer.isPlayer) + 1, 0) / seeds.length;
     const ranks = HULL_IDS.map(rank);

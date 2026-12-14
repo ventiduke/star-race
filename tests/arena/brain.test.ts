@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { AUGMENTS } from '../../src/arena/sim/augments';
 import { STYLES, type Style } from '../../src/arena/sim/bots';
-import { LEAGUE_IDS, SIGNATURES_OK, brainOf, handicapOf, mindBrain, signatureOf, stockBrain, type Brain, type Visit } from '../../src/arena/sim/brain';
+import {
+  LEAGUE_IDS,
+  SIGNATURES_OK,
+  brainOf,
+  handicapOf,
+  mindBrain,
+  personaOf,
+  signatureOf,
+  stockBrain,
+  type Brain,
+  type Visit,
+} from '../../src/arena/sim/brain';
 import { ARENA, circuitFor } from '../../src/arena/sim/circuit';
 import { benchUsed, builtOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
 import { PARTS } from '../../src/arena/sim/parts';
@@ -46,6 +57,14 @@ describe('the tables a rival thinks with', () => {
       expect(RIVAL_MINDS[style].nerve).toBeGreaterThanOrEqual(0);
       expect(RIVAL_MINDS[style].nerve).toBeLessThanOrEqual(1);
     }
+    // Each can be said in words: its parts by name, and its way with money.
+    expect(personaOf('gunner')).toEqual({
+      signature: ['Pulse Laser', 'Missile Rack', 'EMP'],
+      economy: 'roller',
+      money: 'Rerolls for three stars',
+      bold: true,
+    });
+    expect(personaOf('tank').bold).toBe(false);
     // Every rival is known by something, and no two by the same things.
     const known = RIVALS.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
     for (const signature of known) expect(signature.split('+').length).toBeGreaterThanOrEqual(2);

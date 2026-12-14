@@ -515,6 +515,29 @@ export function brainOf(style: Style, league: League = STOCK_LEAGUE): Brain {
   return brain;
 }
 
+/** A rival's way with money, in a few words a screen can show beside its name. */
+export const ECONOMY_SAYS: Record<Economy, string> = {
+  spender: 'Spends everything, every visit',
+  saver: 'Banks early for the interest',
+  roller: 'Rerolls for three stars',
+  leveller: 'Buys experience for a bigger ship',
+};
+
+/**
+ * Who a rival is, in words: the parts it is known by, by name, its way with
+ * money, and whether it is one to race another for a dash reward. For a
+ * screen — a personality the player cannot name is not one.
+ */
+export function personaOf(style: Style): { signature: readonly string[]; economy: Economy; money: string; bold: boolean } {
+  const mind = RIVAL_MINDS[style];
+  return {
+    signature: mind.signature.map((id) => partById(id).name),
+    economy: mind.economy,
+    money: ECONOMY_SAYS[mind.economy],
+    bold: mind.nerve >= 0.2,
+  };
+}
+
 /** Every part a rival is known by, for something that wants to count them: its signature. */
 export const signatureOf = (style: Style): readonly string[] => RIVAL_MINDS[style].signature;
 
