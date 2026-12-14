@@ -311,7 +311,8 @@ const LIMITS = new Map<string, Float32Array[]>();
  */
 function limitsOf(ship: DashShip, from: number): Float32Array[] {
   const { pace } = ship;
-  const key = `${pace.top.toFixed(2)}|${pace.grip.toFixed(2)}|${pace.brake.toFixed(2)}|${from}|${ship.turns.join('')}`;
+  // By exactly what is read below — grip and braking, and the roads to come — and never rounded.
+  const key = `${pace.grip}|${pace.brake}|${from}|${ship.turns.join('')}`;
   const kept = LIMITS.get(key);
   if (kept !== undefined) return kept;
   if (LIMITS.size > 400) LIMITS.clear();

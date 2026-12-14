@@ -68,10 +68,9 @@ function fly(layout: Layout, stats: ShipStats, plan: Plan): Flown {
   const { keen } = stats;
   const pace = paceOf(stats);
   const odds = wideChance(stats);
-  // Everything the sum reads off a build, so two ships that fly alike share an answer.
-  const key = `${plan.join('')}|${[pace.top, pace.accel, pace.grip, pace.brake, odds, keen]
-    .map((n) => n.toFixed(3))
-    .join('|')}`;
+  // Everything the sum reads off a build, so two ships that fly alike share an answer — and
+  // exactly, never rounded: two ships that differ at all must not be handed each other's.
+  const key = `${plan.join('')}|${[pace.top, pace.accel, pace.grip, pace.brake, odds, keen].join('|')}`;
   let kept = FLOWN.get(layout);
   if (kept === undefined) {
     kept = new Map();
