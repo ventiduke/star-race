@@ -1060,8 +1060,8 @@ export function buildShip(look: ShipLook, build: readonly KitItem[], slots: numb
     primary: look.primary,
     accent: look.accent,
     coat: coatOf(look),
-    // A hull of one colour has no edge to find; a patterned one is looked at closely enough to find a band.
-    ...((look.pattern ?? 'solid') === 'solid' ? {} : { coatDetail: 0.45 }),
+    // A hull of one colour has no edge to find; a patterned one is looked at closely enough to find its narrowest bar.
+    ...((look.pattern ?? 'solid') === 'solid' ? {} : { coatDetail: 0.12 }),
   });
   const nozzles: Nozzle[] = [];
   const mounted: Mounted[] = [];

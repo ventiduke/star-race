@@ -189,7 +189,7 @@ describe('a painted hull', () => {
     };
     const count = (pattern: ShipLook['pattern']): { triangles: number; colours: number } => {
       const l = look('apex', pattern);
-      const kit = new Kit({ primary: l.primary, accent: l.accent, coat: coatOf(l), ...(pattern === 'solid' ? {} : { coatDetail: 0.45 }) });
+      const kit = new Kit({ primary: l.primary, accent: l.accent, coat: coatOf(l), ...(pattern === 'solid' ? {} : { coatDetail: 0.12 }) });
       kit.add(plank(), 'body');
       const mesh = kit.finish(DUMMY).children[0] as THREE.Mesh;
       const colour = mesh.geometry.getAttribute('color');

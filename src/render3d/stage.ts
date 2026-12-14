@@ -17,12 +17,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { shortestTurn, type Track } from '../sim/track';
 import { PATH_HALF_WIDTH, SPEED_PER_THRUST } from '../sim/tuning';
-import { Course, puffTexture, type Pose, type RoadOptions, type RouteSight } from './course';
-import { Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
+import { Course, type Pose, type RoadOptions, type RouteSight } from './course';
+import { Chunks, Marks, Plume, ShieldShell, Shot, Sparks, Streaks, Trail, fixtureMesh } from './fx';
 import { INK } from './kit';
 import { lookKey, lookOf, type ShipLook } from './livery';
 import { buildShip, type KitItem, type Mounted, type ShipModel } from './ships';
+import { STATUS, type Burst } from './status';
 import { Sky } from './sky';
+
+export { STATUS, type Burst, type BurstKind } from './status';
 
 export type CameraMode = 'auto' | 'chase' | 'tv' | 'orbit' | 'arena' | 'pack';
 export type Quality = 'high' | 'low';
@@ -57,6 +60,10 @@ export interface ShipNow {
   readonly wake: readonly { distance: number; offset: number; route: number }[];
   /** A shot it has in flight: who at, how far through its flight, and what kind. */
   readonly shot?: { target: number; age: number; kind: string } | undefined;
+  /** What it is in, as bits of `STATUS`. Nothing, if left out. */
+  readonly status?: number;
+  /** What has just gone off at it. */
+  readonly bursts?: readonly Burst[];
 }
 
 export interface FixtureNow {
@@ -93,6 +100,13 @@ export interface FrameInput {
    * circuit is fitted into what is left.
    */
   readonly inset?: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
+  /**
+   * Whether each ship stands on a ring of its team's colour. From above a
+   * ship is a few dozen pixels and a badge laid over it hides it; a ring on
+   * the road under it says whose it is and leaves the ship to be looked at.
+   * Off, if not said.
+   */
+  readonly rings?: boolean;
 }
 
 /** The arena camera: a long lens from high up, so the circuit reads as a board. */
@@ -127,6 +141,29 @@ const CHASE_BACK = 15;
 const CHASE_UP = 5.6;
 const CHASE_AHEAD = 16;
 
+/** The colours of what happens to a ship: the ones its HUD chips are already in. */
+const TONE = {
+  good: 0x5bd38c,
+  sling: 0x38d9ff,
+  bad: 0xff5a5a,
+  safe: 0xdff6ff,
+  storm: 0xb48cff,
+  laser: 0xff5a4a,
+  missile: 0xffb04a,
+  mine: 0xff4a9a,
+  emp: 0xbfefff,
+  fire: 0xfff0c0,
+  debris: 0xff965a,
+} as const;
+
+const DISC = { inner: 0, outer: 1 } as const;
+const RING = { inner: 0.84, outer: 0.97 } as const;
+const HAIR = { inner: 0.93, outer: 0.99 } as const;
+
+const has = (now: ShipNow, bit: number): boolean => ((now.status ?? 0) & bit) !== 0;
+/** Fast out, slow to stop: how a blast spreads. */
+const spread = (age: number): number => 1 - (1 - age) * (1 - age);
+
 /** One ship on the stage: its model, and everything it gives off. */
 class Actor {
   readonly holder = new THREE.Group();
@@ -135,15 +172,17 @@ class Actor {
   private readonly plumes: Plume[] = [];
   private readonly trail: Trail;
   private readonly shield: ShieldShell | undefined;
-  private readonly flash: THREE.Sprite;
   readonly shot = new Shot();
   readonly signature: string;
   pose: Pose | undefined;
+  /** Where on the road it is, under the hull: where its rings are drawn. */
+  readonly ground = new THREE.Vector3();
   private bob = Math.random() * 6;
 
   constructor(
     readonly spec: ShipSpec,
     scene: THREE.Object3D,
+    readonly index = 0,
   ) {
     this.look = lookOf(spec.id);
     this.signature = signatureOf(spec);
@@ -160,17 +199,6 @@ class Actor {
       this.shield = new ShieldShell(this.model.radius * 1.12, collector ? INK.green : INK.cyan);
       this.holder.add(this.shield.mesh);
     }
-    this.flash = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: puffTexture(),
-        color: 0xffe9b0,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    this.holder.add(this.flash);
     this.trail = new Trail(28, this.look.primary);
     scene.add(this.holder, this.trail.mesh, this.shot.group);
   }
@@ -183,10 +211,15 @@ class Actor {
     seconds: number,
     sparks: Sparks,
     scale = 1,
+    marks?: Marks,
+    rings = false,
   ): void {
-    const pose = course.pose(now.distance, now.route, now.offset + lane, HOVER * (0.6 + 0.4 * scale));
+    const hover = HOVER * (0.6 + 0.4 * scale);
+    const pose = course.pose(now.distance, now.route, now.offset + lane, hover);
     this.holder.scale.setScalar(scale);
     this.pose = pose;
+    this.ground.copy(pose.position);
+    this.ground.y -= hover - 0.3;
     this.bob += seconds * 2.2;
     this.holder.position.copy(pose.position);
     this.holder.position.y += Math.sin(this.bob) * 0.12;
@@ -198,23 +231,28 @@ class Actor {
       pose.slope + (now.throttle - 0.5) * 0.03,
     );
 
+    const down = has(now, STATUS.wrecked);
+    // A wreck is a dark hull with its lamps out, for as long as it lies there.
+    this.model.dim(down ? 0 : 1);
+
     const top = SPEED_PER_THRUST * 1.6;
     const pace = Math.min(1, now.speed / top);
     for (const plume of this.plumes) {
       const main = this.model.nozzles[this.plumes.indexOf(plume)]?.main ?? false;
-      const power = main
-        ? now.throttle * (0.5 + 0.5 * pace) * (now.boosting ? 1.9 : 1)
-        : 0.25 + 0.25 * now.throttle + 0.5 * Math.abs(now.steer);
+      const power = down
+        ? 0
+        : main
+          ? now.throttle * (0.5 + 0.5 * pace) * (now.boosting ? 1.9 : 1)
+          : 0.25 + 0.25 * now.throttle + 0.5 * Math.abs(now.steer);
+      plume.group.visible = !down;
       plume.update(power, now.boosting && main, time);
     }
 
     this.shield?.update(
-      this.spec.shieldMax <= 0 ? 0 : Math.max(0, Math.min(1, now.shields / this.spec.shieldMax)),
-      now.struck,
+      this.spec.shieldMax <= 0 || down ? 0 : Math.max(0, Math.min(1, now.shields / this.spec.shieldMax)),
+      down ? 0 : now.struck,
       time,
     );
-    this.flash.material.opacity = now.struck * 0.9;
-    this.flash.scale.setScalar(4 + (1 - now.struck) * 16);
 
     // The wake, read off the film: every other frame is plenty for a ribbon.
     const points: THREE.Vector3[] = [];
@@ -228,7 +266,7 @@ class Actor {
     }
     points.push(pose.position.clone());
     lefts.push(new THREE.Vector3(-Math.sin(pose.heading), 0, -Math.cos(pose.heading)));
-    this.trail.set(points, lefts, 1.1 * scale, 0.12 + 0.3 * pace + (now.boosting ? 0.6 : 0));
+    this.trail.set(points, lefts, 1.1 * scale, down ? 0 : 0.12 + 0.3 * pace + (now.boosting ? 0.6 : 0));
 
     // Off the path it scrapes: sparks from under the hull, thrown backwards.
     const back = new THREE.Vector3(-Math.cos(pose.heading), 0, Math.sin(pose.heading));
@@ -247,6 +285,105 @@ class Actor {
     if (now.struck > 0.92) {
       sparks.emit(pose.position, back.clone().multiplyScalar(8), 26, 0xfff0c0, 0.7, 14);
     }
+    if (seconds > 0) {
+      // In a storm it crackles; in a dock, mending rises off it; in the rock, chips fly.
+      const about = (): THREE.Vector3 =>
+        pose.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3 * scale, Math.random() * scale, (Math.random() - 0.5) * 3 * scale));
+      if (has(now, STATUS.storm) && Math.random() < 0.5) sparks.emit(about(), new THREE.Vector3(0, 2, 0), 14 * scale, TONE.storm, 0.22, 2);
+      if (has(now, STATUS.dock) && Math.random() < 0.5) sparks.emit(about(), new THREE.Vector3(0, 9 * scale, 0), 3, TONE.good, 0.7, 1);
+      if (has(now, STATUS.debris) && Math.random() < 0.35) sparks.emit(about(), back.clone().multiplyScalar(14), 12 * scale, TONE.debris, 0.4, 2);
+      if (down && Math.random() < 0.3) sparks.emit(about(), new THREE.Vector3(0, 5 * scale, 0), 5 * scale, 0xff7a2a, 0.5, 1);
+    }
+
+    if (marks === undefined) return;
+    const reach = this.model.radius * scale;
+    if (now.struck > 0.01 && !down) marks.face(pose.position, (2 + (1 - now.struck) * 5) * scale, TONE.fire, now.struck * now.struck * 0.9, DISC);
+    // Whose ship it is, on the road under it: the player's is the one with two rings.
+    if (rings) {
+      marks.ground(this.ground, reach * 1.08, this.look.primary, down ? 0.3 : 0.85, RING);
+      if (this.spec.isPlayer) marks.ground(this.ground, reach * 1.26, 0xffffff, 0.55, HAIR);
+    }
+    // What it is in.
+    if (has(now, STATUS.surge)) marks.ground(this.ground, reach * 1.55, TONE.good, 0.9, { inner: 0.86, outer: 0.98, dashes: 10, spin: 0.8 });
+    if (has(now, STATUS.sling)) {
+      const beat = (time * 1.4) % 1;
+      marks.ground(this.ground, reach * 1.7, TONE.sling, 0.8, HAIR);
+      marks.ground(this.ground, reach * (1.7 + beat * 0.7), TONE.sling, 0.7 * (1 - beat), HAIR);
+    }
+    if (has(now, STATUS.slowed)) marks.ground(this.ground, reach * 1.45, TONE.bad, 1.0, { inner: 0.8, outer: 0.98, dashes: 4, spin: -0.2 });
+    if (has(now, STATUS.safe) && !down) marks.ground(this.ground, reach * 1.9, TONE.safe, 0.5, { inner: 0.93, outer: 0.99, dashes: 22, spin: 0.12 });
+    if (down) {
+      // Smoke, lit from below by what is burning: four puffs, each rising and thinning in its turn.
+      for (let k = 0; k < 4; k += 1) {
+        const rise = (time * 0.45 + k / 4 + this.index * 0.37) % 1;
+        const at = pose.position.clone();
+        at.y += rise * 9 * scale;
+        at.x += Math.sin(k * 2.4 + this.index) * rise * 2 * scale;
+        marks.face(at, (1.6 + rise * 3.4) * scale, 0xb0683c, 0.34 * (1 - rise) * Math.min(1, rise * 6), DISC);
+      }
+    }
+  }
+
+  /** What has just gone off at this ship, drawn from how long ago it was. */
+  bursts(now: ShipNow, marks: Marks, chunks: Chunks, scale: number, low: boolean): void {
+    const pose = this.pose;
+    if (pose === undefined) return;
+    const at = pose.position;
+    const reach = this.model.radius * scale;
+    const nose = at.clone().add(new THREE.Vector3(Math.cos(pose.heading), 0, -Math.sin(pose.heading)).multiplyScalar(reach * 0.9));
+    for (const burst of now.bursts ?? []) {
+      const age = Math.max(0, Math.min(1, burst.age));
+      const fade = (1 - age) * (1 - age);
+      switch (burst.kind) {
+        case 'wreck':
+          marks.face(at, (5 + 9 * age) * scale, TONE.fire, Math.max(0, 1 - age * 3.2) * 1.6, DISC);
+          marks.ground(this.ground, reach * (1 + 5.5 * spread(age)), 0xffb060, fade * 1.5, RING);
+          marks.ground(this.ground, reach * (1 + 3.2 * spread(age)), this.look.primary, fade * 1.1, HAIR);
+          if (!low) chunks.burst(at, age, this.index, this.look.primary, scale);
+          break;
+        case 'laser':
+          marks.face(at, (1.6 + 2.6 * age) * scale, TONE.laser, fade * 1.3, DISC);
+          marks.ground(this.ground, reach * (0.8 + 1.2 * spread(age)), TONE.laser, fade, HAIR);
+          break;
+        case 'missile':
+          marks.face(at, (3 + 5 * age) * scale, TONE.missile, fade * 1.5, DISC);
+          marks.ground(this.ground, reach * (1 + 2.6 * spread(age)), TONE.missile, fade * 1.2, RING);
+          break;
+        case 'mine':
+          // The ring it was lying in wait as, snapping shut on whoever flew into it.
+          marks.ground(this.ground, 1 + 19 * (1 - spread(age)), TONE.mine, 0.5 + age, RING);
+          marks.face(at, (2 + 6 * age) * scale, TONE.mine, fade * 1.5, DISC);
+          break;
+        case 'emp':
+          marks.face(at, reach * (1.1 + 0.5 * age), TONE.emp, fade * 1.2, { inner: 0.8, outer: 0.98, dashes: 9, spin: 2 });
+          break;
+        case 'debris':
+          marks.ground(this.ground, reach * (0.6 + 0.9 * spread(age)), TONE.debris, fade * 0.8, HAIR);
+          break;
+        case 'fire-laser':
+          marks.face(nose, 2.2 * scale, TONE.laser, fade * 1.4, DISC);
+          break;
+        case 'fire-missile':
+          marks.face(nose, (2.4 + 2 * age) * scale, TONE.missile, fade * 1.3, DISC);
+          break;
+        case 'fire-mine':
+          marks.ground(this.ground, reach * (0.5 + age), TONE.mine, fade, RING);
+          break;
+        case 'fire-emp': {
+          // A pulse: a ring out along the road as far as it reaches, and the ball of it over the ship.
+          const far = burst.size ?? 60;
+          marks.ground(this.ground, Math.max(reach, far * spread(age)), TONE.emp, fade * 1.5, HAIR);
+          marks.face(at, reach * (1 + 2.5 * spread(age)), TONE.emp, fade * 0.9, { inner: 0.86, outer: 0.99 });
+          marks.face(at, reach * 1.2, TONE.emp, Math.max(0, 1 - age * 3) * 1.2, DISC);
+          break;
+        }
+        case 'restart':
+          marks.face(at, reach * (0.8 + 0.9 * age), INK.cyan, fade * 1.1, RING);
+          break;
+        default:
+          break;
+      }
+    }
   }
 
   dispose(): void {
@@ -258,7 +395,6 @@ class Actor {
     this.trail.dispose();
     this.shield?.dispose();
     this.shot.dispose();
-    this.flash.material.dispose();
   }
 }
 
@@ -293,6 +429,8 @@ export class Stage {
   private actors: Actor[] = [];
   private readonly sparks = new Sparks();
   private readonly streaks = new Streaks();
+  private readonly marks = new Marks();
+  private readonly chunks = new Chunks();
   private readonly fixtures = new Map<string, THREE.Group>();
   private spots: Spot[] = [];
 
@@ -348,7 +486,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, this.rim, this.rim.target);
     this.scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x05070c, 0.28));
     this.bounce.position.set(0, -1, 0);
-    this.scene.add(this.sparks.points, this.streaks.lines);
+    this.scene.add(this.sparks.points, this.streaks.lines, this.marks.mesh, this.chunks.mesh);
     this.buildStudio();
   }
 
@@ -402,7 +540,7 @@ export class Stage {
       specs.every((spec, i) => this.actors[i]?.signature === signatureOf(spec));
     if (same) return;
     for (const actor of this.actors) actor.dispose();
-    this.actors = specs.map((spec) => new Actor(spec, this.scene));
+    this.actors = specs.map((spec, i) => new Actor(spec, this.scene, i));
     this.settled = false;
   }
 
@@ -519,6 +657,8 @@ export class Stage {
       actor.holder.visible = !studio;
     }
 
+    this.marks.begin();
+    this.chunks.begin();
     if (studio) {
       this.frameStudio(seconds, input.inset ?? { top: 0, right: 0, bottom: 0, left: 0 });
     } else if (course !== undefined) {
@@ -527,6 +667,8 @@ export class Stage {
       this.frameRace(course, input, seconds);
     }
 
+    this.marks.end(this.time);
+    this.chunks.end();
     this.sparks.update(seconds, this.size.ratio, input.height);
     this.sky?.update(this.camera, this.time, this.size.ratio);
 
@@ -648,10 +790,12 @@ export class Stage {
   private frameRace(course: Course, input: FrameInput, seconds: number): void {
     const lanes = input.ships.length === 1 || input.ownLanes === true ? [] : LANES;
     const scale = input.shipScale ?? 1;
+    const rings = input.rings === true;
     input.ships.forEach((now, i) => {
       const actor = this.actors[i];
       if (actor === undefined) return;
-      actor.update(course, now, lanes[i] ?? 0, this.time, seconds, this.sparks, scale);
+      actor.update(course, now, lanes[i] ?? 0, this.time, seconds, this.sparks, scale, this.marks, rings);
+      actor.bursts(now, this.marks, this.chunks, scale, this.quality === 'low');
     });
     // Shots are drawn once both ends have been placed this frame.
     input.ships.forEach((now, i) => {
@@ -668,7 +812,8 @@ export class Stage {
         target.pose.position,
         now.shot.age,
         beam,
-        now.shot.kind === 'tractor' ? INK.amber : 0xff5a4a,
+        now.shot.kind === 'tractor' ? INK.amber : now.shot.kind === 'missile' ? TONE.missile : TONE.laser,
+        scale,
       );
     });
     this.placeFixtures(course, input.fixtures);

@@ -6,6 +6,7 @@
 // film, so that nothing downstream has to know what a tick is.
 
 import type { FixtureNow, ShipNow } from '../../render3d/stage';
+import { STATUS, type Burst, type BurstKind } from '../../render3d/status';
 import type { KitItem } from '../../render3d/ships';
 import { starsOf, type Owned } from '../sim/build';
 import type { Layout } from '../sim/circuit';
@@ -19,6 +20,47 @@ const LASER_SHOWN = 9;
 const MISSILE_SHOWN = Math.round(MISSILE_FLIGHT * TICK_HZ);
 /** How many frames of wake trail a ship. */
 const WAKE = 26;
+
+/** How long each thing that goes off at a ship is drawn for, in ticks. */
+const BURST_TICKS: Record<BurstKind, number> = {
+  wreck: 54,
+  laser: 16,
+  missile: 26,
+  mine: 30,
+  emp: 22,
+  debris: 14,
+  'fire-laser': 9,
+  'fire-missile': 12,
+  'fire-mine': 14,
+  'fire-emp': 30,
+  restart: 24,
+};
+
+/** What the film's flags are to the stage: each is drawn on or under the ship. */
+const DRAWN: readonly (readonly [number, number])[] = [
+  [FLAG.wrecked, STATUS.wrecked],
+  [FLAG.surge, STATUS.surge],
+  [FLAG.sling, STATUS.sling],
+  [FLAG.slowed, STATUS.slowed],
+  [FLAG.safe, STATUS.safe],
+  [FLAG.storm, STATUS.storm],
+  [FLAG.dock, STATUS.dock],
+  [FLAG.debris, STATUS.debris],
+];
+
+/** A frame's flags as the stage's status bits. */
+export function statusOf(flags: number): number {
+  let status = 0;
+  for (const [flag, bit] of DRAWN) if ((flags & flag) !== 0) status |= bit;
+  return status;
+}
+
+interface Went {
+  readonly tick: number;
+  readonly until: number;
+  readonly kind: BurstKind;
+  readonly size?: number;
+}
 
 /**
  * What each part looks like on the hull: the name of a silhouette the model
@@ -102,6 +144,8 @@ export interface Reel {
   readonly struck: readonly Float32Array[];
   /** Per ship, the weapons it fired, for drawing the shot. */
   readonly shots: readonly (readonly { tick: number; until: number; target: number; kind: string }[])[];
+  /** Per ship, everything that went off at it — landing on it or leaving it — in the order it happened. */
+  readonly went: readonly (readonly Went[])[];
 }
 
 export function reelOf(race: Race, layout: Layout): Reel {
@@ -119,9 +163,22 @@ export function reelOf(race: Race, layout: Layout): Reel {
       row[tick + t] = Math.max(row[tick + t] as number, 1 - t / STRUCK);
     }
   };
+  const went: Went[][] = Array.from({ length: n }, () => []);
+  const burst = (ship: number, tick: number, kind: BurstKind, size?: number): void => {
+    went[ship]?.push({ tick, until: tick + BURST_TICKS[kind], kind, ...(size === undefined ? {} : { size }) });
+  };
   for (const event of race.events) {
     if (event.kind === 'hit' && event.what !== 'debris') mark(event.ship, event.tick);
     if (event.kind === 'wreck') mark(event.ship, event.tick);
+    // What landed, what left, and what it was: each is drawn where it happened.
+    if (event.kind === 'hit') burst(event.ship, event.tick, event.what === 'reflect' ? 'laser' : event.what);
+    if (event.kind === 'wreck') burst(event.ship, event.tick, 'wreck');
+    if (event.kind === 'restart') burst(event.ship, event.tick, 'restart');
+    if (event.kind === 'fire') {
+      // An EMP reaches as far along the road as the part says it does.
+      const reach = race.stats[event.ship]?.abilities.find((a) => a.ability.id === 'emp')?.ability.range;
+      burst(event.ship, event.tick, `fire-${event.what}`, event.what === 'emp' ? reach : undefined);
+    }
     if (event.kind === 'fire' && event.other >= 0 && (event.what === 'laser' || event.what === 'missile')) {
       const shown = event.what === 'laser' ? LASER_SHOWN : MISSILE_SHOWN;
       shots[event.ship]?.push({
@@ -132,7 +189,7 @@ export function reelOf(race: Race, layout: Layout): Reel {
       });
     }
   }
-  return { race, layout, length, struck, shots };
+  return { race, layout, length, struck, shots, went };
 }
 
 /**
@@ -182,6 +239,13 @@ export function shipsAt(reel: Reel, cursor: number): ShipNow[] {
       }
     }
     const shot = reel.shots[ship]?.find((s) => s.tick <= cursor && cursor < s.until);
+    const bursts: Burst[] = [];
+    for (const one of reel.went[ship] ?? []) {
+      if (one.tick > cursor) break;
+      if (cursor < one.until) {
+        bursts.push({ kind: one.kind, age: (cursor - one.tick) / (one.until - one.tick), ...(one.size === undefined ? {} : { size: one.size }) });
+      }
+    }
     return {
       distance: wrap(now.d, length),
       route: roadAt(reel, ship, now.d),
@@ -199,6 +263,8 @@ export function shipsAt(reel: Reel, cursor: number): ShipNow[] {
       parts: [],
       struck: reel.struck[ship]?.[tick] ?? 0,
       wake: has(FLAG.wrecked) ? [] : wake,
+      status: statusOf(now.flags),
+      bursts,
       shot:
         shot === undefined
           ? undefined

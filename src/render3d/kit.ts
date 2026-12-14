@@ -187,10 +187,11 @@ export interface Paint {
    */
   readonly coat?: (at: THREE.Vector3, normal: THREE.Vector3) => number;
   /**
-   * No face longer than this is taken to be one colour on the word of its
-   * corners: a band across the middle of a hull whose only corners are at its
-   * two ends would be missed. Left out, corners are trusted — right for a coat
-   * with no pattern in it.
+   * The narrowest thing the coat paints. A face is looked at this closely
+   * before it is taken to be one colour — on the word of its corners alone, a
+   * band across the middle of a hull whose only corners are at its two ends
+   * would be missed. Left out, corners are trusted: right for a coat with no
+   * pattern in it, and free.
    */
   readonly coatDetail?: number;
 }
@@ -332,7 +333,21 @@ function coated(
     const bc = b.p.distanceToSquared(c.p);
     const cA = c.p.distanceToSquared(a.p);
     const longest = Math.max(ab, bc, cA);
-    const same = ca === cb && cb === cc && cc === cm && longest <= detail * detail;
+    let same = ca === cb && cb === cc && cc === cm;
+    if (same && Number.isFinite(detail)) {
+      // Looked at all over, as finely as the narrowest thing that could be painted on it.
+      const steps = Math.min(14, Math.ceil(Math.sqrt(longest) / detail));
+      for (let i = 0; i <= steps && same; i += 1) {
+        for (let j = 0; i + j <= steps && same; j += 1) {
+          mid
+            .copy(a.p)
+            .multiplyScalar(1 - (i + j) / steps)
+            .addScaledVector(b.p, i / steps)
+            .addScaledVector(c.p, j / steps);
+          same = coat(mid, flatN) === cm;
+        }
+      }
+    }
     if (same || depth > 12 || longest < COAT_GRAIN * COAT_GRAIN) {
       emit(a, b, c, cm);
       return;

@@ -822,6 +822,8 @@ function frame(now: number): void {
             ? SCALE_SOLO
             : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
       ownLanes: true,
+      // From above, each ship stands on a ring of its team's colour.
+      rings: camera === 'pack',
       // What the screen's own furniture covers: the order along the top or
       // down the side, and the player's numbers along the bottom.
       inset: tall
