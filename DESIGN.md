@@ -186,6 +186,14 @@ Ships do not touch. They pass through one another; each is drawn in a lane of
 its own — ten lanes, by grid slot — so ten ships are ten ships. The grid is
 two abreast.
 
+**What is in front is what is in front on the road.** A tow, a shot, a
+pulse and a mine's "somebody is chasing" all measure how far apart two ships
+are round the lap, not how far apart they are in the race: a ship being
+lapped is a lap behind and right in front, and it can be towed off and shot
+at like any other. (It could not: every one of them compared distance since
+the start. Nobody is lapped in a season race as the game is — none in 3,200 —
+so nothing measured moved.)
+
 ## The route
 
 **The circuit has four sides — north, south, east, west. A season starts on
@@ -556,6 +564,10 @@ a ship further up the road
 turns toward the one it is going for, it turns off for the best it can still
 be first to, if there is a fork left to turn at. So a rival rarely misses,
 and a person who snipes a rival's reward sends it somewhere else.
+A mod is worth a little more to a rival than what it would have cost, and
+more again when it is a star on a mod it already flies — but a mod it
+already has at three stars, or has nowhere to stand, would be paid out in
+credits, and is worth to it exactly the credits.
 
 **Then the rewards are given, and nobody is cut.** Points won here count
 toward the next cut, four races on; the one that was due fell before the
