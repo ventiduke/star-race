@@ -930,7 +930,9 @@ svg {
 }
 .benchbox {
   flex: 1;
-  min-width: 0;
+  /* Six places a thumb can hit, however narrow the phone: the heading, and six
+     of --tap with their gaps. The three buttons beside the bench give way first. */
+  min-width: calc(clamp(52px, 8vw, 84px) + 8px + 6 * var(--tap) + 5 * var(--s2));
   display: flex;
   align-items: stretch;
   gap: 8px;
@@ -958,7 +960,7 @@ svg {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--s2);
 }
 .cell {
   position: relative;
@@ -1018,10 +1020,10 @@ svg {
   color: var(--amber);
 }
 .acts {
-  flex: none;
+  flex: 0 1 clamp(290px, 44vw, 520px);
+  min-width: 0;
   display: flex;
   gap: 6px;
-  width: clamp(290px, 44vw, 520px);
 }
 .acts .shopbtn {
   min-width: 0;
@@ -1095,8 +1097,11 @@ svg {
     gap: 6px;
   }
   .acts {
-    width: auto;
+    flex: none;
     height: 46px;
+  }
+  .benchbox {
+    min-width: 0;
   }
   .cell {
     height: 56px;
