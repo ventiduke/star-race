@@ -1,0 +1,429 @@
+/**
+ * The ladder: scripted players of rising skill in the player's seat, against
+ * the nine rivals as they ship. How far each gets is how hard the game is for
+ * somebody who plays like that.
+ *
+ * Each script is a person as far as the season is concerned — it shops through
+ * the garage from outside, the season stops when it is cut, and it takes an
+ * augment when one is offered — so none of them can do anything a player
+ * could not.
+ *
+ *   novice          buys the leftmost thing it can afford. Never rerolls.
+ *   casual          has understood "three alike": a third, then a second,
+ *                   then something new while two bench places are free.
+ *   casual-rerolls  the same, and rerolls up to six times a visit.
+ *   stock           the All-rounder rival's own judgement, in the seat.
+ *   stock-flatout   Flat out's — the strongest rival's.
+ *   searcher        values every offer by the seconds a lap it buys per
+ *                   credit (`estimateLap`), rerolls while it has money, sells
+ *                   and swaps. Never buys a weapon: nothing in a lap estimate
+ *                   says to.
+ */
+
+import { augmentById } from '../../src/arena/sim/augments';
+import { pickAugment, shopAs, type Style } from '../../src/arena/sim/bots';
+import { starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
+import { ringPlan, type Layout } from '../../src/arena/sim/circuit';
+import {
+  benchUsed,
+  builtOf,
+  buy,
+  buyXp,
+  costOf,
+  fit,
+  reroll,
+  sellBench,
+  sellLoose,
+  unlockBench,
+  unlockSlot,
+  waitingOf,
+  whyNot,
+  xpNeeded,
+  type Garage,
+} from '../../src/arena/sim/garage';
+import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
+import {
+  chooseAugment,
+  circuitOf,
+  newSeason,
+  playRound,
+  playerOf,
+  rivalPlan,
+  standings,
+  withPlayerGarage,
+  type Season,
+} from '../../src/arena/sim/season';
+import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS, XP_COST } from '../../src/arena/sim/tuning';
+import { meanSe, share, type Est } from './stats';
+
+export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'searcher'] as const;
+export type Script = (typeof LADDER)[number];
+
+export const SCRIPT_SAYS: Record<Script, string> = {
+  novice: 'Buys the leftmost thing it can afford, never rerolls',
+  casual: 'Collects kits (a third, a second, then new), never rerolls',
+  'casual-rerolls': 'The same, and rerolls up to six times a visit',
+  stock: 'The All-rounder rival, in the seat',
+  'stock-flatout': 'The Flat out rival, in the seat',
+  searcher: 'Values every offer by lap seconds per credit',
+};
+
+interface Policy {
+  shop(season: Season, garage: Garage, round: number, seed: number): Garage;
+  augment(season: Season, garage: Garage, offer: readonly string[], round: number): string;
+  /** Whose greed its way round is chosen with. */
+  readonly planStyle: Style;
+}
+
+/** Levels onto the ship while there is ship to add, and whatever is built onto it while there is room. */
+function settle(garage: Garage): Garage {
+  let g = garage;
+  while (g.unlocks > 0) {
+    const next = g.slots < MOST_SLOTS ? unlockSlot(g) : unlockBench(g);
+    if (next === g) break;
+    g = next;
+  }
+  while (g.bench.length > 0 && g.parts.length < g.slots) g = fit(g, 0);
+  return g;
+}
+
+const novice: Policy = {
+  shop: (_season, garage) => {
+    let g = settle(garage);
+    for (let guard = 0; guard < 40; guard += 1) {
+      const offer = g.shop.findIndex((id, i) => id !== null && whyNot(g, i) === undefined);
+      if (offer < 0) break;
+      g = settle(buy(g, offer));
+    }
+    return g;
+  },
+  augment: (_season, _garage, offer) => offer[0] as string,
+  planStyle: 'allrounder',
+};
+
+const casual = (rolls: number): Policy => ({
+  shop: (_season, garage, _round, seed) => {
+    let g = settle(garage);
+    let rolled = 0;
+    for (let guard = 0; guard < 60; guard += 1) {
+      let best = -1;
+      let rank = 0;
+      g.shop.forEach((id, i) => {
+        if (id === null || costOf(id) > g.credits) return;
+        const no = whyNot(g, i);
+        const waiting = waitingOf(g, id);
+        if (no !== undefined && !(no === 'Bench is full' && waiting > 0)) return;
+        // A third, then a second, then the first of something while there is room to collect it.
+        const r = waiting === 2 ? 3 : waiting === 1 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
+        if (r > rank) {
+          rank = r;
+          best = i;
+        }
+      });
+      if (best < 0) {
+        if (rolled < rolls && g.credits >= 4) {
+          g = reroll(g, seed);
+          rolled += 1;
+          continue;
+        }
+        break;
+      }
+      if (whyNot(g, best) === 'Bench is full') {
+        const id = g.shop[best] as string;
+        const odd = g.loose.findIndex((held) => held !== id && waitingOf(g, held) === 1);
+        if (odd < 0) break;
+        g = sellLoose(g, odd);
+        continue;
+      }
+      g = settle(buy(g, best));
+    }
+    return g;
+  },
+  augment: (_season, _garage, offer) => offer[0] as string,
+  planStyle: 'allrounder',
+});
+
+const stock = (style: Style): Policy => ({
+  shop: (_season, garage, round, seed) => shopAs(garage, style, round, seed),
+  augment: (_season, garage, offer, round) => pickAugment(garage, style, offer, round) ?? (offer[0] as string),
+  planStyle: style,
+});
+
+// --- The searcher -------------------------------------------------------------
+
+/** What a lap of this circuit costs a ship of these parts, by the sim's own estimate, on its best way round. */
+function lapOf(layout: Layout, parts: readonly Owned[], augments: readonly string[]): number {
+  const stats = statsOf(parts, augments);
+  const plan = stats.nav > 0 ? bestPlan(layout, stats, 0) : ringPlan(layout);
+  return lapCost(estimateLap(layout, stats, plan), stats, 0);
+}
+
+/** A slot still to come is counted as free, discounted by this. */
+const SLOT_TO_COME = 0.7;
+/** Seconds a lap per credit an offer must be worth, and what the first of something new is marked down to. */
+const SEARCH_BAR = 0.025;
+const FIRST_OF_KIT = 0.8;
+
+/** Seconds a lap the next kit of this part is worth to the ship, and the slot it would take if it must take one. */
+function gainOf(layout: Layout, g: Garage, id: string): { gain: number; slot: number } {
+  const now = lapOf(layout, g.parts, g.augments);
+  const fitted = g.parts.find((p) => p.id === id);
+  if (fitted !== undefined) {
+    if (fitted.copies >= COPIES_FOR[2]) return { gain: 0, slot: -1 };
+    const after = g.parts.map((p) => (p.id === id ? { ...p, copies: p.copies + KIT } : p));
+    return { gain: now - lapOf(layout, after, g.augments), slot: -1 };
+  }
+  const mod: Owned = builtOf(g, id) ?? { id, copies: KIT };
+  if (g.parts.length < g.slots) return { gain: now - lapOf(layout, [...g.parts, mod], g.augments), slot: -1 };
+  let best = 0;
+  let slot = -1;
+  g.parts.forEach((_, i) => {
+    const gain = now - lapOf(layout, g.parts.map((p, j) => (j === i ? mod : p)), g.augments);
+    if (gain > best) {
+      best = gain;
+      slot = i;
+    }
+  });
+  if (g.slots < MOST_SLOTS) {
+    const free = (now - lapOf(layout, [...g.parts, mod], g.augments)) * SLOT_TO_COME;
+    if (free > best) return { gain: free, slot: -1 };
+  }
+  return { gain: best, slot };
+}
+
+const searcher: Policy = {
+  shop: (season, garage, round, seed) => {
+    const layout = circuitOf(season);
+    let g = garage;
+    const keep = round >= ROUNDS - 1 ? 0 : round > 0 && round < 4 ? 5 : 0;
+    let rerolled = 0;
+    const tidy = (): void => {
+      // A level: a slot when a mod is waiting for one or the bench is as long as it gets, else the bench.
+      while (g.unlocks > 0) {
+        const wantSlot = g.slots < MOST_SLOTS && (g.parts.length + g.bench.length >= g.slots || g.benchSlots >= BENCH_MOST);
+        const next = wantSlot ? unlockSlot(g) : unlockBench(g);
+        if (next !== g) {
+          g = next;
+          continue;
+        }
+        const other = wantSlot ? unlockBench(g) : unlockSlot(g);
+        if (other === g) break;
+        g = other;
+      }
+      // Fit what is built; swap a benched mod in where it is quicker; sell one that will never race.
+      for (let guard = 0; guard < 12 && g.bench.length > 0; guard += 1) {
+        if (g.parts.length < g.slots) {
+          g = fit(g, 0);
+          continue;
+        }
+        let swapped = false;
+        for (let b = 0; b < g.bench.length && !swapped; b += 1) {
+          const { gain, slot } = gainOf(layout, g, (g.bench[b] as Owned).id);
+          if (slot >= 0 && gain > 0.01) {
+            g = fit(g, b, slot);
+            swapped = true;
+          }
+        }
+        if (swapped) continue;
+        if (g.slots < MOST_SLOTS) break;
+        g = sellBench(g, 0);
+      }
+    };
+    const worthOf = (now: Garage, id: string): number =>
+      gainOf(layout, now, id).gain / ((KIT - waitingOf(now, id)) * costOf(id));
+    tidy();
+    for (let step = 0; step < 120; step += 1) {
+      const left = g.credits - keep;
+      let best = -1;
+      let bestScore = SEARCH_BAR;
+      g.shop.forEach((id, offer) => {
+        if (id === null || costOf(id) > left) return;
+        const no = whyNot(g, offer);
+        if (no !== undefined && no !== 'Bench is full') return;
+        const score = worthOf(g, id) * (waitingOf(g, id) === 0 ? FIRST_OF_KIT : 1);
+        if (score > bestScore) {
+          bestScore = score;
+          best = offer;
+        }
+      });
+      if (best >= 0) {
+        const id = g.shop[best] as string;
+        if (whyNot(g, best) !== 'Bench is full') {
+          g = buy(g, best);
+          tidy();
+          continue;
+        }
+        // No room: sell the odd component worth least, if it is worth less than this one.
+        let worst = -1;
+        let least = bestScore;
+        g.loose.forEach((held, i) => {
+          if (held === id || waitingOf(g, held) !== 1) return;
+          const score = gainOf(layout, g, held).gain / (2 * costOf(held));
+          if (score < least) {
+            least = score;
+            worst = i;
+          }
+        });
+        if (worst < 0 && waitingOf(g, id) > 0) worst = g.loose.findIndex((held) => held !== id && waitingOf(g, held) === 1);
+        if (worst >= 0) {
+          g = sellLoose(g, worst);
+          continue;
+        }
+        // Nothing to sell for it: is there anything else worth having that does fit?
+        const without: Garage = { ...g, shop: g.shop.map((item, i) => (i === best ? null : item)) };
+        const other = without.shop.findIndex(
+          (x, i) => x !== null && costOf(x) <= left && whyNot(without, i) === undefined && worthOf(without, x) > SEARCH_BAR,
+        );
+        if (other >= 0) {
+          g = buy(g, other);
+          tidy();
+          continue;
+        }
+      }
+      const full = g.parts.length + g.bench.length >= g.slots;
+      if (full && g.slots < MOST_SLOTS && xpNeeded(g) !== undefined && XP_COST <= left) {
+        g = buyXp(g);
+        tidy();
+        continue;
+      }
+      if (rerolled < 30 && left >= REROLL_COST + 2 && (round >= 3 || g.loose.some((id) => waitingOf(g, id) === 2))) {
+        g = reroll(g, seed);
+        rerolled += 1;
+        continue;
+      }
+      // Money, and nothing to buy with it: experience, while there is anything left to unlock.
+      if (left >= XP_COST + 6 && g.slots < MOST_SLOTS && xpNeeded(g) !== undefined) {
+        g = buyXp(g);
+        tidy();
+        continue;
+      }
+      break;
+    }
+    return g;
+  },
+  augment: (season, g, offer, round) => {
+    const layout = circuitOf(season);
+    const now = lapOf(layout, g.parts, g.augments);
+    let best = offer[0] as string;
+    let most = -Infinity;
+    for (const id of offer) {
+      const augment = augmentById(id);
+      let score = now - lapOf(layout, g.parts, [...g.augments, id]);
+      if (augment.slot === true) score += 0.3;
+      if (augment.income !== undefined) score += 0.02 * augment.income * (ROUNDS - round);
+      if (augment.credits !== undefined) score += 0.02 * augment.credits;
+      if (augment.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
+      if (augment.bonus?.tow !== undefined) score += 0.15;
+      if (score > most) {
+        most = score;
+        best = id;
+      }
+    }
+    return best;
+  },
+  planStyle: 'racer',
+};
+
+const POLICY: Record<Script, Policy> = {
+  novice,
+  casual: casual(0),
+  'casual-rerolls': casual(6),
+  stock: stock('allrounder'),
+  'stock-flatout': stock('racer'),
+  searcher,
+};
+
+// --- A season in the seat -----------------------------------------------------
+
+export interface LadderParams {
+  readonly script: string;
+}
+
+export interface LadderRecord {
+  readonly rank: number;
+  readonly points: number;
+  /** The race after which it was cut, or 0 if it reached the final four. */
+  readonly cutAt: number;
+  /** Where it finished each race it flew. */
+  readonly places: readonly number[];
+  readonly endCredits: number;
+  readonly slots: number;
+  readonly mods: number;
+  readonly stars: number;
+}
+
+/** The seat's own dice: the ones the season deals its shops from. */
+const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>> 0;
+
+export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
+  const policy = POLICY[params.script as Script];
+  if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
+  let season: Season = newSeason(seed);
+  let cutAt = 0;
+  for (let guard = 0; guard < 80 && !season.over; guard += 1) {
+    if (season.offer !== undefined) {
+      const chosen = policy.augment(season, playerOf(season).garage, season.offer, season.round);
+      season = chooseAugment(season, chosen);
+    }
+    const me = playerOf(season);
+    const garage = policy.shop(season, me.garage, season.round, seatSeed(season.seed));
+    const plan = rivalPlan(season, { ...me, garage, style: policy.planStyle }, circuitOf(season)) ?? [];
+    season = withPlayerGarage(season, { ...garage, plan });
+    // The dash is flown for it, as it is for a person who touches nothing.
+    const result = playRound(season, undefined, false, { film: false });
+    if (result.cuts.includes('player')) cutAt = result.round + 1;
+    season = result.season;
+  }
+  const me = playerOf(season);
+  return {
+    rank: standings(season).findIndex((r) => r.isPlayer) + 1,
+    points: me.points,
+    cutAt,
+    places: [...me.places],
+    endCredits: me.garage.credits,
+    slots: me.garage.slots,
+    mods: me.garage.parts.length,
+    stars: me.garage.parts.reduce((sum, p) => sum + starsOf(p.copies), 0),
+  };
+}
+
+export interface LadderRow {
+  readonly script: string;
+  readonly says: string;
+  readonly seasons: number;
+  readonly titles: Est;
+  readonly finalFour: Est;
+  /** Cut at each of `CUT_AFTER`, in order. */
+  readonly cut: readonly Est[];
+  readonly rank: Est;
+  readonly points: Est;
+  /** Races flown before the season ended for it. */
+  readonly races: Est;
+  readonly endCredits: Est;
+  readonly slots: number;
+  readonly mods: number;
+  readonly stars: number;
+  /** Its average place in each of the first eight races: everybody flies those. */
+  readonly early: readonly number[];
+}
+
+export function summariseLadder(script: string, records: readonly LadderRecord[]): LadderRow {
+  const n = records.length;
+  const mean = (f: (r: LadderRecord) => number): number => meanSe(records.map(f)).mean;
+  return {
+    script,
+    says: SCRIPT_SAYS[script as Script] ?? script,
+    seasons: n,
+    titles: share(records.filter((r) => r.rank === 1).length, n),
+    finalFour: share(records.filter((r) => r.cutAt === 0).length, n),
+    cut: CUT_AFTER.map((round) => share(records.filter((r) => r.cutAt === round).length, n)),
+    rank: meanSe(records.map((r) => r.rank)),
+    points: meanSe(records.map((r) => r.points)),
+    races: meanSe(records.map((r) => r.places.length)),
+    endCredits: meanSe(records.map((r) => r.endCredits)),
+    slots: mean((r) => r.slots),
+    mods: mean((r) => r.mods),
+    stars: mean((r) => r.stars),
+    early: Array.from({ length: CUT_AFTER[0] }, (_, i) => mean((r) => r.places[i] ?? NaN)),
+  };
+}

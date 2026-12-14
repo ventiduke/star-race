@@ -43,13 +43,20 @@ export const LAPS = 3;
 export const START_HOLD = 1.5;
 /** How far apart the rows of the grid are, along the road. Two ships to a row. */
 export const GRID_GAP = 22;
+/** And how far behind its neighbour the second ship of a row stands, as a share of that. */
+export const GRID_STAGGER = 0.4;
 /** A race that has not finished by now is called where it stands. */
 export const RACE_LIMIT = 120;
+/** The race runs on this long after the last ship is home, so the film does not stop on the line. */
+export const FILM_TAIL = 1.5;
+/** A ship over the line rolls on, braking this gently, down to this share of its top speed. */
+export const ROLL_ON_BRAKE = 0.25;
+export const ROLL_ON_SPEED = 0.35;
 
 /**
- * The road, for drawing: half its width, and the six lanes ships are drawn in.
+ * The road, for drawing: half its width, and the ten lanes ships are drawn in.
  * Ships do not touch and a lane changes nothing about a race — it is only how
- * six ships in one place are shown as six. Pole takes the first, and so on.
+ * ten ships in one place are shown as ten. Pole takes the first, and so on.
  */
 export const ROAD_HALF_WIDTH = 28;
 export const LANES = [2.6, -2.6, 7.8, -7.8, 13, -13, 18.2, -18.2, 23.4, -23.4] as const;
@@ -59,6 +66,15 @@ export const COMPANY = 36;
 export const GRID_RUN = 120;
 /** A pass this close to the start is the grid sorting itself out, not a pass. */
 export const PASS_FROM = 120;
+/**
+ * Where a ship is drawn across the road, as a share of its lane: alone, it
+ * comes in toward the middle; run wide, it keeps a little of its lane on the
+ * way out. And how many seconds it takes to ease from one to the other.
+ * `season.ts` takes `LANE_ALONE` off again to lay the solo runs side by side.
+ */
+export const LANE_ALONE = 0.35;
+export const LANE_WIDE = 0.2;
+export const LANE_EASE_TIME = 0.3;
 
 /** A bend wider than this is a sweep, not a corner: nobody runs wide in it. */
 export const TIGHT_RADIUS = 60;
@@ -82,6 +98,8 @@ export const TOW_RANGE = 68;
 export const TOW_NEAREST = 6;
 export const TOW_SPEED = 0.07;
 export const TOW_ACCEL = 0.2;
+/** A Tow Scoop reaches further as well as pulling harder: this much of its pull is added to the range. */
+export const SCOOP_REACH = 0.5;
 
 /** Shields come back once nothing has landed for this long... */
 export const SHIELD_REST = 2.5;
@@ -94,23 +112,33 @@ export const SHIELD_REGEN = 0.14;
  */
 export const WRECK_STALL = 2.6;
 export const LIMP_SPEED = 28;
+/** A wreck sheds its speed this many times as hard as its brakes would. */
+export const WRECK_BRAKE = 1.6;
+/** A restarted ship is back, and stops counting what the wreck cost, at this share of the speed the road allows. */
+export const RECOVERED_AT = 0.97;
+/** How a wreck is drawn: turns a second while it is down, this many more when it has just happened, and the seconds a spin takes to die. */
+export const WRECK_SPIN = 4;
+export const WRECK_SPIN_FRESH = 10;
+export const SPIN_EASE_TIME = 0.12;
 /** Nothing can hurt it while it is down, or for this long after it restarts. */
 export const WRECK_GRACE = 1.5;
 
 /** A debris field, in hull a second for as long as a ship is inside it. */
 export const DEBRIS_DAMAGE = 30;
+/** How long the debris on the north straight is: the one field the ring itself has, from the first race. */
+export const DEBRIS_FIELD = 118;
 
 // ---------------------------------------------------------------------------
 // THE ROUTE
 //
 // In the middle of each side of the circuit the road can fork. Which forks
-// there are, and what is on them, is dealt again after every cut.
+// there are, and what is on them, is dealt again at the end of every stage.
 // ---------------------------------------------------------------------------
 
 /**
- * How many sides have a fork at each stage of the season: before the first
- * cut, and after each of the three. None to begin with: the circuit starts as
- * the ring, and grows — and each time it grows it is dealt afresh.
+ * How many sides have a fork at each stage of the season: the first, and each
+ * of the three after it. None to begin with: the circuit starts as the ring,
+ * and grows — and at the end of each stage its forks are dealt afresh.
  */
 export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
 /**
@@ -210,6 +238,10 @@ export const FIRING_WORTH = 0.1;
 /** The afterburner: what it adds while it burns. */
 export const BOOST_SPEED = 0.2;
 export const BOOST_ACCEL = 0.6;
+/** It is lit only on a straight the ship could take at this share of its top speed. */
+export const BOOST_CLEAR = 0.98;
+/** A Repair Drone waits until the hull is down by this share of what it mends. */
+export const REPAIR_FROM = 0.5;
 /** A missile is in the air this long before it lands. */
 export const MISSILE_FLIGHT = 0.55;
 /** A mine is live this long after it is dropped, and gone after LIFE. */
@@ -224,8 +256,8 @@ export const EMP_DRAIN = 0.6;
 // THE FACTIONS: the sets
 //
 // Every part has a type, which says what it does — a drive, a wing, armour, a
-// weapon, a gadget — and a faction, which says who built it. Five types by
-// four factions is twenty: one part in every square. **A set is a faction**:
+// weapon, a gadget, a navigator — and a faction, which says who built it. Six
+// types by four factions is twenty-four: one part in every square. **A set is a faction**:
 // two of one, and four of one. Because a faction makes exactly one part of
 // each type, a set is never four of the same thing — it is an engine and a
 // wing and a gun that were built to work together, and its bonus is a rule
@@ -269,7 +301,7 @@ export const FACTION_SETS = {
   ],
   aegis: [
     { shield: 25, regen: 2, shieldPace: 0.03, text: '+25 Shield that grows back twice as fast, and +3% pace while any shield is up' },
-    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield, and +8% pace while any shield is up' },
+    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield that still grows back twice as fast, and +8% pace while any shield is up' },
   ],
   drift: [
     { sling: 0.12, slingTime: 2, tow: 0.5, text: 'Passing a ship: +12% top speed for 2s. Tow 50% stronger' },
@@ -340,11 +372,12 @@ export const COPIES_FOR = [KIT, KIT * 2, KIT * 3] as const;
  *
  * **A ship of three slots is offered the first tier and nothing else.** It
  * was 72/28, and with three alike to a mod that made the opening a lottery:
- * twenty-one different components in the window, so who had a kit built by
+ * nineteen different components in the window, so who had a kit built by
  * race one was luck, and the luck kept — over 200 seasons the winner of race
- * one took the title 36% of the time, where it had been 22%. Eleven
- * components to collect from instead of twenty-one, and everybody builds
- * their first mods at about the same rate: 23%.
+ * one took the title 36% of the time, where it had been 22%. Nine components
+ * to collect from instead of nineteen (the first tier is nine of the
+ * twenty-four parts, the second ten), and everybody builds their first mods
+ * at about the same rate: 23%.
  */
 export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
   3: [1, 0, 0],
@@ -358,8 +391,9 @@ export const SHOP_ODDS: Record<number, readonly [number, number, number]> = {
 
 /** Paid to everyone who starts a race. */
 export const BASE_INCOME = 6;
-/** On top, by finishing place. */
 /**
+ * On top, by finishing place.
+ *
  * It was 4, 3, 2, 1 on a base of 5, and the winner took home eighty per cent
  * more to spend than the back of the field: winning bought winning. Points
  * are what a win is for. Credits now say only a little about it.
@@ -395,7 +429,11 @@ export const FIELD = 10;
  */
 export const ROUNDS = 16;
 export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
-/** How many races there are in a stage. */
+/**
+ * How many races there are in a stage. `STAGE_END` and `ROUNDS` are this many
+ * apart, and `tests/arena/tuning.test.ts` holds them to it: the season reads
+ * those two, not this.
+ */
 export const STAGE_RACES = 4;
 /**
  * After these rounds (counted from one) a stage ends: the dash is flown, the
@@ -431,9 +469,32 @@ export const SOLO_LANE = 18;
 export const SOLO_SWAY = 4.5;
 /** What a solo run pays, fastest first. Nothing below fifth. */
 export const SOLO_PRIZE = [5, 4, 3, 2, 1] as const;
-/** How many obstacles the strip has before the first cut, and how many more after each. */
+/** How many obstacles the strip has in the first stage, and how many more in each stage after. */
 export const SOLO_OBSTACLES = 3;
 export const SOLO_OBSTACLES_MORE = 1;
+/**
+ * The shape of the strip, in track units. Clear road from the line (`start`),
+ * between one obstacle and the next (`gap`) and up to the gate (`home`); how
+ * long a rock field, a storm and a well are — enough rock that one field is
+ * most of a bare hull, and two are a wreck for a ship with nothing to take it;
+ * a kink of the slalom, its radius and how many degrees it swings each way,
+ * tight enough to run wide in, and the straight between two kinks; and past
+ * the gate, room to slow down in, the turn for home and the road up to the
+ * line again.
+ */
+export const STRIP = {
+  start: 300,
+  gap: 260,
+  home: 340,
+  rock: 420,
+  storm: 300,
+  well: 220,
+  kink: [48, 30],
+  betweenKinks: 24,
+  runoff: 220,
+  turn: 70,
+  lead: 80,
+} as const;
 
 /**
  * THE SIMULATOR. A ship carrying one may pay this much to have the race it is
@@ -520,6 +581,10 @@ export const DASH_SLIP = 0.7;
 export const DASH_STUN = 0.6;
 /** A rival brakes this early: a share of the speed a perfect driver would carry. */
 export const DASH_RIVAL = 0.94;
+/** The brakes take a ship down to this share of its top speed and no further: it never stops on the road. */
+export const DASH_BRAKE_FLOOR = 0.12;
+/** How far apart the ships waiting to be let go are drawn. */
+export const DASH_QUEUE_GAP = 26;
 /**
  * What a point, a credit and a unit of experience are worth to a rival
  * choosing a reward — and a mod, for each credit its components would have
@@ -530,3 +595,109 @@ export const DASH_RIVAL = 0.94;
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
 export const DASH_WORTH_AT_RISK = 5;
+/** A mod a rival already flies is a star, not a slot to find: worth this much more to it than a mod it does not have. */
+export const DASH_WORTH_OWNED = 1.3;
+
+// ---------------------------------------------------------------------------
+// THE RIVALS' JUDGEMENT
+//
+// Everything a rival weighs when it shops and when it takes an augment, in one
+// block, so that a balance tool can change any of it by name
+// (`npm run arena:sweep -- RIVAL_WEIGHTS.buyBar=1,1.2,1.4`). What a rival
+// weighs on the road and in the dash is further up, with the rule it belongs
+// to: `DOCK_TRUST`, `CREDIT_WORTH`, `CREDIT_HORIZON`, `CUT_MARGIN`,
+// `DEBRIS_DREAD`, `FIRING_WORTH`, `DASH_RIVAL` and the `DASH_WORTH` three.
+// `bots.ts` gives each style its name, its house and the parts it loves.
+// ---------------------------------------------------------------------------
+
+export const RIVAL_WEIGHTS = {
+  /**
+   * Per style: how much it wants each class of part (1 is indifferent), how
+   * many rerolls it will pay for in one visit, and how much it will give up on
+   * the track for money (1 is the ordinary amount).
+   */
+  styles: {
+    racer: { lean: { drive: 2.5, aero: 1.7, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 }, rerolls: 1, greed: 0.5 },
+    cornerer: { lean: { drive: 1.7, aero: 2.5, bulwark: 0.9, arms: 0.6, tech: 1, nav: 0.8 }, rerolls: 1, greed: 1 },
+    // Armour first, but it still has to get round: defence is what it adds to
+    // a ship that goes, not what it has instead of one.
+    tank: { lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 0.8, nav: 0.8 }, rerolls: 1, greed: 1 },
+    gunner: { lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.9, tech: 1, nav: 1 }, rerolls: 2, greed: 1 },
+    // Abilities, and the reactor to fire them often: whatever charges, it wants.
+    engineer: { lean: { drive: 1.9, aero: 1.7, bulwark: 1, arms: 1.5, tech: 1.25, nav: 1.2 }, rerolls: 1, greed: 1.5 },
+    allrounder: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.1, tech: 1.1, nav: 1 }, rerolls: 1, greed: 1 },
+    // The four who build a faction on purpose. Their lean is the all-rounder's,
+    // near enough: what makes them different is whose badge they collect.
+    helix: { lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.4, tech: 1.3, nav: 1 }, rerolls: 2, greed: 1 },
+    forge: { lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1, nav: 1 }, rerolls: 2, greed: 1 },
+    aegis: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
+    drift: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
+  },
+  /**
+   * Everybody banks a little early — a racer who never does is simply poorer
+   * by race four: this many credits kept, from this visit (counted from 0) up
+   * to but not including that one. Not before the first race: six credits
+   * banked is a bare hull on the grid.
+   */
+  bank: { credits: INTEREST_PER, from: 1, until: 4 },
+  /**
+   * Navigation is a part like any other until the circuit is about to fork.
+   * From the visit before the last race of the first stage — race four; the
+   * forks come at race five — a rival with none fitted wants its first `need`
+   * times as much; and a second, when it has one, `spare` times.
+   *
+   * A navigation part is three components like any other mod, so wanting one
+   * from race four is not having one at race five: over 200 seasons 27% of
+   * rivals steer at race five, 45% at six, 65% at seven, 75% at eight, and 84%
+   * to 99% from then on. `from` was set when a part was bought whole.
+   */
+  nav: { from: STAGE_END[0] - 1, need: 2.6, spare: 0.5 },
+  /** What an offer has to be worth to be bought at all. */
+  buyBar: 1.2,
+  /** The last free place on the bench, to the first of something new: mostly it is kept for a second of something. */
+  lastPlace: 0.5,
+  /** Rerolls a rival will pay for on top of its own, while it has a pair waiting on a third. */
+  huntRolls: 2,
+  /** Credits a rival must have left over after paying for a reroll, or it does not roll. */
+  rerollFloor: 1,
+  /** How much more a racer wants a part of its own faction, and a part its style loves. */
+  housePull: 1.35,
+  lovedPull: 1.8,
+  /** What a part of each tier is worth to it, before its price is taken into account. */
+  tierWorth: [1, 1.45, 2.1],
+  /** A third component is the one that does something; a second is most of the way to it. */
+  kitPull: [1, 1.6, 2.6],
+  /** A star on a mod already racing, against a mod there is a slot for. */
+  starPull: 0.85,
+  /** A mod there is no slot for yet, while there are still slots to be had. */
+  benchedPull: 0.45,
+  /** One short of a set is worth reaching for. */
+  setReach: 1.3,
+  /**
+   * Money that pays later is worth less the less later there is: a Salvage Rig
+   * is wanted `pull` times the share of the season still to come, and not at
+   * all in the last `tail` races.
+   */
+  salvage: { pull: 1.6, tail: 2 },
+  /**
+   * Taking an augment. One that changes a rule scores `rule`, flat; one that
+   * adds a stat scores the style's lean for that stat's class; an emblem
+   * `finishes` when it completes a set and `idle` when it does not; and money
+   * `moneyFloor` plus `moneySeason` times the share of the season left.
+   */
+  augment: { plain: 1, rule: 1.1, finishes: 1.6, idle: 0.4, moneyFloor: 0.8, moneySeason: 1.6 },
+} as const;
+
+// ---------------------------------------------------------------------------
+// WHAT IS WORTH SAYING
+//
+// The results sheet says only what cost something. A ship is told it ran wide
+// when that cost `wideLost` seconds or more; that it was slow on the straights
+// or in the corners when it gave away more than `paceGap` seconds there to the
+// best ship that went the same way; that its shields worked when they soaked
+// `soaked` damage and the hull held; and that its armour had nothing to do
+// when it carries `armoured` Bulwark mods and took under `hardlyHit`. At most
+// `findings` things are said.
+// ---------------------------------------------------------------------------
+
+export const DEBRIEF = { wideLost: 0.3, paceGap: 0.4, soaked: 20, armoured: 2, hardlyHit: 40, findings: 4 } as const;

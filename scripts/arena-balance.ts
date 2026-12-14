@@ -4,10 +4,23 @@
  *
  *   npx tsx scripts/arena-balance.ts [--seasons 200] [--seat allrounder]
  *
- * Six seats, six styles: the five rivals shop as themselves and `--seat` puts
- * a style in the player's chair. What comes out is, per style, how often it
- * won the title, where it finished on average, how often the cut took it and
- * when; then which parts the champions were carrying.
+ * Ten seats: the nine rivals shop as themselves and `--seat` puts a style in
+ * the player's chair, where it shops once a round as they do. What comes out
+ * is, per style, how often it won the title, where it finished on average,
+ * how often the cut took it and when; then roads, dashes, solo runs and which
+ * parts the champions were carrying.
+ *
+ * `--seat` with any style but the All-rounder puts two of that style in the
+ * field and no All-rounder: the nine rivals are always the same nine.
+ *
+ * No film is kept: 200 seasons take about half a minute, on one core.
+ *
+ * This is the older report, kept for what only it prints: roads, dashes and
+ * solo runs by style. Titles, head to head, the economy race by race and what
+ * is flown are `npm run arena:census`, which flies its seasons across the
+ * cores, takes `--set NAME=value` and writes JSON; what a part is worth is
+ * `npm run arena:worth`; and the two are kept as a baseline by
+ * `npm run arena:report`.
  */
 
 import { starsOf } from '../src/arena/sim/build';
@@ -67,7 +80,8 @@ for (let s = 0; s < seasons; s += 1) {
   let leaderAtThree = '';
   const earned = new Map<string, number>();
   while (!season.over) {
-    const result = playRound(season);
+    // Nobody watches these: no film is kept, and nothing below reads one.
+    const result = playRound(season, undefined, false, { film: false });
     // A pacing lap is not a race: it moves the season on and is not counted.
     if (result.pacing !== undefined) {
       pacingWins += result.race.reports[0]?.place === 1 ? 1 : 0;

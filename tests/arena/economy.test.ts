@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeRng } from '../../src/sim/rng';
 import { copiesToNext, setsOf, starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import {
   benchPrice,
@@ -16,11 +17,14 @@ import {
   newGarage,
   payoutFor,
   reroll,
+  rollShop,
   sell,
   sellBench,
   sellLoose,
   sellValue,
+  slotWouldCount,
   stow,
+  takeAugment,
   unlockBench,
   unlockSlot,
   waitingOf,
@@ -30,6 +34,7 @@ import {
 } from '../../src/arena/sim/garage';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import {
+  FIELD,
   BASE_HULL,
   BASE_INCOME,
   BENCH_COST,
@@ -397,6 +402,35 @@ describe('the garage', () => {
     expect(xpNeeded(waiting)).toBeUndefined();
   });
 
+  it('never leaves a level, or experience, with nothing to spend it on', () => {
+    const full = { ...rich(newGarage(1)), slots: MOST_SLOTS, benchSlots: BENCH_MOST - 1, level: 8 };
+    // The last place on the bench, and a level waiting that could only ever be that place: the level pays for it.
+    const waiting: Garage = { ...full, unlocks: 1 };
+    expect(benchPrice(waiting)).toBe(0);
+    const bought = buyBench(waiting);
+    expect(bought.benchSlots).toBe(BENCH_MOST);
+    expect(bought.unlocks).toBe(0);
+    expect(bought.credits).toBe(waiting.credits);
+    // The same place bought with part of a level earned toward it: the experience has nowhere to go, and goes.
+    const partWay: Garage = { ...full, xp: 3 };
+    expect(xpNeeded(partWay)).toBeDefined();
+    const paid = buyBench(partWay);
+    expect(paid.benchSlots).toBe(BENCH_MOST);
+    expect(paid.credits).toBe(partWay.credits - (benchPrice(partWay) ?? 0));
+    expect(paid.xp).toBe(0);
+    expect(xpNeeded(paid)).toBeUndefined();
+    // A slot given outright — the Extra Bay — when the level waiting was going to be that slot.
+    const lastSlot: Garage = { ...rich(newGarage(1)), slots: MOST_SLOTS - 1, benchSlots: BENCH_MOST, level: 8, unlocks: 1, xp: 0 };
+    const given = takeAugment(lastSlot, 'extra-bay');
+    expect(given.slots).toBe(MOST_SLOTS);
+    expect(given.unlocks).toBe(0);
+    // Which is why it is not offered one: the slot is already as good as its own.
+    expect(slotWouldCount(lastSlot)).toBe(false);
+    expect(slotWouldCount({ ...lastSlot, unlocks: 0 })).toBe(true);
+    expect(slotWouldCount({ ...lastSlot, benchSlots: BENCH_MOST - 1 })).toBe(true);
+    expect(slotWouldCount({ ...lastSlot, slots: MOST_SLOTS, unlocks: 0 })).toBe(false);
+  });
+
   it('starts the bench at three places, and sells more at a rising price up to six', () => {
     let garage = rich(newGarage(1));
     expect(garage.benchSlots).toBe(BENCH_START);
@@ -424,6 +458,39 @@ describe('the garage', () => {
     expect(reroll({ ...garage, credits: 0 }, 3)).toEqual({ ...garage, credits: 0 });
   });
 
+  it('never deals a component for a mod that already has three stars', () => {
+    const maxed: Garage = { ...rich(newGarage(1)), slots: MOST_SLOTS, parts: [mod('ion-thruster', 3)], bench: [mod('winglets', 3)] };
+    const plain: Garage = { ...maxed, parts: [mod('ion-thruster', 2)], bench: [mod('winglets', 1)] };
+    let dealt = 0;
+    let would = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const shop = reroll(maxed, seed, true).shop;
+      expect(shop).toHaveLength(SHOP_SIZE);
+      expect(shop.every((id) => id !== null)).toBe(true);
+      dealt += shop.filter((id) => id === 'ion-thruster' || id === 'winglets').length;
+      // The same garage a star short is dealt them: there is something to leave out.
+      would += reroll(plain, seed, true).shop.filter((id) => id === 'ion-thruster' || id === 'winglets').length;
+    }
+    expect(would).toBeGreaterThan(20);
+    expect(dealt).toBe(0);
+  });
+
+  it('deals the shop it always did to a garage with nothing at three stars', () => {
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const garage: Garage = { ...rich(newGarage(seed)), slots: 7, parts: [mod('ion-thruster', 2), mod('emp', 1)] };
+      // Leaving nothing out is leaving the deal alone: the same offers, from the same dice, in the same order.
+      expect(reroll(garage, seed).shop).toEqual(rollShop(7, makeRng(seed).fork(garage.rolls)));
+    }
+  });
+
+  it('still fills the window when a whole tier is at three stars', () => {
+    const everyFirst = PARTS.filter((part) => part.tier === 1).map((part) => mod(part.id, 3));
+    const garage: Garage = { ...rich(newGarage(1)), slots: START_SLOTS, parts: everyFirst };
+    const shop = reroll(garage, 5, true).shop;
+    expect(shop).toHaveLength(SHOP_SIZE);
+    for (const id of shop) expect(everyFirst.some((owned) => owned.id === id)).toBe(false);
+  });
+
   it('pays interest on what is banked, to a cap', () => {
     expect(interestOn(0)).toBe(0);
     expect(interestOn(INTEREST_PER - 1)).toBe(0);
@@ -434,7 +501,7 @@ describe('the garage', () => {
   it('pays a race: the base, the place, the interest and any salvage', () => {
     const garage: Garage = { ...newGarage(1), credits: INTEREST_PER * 2, parts: [{ id: 'salvage-rig', copies: 1 }] };
     const first = payoutFor(garage, 1);
-    expect(first).toEqual({
+    expect(first).toMatchObject({
       base: BASE_INCOME,
       place: PLACE_INCOME[0],
       interest: 2,
@@ -447,5 +514,27 @@ describe('the garage', () => {
     const off = payoutFor(garage, 1, 3);
     expect(off.road).toBe(3);
     expect(off.total).toBe(first.total + 3);
+  });
+
+  it('itemises what it paid, each line named for what paid it, and the lines add up', () => {
+    const rig: Garage = { ...newGarage(1), credits: INTEREST_PER * 2, parts: [{ id: 'salvage-rig', copies: 3 }] };
+    const sponsored = takeAugment({ ...newGarage(1), credits: INTEREST_PER * 2 }, 'sponsor');
+    const both = takeAugment(rig, 'sponsor');
+    const kinds = (garage: Garage, place = 1, road = 0): string[] => payoutFor(garage, place, road).lines.map((line) => line.kind);
+    const sum = (garage: Garage, place = 1, road = 0): number =>
+      payoutFor(garage, place, road).lines.reduce((total, line) => total + line.amount, 0);
+
+    expect(kinds(rig, 1, 3)).toEqual(['race', 'place', 'interest', 'salvage', 'road']);
+    // A Sponsor is not salvage: a ship with no Salvage Rig is not told it has one.
+    expect(kinds(sponsored)).toEqual(['race', 'place', 'interest', 'augment']);
+    expect(payoutFor(sponsored, 1).lines.find((line) => line.kind === 'augment')).toMatchObject({ label: 'Sponsor', amount: 2 });
+    expect(payoutFor(both, 1).lines.find((line) => line.kind === 'salvage')).toMatchObject({ label: 'Salvage Rig', amount: 1 });
+    // Nothing at nought is a line: last place is paid no prize, and a poor racer no interest.
+    expect(kinds({ ...newGarage(1), credits: 0 }, FIELD)).toEqual(['race']);
+    for (const garage of [rig, sponsored, both]) {
+      for (const place of [1, 4, FIELD]) expect(sum(garage, place, 2)).toBe(payoutFor(garage, place, 2).total);
+    }
+    // The old fields are as they were: `salvage` is still everything that pays after a race.
+    expect(payoutFor(both, 1).salvage).toBe(3);
   });
 });

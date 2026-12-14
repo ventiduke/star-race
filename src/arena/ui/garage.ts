@@ -20,13 +20,10 @@ import { starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
 import {
   benchUsed,
   builtOf,
-  completes,
   costOf,
   garageStats,
-  landsOn,
   benchPrice,
   waitingOf,
-  rerollPrice,
   sellValue,
   sureIncome,
   whyNot,
@@ -34,8 +31,6 @@ import {
   type Garage,
 } from '../sim/garage';
 import {
-  CLASS_NAME,
-  CLASS_ROLE,
   CLASSES,
   FACTION_NAME,
   FACTION_ROLE,
@@ -44,8 +39,6 @@ import {
   STAT_HELP,
   STAT_NAME,
   type Faction,
-  type PartClass,
-  type PartDef,
   type StatKey,
 } from '../sim/parts';
 import { stageOf } from '../sim/circuit';
@@ -63,11 +56,9 @@ import {
   type Rehearsal,
   type Season,
 } from '../sim/season';
-import { OBSTACLE_ASKS, OBSTACLE_NAME } from '../sim/strip';
 import {
   BASE_INCOME,
   BENCH_MOST,
-  COPIES_FOR,
   CUT_AFTER,
   CUT_COUNT,
   FACTION_SETS,
@@ -79,15 +70,15 @@ import {
   PLACE_INCOME,
   ROUNDS,
   SET_SIZES,
-  SIM_COST,
-  SIM_RACES,
   SOLO_PRIZE,
   XP_BUY,
   XP_COST,
   XP_PER_RACE,
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
-import { grownLine, routeHtml, routeLine } from './route';
+import { classStyle, factsOf, STATS, tiesOf } from './partText';
+import { routeHtml, routeLine } from './route';
+import { shopHtml } from './shop';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -112,6 +103,18 @@ export interface GarageHooks {
   readonly onFull: () => void;
   /** Sound on, or off. */
   readonly onSound: () => void;
+  /** A hint has been read and put away. */
+  readonly onHint: (id: string) => void;
+  /** What the garage cannot know for itself: asked for at every draw. */
+  readonly face: () => GarageFace;
+}
+
+/** What the page and the player's record say about how the garage should look. */
+export interface GarageFace {
+  /** Whether this browser can be asked for the whole screen: where it cannot, there is no button for it. */
+  readonly canFull: boolean;
+  /** One thing to say, once, when nothing is being looked at: it stays until it is put away. */
+  readonly hint?: { readonly id: string; readonly text: string };
 }
 
 /** The six places the garage draws into. */
@@ -136,12 +139,11 @@ type Pick =
   | { readonly kind: 'loose'; readonly index: number }
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
-  | { readonly kind: 'augment'; readonly id: string }
+  | { readonly kind: 'augments' }
   | { readonly kind: 'racer'; readonly id: string }
   | { readonly kind: 'bank' }
   | { readonly kind: 'addslot' };
 
-const STATS: readonly StatKey[] = ['speed', 'accel', 'grip', 'hull', 'shield', 'reactor'];
 /** What a full bar is, per stat: a ship late in a season, not a theoretical maximum. */
 const FULL: Record<StatKey, number> = {
   speed: 110,
@@ -152,63 +154,12 @@ const FULL: Record<StatKey, number> = {
   reactor: 130,
 };
 
-const ABILITY_VERB: Record<string, string> = {
-  boost: 's burn',
-  repair: ' hull',
-  laser: ' damage',
-  missile: ' damage',
-  mine: ' damage',
-  emp: ' damage to all nearby',
-};
-
-/** What a part does at a star, as a short list of facts. */
-export function factsOf(part: PartDef, star: 1 | 2 | 3): string[] {
-  const facts: string[] = [];
-  for (const key of STATS) {
-    const values = part.stats?.[key];
-    if (values !== undefined) facts.push(`+${values[star - 1]} ${STAT_NAME[key]}`);
-  }
-  if (part.ability !== undefined) {
-    const { ability } = part;
-    facts.push(
-      `${ability.power[star - 1]}${ABILITY_VERB[ability.id] ?? ''} every ${ability.charge}s` +
-        (ability.range === undefined ? '' : ` · reach ${ability.range}`),
-    );
-  }
-  if (part.passive !== undefined) {
-    const v = part.passive.value[star - 1] as number;
-    const text: Record<string, string> = {
-      brakes: `brakes ${Math.round(v * 100)}% harder`,
-      steady: v === 0 ? 'never runs wide' : `runs wide ${Math.round((1 - v) * 100)}% less`,
-      reflect: `throws back ${Math.round(v * 100)}% of weapon damage`,
-      scoop: `tow ${Math.round(v * 100)}% stronger`,
-      jam: `${Math.round(v * 100)}% of shots at it miss`,
-      salvage: `+${v} ${CREDIT} after every race`,
-      scan: `threads ${Math.round(v * 100)}% of debris fields untouched`,
-      dodge: `${Math.round(v * 100)}% of all enemy fire misses — mines and pulses too`,
-      survey: `outings give ×${v} — repairs, charge, the sling — and salvage pays double`,
-      scout: `the Route screen shows where every rival is going, and can simulate the race: ${SIM_RACES} runs for ${CREDIT} ${SIM_COST}`,
-    };
-    facts.push(text[part.passive.id] ?? '');
-  }
-  // Said last and of every one of them: it is what the type is.
-  if (part.cls === 'nav') facts.push('Nav: fitted, you choose your road at every fork');
-  return facts;
-}
-
 /** The cut has just dealt a new circuit, and nothing has been planned for it yet. */
 const redealt = (season: Season, garage: Garage): boolean =>
   season.pacing === 0 &&
   season.round > 0 &&
   stageOf(season.round) !== stageOf(season.round - 1) &&
   garage.plan.every((route) => route === 0);
-
-const classStyle = (cls: PartClass): string => `style="--k: var(--${cls})"`;
-
-/** A part's type, and its faction as a button that opens what that set pays. */
-const tiesOf = (part: PartDef): string =>
-  `<i class="typ" ${classStyle(part.cls)} title="${CLASS_ROLE[part.cls]}">${CLASS_NAME[part.cls]}</i>` +
-  `<button class="lnk" data-do="league" data-k="${part.faction}"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]}</button>`;
 
 /**
  * What goes inside a module or a bench cell: the mod, its stars, its faction.
@@ -372,17 +323,17 @@ function shipHtml(
 /** The button that buys experience, wherever it stands. */
 function xpButton(garage: Garage, cls: string): string {
   if (xpNeeded(garage) === undefined) return '';
-  return `<button class="${cls}" data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP<b>${CREDIT} ${XP_COST}</b></button>`;
+  return `<button class="${cls}" data-do="buyxp" aria-label="Buy ${XP_BUY} experience for ${XP_COST} credits" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP<b>${CREDIT} ${XP_COST}</b></button>`;
 }
 
 /** The level, how far along the next one is, and a way to buy toward it. */
 function xpHtml(garage: Garage): string {
   const need = xpNeeded(garage);
-  if (need === undefined) return `<span class="xp done">Level ${garage.level}</span>`;
+  if (need === undefined) return `<span class="xp">Level ${garage.level}</span>`;
+  // The level the ship is on, and how far along the next one is: the same number the strip and the shop use.
   return `<span class="xp ${garage.unlocks > 0 ? 'ready' : ''}">
-    <em>Lv ${garage.level + 1}</em><u><s style="width:${((garage.xp / need) * 100).toFixed(0)}%"></s></u><i>${garage.xp}/${need}</i>
-    ${xpButton(garage, 'xpbuy')}
-  </span>`;
+    <em>Lv ${garage.level}</em><u><s style="width:${((garage.xp / need) * 100).toFixed(0)}%"></s></u><i>${garage.xp}/${need}</i>
+  </span>${xpButton(garage, 'xpbuy')}`;
 }
 
 export function mountGarage(
@@ -481,15 +432,22 @@ export function mountGarage(
         draw();
         break;
       case 'offer':
-        // Once to choose it, and once more to buy it. A card that cannot be
-        // bought can still be chosen: that is how it says why not.
+        // Once to choose it, and once more to buy it: the shortcut. A tile
+        // that cannot be bought can still be chosen: that is how it says why not.
         if (offerPick === index && whyNot(garage, index) === undefined) {
           offerPick = undefined;
           hooks.onBuy(index);
         } else {
-          offerPick = offerPick === index ? undefined : index;
+          offerPick = index;
           draw();
         }
+        break;
+      case 'buy':
+        offerPick = undefined;
+        hooks.onBuy(index);
+        break;
+      case 'hint':
+        hooks.onHint(target.dataset['k'] ?? '');
         break;
       // --- The route ---------------------------------------------------------
       case 'openroute':
@@ -532,8 +490,8 @@ export function mountGarage(
       case 'league':
         look({ kind: 'league', faction: target.dataset['k'] as Faction });
         break;
-      case 'augment':
-        look({ kind: 'augment', id: target.dataset['k'] as string });
+      case 'augments':
+        look({ kind: 'augments' });
         break;
       case 'racer':
         // The player's own line is the way back from looking at somebody else.
@@ -574,23 +532,24 @@ export function mountGarage(
     const nextCut = CUT_AFTER.find((round) => round > now.round);
     const pacing = now.pacing > 0;
     const solo = soloDue(now);
+    // Short enough to be read whole in the bar of a phone: it wraps to a second line and is never cut.
     const note = pacing
-      ? 'A warm-up against two pace ships — nothing is scored'
+      ? 'Warm-up against two pace ships · nothing scored'
       : solo
-      ? `No points — the fastest are paid ${SOLO_PRIZE.join(' / ')}`
+      ? `No points · the fastest are paid ${SOLO_PRIZE.join(' / ')}`
       : isFinal(now.round)
-      ? 'Final — double points'
+      ? 'Final · double points'
       : cutDue
-        ? `The bottom ${CUT_COUNT} are cut on this race — then the dash, for whoever is left`
+        ? `Bottom ${CUT_COUNT} are cut on this race · then the dash`
         : stageEnds(now.round)
-          ? 'Then the dash, for a reward. Nobody is cut yet'
+          ? 'Then the dash, for a reward · nobody is cut yet'
         : nextCut === undefined
           ? ''
           : `Next cut after race ${nextCut}`;
     return `
       <div class="bar">
-        <button class="full" data-do="full" title="Full screen, on its side">⛶</button>
-        <button class="full snd" data-do="sound" title="Sound on or off">♪</button>
+        ${hooks.face().canFull ? '<button class="full" data-do="full" title="Full screen, on its side" aria-label="Full screen">⛶</button>' : ''}
+        <button class="full snd" data-do="sound" title="Sound on or off" aria-label="Sound on or off">♪</button>
         <div class="brand">STAR <b>RACE</b></div>
         <div class="round">${
           pacing
@@ -599,9 +558,9 @@ export function mountGarage(
               ? `<b>Solo run</b><span>before race ${now.round + 1}</span>`
               : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
         }</div>
-        <div class="note ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
+        <div class="topnote ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
         <a class="classic" href="classic.html">classic</a>
-        <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank">
+        <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank" aria-label="Credits: ${me.garage.credits}. What a race pays">
           <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}</span>
         </button>
       </div>`;
@@ -639,7 +598,7 @@ export function mountGarage(
         const delta = preview === undefined ? 0 : preview[key] - value;
         const share = Math.min(1, value / FULL[key]);
         const after = preview === undefined ? share : Math.min(1, preview[key] / FULL[key]);
-        return `<button class="stat ${pick?.kind === 'stat' && pick.key === key ? 'picked' : ''}" data-do="stat" data-k="${key}">
+        return `<button class="stat ${delta === 0 ? '' : 'moved'} ${pick?.kind === 'stat' && pick.key === key ? 'picked' : ''}" data-do="stat" data-k="${key}">
           <span class="ico">${STAT_ICON[key]}</span>
           <span class="lb">${STAT_NAME[key]}</span>
           <b>${Math.round(value)}${delta === 0 ? '' : `<em class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '+' : '−'}${Math.abs(Math.round(delta))}</em>`}</b>
@@ -726,116 +685,6 @@ export function mountGarage(
       </div>`;
   }
 
-  // --- The shop -------------------------------------------------------------
-
-  /**
-   * One offer, with everything about it on the card: nothing here needs a
-   * second tap to find out. What the part does, what sets it counts toward
-   * and where that would leave them, where it would go, and the button.
-   */
-  function offerHtml(garage: Garage, stats: ShipStats, id: string | null, i: number): string {
-    if (id === null) return '<div class="offer sold"><span>Sold</span></div>';
-    const part = partById(id);
-    const no = whyNot(garage, i);
-    const lands = landsOn(garage, id);
-    const held = builtOf(garage, id);
-    const waiting = waitingOf(garage, id);
-    const done = completes(garage, id);
-    // What this is a component of: the mod at one star, or the one the racer has, a star better.
-    const star = (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
-    const copies = COPIES_FOR[star - 1] as number;
-    // The ship with that built and fitted, whether or not it would be yet: the card says what it is worth.
-    const onShip = garage.parts.some((owned) => owned.id === id);
-    const after = statsOf(
-      onShip
-        ? garage.parts.map((owned) => (owned.id === id ? { ...owned, copies } : owned))
-        : [...garage.parts, { id, copies }],
-      garage.augments,
-    );
-    const tie = (
-      name: string,
-      icon: string,
-      before: { count: number; level: number } | undefined,
-      then: { count: number; level: number; text: string } | undefined,
-      style: string,
-    ): string => {
-      if (before === undefined || then === undefined) return '';
-      const hit = then.level > before.level;
-      const goal = then.level === 2 ? SET_SIZES[1] : SET_SIZES[then.level];
-      // A set this would finish is finished when the mod is built and on the ship, and a card that is not the third says so.
-      return `<span class="tie ${hit ? 'hit' : ''}" ${style}><i class="ti">${icon}</i>${name} <b>${then.count}/${hit ? SET_SIZES[then.level - 1] : goal}</b>${hit ? `<em>${now ? '' : 'Once built and fitted: '}${then.text}</em>` : ''}</span>`;
-    };
-    const fi = stats.leagues.findIndex((league) => league.key === part.faction);
-    // Whether buying this card changes the ship there and then: only the third does, and only onto the ship.
-    const now = done && (lands === 'ship' || (lands === 'star' && onShip));
-    // The one thing a card has to say now: this is a third of something, and which third.
-    const progress = done
-      ? `<span class="copy up">The third — ${
-          held !== undefined
-            ? `makes yours ${'★'.repeat(star)}`
-            : lands === 'ship'
-              ? 'builds it, onto your ship'
-              : 'builds it, onto the bench: no slot free'
-        }</span>`
-      : `<span class="copy">Component ${waiting + 1} of ${KIT} · waits on the bench${held === undefined ? '' : ` · ${KIT} make yours ${'★'.repeat(star)}`}</span>`;
-    // A part the racer already has, or has begun, is the one worth a second look: say so across the top.
-    const owned =
-      held !== undefined
-        ? `<span class="own">${onShip ? 'On your ship' : 'On your bench'} ${'★'.repeat(starsOf(held.copies))}${waiting > 0 ? ` · ${waiting} of ${KIT} waiting` : ''}</span>`
-        : waiting > 0
-          ? `<span class="own">${waiting} of ${KIT} on your bench</span>`
-          : '';
-    const chosen = offerPick === i;
-    // The band along the foot of the card: what the next tap does, or why it does nothing.
-    const foot =
-      no !== undefined
-        ? `<span class="foot cant">${no}</span>`
-        : chosen
-          ? `<span class="foot">${done ? 'Tap again to build it' : 'Tap again · to the bench'}</span>`
-          : '<span class="foot">Tap to choose</span>';
-    return `<button class="offer ${no === undefined ? '' : 'no'} ${chosen ? 'chosen' : ''} ${held === undefined && waiting === 0 ? '' : 'owned'}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
-      ${owned}
-      <span class="oh"><span class="ico">${CLASS_ICON[part.cls]}</span><b>${part.name}</b><span class="cost">${CREDIT} ${costOf(id)}</span></span>
-      <span class="blurb">${part.blurb}</span>
-      <span class="facts">${factsOf(part, star).join(' · ')}</span>
-      ${progress}
-      <span class="ties">
-        ${tie(FACTION_NAME[part.faction], FACTION_ICON[part.faction], stats.leagues[fi], after.leagues[fi], '')}
-      </span>
-      ${foot}
-    </button>`;
-  }
-
-  function shopHtml(garage: Garage, stats: ShipStats): string {
-    const mini = (owned: Owned): string => {
-      const part = partById(owned.id);
-      return `<span class="mini" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${'★'.repeat(starsOf(owned.copies))}</span>`;
-    };
-    const fitted = garage.parts.map(mini).join('');
-    const benched =
-      garage.bench.map(mini).join('') +
-      [...new Set(garage.loose)]
-        .map((id) => {
-          const part = partById(id);
-          return `<span class="mini loose" ${classStyle(part.cls)}>${CLASS_ICON[part.cls]}<em>${part.name}</em>${waitingOf(garage, id)}/${KIT}</span>`;
-        })
-        .join('');
-    return `<div class="shopsheet">
-      <header>
-        <b>Shop</b>
-        <span class="cr">${CREDIT} ${garage.credits}</span>
-        <span class="have">${fitted || '<span class="dim">Nothing fitted yet</span>'}<em>${garage.parts.length}/${garage.slots} slots</em>${benched === '' ? '' : `<em>· bench</em>${benched}`}</span>
-        <button class="x" data-do="closeshop">Done</button>
-      </header>
-      <div class="offers">${garage.shop.map((id, i) => offerHtml(garage, stats, id, i)).join('')}</div>
-      <footer>
-        <button data-do="reroll" ${garage.credits < rerollPrice(garage) ? 'disabled' : ''}>Reroll · ${rerollPrice(garage) === 0 ? 'free' : `${CREDIT} ${rerollPrice(garage)}`}</button>
-        ${xpNeeded(garage) === undefined ? '' : `<button data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP · ${CREDIT} ${XP_COST}<em>${garage.xp}/${xpNeeded(garage)} to level ${garage.level + 1}</em></button>`}
-        <span class="tip">A card is one component, and one does nothing: it waits on the bench. ${KIT} alike build the mod.</span>
-      </footer>
-    </div>`;
-  }
-
   // --- The strip that explains ------------------------------------------------
 
   function partInfo(owned: Owned, where: 'ship' | 'bench', index: number, garage: Garage): string {
@@ -870,29 +719,14 @@ export function mountGarage(
         ${slot ? '<button class="act" data-do="unlock" data-k="slot">Ship slot</button>' : ''}
         ${bench ? '<button class="act quiet" data-do="unlock" data-k="bench">Bench place</button>' : ''}`;
     }
-    if (pick === undefined && soloDue(now)) {
-      const strip = stripOf(now);
-      return `<div class="info"><b>Solo run — the strip</b>
-        <p>Alone, against the clock: no tow, nobody to shoot. In the way: ${strip.obstacles
-          .map((obstacle) => `<b title="${OBSTACLE_ASKS[obstacle]}">${OBSTACLE_NAME[obstacle]}</b>`)
-          .join(' · ')}. No points; the fastest ${SOLO_PRIZE.length} are paid ${SOLO_PRIZE.join(' / ')}.</p>
-        <p class="dim">Route says what each asks of a ship. The bench is free: fit for it.</p></div>`;
-    }
+    // Nothing is being looked at. The strip is not a place for standing text —
+    // it took a quarter of the ship's room to say things the Route sheet says
+    // better — so it is simply not there, unless there is one thing to say once.
     if (pick === undefined) {
-      const circuit = circuitOf(now);
-      const m = circuit.makeup;
-      const forks = circuit.forks.length;
-      return `<div class="info"><b>${circuit.track.name}</b>
-        <p>${Math.round(m.straight * 100)}% straights, ${Math.round(m.corner * 100)}% corners, one debris field. ${
-          forks === 0
-            ? `No forks yet: the circuit is dealt some at the end of every stage, different each time.`
-            : `${forks} ${forks === 1 ? 'fork' : 'forks'} this stage — see Route. A ship needs a Nav part fitted to choose its road.`
-        } <b>${grownLine(circuit)}</b> ${
-          now.pacing > 0
-            ? 'A pacing lap is one lap against two slow pace ships: you win, you are paid, nothing is scored.'
-            : 'Three laps, all ten at once.'
-        }</p>
-        <p class="dim">Tap anything to see what it is. Tap a part, then where it should go.</p></div>`;
+      const hint = hooks.face().hint;
+      if (hint === undefined) return '';
+      return `<div class="info hint"><p>${hint.text}</p></div>
+        <button class="act quiet" data-do="hint" data-k="${hint.id}">Got it</button>`;
     }
     switch (pick.kind) {
       case 'slot': {
@@ -939,10 +773,13 @@ export function mountGarage(
         return `<div class="info"><b><i class="fi">${FACTION_ICON[faction]}</i>${FACTION_NAME[faction]}</b><span class="cls">Faction · ${FACTION_ROLE[faction]}</span>
           <p class="bonus">${lines}</p></div>`;
       }
-      case 'augment': {
-        const augment = augmentById(pick.id);
-        return `<div class="info"><b>✦ ${augment.name}</b><span class="cls">Augment · for the season</span>
-          <p>${augment.blurb}</p></div>`;
+      case 'augments': {
+        const lines = garage.augments
+          .map((id) => augmentById(id))
+          .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augment.blurb}</span>`)
+          .join('');
+        return `<div class="info"><b>Augments</b><span class="cls">Yours for the season</span>
+          <p class="bonus">${lines}</p></div>`;
       }
       case 'bank': {
         const prizes = PLACE_INCOME.filter((n) => n > 0).join(' / ');
@@ -961,7 +798,7 @@ export function mountGarage(
         const stats = garageStats(racer.garage);
         const style = racer.style === undefined ? '' : STYLES[racer.style].label;
         const augments = racer.garage.augments.map((a) => `✦ ${augmentById(a).name}`).join(' · ');
-        return `<div class="info scout" style="--k:${cssOf(livery.primary)}">
+        return `<div class="info" style="--k:${cssOf(livery.primary)}">
           <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${racer.out ? ' · out' : ''}</span>
           <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>
           ${augments === '' ? '' : `<p class="dim">${augments}</p>`}
@@ -997,13 +834,15 @@ export function mountGarage(
     const box = over.getBoundingClientRect();
     const tall = box.height > box.width * 1.15;
     const livery = lookOf(shown.id);
-    const augments = shown.garage.augments
-      .map((id) =>
-        mine
-          ? `<button class="aug ${pick?.kind === 'augment' && pick.id === id ? 'picked' : ''}" data-do="augment" data-k="${id}">✦ ${augmentById(id).name}</button>`
-          : `<span class="aug">✦ ${augmentById(id).name}</span>`,
-      )
-      .join('');
+    // The augments are one button, not a row of chips: a row of them lay over the
+    // ship's modules and took the taps meant for the parts underneath.
+    const held = shown.garage.augments.length;
+    const augments =
+      held === 0
+        ? ''
+        : mine
+          ? `<button class="aug ${pick?.kind === 'augments' ? 'picked' : ''}" data-do="augments" aria-label="Your augments: ${held}">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></button>`
+          : `<span class="aug">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></span>`;
     const diagram = shipHtml(
       shown.garage.parts,
       shown.garage.slots,
@@ -1025,18 +864,20 @@ export function mountGarage(
     top.innerHTML = topHtml(season, me);
     side.innerHTML = sideHtml(mine ? stats : garageStats(shown.garage), mine ? preview : undefined, shown.garage);
     rail.innerHTML = railHtml(season);
+    const said = inspectHtml(season, me);
     over.innerHTML = `
-      <div class="shiphead" style="--c:${cssOf(livery.primary)}">
-        <b>${mine ? 'Your ship' : shown.name}</b>
-        <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
-        ${mine ? xpHtml(garage) : ''}
-        <span class="augs">${augments}</span>
+      <div class="shipbox">${diagram}
+        <div class="shiphead" style="--c:${cssOf(livery.primary)}">
+          <b>${mine ? 'Your ship' : shown.name}</b>
+          <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
+          ${mine ? xpHtml(garage) : ''}
+          ${augments}
+        </div>
       </div>
-      <div class="shipbox">${diagram}</div>
-      <div class="inspect">${inspectHtml(season, me)}</div>`;
+      ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
-    shop.innerHTML = shopOpen ? shopHtml(garage, stats) : '';
+    shop.innerHTML = shopOpen ? shopHtml(garage, stats, offerPick) : '';
     route.classList.toggle('on', routeOpen);
     route.innerHTML = routeOpen
       ? routeHtml(

@@ -20,11 +20,13 @@ import { makeRng } from '../../sim/rng';
 import { partsOfTier } from './parts';
 import { paceOf, type Pace } from './race';
 import {
+  DASH_BRAKE_FLOOR,
   DASH_EASE,
   DASH_FORKS,
   DASH_GRACE,
   DASH_HOLD,
   DASH_PACE,
+  DASH_QUEUE_GAP,
   DASH_REWARDS,
   DASH_RISE,
   DASH_RIVAL,
@@ -34,8 +36,8 @@ import {
   DASH_TIMER,
   DASH_WIDTH,
   DT,
-  TICK_HZ,
   KIT,
+  TICK_HZ,
   TIER_COST,
 } from './tuning';
 
@@ -311,7 +313,8 @@ const LIMITS = new Map<string, Float32Array[]>();
  */
 function limitsOf(ship: DashShip, from: number): Float32Array[] {
   const { pace } = ship;
-  const key = `${pace.top.toFixed(2)}|${pace.grip.toFixed(2)}|${pace.brake.toFixed(2)}|${from}|${ship.turns.join('')}`;
+  // By exactly what is read below — grip and braking, and the roads to come — and never rounded.
+  const key = `${pace.grip}|${pace.brake}|${from}|${ship.turns.join('')}`;
   const kept = LIMITS.get(key);
   if (kept !== undefined) return kept;
   if (LIMITS.size > 400) LIMITS.clear();
@@ -411,7 +414,7 @@ export function stepDash(dash: Dash, input: DashInput = NO_INPUT): Dash {
     const { pace } = now;
     let v = now.v;
     let stun = now.stun;
-    if (braking) v = Math.max(pace.top * 0.12, v - pace.brake * DT);
+    if (braking) v = Math.max(pace.top * DASH_BRAKE_FLOOR, v - pace.brake * DT);
     else if (tick >= stun) v = Math.min(pace.top, v + pace.accel * DT);
 
     // Too fast for the bend it is in: a little, and it eases back; more, and it runs wide.
@@ -469,7 +472,7 @@ export function placeOf(dash: Dash, ship: DashShip, index: number): { x: number;
   if (ship.level < 0) {
     // On the grid: nose to tail below the first fork, the first away at the front.
     const waiting = dash.ships.filter((other, k) => other.level < 0 && k < index).length;
-    return { x: 0, y: -26 * (waiting + 1), heading: Math.PI / 2 };
+    return { x: 0, y: -DASH_QUEUE_GAP * (waiting + 1), heading: Math.PI / 2 };
   }
   const edge = edgeOf(ship.turns, ship.level);
   const i = pointAt(edge, ship.s);

@@ -1,4 +1,4 @@
-// Augments: one of three, taken after every cut, kept for the rest of the season.
+// Augments: one of three, taken at the end of each stage but the last, kept for the rest of the season.
 //
 // A part is something you buy and can sell. An augment is something that
 // happens to you: three are offered, one is taken, and it bends the season

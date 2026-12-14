@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
-import { ARENA } from '../../src/arena/sim/circuit';
+import { ARENA, stageOf, stageStart } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { partById } from '../../src/arena/sim/parts';
 import {
   activeRacers,
+  atRisk,
   cutAfter,
   dashDue,
   endStage,
@@ -19,10 +20,12 @@ import {
   type Season,
 } from '../../src/arena/sim/season';
 import { runRace } from '../../src/arena/sim/race';
+import { freshSeason, playedSeason, type PlayedSeason } from './helpers/seasons';
 import {
   BASE_INCOME,
   CUT_AFTER,
   CUT_COUNT,
+  CUT_MARGIN,
   FIELD,
   FINAL_WEIGHT,
   INTEREST_MOST,
@@ -32,6 +35,7 @@ import {
   PLACE_INCOME,
   POINTS,
   ROUNDS,
+  STAGE_END,
   XP_BUY,
   XP_COST,
   XP_FOR,
@@ -44,17 +48,13 @@ import {
  */
 const raceSeason = (seed: number, style?: Style): Season => newSeason(seed, style, 0);
 
-/** A whole season with a bot in the player's seat, round by round. */
-function play(seed: number, style: Style = 'allrounder'): { seasons: Season[]; results: ReturnType<typeof playRound>[] } {
-  const seasons: Season[] = [raceSeason(seed, style)];
-  const results: ReturnType<typeof playRound>[] = [];
-  while (!(seasons[seasons.length - 1] as Season).over) {
-    const result = playRound(seasons[seasons.length - 1] as Season, ARENA);
-    results.push(result);
-    seasons.push(result.season);
-  }
-  return { seasons, results };
-}
+/**
+ * A whole season with a bot in the player's seat, round by round, on the ring
+ * and with no pacing laps. Played once for each seed and style and kept: the
+ * tests below ask many questions of the same few seasons.
+ */
+const play = (seed: number, style: Style = 'allrounder'): PlayedSeason =>
+  playedSeason(seed, { style, pacing: 0, layout: ARENA });
 
 describe('a season', () => {
   it('opens with ten racers, the rivals already shopped and the player not', () => {
@@ -67,8 +67,10 @@ describe('a season', () => {
   });
 
   it('is the same season for the same seed', () => {
-    const a = play(77);
-    const b = play(77);
+    // Played twice, from nothing, and neither of them kept: the one thing a kept season cannot be asked.
+    const a = freshSeason(77, { pacing: 0, layout: ARENA });
+    const b = freshSeason(77, { pacing: 0, layout: ARENA });
+    expect(b).not.toBe(a);
     expect(b.seasons[b.seasons.length - 1]).toEqual(a.seasons[a.seasons.length - 1]);
     expect(b.results.map((r) => r.race.order)).toEqual(a.results.map((r) => r.race.order));
   });
@@ -87,7 +89,7 @@ describe('a season', () => {
     });
   });
 
-  it('cuts two racers after rounds four, six and eight, and nobody else', () => {
+  it('cuts three racers after rounds eight and twelve, and nobody else', () => {
     for (const seed of [1, 2, 3]) {
       const { seasons, results } = play(seed);
       results.forEach((result, i) => {
@@ -105,10 +107,12 @@ describe('a season', () => {
     }
   });
 
-  it('does not cut anyone before race four', () => {
-    expect(Math.min(...CUT_AFTER)).toBeGreaterThanOrEqual(4);
+  it('does not cut anyone before race eight: everybody sees a whole stage first', () => {
+    expect(CUT_AFTER).toEqual([8, 12]);
+    expect(CUT_COUNT).toBe(3);
+    expect(Math.min(...CUT_AFTER)).toBeGreaterThan(STAGE_END[0]);
     const { results } = play(6);
-    for (const result of results.slice(0, 3)) expect(result.cuts).toHaveLength(0);
+    for (const result of results.filter((r) => r.round + 1 < Math.min(...CUT_AFTER))) expect(result.cuts).toHaveLength(0);
   });
 
   it('cuts whoever is last on points when the cut falls', () => {
@@ -311,10 +315,77 @@ describe('the pacing laps', () => {
     const bare = { id: 'a', name: 'a', parts: [] };
     const held = { id: 'b', name: 'b', parts: [], handicap: PACE_HANDICAP };
     for (const seed of [1, 2, 3, 4, 5]) {
-      const race = runRace(ARENA, [bare, held], seed, [1, 0], 1);
+      const race = runRace(ARENA, [bare, held], seed, { grid: [1, 0], laps: 1 });
       // Even starting behind it.
       expect(race.reports[0]?.place).toBe(1);
     }
+  });
+});
+
+describe('one calendar, and one idea of who is near the cut', () => {
+  it('starts every stage where the one before ended, and a stage past the last when the season does', () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const stage = stageOf(round);
+      expect(stageStart(stage)).toBeLessThanOrEqual(round);
+      expect(stageStart(stage + 1)).toBeGreaterThan(round);
+    }
+    expect(stageStart(0)).toBe(0);
+    STAGE_END.forEach((end, i) => expect(stageStart(i + 1)).toBe(end));
+    // There is no fifth stage: it would begin when the season is over, not at race one.
+    expect(stageStart(STAGE_END.length + 1)).toBe(ROUNDS);
+  });
+
+  it('calls a racer at risk in the bottom of the table while a cut is to come, and nobody after the last', () => {
+    const { seasons } = play(9, 'racer');
+    for (const season of seasons) {
+      if (season.over) continue;
+      const table = standings(season).filter((racer) => !racer.out);
+      const toCome = CUT_AFTER.some((cut) => cut > season.round);
+      table.forEach((racer, rank) => {
+        const low = rank >= table.length - CUT_COUNT - CUT_MARGIN;
+        // Before anybody has a place, everybody is at risk.
+        const expected = toCome && (racer.places.length === 0 || low);
+        expect(atRisk(season, racer), `round ${season.round}, rank ${rank + 1}`).toBe(expected);
+      });
+    }
+  });
+});
+
+describe('asking for a round the season is not waiting on', () => {
+  it('refuses to run a race after the last one', () => {
+    const { seasons } = play(2);
+    const done = seasons[seasons.length - 1] as Season;
+    expect(done.over).toBe(true);
+    expect(done.round).toBe(ROUNDS);
+    expect(() => playRound(done, ARENA)).toThrow(/over/i);
+  });
+
+  /** A person's season, the dash held, up to the first thing that is waiting on the person. */
+  const toFirstDash = (seed: number): Season => {
+    let season = raceSeason(seed);
+    while (!dashDue(season)) season = playRound(season, ARENA, true).season;
+    return season;
+  };
+
+  it('never loses a person their augment when the dash is flown for them', () => {
+    const waiting = toFirstDash(7);
+    expect(playerOf(waiting).garage.augments).toHaveLength(0);
+    // Asked for the next round with the dash unflown: the dash is flown, and the choice it leads to is made.
+    const result = playRound(waiting, ARENA);
+    expect(result.round).toBe(waiting.round);
+    expect(result.season.offer).toBeUndefined();
+    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(1);
+  });
+
+  it('takes one of the augments on offer for a person who races on without choosing', () => {
+    const waiting = toFirstDash(7);
+    const offered = endStage(waiting, takesOf(finishDash(newDash(waiting)))).season;
+    expect(offered.offer).toHaveLength(3);
+    const result = playRound(offered, ARENA);
+    expect(result.season.offer).toBeUndefined();
+    const taken = playerOf(result.season).garage.augments;
+    expect(taken).toHaveLength(1);
+    expect(offered.offer).toContain(taken[0]);
   });
 });
 

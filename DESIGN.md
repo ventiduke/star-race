@@ -186,6 +186,14 @@ Ships do not touch. They pass through one another; each is drawn in a lane of
 its own — ten lanes, by grid slot — so ten ships are ten ships. The grid is
 two abreast.
 
+**What is in front is what is in front on the road.** A tow, a shot, a
+pulse and a mine's "somebody is chasing" all measure how far apart two ships
+are round the lap, not how far apart they are in the race: a ship being
+lapped is a lap behind and right in front, and it can be towed off and shot
+at like any other. (It could not: every one of them compared distance since
+the start. Nobody is lapped in a season race as the game is — none in 3,200 —
+so nothing measured moved.)
+
 ## The route
 
 **The circuit has four sides — north, south, east, west. A season starts on
@@ -413,11 +421,16 @@ worth what is left of the season to spend it in — and nothing at all to a
 rival within two places of the cut.**
 
 A navigation part is a part like any other to a rival until the visit before
-the first cut. From then, one with none fitted wants its first two and a half
-times as much as its leaning says; and a second, hardly at all. The shop does
-not always oblige, and a full ship has nowhere to put one — **so a little
-over half the rivals are steering in any race with forks, and the rest
-wander.** That is on purpose: the field shows a player both.
+the last race of the first stage — race four; the forks come at race five.
+From then, one with none fitted wants its first two and a half times as much
+as its leaning says; and a second, hardly at all. A navigation part is three
+components like any other mod, the shop does not always oblige, and a full
+ship has nowhere to put one — **so about a quarter of the rivals are steering
+at the first race with forks, three quarters by the first cut, and nearly all
+of them after it**: 27%, 45%, 65% and 75% at races five to eight, and 84% to
+99% from race nine on (200 seasons). The second stage shows a player both
+kinds; after that a rival that wanders is rare. It was meant to be a little
+over half in any race with forks, and was when a part was bought whole.
 
 ## The solo run
 
@@ -551,6 +564,10 @@ a ship further up the road
 turns toward the one it is going for, it turns off for the best it can still
 be first to, if there is a fork left to turn at. So a rival rarely misses,
 and a person who snipes a rival's reward sends it somewhere else.
+A mod is worth a little more to a rival than what it would have cost, and
+more again when it is a star on a mod it already flies — but a mod it
+already has at three stars, or has nowhere to stand, would be paid out in
+credits, and is worth to it exactly the credits.
 
 **Then the rewards are given, and nobody is cut.** Points won here count
 toward the next cut, four races on; the one that was due fell before the
@@ -646,7 +663,7 @@ This is where one mod is a reason to want another:
 | --------- | -------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | **Helix** | abilities and speed  | firing _any_ ability: +10% top speed for 2s; +15 Reactor                  | the surge is +20% for 2.5s; +30 Reactor, abilities charge 25% faster and start charged |
 | **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s, and hit 20% harder         | 40% for 2.5s; weapons hit 45% harder and reach 30% further                          |
-| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield, and +8% pace while any shield is up                                     |
+| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield that still grows back twice as fast, and +8% pace while any shield is up |
 | **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger                   | the slingshot is +24% for 3s, and the tow is twice as strong                        |
 
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
@@ -674,6 +691,10 @@ wait to get the third._ So:
   components is three stars, which is what it always took.
 - **A component with no room is refused** — _Bench is full_ — unless it is
   the third, which gives two places back.
+- **A mod with three stars is not dealt.** A component of it could not be
+  bought, so the shop leaves it out of the window and deals from the rest of
+  its tier. It was 3% of offers in the first stage and 12% in the last: dead
+  cards in a window of five.
 - **A component sells for what it cost.** Waiting for a third that never
   comes loses nothing but the place it stood in. A mod sells for what its
   components cost, less 1.
@@ -695,10 +716,12 @@ kept for a second rather than a first; with the bench full and a second on
 offer they sell the odd component they want least, or buy a place; and a
 rival with a pair waiting will pay for two more rerolls than it otherwise
 would. A level goes on a slot when the ship is full and on the bench when it
-is not.
+is not. Components waiting to be a star on a mod it already flies do not
+count against its slots — they will never want one — and components stranded
+behind a mod that has reached three stars are sold, for what they cost.
 
-**A ship of three slots is offered the first tier only** — eleven components
-to collect from, not twenty-one. With the second tier in the window from the
+**A ship of three slots is offered the first tier only** — nine components
+to collect from, not nineteen. With the second tier in the window from the
 start, who had a kit built by race one was luck, and the luck kept: see
 _What has been measured_.
 
@@ -720,7 +743,11 @@ unlock — six slots and three bench places — and nine levels, each two
 experience dearer than the last: all six slots is 54 experience, of which a
 season gives 38 for nothing. A bench place bought with credits is one a
 level can no longer be spent on, and once everything is unlocked, experience
-stops counting.
+stops counting. **A level is never left with nothing to open**: when a level
+is waiting and the last bench place is all there is left for it, the level
+pays for the place and the credits are kept; an Extra Bay is not offered for
+a slot a waiting level already opens; and experience toward a level that can
+no longer come is dropped.
 
 **Stars.** Three components are the mod at one star, six at two, nine at
 three. A star is roughly 1.8× the mod. The cost column below is one
@@ -851,8 +878,13 @@ of them; nobody reaches for four of a type any more, because it pays nothing.
   wings to start with, then a nose, then an engine bay, then a second pair of
   wings. The next slot is drawn where it would go, dashed, with how far off
   the level that would unlock it is — and lit green, to be tapped, when a
-  level is waiting. Above the ship: the level, a bar toward the next, and a
-  button that buys experience.
+  level is waiting. Down the edge of the drawing beside the nose — the one
+  place no module ever stands — the level the ship is on, a bar toward the
+  next, a button that buys experience, and **one button for the augments**:
+  how many there are, and tapped, what each of them does. (They were a chip
+  each, laid across the top of the ship, and a ship of nine slots is under
+  that.) A part's name has its module's whole width and is never broken
+  inside a word.
 - **Down the left, what the ship adds up to**: its six numbers, or — one tap —
   its factions. Each of the four has its count toward the next set and **six
   pips, one for each type of part it makes**, in that type's colour: lit when
@@ -870,33 +902,47 @@ of them; nobody reaches for four of a type any more, because it pays nothing.
   Route and Race. The Route button says which outings the ship is taking, or
   the race after which the first of them opens.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
-  buttons that go with it.
+  buttons that go with it. It is there only while something is picked, and as
+  tall as what it has to say — it used to stand always, at a height that cut
+  its own last line off. With nothing picked the ship has the room; the one
+  exception is **a hint**, said once and put away with a tap: how the screen
+  works, the first time; that a season could not be carried over, when the
+  game has changed under it; and, where a browser has no full screen, that
+  the Home Screen has.
 
 **A level waiting to be spent says so**: the strip under the ship reads
 _Level 2 — unlock one_, with a button for a ship slot and a button for a
-bench place, and the slot and the bench place it would be are both lit.
+bench place, and the slot and the bench place it would be are both lit. The
+level is the one the ship is on, wherever it is written: a new ship is on
+level 0, and its bar is how far off level 1 is.
 
 Nothing scrolls. Tap a thing to see what it is. **Tap a part, then where it
 should go, and it goes there** — a benched part onto a slot swaps with what
 was in it; a fitted part onto an empty place on the bench comes off. The
 numbers on the left show what the move would do before it is made.
 
-**The shop is a button, and it opens over all of it.** Five cards, each one
-component, and each big enough to carry everything about the mod it is a
-third of: what it does, what it costs, and **which third this is** — _Component
-1 of 3 · waits on the bench_, or _The third — builds it, onto your ship_ —
-and the sets the mod counts toward, lit when it would complete one, with
-_Once built and fitted_ in front of what that pays unless this card is the
-one that does it. **A card is the button: tap it to choose it, tap it again to buy
-it.** A band pinned along the foot of every card says which of those the next
-tap is, or why there is not one — _Tap to choose_, _Tap again to buy_, _Not
-enough credits_. (Each card used to carry a Buy button of its own, and a part
-with a lot to say about itself pushed the button off the bottom of the card.)
-Reroll and Buy experience are there too. The shop's button says how many offers
+**The shop is a button, and it opens over all of it.** Five offers as **five
+tiles, and one panel about the tile that is chosen**. A tile carries what
+tells one offer from another at a glance: the part's type, its name, its
+price, three pips for how many of the three there would be, and its faction's
+mark — lit when the mod, built and fitted, would take that set up a level.
+The panel says everything else, once, at a size that can be read: what the
+mod does, **which third this is** — _Component 1 of 3_, or _The third —
+builds it, onto your ship_ — and the set it counts toward, with _Once built
+and fitted_ in front of what that pays unless this is the one that does it.
+Beside it is **a button that says Buy**, with the price; where there cannot
+be one it says why — _Not enough credits_, _Already at three stars_ — and
+**a full bench offers the way out**: _Sell_ the odd component, for what it
+cost, which makes the room. The first offer is shown without a tap. Tapping a
+tile chooses it; tapping the chosen tile again buys it, the shortcut for a
+player who has read enough. (Five cards with all their words on them were
+the arrangement before this: across a phone each was 124 px wide, cut its
+own text and printed the price over the name.) Reroll and Buy experience are
+in the shop's bar. The shop's button says how many offers
 are left and turns amber when the shop is new. **A component the player is
-already collecting is lit**: a green edge and a band across the top of its
-card — _2 of 3 on your bench_, or _On your ship ★_ — so the card that finishes
-a kit is the first the eye finds in a new shop. A mod on the ship carries
+already collecting is lit**: its tile is green-tinted, its pips are filled,
+and the panel says _2 of 3 on your bench_, or _On your ship ★_ — so the tile
+that finishes a kit is the first the eye finds in a new shop. A mod on the ship carries
 three pips along its foot, one lit for each component like it that is
 waiting. Tapping a waiting component says what it will be, how many more it
 wants, and offers to sell it.
@@ -921,8 +967,9 @@ Before the first cut the screen is the ring and a sentence: when the forks
 come, and that a ship without a navigation part will take them at random. On
 the first visit after a cut the Route button is lit and says _new forks ·
 choose_, until something has been chosen. Under the map, in small type, is
-what the season has done to the circuit: how many forks and since when, and
-every piece the ring has grown by.
+what the circuit is — its name, and how much of it is straights and how much
+corners — and what the season has done to it: how many forks and since when,
+and every piece the ring has grown by.
 
 **With a Race Uplink fitted there is a Simulate button in the bar**, with its
 price. What it says is a line under the bar: the places it finished in, the
@@ -930,12 +977,29 @@ average, the gap to the winner, wrecks, points, credits off the road and who
 won. Change the ship or the route and the line dims and says so.
 
 **Before a solo run the garage says so in three places**: the top bar reads
-_Solo run · before race 7_, the big button reads _Solo run_, and the panel
-under the ship names what is in the way. The Route screen, with nothing to
+_Solo run · before race 7_, the big button reads _Solo run_, and the Route
+button reads _the strip · no forks_. The Route screen, with nothing to
 choose, is a card for each obstacle in the order it comes, and what each asks
 of a ship. The run itself is watched like a race — the same two cameras, the
 same order down the side — with a gate marked FINISH where it ends; the
 results give times, and credits where points would be.
+
+**After a race, a sheet.** Results, the augment choice, what the dash gave
+and the end of a season are the same object: a header that says what this is
+— the place, and **what it paid** — a middle that scrolls when it has to, and
+a footer whose buttons never leave the screen, clear of the notch and the home
+bar. **The cut is said in words**, in a band of its own between the two: who
+is out, and where that leaves the player. A pacing lap's sheet is headed
+_Warm-up_ and does not praise the ship for beating two ships made slow on
+purpose. A prize from the dash that there was nowhere to put says that it was
+paid out, and how much.
+
+**A race is run for good when it is run.** The season is kept the moment it is
+made and whenever it moves, and the save says where it stands: closing the
+page in the middle of a film, or on its sheet, comes back to the sheet — not
+to the garage with the dice known. The same after a dash. What a player has
+set — sound, how fast a film plays, which camera — is kept apart from the
+season, and no change to the season's shape can lose it.
 
 This is the fourth arrangement, and each was the owner's read of the one
 before. First a row of small cards beside everything else, tap to look and
@@ -1031,26 +1095,75 @@ time.
 
 ## What has been measured
 
-`npm run arena:parts` — each part alone on the track, seconds a race gained on
-a bare hull (44.2s), 24 seeds:
+**The numbers below are kept, and checked.** `npm run arena:report` flies the
+census, the ladder and the worth of everything and writes
+`balance/baseline.json` and the page at `/star-race/design/balance.html`;
+`npm run arena:check` flies a fresh, smaller run and fails if anything has
+moved against the baseline by more than the noise in the two runs. Any number
+in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
+`--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
+no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
-| Part          | ★    | ★★   | ★★★  |
-| ------------- | ---- | ---- | ---- |
-| Ion Thruster  | 0.82 | 1.28 | 1.67 |
-| Torque Coil   | 0.73 | 1.12 | 1.58 |
-| Afterburner   | 0.79 | 1.14 | 1.68 |
-| Fusion Drive  | 2.01 | 3.12 | 4.46 |
-| Winglets      | 0.81 | 1.47 | 2.58 |
-| Air Brake     | 0.68 | 1.11 | 1.76 |
-| Gyro          | 0.82 | 1.43 | 2.27 |
-| Ground Effect | 1.72 | 2.92 | 4.90 |
-| Tow Scoop     | 0.43 | 0.66 | 1.06 |
+`npm run arena:worth -- --seasons 60` — what a part is worth **in a full
+field**. A season is played as usual; before races 2, 6, 10 and 14 one rival's
+race is flown four times as it is and four times with each change to its ship,
+on the same dice, and the difference is the worth. A new one-star mod is
+compared with the same ship carrying an _emblem_ of that part's faction, so a
+set it completes is not counted as the part's. ± is one standard error over
+the ships it was tried on. (This replaces `arena:parts`, which flew one ship
+alone on an empty road and so read zero for every weapon, all the armour and
+everything that needs company — thirteen parts of the twenty-four.)
 
-Armour, weapons, the reactor, the jammer and all four navigation parts read
-zero there by construction: they need company, or a fork. They are judged by
-seasons. (The corner parts read a little lower than they did; the rules for
-them have not changed. A ship with no navigation now draws for its road
-before it draws for running wide, so the same 24 seeds are different dice.)
+| Part | Tier | A mod costs | Places a race | Seconds a race | Places per 100 credits | Ships |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ion Thruster | 1 | 3 | 1.67 ±0.31 | 1.28 ±0.21 | 56 | 28 |
+| Torque Coil | 1 | 3 | 1.45 ±0.18 | 1.08 ±0.11 | 48 | 59 |
+| Air Brake | 1 | 3 | 1.42 ±0.15 | 1.08 ±0.11 | 47 | 78 |
+| Winglets | 1 | 3 | 1.30 ±0.16 | 0.92 ±0.11 | 43 | 58 |
+| Fusion Drive | 3 | 9 | 2.22 ±0.15 | 1.66 ±0.11 | 25 | 162 |
+| Ground Effect | 3 | 9 | 1.91 ±0.13 | 1.45 ±0.07 | 21 | 165 |
+| Pulse Laser | 1 | 3 | 0.56 ±0.07 | -0.07 ±0.06 | 19 | 190 |
+| Hull Plating | 1 | 3 | 0.54 ±0.06 | 0.50 ±0.06 | 18 | 195 |
+| Tow Scoop | 2 | 6 | 1.06 ±0.09 | 0.82 ±0.06 | 18 | 230 |
+| Shield Cell | 1 | 3 | 0.50 ±0.06 | 0.43 ±0.05 | 17 | 197 |
+| Afterburner | 2 | 6 | 0.95 ±0.09 | 0.80 ±0.07 | 16 | 190 |
+| EMP | 3 | 9 | 1.40 ±0.10 | 0.12 ±0.06 | 16 | 224 |
+| Gyro | 2 | 6 | 0.85 ±0.09 | 0.59 ±0.06 | 14 | 200 |
+| Repair Drone | 2 | 6 | 0.71 ±0.08 | 0.62 ±0.07 | 12 | 227 |
+| Missile Rack | 2 | 6 | 0.66 ±0.06 | -0.13 ±0.06 | 11 | 219 |
+| Debris Scanner | 1 | 3 | 0.31 ±0.06 | 0.33 ±0.06 | 10 | 179 |
+| Jammer | 2 | 6 | 0.44 ±0.06 | 0.43 ±0.05 | 7 | 227 |
+| Reactive Armor | 3 | 9 | 0.66 ±0.07 | 0.55 ±0.06 | 7 | 228 |
+| Evasion Plotter | 2 | 6 | 0.42 ±0.06 | 0.45 ±0.05 | 7 | 211 |
+| Capacitor | 1 | 3 | 0.08 ±0.04 | 0.04 ±0.03 | 3 | 219 |
+| Mine Layer | 2 | 6 | 0.14 ±0.05 | -0.20 ±0.05 | 2 | 230 |
+| Prospector | 2 | 6 | 0.14 ±0.07 | 0.10 ±0.07 | 2 | 195 |
+| Race Uplink | 3 | 9 | 0.15 ±0.05 | 0.14 ±0.05 | 2 | 213 |
+| Salvage Rig | 2 | 6 | 0.00 ±0.00 | 0.00 ±0.00 | 0 | 224 |
+
+The four cheap pace parts are worth forty to fifty-five places per hundred
+credits and nothing else is worth twenty-five; six parts are under eight, and
+the Salvage Rig is worth nothing on the track by construction. A weapon wins
+places and no time. A part is tried only on ships that do not carry it, so the
+cheap pace parts have the fewest ships, and those the weaker ones.
+
+A set bonus alone, switched on with emblems, on ships that can use it and
+ships that cannot (a Forge set with no weapon, a Helix set with no ability):
+
+| Step | The ship | Places a race | Seconds a race | Ships |
+| --- | --- | --- | --- | --- |
+| Helix, to the 2-set | can use it | 0.17 ±0.12 | 0.05 ±0.10 | 66 |
+| Helix, to the 2-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 110 |
+| Helix, to the 4-set | can use it | 0.39 ±0.14 | 0.12 ±0.18 | 58 |
+| Helix, to the 4-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 4 |
+| Forge, to the 2-set | can use it | 0.51 ±0.14 | -0.07 ±0.10 | 48 |
+| Forge, to the 2-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 92 |
+| Forge, to the 4-set | can use it | 0.34 ±0.17 | -0.09 ±0.22 | 29 |
+| Forge, to the 4-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 60 |
+| Aegis, to the 2-set | can use it | 1.16 ±0.17 | 0.87 ±0.12 | 42 |
+| Aegis, to the 4-set | can use it | 0.78 ±0.08 | 0.79 ±0.08 | 181 |
+| Drift, to the 2-set | can use it | 0.85 ±0.12 | 0.57 ±0.08 | 107 |
+| Drift, to the 4-set | can use it | 0.44 ±0.10 | 0.34 ±0.10 | 116 |
 
 `npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
 player's seat; sixteen races, a solo run in the middle of each stage, a ring
@@ -1134,6 +1247,46 @@ About as uneven as it was (21% to 5% the day before), and not tuned. Slots
 and stars here are averaged over every race a style ran, so they are lower
 than a ship's last race.
 
+**That table was measured with four things wrong in the rivals, and one of
+them was the table's own.** The style in the player's seat — the All-rounder
+— was visiting the shop twice a round where every rival went once, so its
+row was not a rival's row; a rival collecting a star for a mod it already
+flew counted that star as a new mod, found no slot for it, and stopped
+buying; a rival went after dash mods it already had at three stars, and kept
+components that could never become anything; and the shop dealt components
+for mods that were finished. All four are fixed. The same 200 seeds, after
+(and, in brackets, the table above):
+
+| Style         | Titles    | Avg rank    | Cut       | Slots     | Stars       |
+| ------------- | --------- | ----------- | --------- | --------- | ----------- |
+| Flat out      | 23% (20%) | 3.95 (3.75) | 36% (34%) | 8.2 (7.9) | 16.3 (15.7) |
+| Late braker   | 17% (18%) | 4.39 (4.69) | 42% (48%) | 8.0 (7.4) | 15.9 (14.6) |
+| Unbreakable   | 12% (7%)  | 5.13 (5.57) | 56% (61%) | 8.0 (7.2) | 15.4 (13.8) |
+| Drift works   | 11% (12%) | 5.29 (5.33) | 61% (58%) | 8.0 (7.4) | 14.6 (13.8) |
+| Forge works   | 11% (11%) | 5.38 (5.55) | 59% (62%) | 7.8 (7.3) | 14.3 (13.6) |
+| All-rounder   | 10% (13%) | 5.07 (4.72) | 53% (47%) | 8.1 (7.7) | 14.3 (14.1) |
+| Aegis works   | 9% (6%)   | 5.29 (5.38) | 60% (61%) | 7.9 (7.3) | 15.0 (14.0) |
+| Gunship       | 7% (8%)   | 6.18 (5.93) | 71% (70%) | 7.5 (7.1) | 13.6 (13.3) |
+| Reactor build | 3% (4%)   | 6.67 (6.70) | 78% (77%) | 7.7 (7.4) | 12.7 (12.5) |
+| Helix works   | 0% (4%)   | 7.65 (7.36) | 87% (84%) | 7.2 (6.7) | 12.2 (12.3) |
+
+With the seat fixed and nothing else, the All-rounder took **6%** of titles
+at an average rank of 5.64: that is what its 13% and 4.72 were worth. The
+other three fixes bring it back to 10%, because they help every rival that
+is not built on pace alone. The spread is no narrower — 0% to 23% — and
+Helix works, cut at race eight in 124 seasons of 200, did not win one. That
+is the catalogue's doing, not the shop's, and nothing here was tuned for it.
+One standard error on a share of titles at 200 seasons is about two and a
+half points.
+
+**The snowball is worse than the table below it says.** On these 200 seasons
+the winner of race one takes the title 24% of the time (it read 23%) and
+**the leader after the first stage 43%** (it read 34%). Most of that moved
+with the seat fix alone — 27% and 42% — so the 34% was partly the seat
+shopping twice; one standard error on it is three and a half points. The
+choice of a first-tier-only shop for a three-slot ship was made on the 34%.
+It has not been measured again against the alternatives.
+
 **What a rival's ship is, on the way there** (100 seasons; the day before in
 brackets):
 
@@ -1152,6 +1305,12 @@ longer slots but kits. Nearly half the field flies the first pacing lap on a
 bare hull (it was nobody), and nobody the first race. A rival holds two or
 three components in waiting all season, on a bench that grows from three
 places to five. It ends with about 22 credits it found nothing to spend on.
+
+Part of that was the slot miscount. After the rival fixes above, on the same
+100 seasons: 3.1 mods in 3.9 slots at race one and 17% of ships full; 5.9 in
+6.5 and 33% at race eight; 7.4 in 8.0 and 44% at race twelve; **8.6 in 8.9,
+18.9 stars and 70% full at race sixteen**. A rival goes into the last race
+holding about 14 credits where it held 22.
 
 **The snowball, and the one number changed for it.** With three alike to a
 mod and the shop as it was — 72% first tier and 28% second for a three-slot
@@ -1223,16 +1382,17 @@ ship, the median and the slowest:
 
 Into the infield a loop is nine units longer and three or four hundredths
 slower. (Those are from before the season was lengthened; the roads have not
-changed.) **Which roads the rivals who could choose did choose**, 200 seasons:
-the Sling 86% of the time it was dealt; the Breakers 66%; the Long Bow 53%;
-the Salvage Lane 36%; the Ion Lane 32%; the Salvage Run 24%; the Ion Loop
-18%; the Pit Lane 8%; **the Pit Loop never**.
+changed.) **Which roads the rivals who could choose did choose**, 200 seasons
+after the rival fixes: the Breakers 81% of the time it was dealt; the Sling
+79%; the Long Bow 49%; the Salvage Lane 31%; the Salvage Run 25%; the Ion
+Lane 13%; the Ion Loop 8%; the Pit Lane 4%; **the Pit Loop never**.
 
 **Carried by a champion**, same run, as a share of the times it was carried:
-Debris Scanner 11%, Evasion Plotter 15%, Race Uplink 9%, Prospector 12%. Ten
-per cent is what a part that did nothing would score. The Race Uplink is the
-navigation the rivals carry most, at five credits, and they never press its
-button.
+Debris Scanner 13%, Evasion Plotter 12%, Race Uplink 8%, Prospector 13%. Ten
+per cent is what a part that did nothing would score. The Debris Scanner is
+the navigation most often on a ship at the end of a season (716 of 2,000,
+then the Prospector on 516 and the Race Uplink on 508); the Uplink is three
+credits a component, nine the mod, and the rivals never press its button.
 
 **Snowballing**, same run, by credits a race against where a racer finished
 the season: 10.7 for the champion, about 7.6 for the last two — salvage and
@@ -1392,8 +1552,9 @@ of the time, and so does the leader at the first cut.
     Which was meant is the owner's to say; this one makes the bench the
     thing a racer is short of, where it used to be slots.
 39. **Ships are thinner early and are seldom full.** Three mods at race one
-    where there were five parts; about five at the first cut where there
-    were seven; a rival has every slot filled about a fifth of the time. The
+    where there were five parts; about six at the first cut where there
+    were seven; a rival has every slot filled a sixth of the time at race
+    one, a third at race eight and seven times in ten by the last. The
     levers, none pulled: a longer bench to start with, a bigger shop window,
     more to spend before race one.
 40. **A component sells for what it cost**, so holding one is free but for
@@ -1401,9 +1562,10 @@ of the time, and so does the leader at the first cut.
 41. **A three-slot ship's shop is the first tier only.** It is there for the
     snowball, on a measurement, not because anybody asked for it; it also
     means the first second-tier component cannot be seen until a fourth slot.
-42. **The rivals finish a season with about 22 credits unspent**, where it
-    was about the same before — but now it is the bench that stops them, not
-    a full ship. A better rival would sell a mod it has outgrown.
+42. **The rivals go into the last race with about 14 credits unspent** — it
+    was 22 while a rival collecting a star refused new mods — and it is the
+    bench that stops them, not a full ship. A better rival would sell a mod
+    it has outgrown.
 43. **A person who is cut does not fly the dash that follows that race.**
     The season ends on the results sheet.
 
@@ -1420,3 +1582,10 @@ straight; a volume control rather than a switch.
 
 Every number on this page is in `src/arena/sim/tuning.ts`,
 `src/arena/sim/parts.ts` or `src/arena/sim/augments.ts`. Change it there and here in the same commit.
+The one exception is the shape of the ring and of the roads off it, which is
+drawn in `src/arena/sim/circuit.ts` beside the pieces it is made of.
+
+What a rival weighs when it shops and when it takes an augment is one block,
+`RIVAL_WEIGHTS`, at the end of `tuning.ts`. To try a number without changing
+it: `npm run arena:sweep -- WIDE_CHANCE=0.08,0.12,0.16`, or `--set NAME=value`
+on any balance tool.

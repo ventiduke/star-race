@@ -50,10 +50,22 @@ src/arena/     THE GAME.
                what a way round is worth to a ship; garage.ts the shop; season.ts
                the season, the solo runs, the dashes and the simulator; bots.ts the
                rivals; debrief.ts what a race said.
-  ui/          The one-screen garage, the route screen, the race HUD, the results,
-               dash.ts (the dash, drawn flat on a canvas of its own), arena.css,
-               and audio.ts: every sound, synthesised, no files.
-  main.ts      Garage → race → results, and a cursor through a film.
+  app/         What the shell stands on, none of it a screen. store.ts is the ONLY
+               code that touches localStorage: the season (`star-race.run`, with a
+               version inside and where the season stands) and the profile
+               (`star-race.profile.v1`, migrated, never dropped). profile.ts and
+               run.ts are pure; stageLoader.ts fetches the 3D stage when there is a
+               race to watch and not before (stageKit.ts is the only file that
+               names three.js); device.ts is full screen, the
+               home screen and the wake lock.
+  ui/          The one-screen garage, shop.ts (five tiles and a panel), the route
+               screen, the race HUD, sheet.ts (the one thing laid over the game:
+               results.ts and dash.ts describe their sheets as data), dash.ts (the
+               dash, drawn flat on a canvas of its own), and audio.ts: every sound,
+               synthesised, no files. tokens.css holds every size, gap and colour;
+               sheets.css and shop.css are written on it, arena.css is the rest.
+  main.ts      Garage → race → results, and a cursor through a film. Imports
+               nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
                no imports from render/ or ui/.
@@ -97,10 +109,46 @@ npm run lint         # eslint .
 npm test             # vitest run
 npm run build        # vite build → dist/ (base path /star-race/)
 npm run mechanics-page   # design/catalogue/ → public/design/mechanics.html
-npm run arena:balance    # the arena game: whole seasons, style against style
-npm run arena:parts      # the arena game: what each part is worth alone, in seconds
+npm run arena:digest     # whole seasons, hashed: the proof a refactor changed no result
+npm run arena:census     # whole seasons: titles, head to head, the rivals race by race, what is flown
+npm run arena:worth      # what each part, star, set step and augment is worth in a full field, with errors
+npm run arena:ladder     # scripted players of rising skill in the seat: how far each gets
+npm run arena:sweep -- WIDE_CHANCE=0.08,0.12,0.16    # the same seasons under other numbers; no file edited
+npm run arena:report     # all of it → balance/baseline.json and public/design/balance.html
+npm run arena:check      # a fresh run against the baseline; exit 1 if anything moved beyond the noise
+npm run arena:balance    # the older text report: roads, dashes and solo runs by style
 npm run balance          # the classic game: whole seasons, policy against policy
 ```
+
+**The balance tools.** Every `arena:` tool but `digest` and `balance` takes
+`--help`, `--seasons N`, `--from N`, `--jobs N`, `--json FILE` and
+`--set NAME=value`. Season `i` is seed `1000 + 7919·i` in all of them, so two
+runs with the same `--from` and `--seasons` are about the same seasons.
+
+- **Cores.** Seasons are flown in child processes, one a core, and added up in
+  season order, so the output is the same whatever `--jobs` is
+  (`scripts/arena/pool.ts`). 200 census seasons: 48 s on one core, 25 s on two and 18 s
+  on four, measured on a machine busy with other work.
+- **Changing a number for a run.** `--set WIDE_CHANCE=0.1`,
+  `--set RIVAL_WEIGHTS.styles.racer.rerolls=3`,
+  `--set PARTS.ion-thruster.stats.speed=[16,26,40]`: any `export const` of
+  `tuning.ts`, `parts.ts` or `augments.ts`, with dots to reach into a table.
+  Nothing in the repository is edited and the sim's constants stay constants:
+  the override is made in the *text* of a temporary copy of the sim, and the
+  seasons are flown from the copy (`scripts/arena/overrides.ts`, `mirror.ts`).
+  `arena:sweep` is that, for a list of values, with every difference taken
+  season against the same season.
+- **The baseline.** `balance/baseline.json` is what `arena:report` last
+  measured, and `public/design/balance.html` is the same as tables (served at
+  `/star-race/design/balance.html`). A change meant to move the balance fails
+  `arena:check`; run `arena:report` again and commit both files — the diff of
+  the baseline is the balance review. `arena:check` is a script, not part of
+  `npm test`: it takes a minute and is meant to fail when the balance is
+  meant to move.
+- **Where it lives.** `scripts/arena/`: `census.ts`, `worth.ts`, `ladder.ts`
+  (one season in, one record out, pure), `stats.ts` (means, standard errors,
+  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`.
+  Their pure parts are tested in `tests/arena/tools.test.ts`.
 
 **Previews.** Every open pull request is built to
 `/star-race/preview/<number>/`, listed at `/star-race/preview/`, and rebuilt on
@@ -136,10 +184,29 @@ correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 whether sound is on and how loud it is this instant, which is as near as a
 script gets to hearing it; `dash()` says what the player's ship is doing in a
 dash, `aim(reward)` and `go()` choose a reward and start it, and `press(left,
-right)` and `release()` hold its two buttons for a script; `?seed=7` starts a known season. The classic page has `window.__race` with `state()`,
+right)` and `release()` hold its two buttons for a script; `open(season)` puts a
+whole season in place, which is how a script reaches a particular screen;
+`sound().heard` is the last few sounds a tap made; `state()` also says whether
+the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
+being kept `awake`. `?seed=7` starts a known season, or picks it up where it was left. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
+
+**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
+garage, the shop, the route sheet, a race, its results, the dash's result, the
+augment choice and the end of a season at 844x390, 667x375 and 740x320 — and at
+844x390 with a notch and a home bar emulated — from seasons it makes itself
+(`scripts/arena-ui-saves.ts`), and fails on four things: a button that moves
+the game on not wholly on the screen; anything tappable under 44 px; text bigger
+than the box that cuts it; words or a button under the notch or the home bar.
+What may break a rule is the short `ALLOW` list at the top of the script, each
+entry with its reason. `--shots <dir>` keeps a screenshot of every state: look
+at them. It wants a dev server on port 5191 (`npm run dev -- --port 5191
+--strictPort`) and Playwright, which the repository does not depend on — a
+global install is found by itself — so it is not part of `npm test`; run it
+after any change to `src/arena/ui`. It takes about six minutes.
+`node scripts/arena-icons.mjs` renders `public/icons` again from the mark.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.
 Before opening a PR, also `npm run build`, or use the `deploy-checker`
@@ -147,8 +214,8 @@ subagent.
 
 ## Subagents (`.claude/agents/`)
 
-- `sim-engineer`: implements changes in `src/sim` with tests.
-- `balance-analyst`: read-only; runs seeded race batches and reports stats.
+- `sim-engineer`: implements changes in `src/arena/sim` with tests in `tests/arena`.
+- `balance-analyst`: read-only; runs the arena balance tools and reports what they say.
 - `deploy-checker`: read-only; confirms typecheck, tests and Pages build pass.
 
 ## Working style
