@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_SETTINGS,
+  defaultProfile,
+  hasSeen,
+  migrateProfile,
+  PROFILE_VERSION,
+  withSeen,
+  withSettings,
+} from '../../src/arena/app/profile';
+import { momentOf, runRound } from '../../src/arena/app/run';
+import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend } from '../../src/arena/app/store';
+import { finishDash, takesOf } from '../../src/arena/sim/dash';
+import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
+
+/** A storage that is a Map: what the browser's is, as far as the store can tell. */
+function memory(start: Record<string, string> = {}): Backend & { readonly data: Map<string, string> } {
+  const data = new Map(Object.entries(start));
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => void data.set(key, value),
+    removeItem: (key) => void data.delete(key),
+  };
+}
+
+/** A season at the last race of its first stage, flown by a scripted buyer: the next race is followed by the dash. */
+function stageEnd(): Season {
+  let season = newSeason(11);
+  for (let guard = 0; guard < 40; guard += 1) {
+    const result = playRound(season, undefined, true);
+    if (dashDue(result.season)) return season;
+    season = result.season;
+  }
+  throw new Error('no stage end found');
+}
+
+describe('the season, kept', () => {
+  it('comes back as it was saved, with its version inside', () => {
+    const backend = memory();
+    const season = newSeason(7);
+    createStore(backend).saveRun({ season });
+    const stored = JSON.parse(backend.data.get(RUN_KEY) ?? '') as { v: number };
+    expect(stored.v).toBe(RUN_VERSION);
+    // A second visit: a new store over the same storage.
+    const loaded = createStore(backend).loadRun();
+    expect(loaded.lost).toBe(false);
+    expect(loaded.run?.season).toEqual(season);
+    expect(loaded.run?.stand).toBeUndefined();
+  });
+
+  it('is nothing, and nothing lost, where there was never one', () => {
+    expect(createStore(memory()).loadRun()).toEqual({ run: undefined, lost: false });
+  });
+
+  it('works with no storage at all', () => {
+    const store = createStore(undefined);
+    store.saveRun({ season: newSeason(1) });
+    expect(store.loadRun()).toEqual({ run: undefined, lost: false });
+    expect(store.update((profile) => withSettings(profile, { rate: 4 })).settings.rate).toBe(4);
+  });
+
+  it('survives a storage that throws', () => {
+    const broken: Backend = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    };
+    const store = createStore(broken);
+    expect(() => store.saveRun({ season: newSeason(1) })).not.toThrow();
+    expect(store.loadRun().run).toBeUndefined();
+    expect(() => store.clearRun()).not.toThrow();
+  });
+
+  it('says so when a season from an older shape of the game cannot be carried over, and removes its key', () => {
+    const backend = memory({ 'star-race.arena.v14': JSON.stringify(newSeason(3)), 'star-race.arena.v9': '{}' });
+    const store = createStore(backend);
+    expect(store.loadRun()).toEqual({ run: undefined, lost: true });
+    expect([...backend.data.keys()].filter((key) => key.startsWith('star-race.arena.'))).toEqual([]);
+    // Said once: the next visit has nothing to say.
+    expect(createStore(backend).loadRun().lost).toBe(false);
+  });
+
+  it('says so when the run is of another version, or is not a season, and drops it', () => {
+    for (const text of [
+      JSON.stringify({ v: RUN_VERSION + 1, season: newSeason(3) }),
+      JSON.stringify({ v: RUN_VERSION, season: { seed: 3, racers: [] } }),
+      '{"v":1,"season":{"seed":2,"racers":[',
+      'null',
+    ]) {
+      const backend = memory({ [RUN_KEY]: text });
+      expect(createStore(backend).loadRun()).toEqual({ run: undefined, lost: true });
+      expect(backend.data.has(RUN_KEY)).toBe(false);
+    }
+  });
+
+  it('does not call a finished season lost', () => {
+    const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season: { ...newSeason(3), over: true } }) });
+    expect(createStore(backend).loadRun()).toEqual({ run: undefined, lost: false });
+  });
+
+  it('is gone when it is cleared', () => {
+    const backend = memory();
+    const store = createStore(backend);
+    store.saveRun({ season: newSeason(5) });
+    store.clearRun();
+    expect(backend.data.has(RUN_KEY)).toBe(false);
+  });
+
+  it('knows a season from something that is not one', () => {
+    expect(isSeason(newSeason(1))).toBe(true);
+    expect(isSeason(JSON.parse(JSON.stringify(newSeason(1))))).toBe(true);
+    expect(isSeason(undefined)).toBe(false);
+    expect(isSeason({ seed: 1, round: 0, pacing: 0, solos: 0, racers: [] })).toBe(false);
+    const short = newSeason(1);
+    expect(isSeason({ ...short, racers: short.racers.slice(1) })).toBe(false);
+  });
+});
+
+describe('a round, committed when it is run', () => {
+  it('comes back to the results of the same race, not to the garage', () => {
+    const backend = memory();
+    const season = newSeason(7);
+    // Race is pressed: the race is run, and that it was run is stored with the season it was run from.
+    const result = runRound(season);
+    createStore(backend).saveRun({ season, stand: { kind: 'results' } });
+
+    const loaded = createStore(backend).loadRun();
+    expect(loaded.run?.stand).toEqual({ kind: 'results' });
+    const moment = momentOf(loaded.run as NonNullable<typeof loaded.run>);
+    expect(moment.at).toBe('results');
+    if (moment.at !== 'results') return;
+    // The same race, to the tick: the same order, the same payout, and the same season after it.
+    expect(moment.result.race.order).toEqual(result.race.order);
+    expect(moment.result.race.ticks).toBe(result.race.ticks);
+    expect(moment.result.payouts).toEqual(result.payouts);
+    expect(moment.result.season).toEqual(result.season);
+  });
+
+  it('is the garage when nothing had been run', () => {
+    const season = newSeason(7);
+    expect(momentOf({ season })).toEqual({ at: 'garage', season });
+  });
+
+  it('keeps what a dash gave, which cannot be worked out again', () => {
+    const backend = memory();
+    const before = stageEnd();
+    const season = runRound(before).season;
+    expect(dashDue(season)).toBe(true);
+    const takes = takesOf(finishDash(newDash(season)));
+    createStore(backend).saveRun({ season, stand: { kind: 'dashdone', takes } });
+
+    const loaded = createStore(backend).loadRun();
+    const moment = momentOf(loaded.run as NonNullable<typeof loaded.run>);
+    expect(moment.at).toBe('dashdone');
+    if (moment.at !== 'dashdone') return;
+    expect(moment.takes).toEqual(takes);
+    expect(moment.end.season).toEqual(endStage(season, takes).season);
+  });
+
+  it('drops a stand that does not fit its season, and keeps the season', () => {
+    const season = newSeason(7);
+    // A dash result beside a season that has no dash due, and a stand that is not one.
+    for (const stand of [{ kind: 'dashdone', takes: [] }, { kind: 'nonsense' }, 'results']) {
+      const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season, stand }) });
+      const loaded = createStore(backend).loadRun();
+      expect(loaded.lost).toBe(false);
+      expect(loaded.run).toEqual({ season });
+    }
+  });
+});
+
+describe('the profile', () => {
+  it('starts as the defaults and writes nothing until something changes', () => {
+    const backend = memory();
+    const store = createStore(backend);
+    expect(store.profile).toEqual(defaultProfile());
+    expect(backend.data.has(PROFILE_KEY)).toBe(false);
+  });
+
+  it('is kept when it is changed, and read back by the next visit', () => {
+    const backend = memory();
+    createStore(backend).update((profile) => withSeen(withSettings(profile, { rate: 4, camera: 'chase', sound: false }), 'howto'));
+    const again = createStore(backend).profile;
+    expect(again.v).toBe(PROFILE_VERSION);
+    expect(again.settings).toEqual({ ...DEFAULT_SETTINGS, rate: 4, camera: 'chase', sound: false });
+    expect(hasSeen(again, 'howto')).toBe(true);
+    expect(hasSeen(again, 'install')).toBe(false);
+  });
+
+  it('is never dropped by anything that happens to the season', () => {
+    const backend = memory({ 'star-race.arena.v14': '{"broken":' });
+    const store = createStore(backend);
+    store.update((profile) => withSettings(profile, { quality: 'low' }));
+    // A season of another version, a season that will not read, a season cleared.
+    backend.data.set(RUN_KEY, JSON.stringify({ v: 999, season: {} }));
+    expect(store.loadRun().lost).toBe(true);
+    store.saveRun({ season: newSeason(2) });
+    store.clearRun();
+    expect(createStore(backend).profile.settings.quality).toBe('low');
+  });
+
+  it('carries the old sound switch in, once, and removes its key', () => {
+    const backend = memory({ 'star-race.sound': '0' });
+    expect(createStore(backend).profile.settings.sound).toBe(false);
+    expect(backend.data.has('star-race.sound')).toBe(false);
+    expect(createStore(backend).profile.settings.sound).toBe(false);
+  });
+
+  it('migrates anything it is handed into a whole profile', () => {
+    expect(migrateProfile(undefined)).toEqual(defaultProfile());
+    expect(migrateProfile('nonsense')).toEqual(defaultProfile());
+    expect(migrateProfile([])).toEqual(defaultProfile());
+    // Fields this version does not know, and values it does not allow, take their defaults; the rest is kept.
+    const migrated = migrateProfile({
+      v: 0,
+      settings: { sound: false, rate: 3, camera: 'orbit', quality: 'high', haptics: true },
+      seen: ['howto', 'howto', 'something-later'],
+      pass: { tier: 4 },
+    });
+    expect(migrated).toEqual({
+      v: PROFILE_VERSION,
+      settings: { sound: false, rate: 1, camera: 'pack', quality: 'high' },
+      seen: ['howto'],
+    });
+  });
+
+  it('reads a profile that will not parse as a new one, and does not throw', () => {
+    const backend = memory({ [PROFILE_KEY]: '{"v":1,"settings":' });
+    expect(createStore(backend).profile).toEqual(defaultProfile());
+  });
+});
