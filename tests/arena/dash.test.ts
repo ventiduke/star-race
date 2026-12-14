@@ -528,7 +528,8 @@ describe('the end of a stage', () => {
     for (const racer of whole.season.racers) {
       expect(racer.out).toBe(false);
       expect(racer.garage.plan).toEqual([]);
-      if (!racer.isPlayer) expect(racer.garage.augments).toHaveLength(1);
+      // Its hull's rule, and the augment the stage's end gave it.
+      if (!racer.isPlayer) expect(racer.garage.augments).toHaveLength(2);
     }
     expect(whole.season.offer?.length ?? 0).toBeGreaterThan(0);
     expect(CUT_AFTER).toEqual([8, 12]);
@@ -587,7 +588,9 @@ describe('the end of a stage', () => {
     expect(order.indexOf(last.id)).toBeLessThan(order.indexOf(safe.id));
 
     // Credits, experience and components land in the garage.
-    const [a, b, c] = table;
+    // The mod goes to the person: a rival shops as the stage ends, and what it holds afterwards is its own business.
+    const [a, b] = table.filter((racer) => !racer.isPlayer);
+    const c = table.find((racer) => racer.isPlayer);
     if (a === undefined || b === undefined || c === undefined) throw new Error('no table');
     const bare = endStage(held, []).season;
     const paid = endStage(held, [

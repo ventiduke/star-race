@@ -8,9 +8,12 @@
 
 import type { Rng } from '../../sim/rng';
 import type { Bonus } from './build';
+import { HULL_IDS, traitOf } from './hulls';
 import { FACTION_NAME, type Faction } from './parts';
+import { HULL_TRAITS } from './tuning';
 
-export type AugmentKind = 'ship' | 'money' | 'rule' | 'emblem';
+/** `hull` is the rule a racer's hull carries: held from before the first race, and never dealt. */
+export type AugmentKind = 'ship' | 'money' | 'rule' | 'emblem' | 'hull';
 
 export interface AugmentDef {
   readonly id: string;
@@ -68,7 +71,16 @@ export const AUGMENTS: readonly AugmentDef[] = [
   emblem('drift'),
 ];
 
-const BY_ID = new Map(AUGMENTS.map((augment) => [augment.id, augment]));
+/**
+ * What each hull does, as the augment its racer starts the season holding.
+ * Never dealt: `AUGMENTS` is what an offer is drawn from, and these are not in it.
+ */
+export const HULL_AUGMENTS: readonly AugmentDef[] = HULL_IDS.map((hull) => {
+  const { name, text, ...bonus } = HULL_TRAITS[hull];
+  return { id: traitOf(hull), name, kind: 'hull', blurb: text, bonus };
+});
+
+const BY_ID = new Map([...AUGMENTS, ...HULL_AUGMENTS].map((augment) => [augment.id, augment]));
 
 export function augmentById(id: string): AugmentDef {
   const augment = BY_ID.get(id);

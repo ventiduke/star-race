@@ -1,7 +1,7 @@
 /**
  * The ladder: scripted players of rising skill in the player's seat.
  *
- *   npm run arena:ladder -- [--seasons 200] [--scripts novice,casual,...] [--jobs 4] [--set NAME=v] [--json out.json]
+ *   npm run arena:ladder -- [--seasons 200] [--scripts novice,casual,...] [--hull needle] [--jobs 4] [--set NAME=v] [--json out.json]
  *
  * See `scripts/arena/ladder.ts` for what each script does.
  */
@@ -20,10 +20,11 @@ it shops through the garage, is out when it is cut, and takes an augment when on
 
 ${LADDER.map((script) => `  ${script.padEnd(15)} ${SCRIPT_SAYS[script]}`).join('\n')}
 
-  --scripts A,B   which of them to run (default: all six, in that order)`;
+  --scripts A,B   which of them to run (default: all six, in that order)
+  --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle)`;
 
 tool(async () => {
-  const cli = readCli(HELP, 200, { scripts: LADDER.join(',') });
+  const cli = readCli(HELP, 200, { scripts: LADDER.join(','), hull: '' });
   const scripts = (cli.own.scripts as string).split(',').map((s) => s.trim()).filter((s) => s.length > 0);
   for (const script of scripts) {
     if (!(LADDER as readonly string[]).includes(script)) {
@@ -34,7 +35,7 @@ tool(async () => {
   const rows: LadderRow[] = [];
   for (const script of scripts) {
     const records = await runSeasons<LadderRecord>({
-      task: 'ladder', params: { script }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
+      task: 'ladder', params: { script, hull: cli.own.hull as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
     });
     rows.push(summariseLadder(script, records));
   }

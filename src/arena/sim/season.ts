@@ -25,6 +25,7 @@
 import { makeRng } from '../../sim/rng';
 import { dealAugments } from './augments';
 import { pickAugment, shopAs, STYLES, type Style } from './bots';
+import { DEFAULT_HULL, type HullId } from './hulls';
 import { circuitFor, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
   gain,
@@ -110,17 +111,22 @@ export interface Season {
  * The rivals, in the order the liveries were drawn for them. Five lean on a
  * class and four on a faction, so that between them the field shows a player
  * what every set in the game looks like when somebody goes for it.
+ *
+ * Each flies a hull, three to each, and each hull has a strong shopper, a
+ * middling one and a weak one — so that nobody watches every Lantern lose and
+ * takes the hull for the reason. The natural pairs are kept: the Drift works
+ * on the Needle, the Aegis works on the Lantern, Unbreakable on the Anvil.
  */
-export const RIVALS: readonly { id: string; name: string; style: Style }[] = [
-  { id: 'rival-1', name: 'Vex Ardo', style: 'gunner' },
-  { id: 'rival-2', name: 'Sable Rook', style: 'tank' },
-  { id: 'rival-3', name: 'Juno Kest', style: 'racer' },
-  { id: 'rival-4', name: 'Ilsa Crane', style: 'cornerer' },
-  { id: 'rival-5', name: 'Mott Rell', style: 'engineer' },
-  { id: 'rival-6', name: 'Cass Delune', style: 'helix' },
-  { id: 'rival-7', name: 'Orrin Vale', style: 'drift' },
-  { id: 'rival-8', name: 'Thessa Kyre', style: 'aegis' },
-  { id: 'rival-9', name: 'Nyx Tarrow', style: 'forge' },
+export const RIVALS: readonly { id: string; name: string; style: Style; hull: HullId }[] = [
+  { id: 'rival-1', name: 'Vex Ardo', style: 'gunner', hull: 'anvil' },
+  { id: 'rival-2', name: 'Sable Rook', style: 'tank', hull: 'anvil' },
+  { id: 'rival-3', name: 'Juno Kest', style: 'racer', hull: 'needle' },
+  { id: 'rival-4', name: 'Ilsa Crane', style: 'cornerer', hull: 'lantern' },
+  { id: 'rival-5', name: 'Mott Rell', style: 'engineer', hull: 'lantern' },
+  { id: 'rival-6', name: 'Cass Delune', style: 'helix', hull: 'needle' },
+  { id: 'rival-7', name: 'Orrin Vale', style: 'drift', hull: 'needle' },
+  { id: 'rival-8', name: 'Thessa Kyre', style: 'aegis', hull: 'lantern' },
+  { id: 'rival-9', name: 'Nyx Tarrow', style: 'forge', hull: 'anvil' },
 ];
 
 const racerSeed = (seed: number, index: number): number =>
@@ -156,17 +162,34 @@ function rivalsShop(season: Season): Season {
   };
 }
 
+/** What is chosen before a season: everything about it that is not the seed. */
+export interface SeasonSetup {
+  /** The hull the player flies. `DEFAULT_HULL` if left out. */
+  readonly hull?: HullId;
+  /** A bot in the player's seat: how the balance harness plays a season nobody is watching. */
+  readonly style?: Style;
+  /** Pacing laps before the first race. */
+  readonly pacing?: number;
+}
+
 /**
- * A new season. `playerStyle` puts a bot in the player's seat, which is how
- * the balance harness plays a season nobody is watching.
+ * A new season. Only what changes play is in the setup: a ship's paint, its
+ * finish and its number never reach the simulation. Choosing a hull changes
+ * no dice — the same seed deals every racer the same shops whichever hull
+ * the player took.
  */
-export function newSeason(seed: number, playerStyle?: Style, pacing: number = PACING_LAPS): Season {
+export function newSeason(seed: number, setup?: SeasonSetup): Season;
+/** As it was called before there was anything to set up: a style for the seat, and the pacing laps. */
+export function newSeason(seed: number, playerStyle?: Style, pacing?: number): Season;
+export function newSeason(seed: number, first?: SeasonSetup | Style, laps?: number): Season {
+  const setup: SeasonSetup = typeof first === 'string' ? { style: first } : (first ?? {});
+  const pacing = laps ?? setup.pacing ?? PACING_LAPS;
   const racers: Racer[] = [
-    { id: 'player', name: 'You', isPlayer: true, style: playerStyle },
+    { id: 'player', name: 'You', isPlayer: true, style: setup.style, hull: setup.hull ?? DEFAULT_HULL },
     ...RIVALS.slice(0, FIELD - 1).map((rival) => ({ ...rival, isPlayer: false })),
-  ].map((who, index) => ({
+  ].map(({ hull, ...who }, index) => ({
     ...who,
-    garage: newGarage(racerSeed(seed, index)),
+    garage: newGarage(racerSeed(seed, index), hull),
     points: 0,
     out: false,
     places: [],

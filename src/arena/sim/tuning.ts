@@ -310,6 +310,21 @@ export const FACTION_SETS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// THE HULLS
+//
+// Chosen before a season and kept for all of it: what the ship is before a
+// single part is fitted. Three, one line each, and each one a bonus in the
+// same terms a set's is. Every rival flies one too — three of each
+// (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+// ---------------------------------------------------------------------------
+
+export const HULL_TRAITS = {
+  needle: { name: 'Slipstream', tow: 0.5, text: 'The tow pulls it half again as hard.' },
+  lantern: { name: 'Shielded', shield: 25, text: 'Starts with a 25 Shield that grows back.' },
+  anvil: { name: 'Plated', hull: 40, text: '+40 Hull before a single part is fitted.' },
+} as const;
+
+// ---------------------------------------------------------------------------
 // THE ECONOMY
 // ---------------------------------------------------------------------------
 

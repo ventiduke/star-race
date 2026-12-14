@@ -54,6 +54,7 @@ import {
   type Season,
 } from '../../src/arena/sim/season';
 import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS, XP_COST } from '../../src/arena/sim/tuning';
+import { hullAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
 export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'searcher'] as const;
@@ -337,6 +338,8 @@ const POLICY: Record<Script, Policy> = {
 
 export interface LadderParams {
   readonly script: string;
+  /** The hull the seat flies. The default hull, if not said. */
+  readonly hull?: string;
 }
 
 export interface LadderRecord {
@@ -358,7 +361,8 @@ const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>>
 export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
-  let season: Season = newSeason(seed);
+  const hull = hullAsked(params.hull);
+  let season: Season = newSeason(seed, hull === undefined ? {} : { hull });
   let cutAt = 0;
   for (let guard = 0; guard < 80 && !season.over; guard += 1) {
     if (season.offer !== undefined) {

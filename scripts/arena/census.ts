@@ -13,6 +13,7 @@ import { setsOf, starsOf } from '../../src/arena/sim/build';
 import { ARENA, ringPlan } from '../../src/arena/sim/circuit';
 import { AUGMENTS } from '../../src/arena/sim/augments';
 import { benchUsed, costOf, garageStats } from '../../src/arena/sim/garage';
+import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
 import { FACTIONS, PARTS } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
 import { newSeason, playRound, soloDue, standings, type Season } from '../../src/arena/sim/season';
@@ -22,6 +23,8 @@ import { foldSums, meanSe, share, type Est } from './stats';
 export interface CensusParams {
   /** The style that shops for the player's seat. */
   readonly seat: string;
+  /** The hull the seat flies. The default hull, if not said. */
+  readonly hull?: string;
 }
 
 type RacerSums = {
@@ -66,6 +69,13 @@ export interface CensusRecord {
   readonly sums: CensusSums;
 }
 
+/** A hull named on a command line: one of the three, or nothing said. */
+export function hullAsked(hull: string | undefined): HullId | undefined {
+  if (hull === undefined || hull === '') return undefined;
+  if (!(HULL_IDS as readonly string[]).includes(hull)) throw new Error(`No such hull: ${hull}. There are: ${HULL_IDS.join(', ')}`);
+  return hull as HullId;
+}
+
 const eventKey = (round: number): string => `race ${String(round + 1).padStart(2, '0')}`;
 /** A place as a share of the way down the field: 0 is first, 1 is last. */
 const share01 = (place: number, n: number): number => (n <= 1 ? 0 : (place - 1) / (n - 1));
@@ -73,7 +83,8 @@ const share01 = (place: number, n: number): number => (n <= 1 ? 0 : (place - 1) 
 export function censusSeason(seed: number, _index: number, params: CensusParams): CensusRecord {
   const seat = params.seat as Style;
   if (STYLES[seat] === undefined) throw new Error(`No such style: ${params.seat}`);
-  let season: Season = newSeason(seed, seat);
+  const hull = hullAsked(params.hull);
+  let season: Season = newSeason(seed, { style: seat, ...(hull === undefined ? {} : { hull }) });
   const who: Record<string, string> = {};
   const cut: Record<string, number> = {};
   const racer: Record<string, RacerSums> = {};
