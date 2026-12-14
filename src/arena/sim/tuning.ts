@@ -530,3 +530,5 @@ export const DASH_RIVAL = 0.94;
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.25 } as const;
 export const DASH_WORTH_AT_RISK = 5;
+/** A mod a rival already flies is a star, not a slot to find: worth this much more to it than a mod it does not have. */
+export const DASH_WORTH_OWNED = 1.3;

@@ -267,6 +267,20 @@ function spare(garage: Garage, style: StyleDef, round: number, keep: string): nu
 }
 
 /**
+ * Components waiting to be a star on a mod that already has all three: a pair
+ * bought before the dash handed the mod its last star, say. Nothing will ever
+ * make them anything, and they sell for what they cost.
+ */
+function sellStranded(garage: Garage): Garage {
+  let now = garage;
+  for (let index = now.loose.length - 1; index >= 0; index -= 1) {
+    const held = builtOf(now, now.loose[index] as string);
+    if (held !== undefined && held.copies >= COPIES_FOR[2]) now = sellLoose(now, index);
+  }
+  return now;
+}
+
+/**
  * One visit to the shop: buy the components it wants, make room on the bench
  * for a pair by letting an odd one go, grow the ship when it is full, reroll
  * — more while there is a pair waiting on a third — and stop when the money it
@@ -281,6 +295,8 @@ export function shopAs(garage: Garage, styleId: Style, round: number, seed: numb
 
   // A level waiting to be spent is spent before anything is bought.
   now = fitAll(spend(now));
+  // Components waiting on a star the mod cannot take are places on the bench for nothing: sold, for what they cost.
+  now = sellStranded(now);
 
   for (let step = 0; step < 60; step += 1) {
     const left = now.credits - keep;

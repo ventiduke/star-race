@@ -37,6 +37,7 @@ import {
   reroll,
   slotWouldCount,
   takeAugment,
+  takesMod,
   xpNeeded,
   type Garage,
   type Payout,
@@ -54,6 +55,7 @@ import {
   CUT_MARGIN,
   DASH_WORTH,
   DASH_WORTH_AT_RISK,
+  DASH_WORTH_OWNED,
   FIELD,
   FINAL_WEIGHT,
   LANES,
@@ -661,11 +663,13 @@ export const dashOrder = (season: Season): readonly Racer[] =>
   [...standings(season)].filter((racer) => !racer.out).reverse();
 
 /**
- * What each reward is worth to a racer. A credit is a credit; a component is
- * what it would have cost and a little more, and more again if it is a copy of
- * a part the racer already has; experience is nothing to a ship with nothing
- * left to unlock; and a racer who would be near the next cut, as the table
- * stands, wants points above anything.
+ * What each reward is worth to a racer. A credit is a credit; a mod is what it
+ * would have cost and a little more, and more again if it is a star on a mod
+ * the racer already has — unless that mod has every star, or there is nowhere
+ * to put a new one, and then it is the credits it would be paid out as;
+ * experience is nothing to a ship with nothing left to unlock; and a racer
+ * who would be near the next cut, as the table stands, wants points above
+ * anything.
  */
 export function dashWorth(season: Season, racer: Racer, rewards: readonly Reward[]): number[] {
   const table = standings(season).filter((r) => !r.out);
@@ -676,7 +680,12 @@ export function dashWorth(season: Season, racer: Racer, rewards: readonly Reward
   return rewards.map((reward) => {
     if (reward.kind === 'points') return reward.amount * (atRisk ? DASH_WORTH_AT_RISK : DASH_WORTH.points);
     if (reward.kind === 'xp') return xpNeeded(racer.garage) === undefined ? 0 : reward.amount * DASH_WORTH.xp;
-    if (reward.kind === 'part') return reward.amount * DASH_WORTH.part * (owned.has(reward.part ?? '') ? 1.3 : 1);
+    if (reward.kind === 'part') {
+      const id = reward.part ?? '';
+      // Every star already, or nowhere to stand it: it would be paid out in credits, and is worth what they are.
+      if (id === '' || !takesMod(racer.garage, id)) return reward.amount * DASH_WORTH.credits;
+      return reward.amount * DASH_WORTH.part * (owned.has(id) ? DASH_WORTH_OWNED : 1);
+    }
     return reward.amount * DASH_WORTH.credits;
   });
 }

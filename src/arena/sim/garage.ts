@@ -325,6 +325,12 @@ export function gain(garage: Garage, id: string): Garage {
   return built(garage, id) ?? { ...garage, credits: garage.credits + KIT * costOf(id) };
 }
 
+/**
+ * Whether a mod handed over would be kept as a mod: there is a star left to
+ * put it on, or somewhere to stand it. When not, `gain` pays its price.
+ */
+export const takesMod = (garage: Garage, id: string): boolean => built(garage, id) !== undefined;
+
 /** What selling a mod gives back: what its components cost, less a little. */
 export const sellValue = (owned: Owned): number =>
   Math.max(0, owned.copies * costOf(owned.id) - SELL_LOSS);
