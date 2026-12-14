@@ -745,7 +745,10 @@ export function mountGarage(
     const gone = waiting === 0 ? '' : `and ${waiting === 1 ? 'its spare' : `${waiting} spares`}`;
     const move =
       where === 'ship'
-        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${benchUsed(garage) >= garage.benchSlots ? 'disabled' : ''}>To bench</button>`
+        ? benchUsed(garage) >= garage.benchSlots
+          ? // Nowhere to put it down: the button says why it is dead, as Fit does.
+            `<button class="act quiet" data-do="stow" data-i="${index}" disabled><small>Bench is full</small></button>`
+          : `<button class="act quiet" data-do="stow" data-i="${index}">To bench</button>`
         : `<button class="act" data-do="fit" data-i="${index}" ${room ? '' : 'disabled'}>${room ? 'Fit' : '<small>Tap a slot to swap</small>'}</button>`;
     return `<div class="info" ${classStyle(part.cls)}>
         <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}${where === 'bench' ? '<i class="off">on the bench — not racing</i>' : ''}</span>

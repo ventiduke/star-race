@@ -292,6 +292,14 @@ describe('the garage, drawn', () => {
     tap('#over .mod.part[data-i="1"]');
     const lone = playerOf(held).garage.parts[1] as { id: string; copies: number };
     expect(document.querySelector('.inspect [data-do="sell"]')?.textContent).toBe(`Sell+◈ ${sellValue(lone)}`);
+    // With room on the bench it can be put down there; with none, the button says why it cannot.
+    expect(document.querySelector<HTMLButtonElement>('.inspect [data-do="stow"]')?.disabled).toBe(false);
+    expect(document.querySelector('.inspect [data-do="stow"]')?.textContent).toBe('To bench');
+    garage.render(having(held, { benchSlots: 2 }));
+    tap('#over .mod.part[data-i="1"]');
+    tap('#over .mod.part[data-i="1"]');
+    expect(document.querySelector<HTMLButtonElement>('.inspect [data-do="stow"]')?.disabled).toBe(true);
+    expect(document.querySelector('.inspect [data-do="stow"]')?.textContent).toBe('Bench is full');
     // And one spare is "its spare".
     garage.render(having(season, { parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: ['gyro'] }));
     tap('#over .mod.part[data-i="0"]');
