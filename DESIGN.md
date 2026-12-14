@@ -1036,6 +1036,23 @@ What each league is like to play is under _What has been measured_.
 
 ## What the player sees
 
+**A season starts from a sheet.** With no season to pick up, and from _New
+season_ when one has ended, the game asks the two things that are chosen once
+and kept: **the hull** — three, each with its name and its one rule, as
+`HULL_TRAITS` has it — and **the league** — three, each with one line made
+from the numbers that league is (_Rivals reroll up to 6 times a visit, swap
+weak mods out and spend it all_), so a league that is retuned says so without
+anybody rewriting it. The sheet's header says what does not change between
+leagues: the pay and the parts. A league that also held the rivals' pace back
+would print that on its card, in amber; none does today. One button, _Start_,
+with what is about to be started written on it. What was chosen is remembered
+with the player's settings and is what the sheet opens on next time. An
+address that names a seed (`?seed=7`) skips the sheet — a seed is one season,
+on the usual hull in the usual league, unless the address names those too
+(`&hull=anvil&league=works`). It is a plain sheet on purpose: the pre-season
+screen with the ship on a turntable replaces it, and is handed the same
+choice.
+
 **The garage is one pane, held on its side.**
 
 - **In the middle, the ship — as a diagram.** A hull seen from above with a
@@ -1046,34 +1063,42 @@ What each league is like to play is under _What has been measured_.
   wings. The next slot is drawn where it would go, dashed, with how far off
   the level that would unlock it is — and lit green, to be tapped, when a
   level is waiting. Down the edge of the drawing beside the nose — the one
-  place no module ever stands — the level the ship is on, a bar toward the
+  place no module ever stands — **the ship's name with its hull and its
+  league under it**, quietly (_Anvil · Works_), which tapped says the hull's
+  rule and the league's line; the level the ship is on, a bar toward the
   next, a button that buys experience, and **one button for the augments**:
-  how many there are, and tapped, what each of them does. (They were a chip
-  each, laid across the top of the ship, and a ship of nine slots is under
-  that.) A part's name has its module's whole width and is never broken
-  inside a word.
+  how many there are, and tapped, what each of them does. The hull's rule
+  rides among a racer's augments and is not counted as one: it is said as the
+  hull. (The augments were a chip each, laid across the top of the ship, and
+  a ship of nine slots is under that.) A part's name has its module's whole
+  width and is never broken inside a word.
 - **Down the left, what the ship adds up to**: its six numbers, or — one tap —
   its factions. Each of the four has its count toward the next set and **six
   pips, one for each type of part it makes**, in that type's colour: lit when
   that part is on the ship, outlined when it is on the bench. A faction is a
   row of six different colours, and a set is any four of them lit.
 - **Down the right, the field**: ten lines in championship order. Tap one and
-  the diagram in the middle becomes _that_ racer's ship, in their colour;
-  the player's own line is the way back.
-- **Along the bottom, the bench** — mods that are built and not fitted,
-  then the components that are waiting, alike side by side, each dimmed,
-  dashed along the top and marked _1 of 3_ or _2 of 3_; then the empty
-  places, one more drawn dashed with its price (or lit, with a level
-  waiting), and the ones it could still grow to — and the three things there
-  are to do: Shop,
-  Route and Race. The Route button says which outings the ship is taking, or
+  the diagram in the middle becomes _that_ racer's ship, in their colour,
+  with the hull it flies under its name; the strip says **who it is** — its
+  numbers, the parts it is known by, its way with money, whether it will race
+  for a dash reward, and its hull's rule. The player's own line is the way
+  back.
+- **Along the bottom, the bench** — mods that are not fitted, then **the
+  spares that are waiting**, alike side by side, each dimmed, dashed along
+  the top and reading how many of the kit there are and the star they are
+  for — _1 of 3 → ★★_ — with a pip for each; then the empty places — **five
+  from the start** — one more drawn dashed with its price (or lit, with a
+  level waiting), and whatever it could still grow to. Beside the bench's
+  name is its rule: _3 spares add a star_. And the three things there are to
+  do: Shop, Route and Race. The Route button says which outings the ship is taking, or
   the race after which the first of them opens.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
   buttons that go with it. It is there only while something is picked, and as
   tall as what it has to say — it used to stand always, at a height that cut
   its own last line off. With nothing picked the ship has the room; the one
   exception is **a hint**, said once and put away with a tap: how the screen
-  works, the first time; that a season could not be carried over, when the
+  works, the first time — ending in the rule, _Buy a part and it fits. Three
+  spares add a star._; that a season could not be carried over, when the
   game has changed under it; and, where a browser has no full screen, that
   the Home Screen has.
 
@@ -1088,31 +1113,67 @@ should go, and it goes there** — a benched part onto a slot swaps with what
 was in it; a fitted part onto an empty place on the bench comes off. The
 numbers on the left show what the move would do before it is made.
 
-**The shop is a button, and it opens over all of it.** Five offers as **five
-tiles, and one panel about the tile that is chosen**. A tile carries what
-tells one offer from another at a glance: the part's type, its name, its
-price, three pips for how many of the three there would be, and its faction's
-mark — lit when the mod, built and fitted, would take that set up a level.
-The panel says everything else, once, at a size that can be read: what the
-mod does, **which third this is** — _Component 1 of 3_, or _The third —
-builds it, onto your ship_ — and the set it counts toward, with _Once built
-and fitted_ in front of what that pays unless this is the one that does it.
-Beside it is **a button that says Buy**, with the price; where there cannot
-be one it says why — _Not enough credits_, _Already at three stars_ — and
-**a full bench offers the way out**: _Sell_ the odd component, for what it
-cost, which makes the room. The first offer is shown without a tap. Tapping a
-tile chooses it; tapping the chosen tile again buys it, the shortcut for a
-player who has read enough. (Five cards with all their words on them were
-the arrangement before this: across a phone each was 124 px wide, cut its
-own text and printed the price over the name.) Reroll and Buy experience are
-in the shop's bar. The shop's button says how many offers
-are left and turns amber when the shop is new. **A component the player is
-already collecting is lit**: its tile is green-tinted, its pips are filled,
-and the panel says _2 of 3 on your bench_, or _On your ship ★_ — so the tile
-that finishes a kit is the first the eye finds in a new shop. A mod on the ship carries
-three pips along its foot, one lit for each component like it that is
-waiting. Tapping a waiting component says what it will be, how many more it
-wants, and offers to sell it.
+**The shop is a button, and it opens over all of it: five cards, side by
+side, with everything on them.** The owner's note on the arrangement before
+this one (2026-12-14): _"Not seeing all the info on the cards made it
+impossible to scan my five options quickly, I had to tap each one."_ So a card
+is whole, and nothing about an offer is said anywhere else. From the top, and
+in the same row on all five so the eye can run across:
+
+- **what kind of part and what it costs** — the type's icon, colour and name,
+  and the price, dimmed when it is more than there is to spend;
+- **its name**, on two lines if it needs them;
+- **what it does, in numbers**: a chip for each stat (_+15 Speed_), and a short
+  line for anything else — an ability with what it does and how often (_28
+  damage to all within 100 every 9s_), a passive with its number (_35% of
+  shots at it miss_), and of every navigation part, _Choose your road_. Of a
+  mod the racer already has, the numbers are the next star's, and the star is
+  marked in front of them;
+- **its faction and where that set stands** — _Aegis 1/2_ — counted with this
+  mod aboard when buying it puts it aboard, and marked _set bonus_, in green,
+  when that takes the set up a step;
+- **what is owned of it**: _On ship ★★_ or _On bench ★_, and a pip for each
+  spare of the kit — the ones waiting lit, this one outlined;
+- **what buying it does this instant**, in two or three words: _Fits now_,
+  _To the bench_, _Spare 2 of 3_, _Adds a star_, _No room_;
+- **one button, the card's foot: Buy, with the price. One tap buys** — no card
+  has to be chosen first, and there is no second tap. When it cannot be
+  bought the button is the reason — _Need ◈ 2 more_, _Has every star_ — and
+  **when the bench is full the button is the way out**: _Fit Gyro_, where a
+  mod is standing on the bench with a slot free for it, which costs nothing;
+  otherwise _Sell Shield Cell +◈ 1_, the spare it costs least to let go (one
+  with no more like it on offer, then one that stands alone, then the
+  cheaper; never a spare of the part being bought).
+
+Where a card was bought its place says **where the purchase went** — _Ion
+Thruster is now ★★_, _Capacitor: fitted to your ship_ — and when the shop is
+put away **the slot or bench place each purchase took is lit once, and marked
+_new_ or _+★_**: a part that fits the moment it is bought has to be seen to
+have done it. Reroll, Buy experience, the credits, how many slots and bench
+places are taken, and Done are in the bar along the top. The shop's button in
+the garage says how many offers are left and turns amber when the shop is new.
+
+Under the cards, where the phone is tall enough to spare two lines, is a
+strip: the rule of the shop in words until a card is touched, and then that
+card's sentences — its blurb, and the whole text of its faction's set. It is
+a bonus and is simply not there on a phone 320 px tall; no card needs it.
+
+The numbers on the cards are the sim's — which spare of how many, how many
+make a star, how long the bench is — never a figure written on the screen. A
+card's facts are cut where they would run into the line below, and the screen
+check (`scripts/arena-ui-check.mjs`) fails if any card is cut: the wordiest
+shop there can be — every navigation part, a name on two lines, a Race Uplink
+a star short of three — has 14 px to spare at 667×375 and 38 at 740×320.
+
+(Two arrangements came before. Five cards of prose: across a phone each was
+124 px wide, cut its own sentences and printed the price over the name. Then
+five small tiles and one panel for the tile that was tapped, which fitted and
+could not be shopped from.)
+
+A mod on the ship carries a pip along its foot for each spare of it that is
+waiting. Tapping a waiting spare says what it is a spare of, the star the kit
+is for and what that star does, that it does nothing while it waits and holds
+a bench place, and offers to sell it for what it cost.
 
 **The route is a button too, and opens the same way.** The circuit from above
 in the middle, drawn from the same geometry the race is flown on, and **each
@@ -1161,9 +1222,10 @@ bar. **The cut is said in words**, in a band of its own between the two: who
 is out, and where that leaves the player. A pacing lap's sheet is headed
 _Warm-up_ and does not praise the ship for beating two ships made slow on
 purpose; it says what is true of the ship instead — how many slots are
-filled, how many warm-up laps are left, and what there is to spend. A prize
-from the dash that there was nowhere to put says that it was
-paid out, and how much.
+filled, how many warm-up laps are left, and what there is to spend. A part
+won in the dash says where it went, read off the garage before and after: on
+the ship, on the bench, a star added, a spare that waits — or, with nowhere to
+put it, that it was paid out, and how much.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the
@@ -1172,8 +1234,8 @@ to the garage with the dice known. The same after a dash. What a player has
 set — sound, how fast a film plays, which camera — is kept apart from the
 season, and no change to the season's shape can lose it.
 
-This is the fourth arrangement, and each was the owner's read of the one
-before. First a row of small cards beside everything else, tap to look and
+This is the fourth arrangement of the garage, and each was the owner's read
+of the one before. First a row of small cards beside everything else, tap to look and
 tap again to buy; on a phone held sideways that squeezed every row until the
 text could not be read. Then the shop taken out into an overlay, and three
 columns. Now one pane round a diagram — with the 3D model of the ship kept

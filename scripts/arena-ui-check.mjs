@@ -4,8 +4,9 @@
 //   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
 //                                   [--only 844x390,667x375] [--legacy]
 //
-// Drives the garage, the shop, the route sheet, a race, its results, the dash's
-// result, the augment choice and the end of a season under headless Chromium at
+// Drives the sheet a season starts from, the garage, the shop in every state a
+// card can be in, the route sheet, a race, its results, the dash's result, the
+// augment choice and the end of a season under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
 // forgive:
@@ -206,6 +207,7 @@ const AUDIT = ({ inset, allow, primary }) => {
 /** The buttons that move the game on. */
 const PRIMARY = [
   '[data-primary]',
+  '[data-do=start]',
   '[data-do=race]',
   '[data-do=continue]',
   '[data-do=new]',
@@ -277,7 +279,7 @@ for (const phone of PHONES) {
     }
     await page.goto(`${URL_BASE}?q=low`);
     await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
-    if (!LEGACY) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    if (!LEGACY && save !== undefined) await page.evaluate((season) => window.__arena.open(season), saves[save]);
     // Nothing is measured in a fallback face: a box that fits Arial says nothing about one that has to fit Barlow.
     const missing = await page.evaluate(async (faces) => {
       const out = [];
@@ -342,6 +344,28 @@ for (const phone of PHONES) {
   };
 
   const scenarios = {
+    // No season kept and no seed asked for: the game opens on the sheet a season starts from.
+    async setup() {
+      const page = await open(undefined);
+      await until(page, ['setup']);
+      await snap(page, 'new-season');
+      await tap(page, '[data-do=pickhull]', 2);
+      await tap(page, '[data-do=pickleague]', 2);
+      await snap(page, 'new-season-picked');
+      await tap(page, '[data-do=start]');
+      await until(page, ['garage']);
+      const begun = await page.evaluate(() => {
+        const state = window.__arena.state();
+        return { hull: state.hull, league: state.league, choice: state.choice };
+      });
+      if (begun.hull !== begun.choice.hull || begun.league !== begun.choice.league) {
+        errors.push(`${phone.name} setup: started ${begun.hull}/${begun.league}, not the ${begun.choice.hull}/${begun.choice.league} that was picked`);
+      }
+      await snap(page, 'garage-started');
+      await tap(page, '[data-do=hull]');
+      await snap(page, 'garage-hull');
+      await page.close();
+    },
     async fresh() {
       const page = await open('fresh');
       await snap(page, 'garage-empty');
@@ -379,8 +403,8 @@ for (const phone of PHONES) {
       await tap(page, '[data-do=back]');
       await tap(page, '[data-do=openshop]');
       await snap(page, 'shop');
-      await tap(page, '[data-do=offer]', 1);
-      await snap(page, 'shop-picked');
+      await tap(page, '.s-card .c-name', 1);
+      await snap(page, 'shop-touched');
       await tap(page, '[data-do=closeshop]');
       await tap(page, '[data-do=openroute]');
       await snap(page, 'route-forks');
@@ -402,11 +426,40 @@ for (const phone of PHONES) {
       await snap(page, 'garage-levelup');
       await page.close();
     },
-    async full() {
-      const page = await open('full');
+    // The shop, once for each thing a card can say; and a purchase followed from the card to the slot it took.
+    async shops() {
+      for (const [save, state] of [
+        ['poor', 'shop-unaffordable'],
+        ['shipfull', 'shop-shipfull'],
+        ['full', 'shop-benchfull'],
+        ['wordy', 'shop-wordy'],
+        ['sold', 'shop-empty'],
+      ]) {
+        const page = await open(save);
+        await tap(page, '[data-do=openshop]');
+        await snap(page, state);
+        await page.close();
+      }
+      const page = await open('cards');
+      await snap(page, 'garage-spares');
       await tap(page, '[data-do=openshop]');
-      await tap(page, '[data-do=offer]', 0);
-      await snap(page, 'shop-benchfull');
+      await snap(page, 'shop-cards');
+      // One tap buys: the card is gone, the money with it, and its place says where the purchase went.
+      const before = await page.evaluate(() => window.__arena.state().credits);
+      await tap(page, '.s-card button[data-do=buy]', 0);
+      const after = await page.evaluate(() => ({
+        credits: window.__arena.state().credits,
+        sold: document.querySelectorAll('#shop .s-card.sold em').length,
+        heard: window.__arena.sound().heard.slice(-1)[0],
+      }));
+      if (!(after.credits < before) || after.sold !== 1 || after.heard !== 'buy') {
+        errors.push(`${phone.name} shops: one tap on Buy did not buy (credits ${before} -> ${after.credits}, ${after.sold} places saying where it went, heard ${after.heard})`);
+      }
+      await snap(page, 'shop-bought');
+      await tap(page, '[data-do=closeshop]');
+      const lit = await page.evaluate(() => document.querySelectorAll('.mod.arrived, .cell.arrived').length);
+      if (lit !== 1) errors.push(`${phone.name} shops: ${lit} places lit for one purchase when the shop was put away`);
+      await snap(page, 'garage-arrived');
       await page.close();
     },
     async late() {
