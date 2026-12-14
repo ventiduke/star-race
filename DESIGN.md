@@ -1225,7 +1225,9 @@ choice.
   for — _1 of 3 → ★★_ — with a pip for each; then the empty places — **five
   from the start** — one more drawn dashed with its price (or lit, with a
   level waiting), and whatever it could still grow to. Beside the bench's
-  name is its rule: _3 spares add a star_. And the three things there are to
+  name is its rule: _3 spares add a star_. A spare's count, the rule and the
+  price of a place are words to be read, and are 11 px on every phone, the
+  smallest type there is. And the three things there are to
   do: Shop, Route and Race. The Route button says which outings the ship is taking, or
   the race after which the first of them opens.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
@@ -1263,8 +1265,9 @@ in the same row on all five so the eye can run across:
   line for anything else — an ability with what it does and how often (_28
   damage to all within 100 every 9s_), a passive with its number (_35% of
   shots at it miss_), and of every navigation part, _Choose your road_. Of a
-  mod the racer already has, the numbers are the next star's, and the star is
-  marked in front of them;
+  mod the racer already has, the numbers are the next star's, and are said to
+  be: _At ★★ +28 Speed_. (A bare _★★_ in front of them, over _On ship ★_ and
+  _Spare 2 of 3_, read as what one more copy does today — which is nothing.)
 - **its faction and where that set stands** — _Aegis 1/2_ — counted with this
   mod aboard when buying it puts it aboard, and marked _set bonus_, in green,
   when that takes the set up a step;
@@ -1276,8 +1279,9 @@ in the same row on all five so the eye can run across:
   has to be chosen first, and there is no second tap. When it cannot be
   bought the button is the reason — _Need ◈ 2 more_, _Has every star_ — and
   **when the bench is full the button is the way out**: _Fit Gyro_, where a
-  mod is standing on the bench with a slot free for it, which costs nothing;
-  otherwise _Sell Shield Cell +◈ 1_, the spare it costs least to let go (one
+  mod is standing on the bench with a slot free for it — the mod the spare is
+  for as much as any other — which costs nothing;
+  otherwise _Sell Shield Cell +◈ 2_, the spare it costs least to let go (one
   with no more like it on offer, then one that stands alone, then the
   cheaper; never a spare of the part being bought).
 
@@ -1299,7 +1303,10 @@ make a star, how long the bench is — never a figure written on the screen. A
 card's facts are cut where they would run into the line below, and the screen
 check (`scripts/arena-ui-check.mjs`) fails if any card is cut: the wordiest
 shop there can be — every navigation part, a name on two lines, a Race Uplink
-a star short of three — has 14 px to spare at 667×375 and 38 at 740×320.
+a star short of three, whose _At ★★★_ takes a line of its own — has 18 px to
+spare at 667×375, 10 at 740×320 and 26 at 844×390 under a notch (measured
+2026-12-14 in the game's own type; on a phone 380 px tall or less the sheet
+gives its margins to the cards, without which 667×375 had 2).
 
 (Two arrangements came before. Five cards of prose: across a phone each was
 124 px wide, cut its own sentences and printed the price over the name. Then
@@ -1309,7 +1316,11 @@ could not be shopped from.)
 A mod on the ship carries a pip along its foot for each spare of it that is
 waiting. Tapping a waiting spare says what it is a spare of, the star the kit
 is for and what that star does, that it does nothing while it waits and holds
-a bench place, and offers to sell it for what it cost.
+a bench place, and offers to sell it for what it cost. Tapping a mod that has
+spares waiting says how many, and **its Sell button is the whole sale**: the
+price is the mod's and every spare's together, and under it _and its spare_ or
+_and 2 spares_ — they are spares of it and go when it does, which a button
+that showed the mod's own price did not say.
 
 **The route is a button too, and opens the same way.** The circuit from above
 in the middle, drawn from the same geometry the race is flown on, and **each

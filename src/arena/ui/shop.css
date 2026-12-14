@@ -481,8 +481,9 @@
   }
 }
 
-/* A short phone: the sheet gives its own margins to the cards. */
-@media (max-height: 340px) {
+/* A short phone: the sheet gives its own margins to the cards. 375 px is short too: with the strip under them
+   and "At ★★★" on a line of its own, the fullest card there is had 2 px to spare. */
+@media (max-height: 380px) {
   .s-sheet {
     gap: var(--s2);
     padding: var(--s2) var(--s3);
