@@ -110,13 +110,14 @@ export function resultSheet(result: RoundResult): SheetSpec {
   const paid =
     pay === undefined
       ? []
-      : [
-          pay.base > 0 ? `${pay.base} race` : '',
-          pay.place > 0 ? `${pay.place} for ${ordinal(debrief.place)}` : '',
-          pay.interest > 0 ? `${pay.interest} interest` : '',
-          pay.salvage > 0 ? `${pay.salvage} salvage` : '',
-          pay.road > 0 ? `${pay.road} off the road` : '',
-        ].filter((line) => line !== '');
+      : // Each thing that paid, by its own name: a Sponsor is not salvage.
+        pay.lines
+          .filter((line) => line.amount > 0)
+          .map((line) =>
+            line.kind === 'place' || line.kind === 'prize'
+              ? `${line.amount} for ${ordinal(debrief.place)}`
+              : `${line.amount} ${line.label}`,
+          );
   // Nothing paid is said as nothing paid, and why — not as a bar reading "+0".
   const aside =
     pay === undefined

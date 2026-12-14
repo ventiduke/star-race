@@ -2915,3 +2915,91 @@ slot filled about a fifth of the time, where it was nearly always.
   says _Bench is full_, and the answer is to sell an odd component — has not
   been tried by a person.
 - **Nothing here has been seen in motion**, and not on a real phone.
+
+## A17 — the foundations of the "next level" pass: a faster, corrected sim, a balance toolbench, a shell that fits a phone
+
+_Landed 2026-12-14._ The owner asked for a major review pass: a pre-match
+screen with cosmetics, a season pass, more build variety and factions, mobile
+first layouts, graphics, AI and balance tools. Six read-only audits came
+first; this is the first of several changes built from them. **Still to
+come, in this order:** hulls + rival brains + leagues, the first graphics
+pass, then the pass/pre-season screen and the two new factions, then the
+re-layout of the garage on the tokens.
+
+What landed:
+
+1. **The sim, corrected.** A bot in the player's seat shopped twice a round,
+   so every balance table's seat row was inflated (the All-rounder's "13% of
+   titles" was 6%); `rivalsShop` is now the only place a style shops. Rivals
+   no longer refuse a new kit while collecting a star, chase a dash mod they
+   cannot use, or sit on components behind a three-star mod. `playRound`
+   refuses a finished season and never drops a person's augment
+   (`chooseFor`). Lap one is timed from the lights; a Jammer's misses and an
+   EMP's real hits are what the debrief counts; a payout is itemised
+   (`Payout.lines`), so a Sponsor is no longer "salvage". A level can no
+   longer be stranded; the shop does not deal a component for a three-star
+   mod; ship-to-ship distance is measured on the road (`roadGap`), so a
+   lapped ship can be shot.
+2. **The sim, faster, with no result changed.** `npm run arena:digest` hashes
+   whole seasons; it is identical before and after the speed-ups.
+   `runRace(layout, entrants, seed, { film: false })`: Simulate is 221 → 98
+   ms, 200 balance seasons 80 → 32 s on one core.
+3. **A balance toolbench.** `arena:census`, `arena:worth` (replaces
+   `arena:parts`), `arena:ladder`, `arena:sweep`, `arena:report` (a committed
+   `balance/baseline.json` and `/star-race/design/balance.html`),
+   `arena:check`. Seasons are flown across the cores; `--set NAME=value`
+   changes any number in `tuning.ts`, `parts.ts` or `augments.ts` for a run
+   with no file edited. Every number the race, strip, dash, debrief and
+   rivals weigh is now in `tuning.ts` (`RIVAL_WEIGHTS`). Property tests for
+   the garage and the season (`tests/arena/invariants.test.ts`).
+4. **A shell that fits a phone.** three.js is not fetched until there is a
+   race to watch: first load is 54 kB gzip of script where it was about 250.
+   One storage module (`app/store.ts`): the season under `star-race.run` with
+   a version inside, a profile under `star-race.profile.v1` that a season
+   change never drops, a new season saved when made, and **a round committed
+   when it is run** — a reload on the results sheet comes back to the same
+   result. One sheet (`ui/sheet.ts`) with a pinned header and footer and safe
+   areas: Continue is always on the screen. The shop is five tiles and a
+   panel with a Buy button. `tokens.css` (type scale with an 11 px floor,
+   44 px targets). Icons and a manifest that installs. A wake lock during a
+   race. `scripts/arena-ui-check.mjs` measures every screen on three phones.
+
+### Findings the next sessions need
+
+- **The leader after stage one takes the title 43% of the time**, not the 34%
+  A16 wrote down: it was 42% as soon as the seat stopped shopping twice. The
+  "first tier only for a three-slot ship" call was made on the wrong number
+  and wants re-measuring with `arena:sweep`.
+- **The field is a cliff and a walkover** (`arena:ladder`, 200 seasons): a
+  buyer who collects kits and rerolls is cut at race 8 in 89% of seasons; a
+  shopper that values offers by lap seconds per credit wins 27% ±3 of titles.
+  Leagues and a better rival brain are the next change.
+- **Pace is the only thing worth a slot** (`arena:worth`): eight of 24 parts
+  are under 10 places per 100 credits (Jammer, Reactive Armor, Evasion
+  Plotter, Capacitor, Mine Layer, Prospector, Race Uplink, Salvage Rig).
+  Helix works won 0 of 200 titles; Reactor build 3%. Sets flown at four:
+  Helix 1%, Forge 4%, Aegis 6%, Drift 5% of ship-races. It is the catalogue,
+  not the shop.
+- Only 27% of rivals steer at the first forked race: `NAV_FROM` predates
+  three-component kits.
+- Rivals are now full 70% of the time at race sixteen and hold about 14
+  credits going into it (26% and 22 before the fixes).
+- `arena:check` enforces drift from the baseline only; the absolute targets
+  (no style over 18% of titles, rank spread under 2.5) are not enforced
+  because today's game fails them.
+
+### Dead ends worth keeping
+
+- **Overriding tuning in-process** (`export let` and a setter, or a threaded
+  Rules object) touches every sim file and the tick loop. The tools instead
+  rewrite the *text* of a temporary mirror of the sim and fly seasons from it
+  in child processes (`scripts/arena/overrides.ts`, `mirror.ts`).
+- A shared season fixture sped `season.test.ts` up (8.0 → 5.6 s) and did
+  nothing for `stage` and `augments`; dropping the film in tests that read
+  frames with `?? 0` fallbacks would silently weaken them.
+
+### Not checked
+
+Nothing was seen in motion or on a real phone (software GL, stills only).
+DESIGN.md still carries stale passages from before A14 that the audits
+listed; it is due to be regenerated from the code with a drift test.
