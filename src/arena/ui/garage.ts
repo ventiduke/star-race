@@ -673,7 +673,7 @@ export function mountGarage(
         </button>`;
       })
       .join('');
-    return `${tabs}<div class="setlist">${factions}<p class="setsay">A set is a faction: one part of each type. 2 and 4 pay.</p></div>`;
+    return `${tabs}<div class="setlist">${factions}<p class="setsay">A set is a faction: one part of each type. ${listed(SET_SIZES.map(String))} pay.</p></div>`;
   }
 
   /** Whether what was just bought in the shop went there: said once, as the shop is put away. */
