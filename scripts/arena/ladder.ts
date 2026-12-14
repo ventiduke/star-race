@@ -15,6 +15,11 @@
  *                   while two bench places are free. Never rerolls, never
  *                   buys experience.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
+ *   regular         the same again, and has found the other button: with its
+ *                   ship full it buys experience before it rerolls. Since
+ *                   one copy became a mod, a slot is the best thing a credit
+ *                   buys, and this is the step between a player who never
+ *                   levels and one who values everything.
  *   stock           the All-rounder's judgement as the rivals had it until
  *                   2026-12-14 (`shopAs`: weights and counts), in the seat.
  *   stock-flatout   Flat out's, of the same vintage.
@@ -65,13 +70,14 @@ import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS
 import { hullAsked, leagueAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
-export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
+export const LADDER = ['novice', 'casual', 'casual-rerolls', 'regular', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
 export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
   casual: 'Fits what is new, collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
+  regular: 'The same again, and buys experience whenever its ship is full',
   stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
   'stock-flatout': 'Flat out, of the same vintage',
   rival: "Flat out's brain as it is today, in this league",
@@ -111,7 +117,7 @@ const novice: Policy = {
   planStyle: 'allrounder',
 };
 
-const casual = (rolls: number): Policy => ({
+const casual = (rolls: number, levels = false): Policy => ({
   shop: (_season, garage, _round, seed) => {
     let g = settle(garage);
     let rolled = 0;
@@ -135,6 +141,11 @@ const casual = (rolls: number): Policy => ({
         }
       });
       if (best < 0) {
+        // Nothing it wants. A full ship and the price of some experience: that, for one that levels.
+        if (levels && g.parts.length >= g.slots && g.slots < MOST_SLOTS && xpNeeded(g) !== undefined && g.credits >= XP_COST) {
+          g = settle(buyXp(g));
+          continue;
+        }
         if (rolled < rolls && g.credits >= 4) {
           g = reroll(g, seed);
           rolled += 1;
@@ -188,8 +199,13 @@ function lapOf(layout: Layout, parts: readonly Owned[], augments: readonly strin
 
 /** A slot still to come is counted as free, discounted by this. */
 const SLOT_TO_COME = 0.7;
-/** Seconds a lap per credit an offer must be worth, and what the first spare toward a star is marked down to. */
-const SEARCH_BAR = 0.025;
+/**
+ * Seconds a lap per credit an offer must be worth, and what the first spare toward a star is marked down to.
+ * The bar was 0.025 when a mod was three components. A star is the dear thing now, and at 0.025 the searcher
+ * hardly started one: in Works it took 15% ±3.6 of titles at 0.025 and 21% ±4.1 at 0.017 (100 seasons each,
+ * seeds 1000 on). The yardstick is the better of the two — the same bar the rivals were moved to, a lap for a race.
+ */
+const SEARCH_BAR = 0.017;
 const FIRST_SPARE = 0.8;
 
 /** Seconds a lap a mod not on the ship would be worth to it, and the slot it would take if it must take one. */
@@ -367,11 +383,17 @@ const POLICY: Record<Script, Policy> = {
   novice,
   casual: casual(0),
   'casual-rerolls': casual(6),
+  regular: casual(6, true),
   stock: stock('allrounder'),
   'stock-flatout': stock('racer'),
   rival: rival('racer'),
   searcher,
 };
+
+/** One visit to the shop as a script makes it: what a test holds a script's reading of the rules to. */
+export function ladderShop(script: Script, season: Season, garage: Garage): Garage {
+  return POLICY[script].shop(season, garage, season.round, seatSeed(season.seed));
+}
 
 // --- A season in the seat -----------------------------------------------------
 

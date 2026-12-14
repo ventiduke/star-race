@@ -478,7 +478,8 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
           continue;
         }
       }
-      const canLevel = g.slots < MOST_SLOTS && xpNeeded(g) !== undefined;
+      // Whether it buys experience at all is its league's: a rival that does not grows as racing grows it.
+      const canLevel = q.levels === 1 && g.slots < MOST_SLOTS && xpNeeded(g) !== undefined;
       // A ship with nowhere to put the next mod, and money: the experience that makes it bigger.
       const full = g.parts.length + g.bench.length >= g.slots;
       if (full && canLevel && XP_COST <= left) {

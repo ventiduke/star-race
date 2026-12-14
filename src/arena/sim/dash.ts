@@ -45,9 +45,9 @@ export type PrizeKind = 'points' | 'credits' | 'xp' | 'part';
 /** What is at the end of a road. */
 export interface Reward {
   readonly kind: PrizeKind;
-  /** How much of it; for a component, what the part would have cost. */
+  /** How much of it; for a part, what one copy would have cost. */
   readonly amount: number;
-  /** The component, when that is what it is. */
+  /** The part, when that is what it is: one copy of it. */
   readonly part?: string;
 }
 

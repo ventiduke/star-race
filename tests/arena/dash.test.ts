@@ -577,10 +577,19 @@ describe('the end of a stage', () => {
     expect(dash.ships.filter((ship) => ship.human).map((ship) => ship.id)).toEqual(['player']);
     expect(dash.ships.map(targetOf)).toEqual(dashOrder(held).map((racer) => targets.get(racer.id)));
     expect(targetOf(newDash(held, 3).ships.find((ship) => ship.id === 'player') as (typeof dash.ships)[number])).toBe(3);
-    // Flown with nobody's hands on it, everybody who went for a reward of their own has it; only a rival that
-    // raced somebody for theirs can have come away with a leftover.
+    // Flown with nobody's hands on it, a leftover comes only of a race for a reward: to the rival that had
+    // the nerve and lost — or, when the loser turned off for the best it could still be first to and that
+    // was a reward a ship already past its last fork was heading for, to that ship instead. So there is
+    // never more than one leftover for each rival that raced, and whoever has one that did not race was
+    // beaten to its own reward by one that did.
     const takes = takesOf(finishDash(dash));
-    for (const take of takes) expect(take.leftover && !bold.has(take.id), take.id).toBe(false);
+    const left = takes.filter((take) => take.leftover);
+    expect(left.length).toBeLessThanOrEqual(bold.size);
+    for (const take of left) {
+      if (bold.has(take.id)) continue;
+      const taker = takes.find((other) => other.leaf === targets.get(take.id));
+      expect(taker !== undefined && bold.has(taker.id), take.id).toBe(true);
+    }
     expect(new Set(takes.map((take) => take.leaf)).size).toBe(takes.length);
     // With no brain that has any nerve, nobody races anybody, and everybody has what they set off for.
     const meek = { brains: () => undefined };
@@ -617,7 +626,11 @@ describe('the end of a stage', () => {
     ]).season;
     const of = (season: Season, id: string) => season.racers.find((racer) => racer.id === id)?.garage;
     const level = (season: Season, id: string): number => (of(season, id)?.level ?? 0) * 100 + (of(season, id)?.xp ?? 0);
-    expect(level(paid, b.id)).toBeGreaterThan(level(bare, b.id));
+    // Looked for on the person: a rival shops as the stage ends and buys experience of its own — less of it
+    // when it has been given some — so a rival may stand on the same level either way.
+    const taught = endStage(held, [{ id: c.id, kind: 'xp', amount: 6, leaf: 1, leftover: false }]).season;
+    expect(level(taught, c.id)).toBeGreaterThan(level(bare, c.id));
+    expect(level(paid, b.id)).toBeGreaterThanOrEqual(level(bare, b.id));
     // Copies of it, in the mod or waiting as spares.
     const drives = (season: Season): number =>
       ([...(of(season, c.id)?.parts ?? []), ...(of(season, c.id)?.bench ?? [])].find((part) => part.id === 'fusion-drive')?.copies ?? 0) +

@@ -161,7 +161,7 @@ export interface WorthSummary {
   readonly at: readonly number[];
   readonly parts: readonly {
     id: string; name: string; tier: number;
-    /** What a one-star mod of it costs: three components. */
+    /** What a one-star mod of it costs: one copy. */
     cost: number;
     /** A new one-star mod's own worth, the set taken out. */
     own: Worth;

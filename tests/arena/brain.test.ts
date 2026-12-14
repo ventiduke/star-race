@@ -121,19 +121,22 @@ describe('a rival managing its ship', () => {
   });
 
   it('sells spares that will never be a star: a pair nothing can use, and on the last visit one short of a third', () => {
-    // A pair of Capacitor spares on a ship with nothing to charge: the star is worth nothing to a rival that buys for its lap.
-    const pair = big({ credits: 0, parts: [mod('ion-thruster'), mod('capacitor')], loose: ['capacitor', 'capacitor'] });
+    // A pair of Pulse Laser spares on a ship that is not known by its guns: a star on a laser gains its
+    // carrier no time, so the star is worth nothing to a rival that buys for its own race.
+    const pair = big({ credits: 0, parts: [mod('ion-thruster'), mod('pulse-laser')], loose: ['pulse-laser', 'pulse-laser'] });
     const after = works('racer').shop(pair, visit(5));
-    expect(waitingOf(after, 'capacitor')).toBe(0);
+    expect(waitingOf(after, 'pulse-laser')).toBe(0);
     // The mod itself it keeps: it was only the spares that were for nothing.
-    expect(builtOf(after, 'capacitor')).toBeDefined();
+    expect(builtOf(after, 'pulse-laser')).toBeDefined();
+    // The Gunship is known by that laser, and keeps them.
+    expect(waitingOf(works('gunner').shop(pair, visit(5)), 'pulse-laser')).toBe(2);
     // The last visit, a pair with no third in the window: sold for what they cost, because tomorrow there is no shop.
     const waiting = big({ credits: 0, parts: [mod('ion-thruster')], loose: ['ion-thruster', 'ion-thruster'] });
     expect(waitingOf(works('racer').shop(waiting, visit(ROUNDS - 1)), 'ion-thruster')).toBe(0);
     // Any earlier, a pair toward a star on what it flies is kept.
     expect(waitingOf(works('racer').shop(waiting, visit(5)), 'ion-thruster')).toBe(2);
     // And a Rookie rival never sells: what it has bought, it has.
-    expect(waitingOf(mindBrain('racer', 'rookie').shop(pair, visit(5)), 'capacitor')).toBe(2);
+    expect(waitingOf(mindBrain('racer', 'rookie').shop(pair, visit(5)), 'pulse-laser')).toBe(2);
   });
 
   it('fits the first copy of a part at once, and makes a star of the third spare', () => {
@@ -146,6 +149,31 @@ describe('a rival managing its ship', () => {
     const starred = works('racer').shop(hunting, visit(5));
     expect(builtOf(starred, 'ion-thruster')?.copies).toBe(COPIES_FOR[1]);
     expect(starred.loose).toEqual([]);
+  });
+
+  it('starts a star only while there is season enough to finish it', () => {
+    // Nine mods, money, and one spare for one of them in the window: the first of the three it would take.
+    const nine = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'debris-scanner', 'afterburner'];
+    const garage = big({ parts: nine.map((id) => mod(id)), credits: 12, shop: ['winglets', null, null, null, null] });
+    const brain = works('racer');
+    // Early on there are forty shops to come, and two more Winglets among them nearly for certain.
+    expect(waitingOf(brain.shop({ ...garage, shop: ['winglets', null, null, null, null] }, visit(4)), 'winglets')).toBeGreaterThan(0);
+    // Three visits from the end there are not: the spare would hold its place for nothing, and is left.
+    const late = brain.shop(garage, visit(ROUNDS - 3));
+    expect(builtOf(late, 'winglets')?.copies).toBe(COPIES_FOR[0]);
+    expect(waitingOf(late, 'winglets')).toBe(0);
+  });
+
+  it('buys experience when its ship is full, unless its league never does', () => {
+    const flown = [mod('ion-thruster'), mod('winglets'), mod('torque-coil')];
+    const full: Garage = { ...newGarage(1), credits: 12, parts: flown, shop: [null, null, null, null, null] };
+    expect(LEAGUES.rookie.levels).toBe(0);
+    const rookie = mindBrain('racer', 'rookie').shop(full, visit(1));
+    expect([rookie.slots, rookie.xp, rookie.level, rookie.credits]).toEqual([full.slots, 0, 0, full.credits]);
+    for (const league of ['club', 'works'] as const) {
+      expect(LEAGUES[league].levels).toBe(1);
+      expect(mindBrain('racer', league).shop(full, visit(1)).slots, league).toBeGreaterThan(full.slots);
+    }
   });
 
   it('spends down before the end: in the last visit it keeps nothing back that would build something', () => {
