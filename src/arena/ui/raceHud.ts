@@ -184,8 +184,8 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         </div>
         <div class="r-ctl">
           <button data-do="pause" class="pause" aria-label="Pause">❚❚</button>
-          <button data-do="rate" class="rate" aria-label="Film speed">×1</button>
-          <button data-do="cam" class="cam" aria-label="Camera">Top down</button>
+          <button data-do="rate" class="rate" aria-label="Film speed: 1 times">×1</button>
+          <button data-do="cam" class="cam" aria-label="Camera: Top down">Top down</button>
           <button data-do="skip" aria-label="Skip to the finish">Skip</button>
           <button data-do="sound" class="snd" title="Sound on or off" aria-label="Sound on or off">♪</button>
         </div>
@@ -342,8 +342,10 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         q('.r-marks').innerHTML = marks;
       });
 
+      // A label takes the place of what is written on a button, so it has to say what the button says.
       put('rate', `${frame.rate}`, () => {
         q('.rate').textContent = `×${frame.rate}`;
+        q('.rate').setAttribute('aria-label', `Film speed: ${frame.rate} times`);
       });
       put('pause', `${frame.paused}`, () => {
         q('.pause').textContent = frame.paused ? '▶' : '❚❚';
@@ -351,8 +353,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
       });
       put('cam', frame.camera, () => {
         // Says what is showing, not what the next press would show.
-        q('.cam').textContent =
-          frame.camera === 'pack' ? 'Top down' : 'Follow';
+        const showing = frame.camera === 'pack' ? 'Top down' : 'Follow';
+        q('.cam').textContent = showing;
+        q('.cam').setAttribute('aria-label', `Camera: ${showing}`);
       });
       (q('.r-film').firstElementChild as HTMLElement).style.width = `${(frame.progress * 100).toFixed(1)}%`;
       put('big', frame.phase, () => {
