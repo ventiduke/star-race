@@ -2953,7 +2953,7 @@ What landed:
    rivals weigh is now in `tuning.ts` (`RIVAL_WEIGHTS`). Property tests for
    the garage and the season (`tests/arena/invariants.test.ts`).
 4. **A shell that fits a phone.** three.js is not fetched until there is a
-   race to watch: first load is 54 kB gzip of script where it was about 250.
+   race to watch: first load is about 57 kB gzip of script where it was about 250.
    One storage module (`app/store.ts`): the season under `star-race.run` with
    a version inside, a profile under `star-race.profile.v1` that a season
    change never drops, a new season saved when made, and **a round committed
