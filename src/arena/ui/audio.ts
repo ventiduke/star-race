@@ -40,8 +40,6 @@ export interface Sound {
   level(): number;
 }
 
-const KEY = 'star-race.sound';
-
 /** The four chords, as semitones from A2. A minor ninth, F major seventh, C major seventh, G sixth. */
 const CHORDS: readonly (readonly number[])[] = [
   [0, 7, 15, 22, 26],
@@ -57,14 +55,13 @@ const hz = (semis: number): number => A2 * Math.pow(2, semis / 12);
 
 type Bus = 'ui' | 'sfx' | 'music';
 
-export function createSound(): Sound {
+/**
+ * `startOn` is the switch as the player last left it. Whoever turns it is told
+ * what it now is (`toggle`), and keeps that: nothing here remembers anything.
+ */
+export function createSound(startOn = true): Sound {
   let ctx: AudioContext | undefined;
-  let on = true;
-  try {
-    on = window.localStorage.getItem(KEY) !== '0';
-  } catch {
-    on = true;
-  }
+  let on = startOn;
 
   let master: GainNode | undefined;
   let probe: AnalyserNode | undefined;
@@ -336,11 +333,6 @@ export function createSound(): Sound {
 
     toggle() {
       on = !on;
-      try {
-        window.localStorage.setItem(KEY, on ? '1' : '0');
-      } catch {
-        // It is simply not remembered.
-      }
       if (ctx !== undefined && master !== undefined) {
         master.gain.setTargetAtTime(on ? 0.9 : 0, now(), 0.05);
         if (on) {

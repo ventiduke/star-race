@@ -1,0 +1,88 @@
+/* The arena game's design tokens: every size, gap and colour a screen may use.
+   Designed for a phone on its side — 640 by 340 is the canvas every screen has
+   to fit — and loaded before any other sheet. A rule that needs a number that
+   is not here needs a reason. */
+
+:root {
+  /* --- Type: seven steps, and nothing below eleven pixels ---------------- */
+  --t-micro: 11px; /* pips, tags: never a sentence */
+  --t-label: 12px; /* upper-case labels */
+  --t-body: 14px; /* every sentence */
+  --t-title: 16px; /* part names, card titles */
+  --t-head: 20px; /* screen titles, the bank */
+  --t-big: 28px; /* the place on a results sheet */
+  --t-hero: 56px; /* lights out, the dash clock */
+
+  /* Letter-spacing: tight for names, open for labels, wide for a title. */
+  --ls-name: 0.04em;
+  --ls-label: 0.1em;
+  --ls-wide: 0.18em;
+
+  /* --- Space -------------------------------------------------------------- */
+  --s1: 2px;
+  --s2: 4px;
+  --s3: 8px;
+  --s4: 12px;
+  --s5: 16px;
+  --s6: 24px;
+
+  /* --- Touch: the least box of anything a thumb is asked to hit ----------- */
+  --tap: 44px;
+
+  /* --- The glass: what the notch and the home bar take -------------------- */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* --- Colour ------------------------------------------------------------- */
+  --space: #06090f;
+  --carbon: #0c1016;
+  --plate: #121821;
+  --plate-2: #18202b;
+  --rule: #27313d;
+  --ink: #e6e9ed;
+  --soft: #8a95a3;
+  /* The quietest colour words may be in: 4.5 to 1 on the lightest plate. */
+  --dim: #7c8896;
+  /* Quieter still, and so never for words that have to be read: a thing that
+     is switched off, empty or not to be had. */
+  --faint: #5b6572;
+  --cyan: #38d9ff;
+  --amber: #f5a623;
+  --red: #ff5a5a;
+  --green: #5bd38c;
+  --gold: #f5c542;
+  /* What is written on a button filled with an accent. */
+  --on-accent: #04202a;
+  /* The player's own row, wherever there is a list of racers. */
+  --me: #14283a;
+  /* Behind a sheet, and behind words laid over the race. */
+  --scrim: rgba(6, 9, 15, 0.78);
+  --panel: rgba(12, 16, 22, 0.88);
+
+  /* The six classes. A part, a set chip and an ability bar all take theirs. */
+  --drive: #f5a623;
+  --aero: #38d9ff;
+  --bulwark: #5bd38c;
+  --arms: #ff5a5a;
+  --tech: #b48cff;
+  --nav: #f2e86d;
+
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', system-ui, sans-serif;
+}
+
+/* A person who has asked their phone for less motion gets less: nothing
+   slides, pulses or fades in; things are simply there. The race itself is
+   the game and still moves. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,402 @@
+/* The shop: over everything. Five offers as five tiles, and one panel that
+   says everything about the one that is chosen, beside a button that buys it.
+   Designed at 640 by 340: nothing in it is cut at 667x375 or 740x320. */
+
+#shop {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: none;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  background: rgba(6, 9, 15, 0.94);
+  backdrop-filter: blur(4px);
+}
+#shop.on {
+  display: block;
+}
+.s-sheet {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--s3);
+  height: 100%;
+  padding: var(--s3);
+}
+
+/* --- The bar: the money, the two other things it buys, and the way out ----- */
+
+.s-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.s-title {
+  font: 700 var(--t-head) / 1 var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.s-cr {
+  font: 700 var(--t-head) / 1 var(--display);
+  color: var(--amber);
+  white-space: nowrap;
+  margin-right: var(--s2);
+}
+.s-btn {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  column-gap: var(--s2);
+  min-height: var(--tap);
+  padding: 0 var(--s4);
+  background: var(--plate-2);
+  border: 1px solid var(--rule);
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.s-btn b {
+  font: inherit;
+  font-weight: 700;
+  color: var(--amber);
+}
+.s-btn em {
+  flex-basis: 100%;
+  text-align: center;
+  font: 500 var(--t-micro) / 1.1 var(--body);
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--soft);
+}
+.s-btn:disabled {
+  opacity: 0.4;
+}
+.s-room {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font: 600 var(--t-micro) / 1.2 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--soft);
+  text-wrap: balance;
+}
+.s-done {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--s6);
+  background: var(--cyan);
+  color: var(--on-accent);
+  font: 700 var(--t-title) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+}
+
+/* --- The tiles: what tells one offer from another, and no more -------------- */
+
+.s-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.s-tile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s1);
+  min-height: 72px;
+  padding: var(--s2) var(--s3);
+  text-align: left;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--k);
+}
+.s-tile.owned {
+  background: color-mix(in srgb, var(--green) 9%, var(--plate));
+}
+.s-tile.sel {
+  background: var(--plate-2);
+  border-color: var(--ink);
+  border-top-color: var(--k);
+}
+.s-tile.owned.sel {
+  background: color-mix(in srgb, var(--green) 14%, var(--plate-2));
+}
+.s-tile.sold {
+  place-items: center;
+  grid-template-rows: 1fr;
+  border: 1px dashed var(--rule);
+  background: none;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.s-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.s-top .ico {
+  font-size: 18px;
+  color: var(--k);
+}
+.s-cost {
+  font: 700 var(--t-title) / 1 var(--display);
+  color: var(--amber);
+  white-space: nowrap;
+}
+/* It cannot be bought as things stand: the price says so before the panel says why. */
+.s-tile.no .s-cost {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+.s-name {
+  align-self: center;
+  font: 700 var(--t-label) / 1.1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.s-bot {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 11px;
+}
+.s-fac {
+  width: 10px;
+  height: 10px;
+  color: var(--soft);
+}
+.s-fac svg {
+  width: 100%;
+  height: 100%;
+}
+/* Built and fitted, this one would take its faction's set up a level. */
+.s-fac.lift {
+  color: var(--green);
+  filter: drop-shadow(0 0 3px var(--green));
+}
+.s-has {
+  font-style: normal;
+  font-size: var(--t-micro);
+  line-height: 1;
+  color: var(--amber);
+}
+/* Three pips: the components already waiting, and this one. */
+.s-pips {
+  margin-left: auto;
+  display: flex;
+  gap: var(--s1);
+}
+.s-pips i {
+  width: 10px;
+  height: 5px;
+  background: var(--rule);
+}
+.s-pips i.on {
+  background: var(--amber);
+}
+.s-pips i.next {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.s-pips.is-full i.on,
+.s-pips.is-full i.next {
+  background: var(--green);
+  box-shadow: none;
+}
+
+/* --- The panel: everything about the chosen one ----------------------------- */
+
+.s-detail {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(132px, 0.55fr);
+  gap: var(--s4);
+  padding: var(--s3) var(--s4);
+  background: var(--plate);
+  border-left: 3px solid var(--k, var(--rule));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.s-detail.empty {
+  grid-template-columns: 1fr;
+  place-items: center;
+}
+.s-detail p {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.25;
+}
+.s-what h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  font: 700 var(--t-head) / 1.1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+}
+.s-what h3 .ico {
+  flex: none;
+  color: var(--k);
+}
+.s-star {
+  color: var(--amber);
+  letter-spacing: 1px;
+}
+.s-detail .s-kind {
+  margin-top: var(--s1);
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.s-detail .s-blurb {
+  margin-top: var(--s2);
+  color: var(--soft);
+}
+.s-detail .s-facts {
+  margin-top: var(--s2);
+  font-weight: 600;
+}
+.s-then {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.s-detail .s-own {
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--green);
+}
+.s-step {
+  color: var(--amber);
+}
+.s-step.up {
+  color: var(--green);
+  font-weight: 600;
+}
+.s-detail .s-tie {
+  font-size: var(--t-label);
+  color: var(--soft);
+}
+.s-tie b {
+  margin-right: var(--s2);
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.s-tie.hit {
+  padding: var(--s2) var(--s3);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--green) 14%, var(--plate));
+  border-left: 2px solid var(--green);
+}
+.s-tie.hit b {
+  color: var(--green);
+}
+.s-act {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--s3);
+}
+.s-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  column-gap: var(--s3);
+  min-height: 56px;
+  padding: var(--s2) var(--s3);
+  background: var(--cyan);
+  color: var(--on-accent);
+  font: 700 var(--t-head) var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+}
+.s-buy b {
+  font: inherit;
+  letter-spacing: var(--ls-name);
+  white-space: nowrap;
+}
+.s-buy em {
+  flex-basis: 100%;
+  text-align: center;
+  font: 600 var(--t-micro) / 1.2 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+}
+/* The tile has been tapped once: one more tap on it, or this, and it is bought. */
+.s-buy.armed {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.s-buy:active {
+  filter: brightness(1.15);
+}
+/* The way out of a full bench: not the purchase, the thing that allows it. */
+.s-buy.way {
+  background: var(--plate-2);
+  color: var(--ink);
+  border: 1px solid var(--amber);
+  font-size: var(--t-body);
+  letter-spacing: var(--ls-label);
+}
+.s-buy.way b {
+  color: var(--amber);
+}
+.s-buy.way em {
+  color: var(--soft);
+}
+.s-detail .s-cant {
+  font-size: var(--t-label);
+  color: var(--soft);
+}
+.s-cant b {
+  font: 700 var(--t-body) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+/* A short phone: the tiles give a little of their height to the panel. */
+@media (max-height: 340px) {
+  .s-tile {
+    min-height: 62px;
+  }
+}
+
+/* Upright: the same five tiles, three and two — five abreast would be narrower
+   than a part's name — and the panel as one column that scrolls. */
+@media (max-aspect-ratio: 1/1) {
+  .s-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .s-head {
+    flex-wrap: wrap;
+  }
+  .s-room {
+    display: none;
+  }
+  .s-done {
+    margin-left: auto;
+  }
+  .s-tile {
+    padding: var(--s2);
+  }
+  .s-detail {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+}
