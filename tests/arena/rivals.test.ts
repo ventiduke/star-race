@@ -14,7 +14,13 @@ vi.mock('../../src/arena/sim/bots', async (original) => {
   };
 });
 
+const { shopAs } = await import('../../src/arena/sim/bots');
+const { builtOf, newGarage } = await import('../../src/arena/sim/garage');
 const { newSeason, playRound } = await import('../../src/arena/sim/season');
+const { MOST_SLOTS } = await import('../../src/arena/sim/tuning');
+
+type Garage = ReturnType<typeof newGarage>;
+const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: stars * 3 });
 
 /**
  * What the rivals do between races, as far as it can be counted. The balance
@@ -40,5 +46,33 @@ describe('a bot in the player\'s seat', () => {
         expect(new Set(counts()), `after step ${step + 1}, seed ${seed}`).toEqual(new Set([step + 2]));
       }
     }
+  });
+});
+
+describe('a rival with one slot left', () => {
+  const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
+  /** Every slot unlocked and all but one filled, money to spend, and a whole kit of something new in the window. */
+  const nearlyFull: Garage = {
+    ...newGarage(1),
+    slots: MOST_SLOTS,
+    benchSlots: 6,
+    parts: eight.map((id) => mod(id)),
+    credits: 30,
+    level: 9,
+    shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null],
+  };
+
+  it('buys the kit that fills it', () => {
+    const after = shopAs(nearlyFull, 'racer', 5, 1);
+    expect(builtOf(after, 'fusion-drive')).toBeDefined();
+    expect(after.parts).toHaveLength(MOST_SLOTS);
+  });
+
+  it('still does when it is also collecting a star for a mod it already flies', () => {
+    // Two Ion Thrusters waiting are a star for the one fitted: they will never want a slot of their own.
+    const collecting: Garage = { ...nearlyFull, loose: ['ion-thruster', 'ion-thruster'] };
+    const after = shopAs(collecting, 'racer', 5, 1);
+    expect(builtOf(after, 'fusion-drive')).toBeDefined();
+    expect(after.parts).toHaveLength(MOST_SLOTS);
   });
 });

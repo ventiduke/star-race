@@ -233,7 +233,9 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
   const held = builtOf(garage, id);
   if (held !== undefined) return held.copies >= COPIES_FOR[2] ? 0 : score * STAR_PULL;
   // A new mod wants a slot: one that is free, or one that can still be unlocked.
-  const building = new Set(garage.loose).size + garage.parts.length + garage.bench.length;
+  // Components waiting to be a star on a mod already built want none: only a kit of something new does.
+  const kits = new Set(garage.loose.filter((held) => builtOf(garage, held) === undefined)).size;
+  const building = kits + garage.parts.length + garage.bench.length;
   const starting = waitingOf(garage, id) === 0;
   if (building + (starting ? 1 : 0) > garage.slots) {
     if (garage.slots >= MOST_SLOTS) return 0;
