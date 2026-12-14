@@ -156,7 +156,7 @@ const VENUES: Record<string, Venue> = {
     ],
     // Smaller than Event Horizon's and well under its light: there it is the
     // circuit, here it is what is on the horizon — and at full heat its disc is a white bar.
-    blackHole: { azimuth: -0.6, elevation: 0.26, size: 0.13, shade: 0.3 },
+    blackHole: { azimuth: -0.6, elevation: 0.26, size: 0.13, shade: 0.2 },
     band: { azimuth: 1.4, elevation: -0.8, lean: 0.36 },
     rocks: 0,
     bounce: 0x3a5cff,

@@ -454,7 +454,9 @@ function wellMesh(tint: number): THREE.Group {
   const colour = new THREE.Color(tint);
   const hole = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 14), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   // A ring whose outer edge is wound on round the inner one, lit at the inside and dark at the outside.
-  const [inner, outer, wound, arms, steps] = [3.3, 10.5, 1.5, 3, 72];
+  // It starts a little out from the hole: looked down on at a slant, a disc that
+  // touched it would cross the near half of it, and the hole would not be black.
+  const [inner, outer, wound, arms, steps] = [4.4, 11, 1.5, 3, 72];
   const positions: number[] = [];
   const colours: number[] = [];
   const indices: number[] = [];

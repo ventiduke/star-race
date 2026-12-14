@@ -1444,7 +1444,7 @@ The place is said under READY, while the camera goes round it. Every one is
 written for a camera that looks down, and turned down until the road is the
 brightest thing in the picture: the molten moon's cracks are a quarter of
 their heat, the giant's rings six-tenths of their light, and the hole in
-Umbra's sky three-tenths of its own, because at full heat the cracks were
+Umbra's sky a fifth of its own, because at full heat the cracks were
 brighter than the road and the hole's disc was a white bar. None of them has loose rock drifting by the circuit — beside a
 road, rock means a debris field. From the Follow camera the places differ
 less than they do from above: the planet is under the road, so what changes
