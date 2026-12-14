@@ -54,8 +54,9 @@ src/arena/     THE GAME.
                code that touches localStorage: the season (`star-race.run`, with a
                version inside and where the season stands) and the profile
                (`star-race.profile.v1`, migrated, never dropped). profile.ts and
-               run.ts are pure; stageLoader.ts fetches the 3D stage late (stageKit.ts
-               is the only file that names three.js); device.ts is full screen, the
+               run.ts are pure; stageLoader.ts fetches the 3D stage when there is a
+               race to watch and not before (stageKit.ts is the only file that
+               names three.js); device.ts is full screen, the
                home screen and the wake lock.
   ui/          The one-screen garage, shop.ts (five tiles and a panel), the route
                screen, the race HUD, sheet.ts (the one thing laid over the game:

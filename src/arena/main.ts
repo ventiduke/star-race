@@ -20,7 +20,7 @@ import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import { hasSeen, RATES, VIEWS, withSeen, withSettings, type Hint, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
-import { loadStage, type LoadedStage } from './app/stageLoader';
+import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
@@ -102,9 +102,12 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
 };
 
 /**
- * The 3D stage. It is most of what the game weighs and the garage draws none
- * of it, so it is not here when the page opens: it is fetched once the garage
- * is on screen, and a race waits for it only if it has not arrived.
+ * The 3D stage. It is most of what the game weighs, and the garage, the shop,
+ * the route sheet and the dash draw none of it — so none of them fetches it.
+ * It is asked for when there is a race to watch: the first press of Race, or
+ * coming back to a race's results. That race waits for it, behind a veil; every
+ * one after finds it here. (To fetch it ahead of time instead, while the player
+ * is in the garage, is one call to `wantStage()` after the first render.)
  */
 let stage: Stage | undefined;
 let above: LoadedStage['above'] | undefined;
@@ -115,6 +118,8 @@ function wantStage(): Promise<void> {
     above = loaded?.above;
     // Where there is no 3D view the race is told by its HUD alone.
     app.classList.toggle('flat', stage === undefined);
+    // A device that could draw it and did not get it — the link dropped — asks again at the next race.
+    if (stage === undefined && canDraw3d()) stageAsked = undefined;
   });
   return stageAsked;
 }
@@ -847,11 +852,6 @@ if (moment?.at === 'results') {
   toGarage();
 }
 requestAnimationFrame(frame);
-// The stage, once the garage is up and the page has a moment to spare: it is
-// not needed to draw anything until a race, and the first Race waits for it if it must.
-const whenIdle = (window as Window & { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-if (whenIdle !== undefined) whenIdle(() => void wantStage(), { timeout: 2000 });
-else window.setTimeout(() => void wantStage(), 400);
 
 // The ship's diagram stands on its tail in a tall space and lies down in a wide one.
 window.addEventListener('resize', () => {

@@ -2,9 +2,8 @@
 //
 // three.js is most of what this game weighs, and the garage, the shop, the
 // route sheet and the dash draw none of it. So nothing here is imported until
-// somebody asks: the page that opens is the garage alone, the stage arrives
-// while the player is reading the shop, and the first press of Race waits for
-// it only if it has not.
+// somebody asks: the page that opens is the garage alone, and the stage is
+// fetched when there is a race to watch.
 //
 // Nothing in the arena game names `three` or `Stage` as a value but
 // `stageKit.ts`, which is fetched from here. Everything else holds the type.
