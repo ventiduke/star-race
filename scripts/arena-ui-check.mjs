@@ -12,7 +12,7 @@
 //
 //   primary   a button that moves the game on is not wholly on the screen
 //   small     something tappable is under 44 px either way
-//   clipped   an element's text is bigger than the box that cuts it off
+//   clipped   an element's text is bigger than the box that cuts it off, or runs out of the button it is on
 //   inset     words or a button are under the notch or the home bar
 //
 // What is allowed to break a rule is listed in ALLOW below, each with its
@@ -83,6 +83,7 @@ const ALLOW = [
   { rule: 'small', selector: '.set.league', why: 'as the stat rows: the same column' },
   { rule: 'small', selector: '.mod', why: 'a module is the size the hull gives it' },
   { rule: 'small', selector: '.lnk', why: 'a faction named in a sentence: the Factions tab is the 44 px way to the same thing' },
+  { rule: 'clipped', selector: '.lnk', why: 'its tap area is made 44 px tall by an unseen box that stands out of it, and that box is all that spills' },
   { rule: 'clipped', selector: '.mod .nm, .cell .nm', why: 'a part name on a module is clamped to two lines; its full name is in the strip when tapped' },
   { rule: 'clipped', selector: '.arm *, .fork *', why: 'the route sheet is re-laid in a later stage' },
 ];
@@ -184,7 +185,8 @@ const AUDIT = ({ inset, allow, primary }) => {
 
     const cs = getComputedStyle(el);
     const cuts = /hidden|clip/.test(cs.overflowX + cs.overflowY);
-    if (cuts && textOf(el) !== '' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && !excused('clipped', el)) {
+    // Cut off by its own box — or, on a button that cuts nothing, run out of it and printed over whatever is beside it.
+    if ((cuts || tappable) && textOf(el) !== '' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && !excused('clipped', el)) {
       out.clipped.push({
         el: nameOf(el),
         text: textOf(el),

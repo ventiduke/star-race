@@ -120,7 +120,8 @@ svg {
    ------------------------------------------------------------------------ */
 
 #app.garage {
-  grid-template-columns: clamp(96px, 17vw, 196px) minmax(0, 1fr) clamp(76px, 11vw, 128px);
+  /* The rail is never narrower than a place, a tag and a three-figure score need. */
+  grid-template-columns: clamp(96px, 17vw, 196px) minmax(0, 1fr) clamp(84px, 11vw, 128px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'top top top'
@@ -489,10 +490,10 @@ svg {
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 18px 1fr auto;
+  grid-template-columns: 16px 1fr auto;
   align-items: center;
-  column-gap: 4px;
-  padding: 0 6px 0 3px;
+  column-gap: 3px;
+  padding: 0 var(--s2) 0 var(--s1);
   background: var(--plate);
   border-left: 3px solid var(--c);
   text-align: left;
@@ -570,11 +571,14 @@ svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s2);
+  /* "✦ 3 augments" is wider than the heading on a narrow phone: the word goes under the number. */
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 var(--s2);
   width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s2);
-  font: 700 var(--t-body) var(--display);
+  font: 700 var(--t-body) / 1.1 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
   white-space: nowrap;
@@ -584,7 +588,7 @@ svg {
   pointer-events: auto;
 }
 .aug b {
-  font: 600 var(--t-micro) var(--display);
+  font: 600 var(--t-micro) / 1.1 var(--display);
   letter-spacing: var(--ls-label);
   color: var(--soft);
 }
