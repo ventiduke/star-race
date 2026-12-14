@@ -16,7 +16,7 @@ import {
 } from '../../src/arena/sim/season';
 import { KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
-import { augmentSheet, count, ordinal, overSheet, resultSheet } from '../../src/arena/ui/results';
+import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { shopHtml, shownOffer, spareComponent } from '../../src/arena/ui/shop';
 
@@ -102,6 +102,26 @@ describe('what a race said', () => {
     expect(sheet.detail).toMatch(/slow on purpose/);
     // What it paid is still said, in the header.
     expect(words(sheet.aside ?? '')).toMatch(/^\+◈ \d+/);
+    // And in place of the praise, what is true: the ship is empty, and there is money to fill it.
+    const credits = playerOf(result.season).garage.credits;
+    expect(words(sheet.body)).toContain(`Nothing fitted yet ${PACING_LAPS - 1} warm-up laps left before race 1. ◈ ${credits} to spend: ${KIT} alike from the Shop build a mod.`);
+  });
+
+  it('says of a warm-up what is on the ship, what is waiting and what is left to spend', () => {
+    const season = newSeason(7);
+    const built: Season = withPlayerGarage({ ...season, pacing: 0 }, {
+      ...playerOf(season).garage,
+      credits: 4,
+      parts: [{ id: 'gyro', copies: KIT }],
+      loose: ['emp'],
+    });
+    expect(shipNote(built)).toEqual({
+      tone: 'note',
+      title: `1 of ${playerOf(season).garage.slots} slots filled`,
+      detail: `Race 1 is next, and it scores. 1 on the bench, not racing. ◈ 4 to spend: ${KIT} alike from the Shop build a mod.`,
+    });
+    const one: Season = { ...built, pacing: 1 };
+    expect(shipNote(one).detail).toMatch(/^1 warm-up lap left before race 1\. /);
   });
 
   it('says a solo run that paid nothing paid nothing, and why', () => {

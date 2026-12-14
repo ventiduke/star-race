@@ -993,7 +993,9 @@ a footer whose buttons never leave the screen, clear of the notch and the home
 bar. **The cut is said in words**, in a band of its own between the two: who
 is out, and where that leaves the player. A pacing lap's sheet is headed
 _Warm-up_ and does not praise the ship for beating two ships made slow on
-purpose. A prize from the dash that there was nowhere to put says that it was
+purpose; it says what is true of the ship instead — how many slots are
+filled, how many warm-up laps are left, and what there is to spend. A prize
+from the dash that there was nowhere to put says that it was
 paid out, and how much.
 
 **A race is run for good when it is run.** The season is kept the moment it is
