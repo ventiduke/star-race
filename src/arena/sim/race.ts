@@ -467,7 +467,8 @@ export function runRace(
       wideIn: -1,
       corner: -1,
       lap: 0,
-      lapStart: 0,
+      // The first lap is timed from the lights, not from the wait for them.
+      lapStart: Math.round(START_HOLD * TICK_HZ),
       finished: undefined,
       inDebris: 0,
       onDebris: false,
@@ -720,13 +721,16 @@ export function runRace(
         );
         if (caught.length === 0) return false;
         events.push({ tick, kind: 'fire', ship: ship.index, other: -1, what: 'emp' });
+        let landed = 0;
         for (const other of caught) {
           if (!aimed(other, 'emp')) continue;
           other.shield = 0;
           other.charge = other.charge.map((c) => c * (1 - EMP_DRAIN));
           hurt(other, power, ship.index, 'emp');
+          landed += 1;
         }
-        used(power * caught.length);
+        // What it did, not what it reached: a ship that dodged the pulse took nothing from it.
+        used(power * landed);
         return true;
       }
     }

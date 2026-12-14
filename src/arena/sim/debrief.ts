@@ -126,7 +126,11 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
     findings.push({
       tone: 'bad',
       title: `Ran wide ${report.wide}× — ${secs(report.wideLost)} lost`,
-      detail: 'A Gyro halves how often that happens.',
+      // Not said to a ship that is already steadied: it has the Gyro, and wants to know what more there is.
+      detail:
+        stats.steady < 1
+          ? `Already down to ${Math.round(stats.steady * 100)}% of a bare hull's chance. More stars on a Gyro cut it further.`
+          : 'A Gyro halves how often that happens.',
       cost: report.wideLost,
     });
   }
@@ -168,9 +172,15 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
 
   // --- What worked ------------------------------------------------------------
   if (report.wrecksCaused > 0) {
+    // What did it: a weapon, or armour throwing a rival's own shots back. A ship with no gun has no "weapons".
+    const thrown = race.events.filter(
+      (event) => event.kind === 'wreck' && event.other === ship && event.what === 'reflect',
+    ).length;
+    const by = thrown === 0 ? 'Your weapons' : thrown >= report.wrecksCaused ? 'Your armour' : 'Your weapons and armour';
     findings.push({
       tone: 'good',
-      title: `Your weapons wrecked ${report.wrecksCaused === 1 ? 'a rival' : `${report.wrecksCaused} rivals`}`,
+      // Wrecks, not rivals: the same rival can be wrecked twice.
+      title: `${by} wrecked ${report.wrecksCaused === 1 ? 'a rival' : `rivals ${report.wrecksCaused}×`}`,
       detail: `${Math.round(report.dealt)} damage dealt.`,
       cost: 0,
     });
@@ -211,7 +221,8 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
       cost: 0,
     });
   }
-  if (report.evaded > 0 && stats.dodge > 0) {
+  // Whatever made them miss — a Jammer throwing off what was aimed, or an Evasion Plotter against anything.
+  if (report.evaded > 0) {
     findings.push({
       tone: 'good',
       title: `${report.evaded === 1 ? 'A shot' : `${report.evaded} shots`} at you missed`,

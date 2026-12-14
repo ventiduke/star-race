@@ -79,6 +79,16 @@ describe('a race is a function of who is in it and a seed', () => {
     expect(b.frames[b.ticks - 1]).toEqual(a.frames[a.ticks - 1]);
   });
 
+  it('times its laps from the lights, so they add up to the race', () => {
+    for (const seed of SEEDS) {
+      const report = runRace(ARENA, [ship('a')], seed).reports[0];
+      expect(report?.laps).toHaveLength(LAPS);
+      const sum = (report?.laps ?? []).reduce((total, lap) => total + lap, 0);
+      // A lap is timed to the tick and the race to a fraction of one: no further apart than that, a lap.
+      expect(Math.abs(sum - (report?.time ?? 0))).toBeLessThan((LAPS + 1) / TICK_HZ);
+    }
+  });
+
   it('can come out differently on another seed', () => {
     const times = SEEDS.map((seed) => runRace(ARENA, FIELD, seed).reports.map((r) => r.time.toFixed(3)).join());
     expect(new Set(times).size).toBeGreaterThan(1);
