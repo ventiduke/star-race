@@ -13,7 +13,14 @@
  * `--seat` with any style but the All-rounder puts two of that style in the
  * field and no All-rounder: the nine rivals are always the same nine.
  *
- * No film is kept: 200 seasons take about half a minute.
+ * No film is kept: 200 seasons take about half a minute, on one core.
+ *
+ * This is the older report, kept for what only it prints: roads, dashes and
+ * solo runs by style. Titles, head to head, the economy race by race and what
+ * is flown are `npm run arena:census`, which flies its seasons across the
+ * cores, takes `--set NAME=value` and writes JSON; what a part is worth is
+ * `npm run arena:worth`; and the two are kept as a baseline by
+ * `npm run arena:report`.
  */
 
 import { starsOf } from '../src/arena/sim/build';

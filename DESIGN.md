@@ -1058,26 +1058,75 @@ time.
 
 ## What has been measured
 
-`npm run arena:parts` — each part alone on the track, seconds a race gained on
-a bare hull (44.2s), 24 seeds:
+**The numbers below are kept, and checked.** `npm run arena:report` flies the
+census, the ladder and the worth of everything and writes
+`balance/baseline.json` and the page at `/star-race/design/balance.html`;
+`npm run arena:check` flies a fresh, smaller run and fails if anything has
+moved against the baseline by more than the noise in the two runs. Any number
+in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
+`--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
+no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
-| Part          | ★    | ★★   | ★★★  |
-| ------------- | ---- | ---- | ---- |
-| Ion Thruster  | 0.82 | 1.28 | 1.67 |
-| Torque Coil   | 0.73 | 1.12 | 1.58 |
-| Afterburner   | 0.79 | 1.14 | 1.68 |
-| Fusion Drive  | 2.01 | 3.12 | 4.46 |
-| Winglets      | 0.81 | 1.47 | 2.58 |
-| Air Brake     | 0.68 | 1.11 | 1.76 |
-| Gyro          | 0.82 | 1.43 | 2.27 |
-| Ground Effect | 1.72 | 2.92 | 4.90 |
-| Tow Scoop     | 0.43 | 0.66 | 1.06 |
+`npm run arena:worth -- --seasons 60` — what a part is worth **in a full
+field**. A season is played as usual; before races 2, 6, 10 and 14 one rival's
+race is flown four times as it is and four times with each change to its ship,
+on the same dice, and the difference is the worth. A new one-star mod is
+compared with the same ship carrying an _emblem_ of that part's faction, so a
+set it completes is not counted as the part's. ± is one standard error over
+the ships it was tried on. (This replaces `arena:parts`, which flew one ship
+alone on an empty road and so read zero for every weapon, all the armour and
+everything that needs company — thirteen parts of the twenty-four.)
 
-Armour, weapons, the reactor, the jammer and all four navigation parts read
-zero there by construction: they need company, or a fork. They are judged by
-seasons. (The corner parts read a little lower than they did; the rules for
-them have not changed. A ship with no navigation now draws for its road
-before it draws for running wide, so the same 24 seeds are different dice.)
+| Part | Tier | A mod costs | Places a race | Seconds a race | Places per 100 credits | Ships |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ion Thruster | 1 | 3 | 1.67 ±0.31 | 1.28 ±0.21 | 56 | 28 |
+| Torque Coil | 1 | 3 | 1.45 ±0.18 | 1.08 ±0.11 | 48 | 59 |
+| Air Brake | 1 | 3 | 1.42 ±0.15 | 1.08 ±0.11 | 47 | 78 |
+| Winglets | 1 | 3 | 1.30 ±0.16 | 0.92 ±0.11 | 43 | 58 |
+| Fusion Drive | 3 | 9 | 2.22 ±0.15 | 1.66 ±0.11 | 25 | 162 |
+| Ground Effect | 3 | 9 | 1.91 ±0.13 | 1.45 ±0.07 | 21 | 165 |
+| Pulse Laser | 1 | 3 | 0.56 ±0.07 | -0.07 ±0.06 | 19 | 190 |
+| Hull Plating | 1 | 3 | 0.54 ±0.06 | 0.50 ±0.06 | 18 | 195 |
+| Tow Scoop | 2 | 6 | 1.06 ±0.09 | 0.82 ±0.06 | 18 | 230 |
+| Shield Cell | 1 | 3 | 0.50 ±0.06 | 0.43 ±0.05 | 17 | 197 |
+| Afterburner | 2 | 6 | 0.95 ±0.09 | 0.80 ±0.07 | 16 | 190 |
+| EMP | 3 | 9 | 1.40 ±0.10 | 0.12 ±0.06 | 16 | 224 |
+| Gyro | 2 | 6 | 0.85 ±0.09 | 0.59 ±0.06 | 14 | 200 |
+| Repair Drone | 2 | 6 | 0.71 ±0.08 | 0.62 ±0.07 | 12 | 227 |
+| Missile Rack | 2 | 6 | 0.66 ±0.06 | -0.13 ±0.06 | 11 | 219 |
+| Debris Scanner | 1 | 3 | 0.31 ±0.06 | 0.33 ±0.06 | 10 | 179 |
+| Jammer | 2 | 6 | 0.44 ±0.06 | 0.43 ±0.05 | 7 | 227 |
+| Reactive Armor | 3 | 9 | 0.66 ±0.07 | 0.55 ±0.06 | 7 | 228 |
+| Evasion Plotter | 2 | 6 | 0.42 ±0.06 | 0.45 ±0.05 | 7 | 211 |
+| Capacitor | 1 | 3 | 0.08 ±0.04 | 0.04 ±0.03 | 3 | 219 |
+| Mine Layer | 2 | 6 | 0.14 ±0.05 | -0.20 ±0.05 | 2 | 230 |
+| Prospector | 2 | 6 | 0.14 ±0.07 | 0.10 ±0.07 | 2 | 195 |
+| Race Uplink | 3 | 9 | 0.15 ±0.05 | 0.14 ±0.05 | 2 | 213 |
+| Salvage Rig | 2 | 6 | 0.00 ±0.00 | 0.00 ±0.00 | 0 | 224 |
+
+The four cheap pace parts are worth forty to fifty-five places per hundred
+credits and nothing else is worth twenty-five; six parts are under eight, and
+the Salvage Rig is worth nothing on the track by construction. A weapon wins
+places and no time. A part is tried only on ships that do not carry it, so the
+cheap pace parts have the fewest ships, and those the weaker ones.
+
+A set bonus alone, switched on with emblems, on ships that can use it and
+ships that cannot (a Forge set with no weapon, a Helix set with no ability):
+
+| Step | The ship | Places a race | Seconds a race | Ships |
+| --- | --- | --- | --- | --- |
+| Helix, to the 2-set | can use it | 0.17 ±0.12 | 0.05 ±0.10 | 66 |
+| Helix, to the 2-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 110 |
+| Helix, to the 4-set | can use it | 0.39 ±0.14 | 0.12 ±0.18 | 58 |
+| Helix, to the 4-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 4 |
+| Forge, to the 2-set | can use it | 0.51 ±0.14 | -0.07 ±0.10 | 48 |
+| Forge, to the 2-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 92 |
+| Forge, to the 4-set | can use it | 0.34 ±0.17 | -0.09 ±0.22 | 29 |
+| Forge, to the 4-set | **cannot use it** | 0.00 ±0.00 | 0.00 ±0.00 | 60 |
+| Aegis, to the 2-set | can use it | 1.16 ±0.17 | 0.87 ±0.12 | 42 |
+| Aegis, to the 4-set | can use it | 0.78 ±0.08 | 0.79 ±0.08 | 181 |
+| Drift, to the 2-set | can use it | 0.85 ±0.12 | 0.57 ±0.08 | 107 |
+| Drift, to the 4-set | can use it | 0.44 ±0.10 | 0.34 ±0.10 | 116 |
 
 `npm run arena:balance -- --seasons 200` — ten styles, the all-rounder in the
 player's seat; sixteen races, a solo run in the middle of each stage, a ring
@@ -1496,3 +1545,10 @@ straight; a volume control rather than a switch.
 
 Every number on this page is in `src/arena/sim/tuning.ts`,
 `src/arena/sim/parts.ts` or `src/arena/sim/augments.ts`. Change it there and here in the same commit.
+The one exception is the shape of the ring and of the roads off it, which is
+drawn in `src/arena/sim/circuit.ts` beside the pieces it is made of.
+
+What a rival weighs when it shops and when it takes an augment is one block,
+`RIVAL_WEIGHTS`, at the end of `tuning.ts`. To try a number without changing
+it: `npm run arena:sweep -- WIDE_CHANCE=0.08,0.12,0.16`, or `--set NAME=value`
+on any balance tool.
