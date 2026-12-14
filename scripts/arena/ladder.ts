@@ -9,11 +9,22 @@
  * could not.
  *
  *   novice          buys the leftmost thing it can afford. Never rerolls.
- *   casual          has understood "three alike": a third, then a second,
- *                   then something new while two bench places are free.
+ *   casual          has understood "a part fits, three spares add a star":
+ *                   the spare that adds a star, then something new while it
+ *                   has a slot for it, then a second spare, then a first
+ *                   while two bench places are free. Never rerolls, never
+ *                   buys experience.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
- *   stock           the All-rounder rival's own judgement, in the seat.
- *   stock-flatout   Flat out's — the strongest rival's.
+ *   regular         the same again, and has found the other button: with its
+ *                   ship full it buys experience before it rerolls. Since
+ *                   one copy became a mod, a slot is the best thing a credit
+ *                   buys, and this is the step between a player who never
+ *                   levels and one who values everything.
+ *   stock           the All-rounder's judgement as the rivals had it until
+ *                   2026-12-14 (`shopAs`: weights and counts), in the seat.
+ *   stock-flatout   Flat out's, of the same vintage.
+ *   rival           Flat out's brain as it is today, in the league being
+ *                   flown: one of the field, in the seat.
  *   searcher        values every offer by the seconds a lap it buys per
  *                   credit (`estimateLap`), rerolls while it has money, sells
  *                   and swaps. Never buys a weapon: nothing in a lap estimate
@@ -22,6 +33,7 @@
 
 import { augmentById } from '../../src/arena/sim/augments';
 import { pickAugment, shopAs, type Style } from '../../src/arena/sim/bots';
+import { brainOf } from '../../src/arena/sim/brain';
 import { starsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import { ringPlan, type Layout } from '../../src/arena/sim/circuit';
 import {
@@ -43,6 +55,7 @@ import {
 } from '../../src/arena/sim/garage';
 import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
 import {
+  atRisk,
   chooseAugment,
   circuitOf,
   newSeason,
@@ -54,17 +67,20 @@ import {
   type Season,
 } from '../../src/arena/sim/season';
 import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS, XP_COST } from '../../src/arena/sim/tuning';
+import { hullAsked, leagueAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
-export const LADDER = ['novice', 'casual', 'casual-rerolls', 'stock', 'stock-flatout', 'searcher'] as const;
+export const LADDER = ['novice', 'casual', 'casual-rerolls', 'regular', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
 export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
-  casual: 'Collects kits (a third, a second, then new), never rerolls',
+  casual: 'Fits what is new, collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
-  stock: 'The All-rounder rival, in the seat',
-  'stock-flatout': 'The Flat out rival, in the seat',
+  regular: 'The same again, and buys experience whenever its ship is full',
+  stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
+  'stock-flatout': 'Flat out, of the same vintage',
+  rival: "Flat out's brain as it is today, in this league",
   searcher: 'Values every offer by lap seconds per credit',
 };
 
@@ -101,7 +117,7 @@ const novice: Policy = {
   planStyle: 'allrounder',
 };
 
-const casual = (rolls: number): Policy => ({
+const casual = (rolls: number, levels = false): Policy => ({
   shop: (_season, garage, _round, seed) => {
     let g = settle(garage);
     let rolled = 0;
@@ -112,15 +128,24 @@ const casual = (rolls: number): Policy => ({
         if (id === null || costOf(id) > g.credits) return;
         const no = whyNot(g, i);
         const waiting = waitingOf(g, id);
-        if (no !== undefined && !(no === 'Bench is full' && waiting > 0)) return;
-        // A third, then a second, then the first of something while there is room to collect it.
-        const r = waiting === 2 ? 3 : waiting === 1 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
+        const owned = builtOf(g, id) !== undefined;
+        if (no !== undefined && !(no === 'Bench is full' && owned && waiting > 0)) return;
+        // The spare that adds a star; something new while there is a slot for it; a second spare; and
+        // the first spare of a star while there is room on the bench to collect it.
+        const r = !owned
+          ? g.parts.length < g.slots ? 3 : 0
+          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
         if (r > rank) {
           rank = r;
           best = i;
         }
       });
       if (best < 0) {
+        // Nothing it wants. A full ship and the price of some experience: that, for one that levels.
+        if (levels && g.parts.length >= g.slots && g.slots < MOST_SLOTS && xpNeeded(g) !== undefined && g.credits >= XP_COST) {
+          g = settle(buyXp(g));
+          continue;
+        }
         if (rolled < rolls && g.credits >= 4) {
           g = reroll(g, seed);
           rolled += 1;
@@ -149,6 +174,20 @@ const stock = (style: Style): Policy => ({
   planStyle: style,
 });
 
+/** One of today's rivals in the seat: its brain, in the league the season is in. */
+const rival = (style: Style): Policy => ({
+  shop: (season, garage, round, seed) =>
+    brainOf(style, season.league).shop(garage, { round, seed, layout: circuitOf(season), risk: atRisk(season, playerOf(season)) }),
+  augment: (season, garage, offer, round) =>
+    brainOf(style, season.league).augment(garage, offer, {
+      round,
+      seed: seatSeed(season.seed),
+      layout: circuitOf(season),
+      risk: atRisk(season, playerOf(season)),
+    }) ?? (offer[0] as string),
+  planStyle: style,
+});
+
 // --- The searcher -------------------------------------------------------------
 
 /** What a lap of this circuit costs a ship of these parts, by the sim's own estimate, on its best way round. */
@@ -160,20 +199,18 @@ function lapOf(layout: Layout, parts: readonly Owned[], augments: readonly strin
 
 /** A slot still to come is counted as free, discounted by this. */
 const SLOT_TO_COME = 0.7;
-/** Seconds a lap per credit an offer must be worth, and what the first of something new is marked down to. */
-const SEARCH_BAR = 0.025;
-const FIRST_OF_KIT = 0.8;
+/**
+ * Seconds a lap per credit an offer must be worth, and what the first spare toward a star is marked down to.
+ * The bar was 0.025 when a mod was three components. A star is the dear thing now, and at 0.025 the searcher
+ * hardly started one: in Works it took 15% ±3.6 of titles at 0.025 and 21% ±4.1 at 0.017 (100 seasons each,
+ * seeds 1000 on). The yardstick is the better of the two — the same bar the rivals were moved to, a lap for a race.
+ */
+const SEARCH_BAR = 0.017;
+const FIRST_SPARE = 0.8;
 
-/** Seconds a lap the next kit of this part is worth to the ship, and the slot it would take if it must take one. */
-function gainOf(layout: Layout, g: Garage, id: string): { gain: number; slot: number } {
+/** Seconds a lap a mod not on the ship would be worth to it, and the slot it would take if it must take one. */
+function fitGain(layout: Layout, g: Garage, mod: Owned): { gain: number; slot: number } {
   const now = lapOf(layout, g.parts, g.augments);
-  const fitted = g.parts.find((p) => p.id === id);
-  if (fitted !== undefined) {
-    if (fitted.copies >= COPIES_FOR[2]) return { gain: 0, slot: -1 };
-    const after = g.parts.map((p) => (p.id === id ? { ...p, copies: p.copies + KIT } : p));
-    return { gain: now - lapOf(layout, after, g.augments), slot: -1 };
-  }
-  const mod: Owned = builtOf(g, id) ?? { id, copies: KIT };
   if (g.parts.length < g.slots) return { gain: now - lapOf(layout, [...g.parts, mod], g.augments), slot: -1 };
   let best = 0;
   let slot = -1;
@@ -189,6 +226,20 @@ function gainOf(layout: Layout, g: Garage, id: string): { gain: number; slot: nu
     if (free > best) return { gain: free, slot: -1 };
   }
   return { gain: best, slot };
+}
+
+/** Seconds a lap the next thing this part could be is worth to the ship: the mod, or the next star on it. */
+function gainOf(layout: Layout, g: Garage, id: string): number {
+  const fitted = g.parts.find((p) => p.id === id);
+  if (fitted !== undefined) {
+    if (fitted.copies >= COPIES_FOR[2]) return 0;
+    const after = g.parts.map((p) => (p.id === id ? { ...p, copies: p.copies + KIT } : p));
+    return lapOf(layout, g.parts, g.augments) - lapOf(layout, after, g.augments);
+  }
+  const benched = builtOf(g, id);
+  if (benched === undefined) return fitGain(layout, g, { id, copies: COPIES_FOR[0] }).gain;
+  if (benched.copies >= COPIES_FOR[2]) return 0;
+  return Math.max(0, fitGain(layout, g, { id, copies: benched.copies + KIT }).gain - fitGain(layout, g, benched).gain);
 }
 
 const searcher: Policy = {
@@ -218,7 +269,7 @@ const searcher: Policy = {
         }
         let swapped = false;
         for (let b = 0; b < g.bench.length && !swapped; b += 1) {
-          const { gain, slot } = gainOf(layout, g, (g.bench[b] as Owned).id);
+          const { gain, slot } = fitGain(layout, g, g.bench[b] as Owned);
           if (slot >= 0 && gain > 0.01) {
             g = fit(g, b, slot);
             swapped = true;
@@ -229,8 +280,12 @@ const searcher: Policy = {
         g = sellBench(g, 0);
       }
     };
-    const worthOf = (now: Garage, id: string): number =>
-      gainOf(layout, now, id).gain / ((KIT - waitingOf(now, id)) * costOf(id));
+    // A new mod for what it costs; a spare for what the whole star still costs, the first of one marked down.
+    const worthOf = (now: Garage, id: string): number => {
+      if (builtOf(now, id) === undefined) return gainOf(layout, now, id) / costOf(id);
+      const need = KIT - waitingOf(now, id);
+      return (gainOf(layout, now, id) / (need * costOf(id))) * (need === KIT ? FIRST_SPARE : 1);
+    };
     tidy();
     for (let step = 0; step < 120; step += 1) {
       const left = g.credits - keep;
@@ -240,7 +295,7 @@ const searcher: Policy = {
         if (id === null || costOf(id) > left) return;
         const no = whyNot(g, offer);
         if (no !== undefined && no !== 'Bench is full') return;
-        const score = worthOf(g, id) * (waitingOf(g, id) === 0 ? FIRST_OF_KIT : 1);
+        const score = worthOf(g, id);
         if (score > bestScore) {
           bestScore = score;
           best = offer;
@@ -253,12 +308,12 @@ const searcher: Policy = {
           tidy();
           continue;
         }
-        // No room: sell the odd component worth least, if it is worth less than this one.
+        // No room: sell the lone spare worth least, if it is worth less than this one.
         let worst = -1;
         let least = bestScore;
         g.loose.forEach((held, i) => {
           if (held === id || waitingOf(g, held) !== 1) return;
-          const score = gainOf(layout, g, held).gain / (2 * costOf(held));
+          const score = gainOf(layout, g, held) / ((KIT - 1) * costOf(held));
           if (score < least) {
             least = score;
             worst = i;
@@ -286,7 +341,7 @@ const searcher: Policy = {
         tidy();
         continue;
       }
-      if (rerolled < 30 && left >= REROLL_COST + 2 && (round >= 3 || g.loose.some((id) => waitingOf(g, id) === 2))) {
+      if (rerolled < 30 && left >= REROLL_COST + 2 && (round >= 3 || g.loose.some((id) => waitingOf(g, id) === KIT - 1))) {
         g = reroll(g, seed);
         rerolled += 1;
         continue;
@@ -328,15 +383,26 @@ const POLICY: Record<Script, Policy> = {
   novice,
   casual: casual(0),
   'casual-rerolls': casual(6),
+  regular: casual(6, true),
   stock: stock('allrounder'),
   'stock-flatout': stock('racer'),
+  rival: rival('racer'),
   searcher,
 };
+
+/** One visit to the shop as a script makes it: what a test holds a script's reading of the rules to. */
+export function ladderShop(script: Script, season: Season, garage: Garage): Garage {
+  return POLICY[script].shop(season, garage, season.round, seatSeed(season.seed));
+}
 
 // --- A season in the seat -----------------------------------------------------
 
 export interface LadderParams {
   readonly script: string;
+  /** The hull the seat flies. The default hull, if not said. */
+  readonly hull?: string;
+  /** The league the rivals shop in. The default league, if not said. */
+  readonly league?: string;
 }
 
 export interface LadderRecord {
@@ -358,7 +424,9 @@ const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>>
 export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
-  let season: Season = newSeason(seed);
+  const hull = hullAsked(params.hull);
+  const league = leagueAsked(params.league);
+  let season: Season = newSeason(seed, { ...(hull === undefined ? {} : { hull }), ...(league === undefined ? {} : { league }) });
   let cutAt = 0;
   for (let guard = 0; guard < 80 && !season.over; guard += 1) {
     if (season.offer !== undefined) {

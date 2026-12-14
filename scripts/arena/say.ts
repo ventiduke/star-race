@@ -26,6 +26,18 @@ export function sayCensus(c: CensusSummary): string {
   );
   out.push('  place: where it finishes a race, 0 first and 1 last. steers: races with forks flown with a Nav part fitted.');
 
+  out.push('\nwho each is as a ship: the mods of each type on its race-eight grid, and how often it had two of its signature mods fitted by race six');
+  out.push(
+    table(
+      ['style', 'drive', 'aero', 'bulwark', 'arms', 'tech', 'nav', 'signature by race 6'],
+      c.styles.map((s) => [s.label, ...s.mix.map((mods) => num(mods, 1)), Number.isNaN(s.signature) ? '—' : pct(s.signature)]),
+    ),
+  );
+  out.push(
+    `  identity: the nine rivals have two signature mods fitted by race six ${pct(c.health.identity.signature)} of the time; ` +
+      `two rivals' race-eight ships differ by ${num(c.health.identity.distance)} mods when sorted by type.`,
+  );
+
   out.push('\npoints a season, stage by stage');
   out.push(table(['style', ...c.styles[0]!.stage.map((_, i) => `stage ${i + 1}`)], c.styles.map((s) => [s.label, ...s.stage.map((p) => num(p, 1))])));
 
@@ -41,13 +53,14 @@ export function sayCensus(c: CensusSummary): string {
   out.push('\nthe rivals going into each race, after shopping: what a rival holds, on average');
   out.push(
     table(
-      ['event', 'rivals', 'credits', 'mods', 'stars', 'slots', 'bench', 'waiting', 'steering', 'paid after', 'ring lap', 'best', 'worst'],
+      ['event', 'rivals', 'credits', 'mods', 'bare', 'stars', '3★', 'slots', 'bench', 'waiting', 'steering', 'paid after', 'ring lap', 'best', 'worst'],
       c.economy.map((e) => [
-        e.event, num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), num(e.stars, 1), num(e.slots, 1), num(e.bench, 1),
+        e.event, num(e.ships, 1), num(e.credits, 1), num(e.mods, 1), pct(e.bare ?? NaN), num(e.stars, 1), num(e.three ?? NaN, 1), num(e.slots, 1), num(e.bench, 1),
         num(e.loose, 1), pct(e.steering), num(e.paid, 1), num(e.lap), num(e.lapBest), num(e.lapWorst),
       ]),
     ),
   );
+  out.push('  lap N: a pacing lap, which the rivals shop before and do not fly. bare: rivals with nothing fitted.');
   out.push('  ring lap: the sim\'s estimate of a lap of the bare ring for each rival\'s ship, in seconds; best and worst in the field.');
 
   out.push('\nparts: who flew them and how those ships did');

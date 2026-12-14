@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../src/sim/rng';
 import { AUGMENTS } from '../../src/arena/sim/augments';
+import { starsOf } from '../../src/arena/sim/build';
 import { STYLES, type Style } from '../../src/arena/sim/bots';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import {
@@ -9,9 +10,11 @@ import {
   buy,
   buyBench,
   buyXp,
+  costOf,
   fit,
   gain,
   gainXp,
+  landsOn,
   newGarage,
   reroll,
   sell,
@@ -22,6 +25,7 @@ import {
   unlockBench,
   unlockSlot,
   waitingOf,
+  whyNot,
   worthOf,
   xpNeeded,
   type Garage,
@@ -85,11 +89,14 @@ function wrongWith(garage: Garage): string[] {
   say(benchUsed(garage) <= garage.benchSlots, 'no more on the bench than it holds');
   say(new Set(mods.map((mod) => mod.id)).size === mods.length, 'no mod built twice');
   say(mods.every((mod) => (COPIES_FOR as readonly number[]).includes(mod.copies)), 'every mod is whole stars');
-  say(PARTS.every((part) => waitingOf(garage, part.id) < KIT), 'three alike never left waiting');
+  say(PARTS.every((part) => waitingOf(garage, part.id) < KIT), 'three spares never left waiting: the third is the star');
+  // A spare is a spare of something: of a mod the racer has, and one with a star still to earn.
+  say(garage.loose.every((id) => builtOf(garage, id) !== undefined), 'no spare without its mod');
+  say(garage.loose.every((id) => (builtOf(garage, id)?.copies ?? 0) < COPIES_FOR[2]), 'no spare waiting on a mod with every star');
   // Alike together: once a part's run on the bench ends, it does not start again.
   say(
     garage.loose.every((id, i) => i === 0 || garage.loose[i - 1] === id || !garage.loose.slice(0, i - 1).includes(id)),
-    'components alike stand together',
+    'spares alike stand together',
   );
   say(garage.shop.length === SHOP_SIZE, 'a window of five');
   say(garage.unlocks >= 0 && garage.unlocks <= locked, `no level with nothing to unlock (${garage.unlocks} waiting, ${locked} locked)`);
@@ -108,7 +115,7 @@ describe('a garage, whatever is pressed', () => {
   function walk(seed: number, check: (garage: Garage, before: Garage, free: boolean, step: number) => void): Garage {
     const rng = makeRng(seed * 977);
     const pick = (n: number): number => Math.floor(rng.unitInterval() * n);
-    let garage: Garage = { ...newGarage(seed), credits: 40 };
+    let garage: Garage = { ...newGarage(seed), credits: 60 };
     for (let step = 0; step < STEPS; step += 1) {
       const before = garage;
       const act = pick(14);
@@ -160,7 +167,54 @@ describe('a garage, whatever is pressed', () => {
     }
   });
 
-  it('is never dealt a component for a mod with three stars', () => {
+  it('puts every copy bought where the rule says: a new mod fits at once, a spare waits, the third is the star', () => {
+    const seen = { ship: 0, bench: 0, wait: 0, star: 0, refused: 0 };
+    const starsIn = (g: Garage): number => [...g.parts, ...g.bench].reduce((sum, mod) => sum + starsOf(mod.copies), 0);
+    for (let seed = 1; seed <= WALKS; seed += 1) {
+      walk(seed, (garage, _before, _free, step) => {
+        if (step % 3 !== 0) return;
+        garage.shop.forEach((id, offer) => {
+          if (id === null) return;
+          const lands = landsOn(garage, id);
+          const no = whyNot(garage, offer);
+          const after = buy(garage, offer);
+          const at = `walk ${seed}, step ${step}, ${id}`;
+          const owned = builtOf(garage, id);
+          if (no !== undefined) {
+            seen.refused += 1;
+            if (after !== garage) throw new Error(`${at}: refused (${no}) and something changed`);
+            // No room is said exactly when there is nowhere for it, and for nothing else.
+            const full = owned !== undefined && owned.copies >= COPIES_FOR[2];
+            if ((no === 'Bench is full') !== (costOf(id) <= garage.credits && !full && lands === undefined)) {
+              throw new Error(`${at}: said "${no}" and would land on ${String(lands)}`);
+            }
+            return;
+          }
+          if (lands === undefined) throw new Error(`${at}: bought with nowhere to go`);
+          seen[lands] += 1;
+          if (after.credits !== garage.credits - costOf(id)) throw new Error(`${at}: paid ${garage.credits - after.credits}`);
+          const spares = waitingOf(after, id) - waitingOf(garage, id);
+          const used = benchUsed(after) - benchUsed(garage);
+          const stars = starsIn(after) - starsIn(garage);
+          const fitted = after.parts.length - garage.parts.length;
+          const ok =
+            lands === 'ship'
+              ? owned === undefined && garage.parts.length < garage.slots && fitted === 1 && used === 0 && after.parts[after.parts.length - 1]?.id === id && after.parts[after.parts.length - 1]?.copies === 1
+              : lands === 'bench'
+                ? owned === undefined && garage.parts.length === garage.slots && fitted === 0 && used === 1 && builtOf(after, id)?.copies === 1
+                : lands === 'wait'
+                  ? owned !== undefined && fitted === 0 && spares === 1 && used === 1 && stars === 0
+                  : owned !== undefined && fitted === 0 && waitingOf(garage, id) === KIT - 1 && waitingOf(after, id) === 0 && used === -(KIT - 1) && stars === 1;
+          if (!ok) throw new Error(`${at}: landed on ${lands} and the garage does not say so`);
+          if (wrongWith(after).length > 0) throw new Error(`${at}: ${wrongWith(after).join('; ')}`);
+        });
+      });
+    }
+    // Every way a copy can land was met, many times over, and so was every refusal.
+    for (const [what, count] of Object.entries(seen)) expect(count, what).toBeGreaterThan(50);
+  });
+
+  it('is never dealt a copy of a mod with three stars', () => {
     let deals = 0;
     for (let seed = 1; seed <= WALKS; seed += 1) {
       walk(seed, (garage, before, _free, step) => {
@@ -247,11 +301,14 @@ describe('a whole season, whoever is in the seat', () => {
       const result = playRound(season, undefined, false, { film: false });
       checkRound(season, result, `seed ${seed}, ${style}, step ${rounds + 1}`);
       if (result.dash !== undefined) {
-        // Autopilots that agree what everything is worth each take the reward they set off for.
+        // Everybody comes away with something, and nobody with what somebody else has. Most take the reward
+        // they set off for; a rival that raced another for one and lost has a leftover, and that is the exception.
         const due = activeRacers(result.season).length;
         if (result.dash.takes.length !== due) throw new Error(`seed ${seed}: ${result.dash.takes.length} takes for ${due} racers`);
+        const leaves = result.dash.takes.map((take) => take.leaf);
+        if (new Set(leaves).size !== leaves.length) throw new Error(`seed ${seed}: a reward was taken twice`);
         const missed = result.dash.takes.filter((take) => take.leftover === true);
-        if (missed.length > 0) throw new Error(`seed ${seed}: ${missed.length} autopilots missed their reward`);
+        if (missed.length * 2 > due) throw new Error(`seed ${seed}: ${missed.length} of ${due} autopilots missed their reward`);
       }
       season = result.season;
       rounds += 1;

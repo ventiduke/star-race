@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { STYLES } from '../../src/arena/sim/bots';
-import { RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
+import { builtOf, costOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
+import { newSeason } from '../../src/arena/sim/season';
+import { COPIES_FOR, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
 import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
 import { censusSeason, summariseCensus } from '../../scripts/arena/census';
-import { LADDER, type LadderRecord } from '../../scripts/arena/ladder';
+import { LADDER, ladderShop, type LadderRecord } from '../../scripts/arena/ladder';
 import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
 import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
 import { renderPage } from '../../scripts/arena/page';
@@ -223,6 +225,42 @@ describe('the balance tools: the rivals’ weights', () => {
       expect(style.bank(RIVAL_WEIGHTS.bank.from)).toBe(RIVAL_WEIGHTS.bank.credits);
       expect(style.bank(RIVAL_WEIGHTS.bank.until)).toBe(0);
     }
+  });
+});
+
+describe('the balance tools: the ladder’s scripted players', () => {
+  const season = newSeason(1000, { league: 'rookie' });
+  const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
+  const garage = (change: Partial<Garage>): Garage => ({ ...newGarage(1), credits: 40, ...change });
+
+  it('play by the rule as it is: a new part fits at once, and three spares are a star', () => {
+    for (const script of ['novice', 'casual', 'casual-rerolls', 'searcher'] as const) {
+      // Three slots, nothing fitted, three different parts in the window: all three are on the ship.
+      const fresh = ladderShop(script, season, garage({ credits: 6, shop: ['ion-thruster', 'winglets', 'torque-coil', null, null] }));
+      expect(fresh.parts.map((part) => part.id).sort(), script).toEqual(['ion-thruster', 'torque-coil', 'winglets']);
+      expect(fresh.loose, script).toEqual([]);
+      // A full ship, and three more of what it flies: three spares, which are a star.
+      const flown = garage({ parts: [mod('ion-thruster'), mod('winglets'), mod('torque-coil')], shop: ['winglets', 'winglets', 'winglets', null, null] });
+      const starred = ladderShop(script, season, flown);
+      // (At the least: one that rerolls may find more.)
+      expect(builtOf(starred, 'winglets')?.copies, script).toBeGreaterThanOrEqual(COPIES_FOR[1]);
+    }
+  });
+
+  it('seat a casual who finishes a star before starting another, and keeps two bench places to do it in', () => {
+    const flown = [mod('ion-thruster'), mod('winglets'), mod('torque-coil')];
+    // The spare that adds the star is taken before anything else in the window, even with money for one copy only.
+    const third = garage({ credits: costOf('winglets'), parts: flown, loose: ['winglets', 'winglets'], shop: ['ion-thruster', 'torque-coil', 'winglets', null, null] });
+    expect(builtOf(ladderShop('casual', season, third), 'winglets')?.copies).toBe(COPIES_FOR[1]);
+    // With one bench place left, it does not start a star it has not the room to collect.
+    const tight = garage({ parts: flown, benchSlots: 5, loose: ['winglets', 'winglets', 'ion-thruster', 'ion-thruster'], shop: ['torque-coil', null, null, null, null] });
+    expect(waitingOf(ladderShop('casual', season, tight), 'torque-coil')).toBe(0);
+    // It never rerolls; the one that does, does — and neither buys experience.
+    const nothing = garage({ parts: flown, shop: [null, null, null, null, null] });
+    expect(ladderShop('casual', season, nothing)).toEqual(nothing);
+    const rolled = ladderShop('casual-rerolls', season, nothing);
+    expect(rolled.rolls).toBeGreaterThan(nothing.rolls);
+    expect([rolled.xp, rolled.level]).toEqual([nothing.xp, nothing.level]);
   });
 });
 

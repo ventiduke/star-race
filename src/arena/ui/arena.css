@@ -120,7 +120,8 @@ svg {
    ------------------------------------------------------------------------ */
 
 #app.garage {
-  grid-template-columns: clamp(96px, 17vw, 196px) minmax(0, 1fr) clamp(76px, 11vw, 128px);
+  /* The rail is never narrower than a place, a tag and a three-figure score need. */
+  grid-template-columns: clamp(96px, 17vw, 196px) minmax(0, 1fr) clamp(84px, 11vw, 128px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'top top top'
@@ -162,6 +163,14 @@ svg {
 /* The garage's ship is a drawing, not the model: the stage rests. */
 #app.garage #stage {
   display: none;
+}
+/* The turntable, where something asks for it: the stage over the whole screen, and nothing else. */
+#app.studio #stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--space, #06090f);
 }
 #app.garage #view {
   /* A drawing board: a faint grid, and a little light behind the ship. */
@@ -489,10 +498,10 @@ svg {
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: 18px 1fr auto;
+  grid-template-columns: 16px 1fr auto;
   align-items: center;
-  column-gap: 4px;
-  padding: 0 6px 0 3px;
+  column-gap: 3px;
+  padding: 0 var(--s2) 0 var(--s1);
   background: var(--plate);
   border-left: 3px solid var(--c);
   text-align: left;
@@ -565,16 +574,53 @@ svg {
   color: var(--soft);
   white-space: nowrap;
 }
+/* The player's own: the hull it is built on and the league it is flown in, under the name. One button, and a quiet one. */
+.hullbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--s1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.hullbtn b {
+  font: 700 var(--t-label) / 1 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--c);
+}
+.hullbtn i {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.hullbtn.picked {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+/* Who a rival is, in the strip: said plainly, between its numbers and its hull. */
+.info .who {
+  color: var(--ink);
+}
 /* The augments, as one button: what they are is said in the strip. */
 .aug {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s2);
+  /* "✦ 3 augments" is wider than the heading on a narrow phone: the word goes under the number. */
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 var(--s2);
   width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s2);
-  font: 700 var(--t-body) var(--display);
+  font: 700 var(--t-body) / 1.1 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
   white-space: nowrap;
@@ -584,7 +630,7 @@ svg {
   pointer-events: auto;
 }
 .aug b {
-  font: 600 var(--t-micro) var(--display);
+  font: 600 var(--t-micro) / 1.1 var(--display);
   letter-spacing: var(--ls-label);
   color: var(--soft);
 }
@@ -808,6 +854,8 @@ svg {
   margin: var(--s1) 0 0;
   font-size: var(--t-body);
   line-height: 1.25;
+  /* Not one word left alone on a last line, where the browser knows how. */
+  text-wrap: pretty;
 }
 .info p.facts {
   font-weight: 600;
@@ -930,7 +978,9 @@ svg {
 }
 .benchbox {
   flex: 1;
-  min-width: 0;
+  /* Six places a thumb can hit, however narrow the phone: the heading, and six
+     of --tap with their gaps. The three buttons beside the bench give way first. */
+  min-width: calc(clamp(52px, 8vw, 84px) + 8px + 6 * var(--tap) + 5 * var(--s2));
   display: flex;
   align-items: stretch;
   gap: 8px;
@@ -950,6 +1000,7 @@ svg {
   font: 500 clamp(8px, 2.5vh, 10px) / 1.15 var(--display);
   font-style: normal;
   letter-spacing: 0.08em;
+  text-wrap: balance;
   color: var(--dim);
 }
 .bench {
@@ -957,7 +1008,7 @@ svg {
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--s2);
 }
 .cell {
   position: relative;
@@ -1002,25 +1053,60 @@ svg {
   background: rgba(18, 24, 33, 0.45);
   border: 1px dashed var(--rule);
 }
-/* A component that is waiting for two more like it: there, and not yet anything. */
+/* A spare that is waiting for the rest of its kit: there, and not yet anything. */
 .cell.loose {
   background: rgba(18, 24, 33, 0.7);
   border-top-style: dashed;
 }
-.cell.loose .ico,
 .cell.loose .nm {
-  opacity: 0.62;
+  opacity: 0.7;
 }
+/* How many of the kit there are, and the star they are for: on one line where the place is wide enough, on two where it is not. */
 .cell .wait {
-  font: 600 clamp(7px, 14cqh, 10px) var(--display);
-  letter-spacing: 0.06em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 3px;
+  max-width: 100%;
+  font: 600 clamp(8px, 15cqh, 11px) / 1.05 var(--display);
+  letter-spacing: 0.04em;
   color: var(--amber);
 }
+.cell .wait b,
+.cell .wait i {
+  font: inherit;
+  white-space: nowrap;
+}
+/* What has just come from the shop, where it went: lit once as the shop is put
+   away, and marked in a word for anybody who has asked for nothing to move. */
+.mod.arrived,
+.cell.arrived {
+  animation: arrived 2.2s ease-out 1;
+}
+@keyframes arrived {
+  0%,
+  55% {
+    box-shadow:
+      0 0 0 2px var(--green),
+      0 0 16px 3px color-mix(in srgb, var(--green) 65%, transparent);
+  }
+}
+.news {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 var(--s2);
+  background: var(--green);
+  color: var(--on-accent);
+  font: 700 clamp(8px, 16cqh, 11px) / 1.3 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+}
 .acts {
-  flex: none;
+  flex: 0 1 clamp(290px, 44vw, 520px);
+  min-width: 0;
   display: flex;
   gap: 6px;
-  width: clamp(290px, 44vw, 520px);
 }
 .acts .shopbtn {
   min-width: 0;
@@ -1094,8 +1180,11 @@ svg {
     gap: 6px;
   }
   .acts {
-    width: auto;
+    flex: none;
     height: 46px;
+  }
+  .benchbox {
+    min-width: 0;
   }
   .cell {
     height: 56px;
@@ -1259,27 +1348,37 @@ svg {
   height: 0;
   will-change: transform;
 }
+/* A tag rides above its ship, on a short lead down to it: the ship is under it, not behind it. */
 .r-tag b {
   position: absolute;
-  left: -10px;
-  top: -30px;
-  width: 20px;
-  height: 20px;
+  left: -9px;
+  top: -33px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--c);
   color: #06090f;
-  font: 700 13px/20px var(--display);
+  font: 700 12px/18px var(--display);
   text-align: center;
   box-shadow: 0 0 0 1.5px rgba(6, 9, 15, 0.9);
 }
 .r-tag u {
   position: absolute;
-  left: -13px;
-  top: -8px;
-  width: 26px;
+  left: -12px;
+  top: -12px;
+  width: 24px;
   height: 4px;
   background: rgba(6, 9, 15, 0.85);
   text-decoration: none;
+}
+.r-tag i {
+  position: absolute;
+  left: -0.5px;
+  top: -7px;
+  width: 1px;
+  height: 7px;
+  background: var(--c);
+  opacity: 0.8;
 }
 .r-tag u s {
   position: absolute;
@@ -1393,13 +1492,15 @@ svg {
   }
 }
 
+/* READY and GO are said at the top, between the order and the buttons: the grid is in the middle, and is not written across. */
 .r-big {
   position: absolute;
   left: 50%;
-  top: 38%;
+  top: calc(var(--s3) + var(--tap) / 2);
   transform: translate(-50%, -50%);
-  font: 700 64px var(--display);
+  font: 700 34px var(--display);
   letter-spacing: 0.3em;
+  text-indent: 0.3em;
   text-shadow: 0 0 24px rgba(56, 217, 255, 0.6);
   opacity: 0;
 }
@@ -1775,6 +1876,16 @@ svg {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 10px;
 }
+/* Before any fork is dealt there are no cards: the ring is the whole sheet. */
+.routebody.ring {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.routebody.ring .mapsay {
+  font-size: var(--t-body);
+  padding: var(--s3) 12%;
+  text-wrap: balance;
+}
 .fork {
   display: flex;
   flex-direction: column;
@@ -2065,10 +2176,7 @@ svg {
 #hud.chase .r-ticker {
   display: none;
 }
-#hud.chase .r-big {
-  top: 20%;
-  font-size: 34px;
-}
+
 
 /* ---------------------------------------------------------------------------
    Experience: the level, how far off the next is, and the things it unlocks
@@ -2297,7 +2405,6 @@ svg {
   text-align: center;
   font-size: var(--t-micro);
   line-height: 1.2;
-  text-wrap: balance;
   color: var(--soft);
   pointer-events: none;
 }

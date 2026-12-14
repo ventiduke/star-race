@@ -226,7 +226,7 @@ for (const [name, road] of [...roads].sort((a, b) => a[0].localeCompare(b[0]))) 
   );
 }
 
-console.log('\nthe dashes: a dash, on average — points, credits, experience, components — and how often a ship missed and was given a leftover');
+console.log('\nthe dashes: a dash, on average — points, credits, experience, parts — and how often a ship missed and was given a leftover');
 for (const [key, row] of dashes) {
   console.log(
     `${key.padEnd(12)} ${(row.points / row.runs).toFixed(2)} pts   ${(row.credits / row.runs).toFixed(2)} cr   ${(row.xp / row.runs).toFixed(2)} xp   ${(row.part / row.runs).toFixed(2)} parts   ${pct(row.nothing, row.runs)} left over`,

@@ -170,10 +170,14 @@ const RIBBON_FRAGMENT = /* glsl */ `
         colour = mix(colour, vec3(0.43, 0.91, 0.66), 0.6);
       }
 
-      alpha = body + rail * 0.8 * tick + centre * 0.4 + lanes + rung + flow;
-      colour = mix(colour, vec3(1.0), rail * 0.45 + centre * 0.3);
+      alpha = body + rail * 0.62 * tick + centre * 0.4 + lanes + rung + flow;
+      // A rail is the colour of its stretch: lifted a little toward white, never to it.
+      colour = mix(colour, vec3(1.0), rail * 0.14 + centre * 0.3);
     }
     gl_FragColor = vec4(colour * alpha * fade * uBright, 1.0);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -473,7 +477,7 @@ export class Course {
   // -------------------------------------------------------------------------
 
   private buildGates(): void {
-    const materials = shipMaterials(INK.cyan, INK.cyan);
+    const materials = shipMaterials();
     this.disposables.push(...Object.values(materials));
     const sectors = this.track.sectors;
 
@@ -541,7 +545,6 @@ export class Course {
       // One-sided: lettering read from behind is lettering read backwards.
       side: THREE.FrontSide,
       blending: THREE.AdditiveBlending,
-      toneMapped: false,
     });
     const geometry = new THREE.PlaneGeometry(width, width / 8);
     this.disposables.push(texture, material, geometry);

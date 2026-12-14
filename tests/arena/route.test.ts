@@ -473,20 +473,20 @@ describe('navigation is a part', () => {
     expect(of('prospector', 9).keen).toBeGreaterThan(of('prospector', 1).keen);
   });
 
-  it('is bought in the shop, three components like any other part, and takes a slot', () => {
+  it('is bought in the shop, one copy like any other part, takes a slot, and steers from the moment it is fitted', () => {
     const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
-    let garage = offering({ ...newGarage(1), credits: 20 }, 'debris-scanner', 'debris-scanner', 'debris-scanner');
+    let garage = offering({ ...newGarage(1), credits: 20 }, 'debris-scanner', 'debris-scanner');
     expect(canNavigate(garage)).toBe(false);
     expect(wanders(garage)).toBe(true);
-    // Two of them are a pair on the bench, and a pair steers nothing.
-    garage = buy(buy(garage, 0), 1);
-    expect(garage.loose).toEqual(['debris-scanner', 'debris-scanner']);
-    expect(canNavigate(garage)).toBe(false);
-    garage = buy(garage, 2);
+    garage = buy(garage, 0);
     expect(garage.parts.map((owned) => owned.id)).toEqual(['debris-scanner']);
     expect(garage.parts.length).toBeLessThanOrEqual(garage.slots);
     expect(canNavigate(garage)).toBe(true);
     expect(wanders(garage)).toBe(false);
+    // Another is a spare, on the bench, and takes no slot.
+    garage = buy(garage, 1);
+    expect(garage.parts.map((owned) => owned.id)).toEqual(['debris-scanner']);
+    expect(garage.loose).toEqual(['debris-scanner']);
     // On the bench it steers nothing; fitted again, it does.
     garage = stow(garage, 0);
     expect(garage.bench.map((owned) => owned.id)).toEqual(['debris-scanner']);
@@ -1003,6 +1003,7 @@ describe('the season, with a route in it', () => {
   // The season after a cut is waiting on an augment; these tests are not about that.
   const chosen = (season: Season): Season => ({
     seed: season.seed,
+    league: season.league,
     round: season.round,
     racers: season.racers,
     over: season.over,

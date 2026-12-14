@@ -15,14 +15,15 @@ import './ui/arena.css';
 import './ui/sheets.css';
 import './ui/shop.css';
 
-import { cssOf, lookOf } from '../render3d/livery';
+import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
-import { hasSeen, RATES, VIEWS, withSeen, withSettings, type Hint, type View } from './app/profile';
+import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, STOCK_CHOICE, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
-import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
+import { canDraw3d, loadStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
+import { DEFAULT_HULL, hullFrom, type HullId } from './sim/hulls';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
 import {
   buy,
@@ -55,14 +56,17 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
 import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
-import { mountRaceHud, type HudShip } from './ui/raceHud';
+import { lookFor } from './ui/looks';
+import { RULE_LINE } from './ui/partText';
+import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
+import { setupSheet } from './ui/setup';
 import { mountSheets } from './ui/sheet';
 
 /**
@@ -74,6 +78,15 @@ const SCALE_FULL = 5.4;
 const SCALE_LEAST = 2;
 /** In a solo run, where a ship has to fit in its lane. */
 const SCALE_SOLO = 1.5;
+/** From beside the track, on a long lens: a little over life size, so a ship fills what the lens frames. */
+const SCALE_TRACKSIDE = 1.4;
+/**
+ * The finish is watched from beside the line: for this long before a ship
+ * crosses it and this long after, in seconds of film. Once for whoever wins
+ * and once for the player.
+ */
+const FINISH_BEFORE = 2.2;
+const FINISH_AFTER = 0.9;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const app = $('app');
 const view = $('view');
@@ -110,12 +123,10 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
  * is in the garage, is one call to `wantStage()` after the first render.)
  */
 let stage: Stage | undefined;
-let above: LoadedStage['above'] | undefined;
 let stageAsked: Promise<void> | undefined;
 function wantStage(): Promise<void> {
   stageAsked ??= loadStage(canvas, quality).then((loaded) => {
     stage = loaded?.stage;
-    above = loaded?.above;
     // Where there is no 3D view the race is told by its HUD alone.
     app.classList.toggle('flat', stage === undefined);
     // A device that could draw it and did not get it — the link dropped — asks again at the next race.
@@ -192,16 +203,34 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-/** A new season, kept from the moment it exists: a reload must find this one, not deal another. */
-function startSeason(seed: number): Season {
-  const fresh = newSeason(seed);
+/**
+ * What the player has chosen to look like, beyond the hull: paint, finish,
+ * pattern, mark, number. Nothing chooses any of it yet — the screen that will
+ * sets this and calls `dress` — so it is the game's own livery.
+ */
+let paint: Partial<Omit<ShipLook, 'chassis'>> = {};
+
+/**
+ * The player's ship is the hull the season is flown on, in that paint. Said
+ * to the one place every screen asks (`lookOf('player')`), whenever a season
+ * is started, picked up or put in place.
+ */
+function dress(of: Season): void {
+  setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint));
+}
+
+/** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
+function startSeason(seed: number, setup: SeasonChoice): Season {
+  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
   store.saveRun({ season: fresh });
+  dress(fresh);
   return fresh;
 }
 
 /** The season moved: keep it. Every change to it goes through here. */
 function commit(next: Season): void {
   season = next;
+  dress(season);
   store.saveRun({ season });
 }
 
@@ -226,6 +255,9 @@ const TAP: Record<string, UiSound> = {
   bench: 'pick',
   racer: 'pick',
   augment: 'pick',
+  pickhull: 'pick',
+  pickleague: 'pick',
+  hull: 'pick',
 };
 /**
  * Whether the tap being handled has already been heard: a buy, a sale, a
@@ -274,16 +306,38 @@ const askedSeed = query.get('seed');
 const wanted = askedSeed === null || askedSeed === '' ? undefined : Number(askedSeed) >>> 0;
 const resumed = found.run !== undefined && (wanted === undefined || found.run.season.seed === wanted) ? found.run : undefined;
 
-let season: Season = resumed?.season ?? startSeason(wanted ?? freshSeed());
 /**
- * What is on screen. `loading` is a race that has been run and is waiting for
- * the stage to arrive; `results` and `dashdone` are a sheet over what was just
- * watched; `over` is the end of a season.
+ * What a season is started with: the hull and the league. It opens on what was
+ * chosen last time. An address that names a seed may name these too
+ * (`?seed=7&hull=anvil&league=works`); a seed alone is the usual hull in the
+ * usual league, whoever opens it, so that a seed is one season and not one
+ * for each player's habits.
  */
-let mode: 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
+let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE);
+/**
+ * With nothing to pick up and no seed asked for, a season is not begun until
+ * its sheet has been answered. Until then this one stands in — never saved,
+ * never drawn — so that everything below has a season to read.
+ */
+const asking = resumed === undefined && wanted === undefined;
+let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
+dress(season);
+/**
+ * What is on screen. `setup` is the sheet a season starts from; `loading` is a
+ * race that has been run and is waiting for the stage to arrive; `results` and
+ * `dashdone` are a sheet over what was just watched; `over` is the end of a
+ * season.
+ */
+let mode: 'setup' | 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
 let pending: RoundResult | undefined;
 let reel: Reel | undefined;
 let cursor = 0;
+/** The stretches of a film that are watched from beside the line, and which ship each is about. */
+let cuts: { from: number; to: number; focus: number }[] = [];
+/** Where on the lap the line a race ends on is: where the trackside camera stands for the finish. */
+let lineAt = 0;
+/** How many more frames the stage draws behind a sheet before it rests. */
+let behind = 0;
 // How the last film was watched is how the next one starts.
 let rate = store.profile.settings.rate;
 let paused = false;
@@ -292,7 +346,7 @@ let camera: View = store.profile.settings.camera;
 /** Things said once, in the garage's strip, and put away with a tap. */
 let lostNotice = found.lost;
 const HINT_TEXT: Record<Hint, string> = {
-  howto: 'Tap anything to see what it is. Tap a part, then where it should go. Three alike from the Shop build a mod.',
+  howto: `Tap anything to see what it is. Tap a part, then where it should go. ${RULE_LINE}`,
   install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
 };
 function faceOf(): GarageFace {
@@ -371,6 +425,8 @@ const sheets = mountSheets($('modal'));
 /** What a race said. Continue is the only way on; the film can be watched again first. */
 function showResults(result: RoundResult): void {
   mode = 'results';
+  // The finish is drawn behind the sheet once, and kept: nobody can see it move.
+  behind = 3;
   sound.scene('results');
   sheets.open(resultSheet(result), (act) => {
     if (pending === undefined) return;
@@ -403,13 +459,42 @@ function finishSeason(): void {
   sheets.open(overSheet(season), (act) => {
     if (act !== 'new') return;
     sheets.close();
-    beginSeason();
+    askSetup();
   });
 }
 
-/** A new season, from nothing. Whatever is chosen before a season starts is chosen on the way into here. */
-function beginSeason(): void {
-  season = startSeason(freshSeed());
+/**
+ * Before a season: the sheet that asks for a hull and a league. Nothing is
+ * begun, and nothing saved, until Start. The one way into a new season that
+ * was not asked for by its seed — whatever replaces this sheet replaces it
+ * here.
+ */
+function askSetup(): void {
+  mode = 'setup';
+  hud.stop();
+  setScreen('garage');
+  garage.clear();
+  const show = (): void =>
+    sheets.open(setupSheet(choice), (act, key) => {
+      if (act === 'start') beginSeason();
+      else if (act === 'pickhull' || act === 'pickleague') choose(act === 'pickhull' ? { hull: key } : { league: key });
+    });
+  /** A hull or a league picked: the sheet again, with it lit. Anything that is not one changes nothing. */
+  choose = (pick) => {
+    if (mode !== 'setup') return;
+    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice);
+    show();
+  };
+  show();
+}
+let choose: (pick: { hull?: string; league?: string }) => void = () => undefined;
+
+/** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
+function beginSeason(seed: number = freshSeed()): void {
+  if (mode !== 'setup') return;
+  store.update((profile) => withSetup(profile, choice));
+  sheets.close();
+  season = startSeason(seed, choice);
   toGarage();
 }
 
@@ -453,8 +538,10 @@ function toGarage(): void {
   }
 }
 
+/** A ship as the stage builds it: what is fitted, and how many slots its hull has grown to hold. */
 function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number): ShipSpec {
-  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield };
+  const slots = season.racers.find((racer) => racer.id === id)?.garage.slots;
+  return { id, isPlayer: id === 'player', build: kitOf(parts), shieldMax: shield, ...(slots === undefined ? {} : { slots }) };
 }
 
 /** Put a race on the stage: its circuit, its ships, and the film of it. Nothing moves yet. */
@@ -472,6 +559,16 @@ function beginFilm(result: RoundResult): void {
   const race = result.race;
   const filmEntrants = result.entrants;
   cursor = 0;
+  // The finish, from beside the line: the winner's, and then the player's own.
+  const mine = filmEntrants.findIndex((entrant) => entrant.id === 'player');
+  const crossed = race.events.filter((event) => event.kind === 'finish');
+  const window = (event: { tick: number; ship: number } | undefined): { from: number; to: number; focus: number }[] =>
+    event === undefined
+      ? []
+      : [{ from: event.tick - FINISH_BEFORE * TICK_HZ, to: event.tick + FINISH_AFTER * TICK_HZ, focus: event.ship }];
+  cuts = [...window(crossed[0]), ...window(crossed.find((event) => event.ship === mine && event !== crossed[0]))];
+  // A solo run ends where its strip does, not where it began.
+  lineAt = result.solo === undefined ? 0 : (result.layout.track.sectors[1]?.start ?? 0);
   paused = false;
   mode = 'race';
   setScreen('race');
@@ -520,7 +617,10 @@ function resumeResults(result: RoundResult): void {
   setScreen('race');
   showResults(result);
   void wantStage().then(() => {
-    if (pending === result && mode === 'results') stageFilm(result);
+    if (pending === result && mode === 'results') {
+      stageFilm(result);
+      behind = 3;
+    }
   });
 }
 
@@ -655,6 +755,14 @@ function showDashDone(takes: readonly DashTake[], end: StageEnd): void {
 
 let previous = performance.now();
 
+/**
+ * The turntable: a ship stood on the stage's stand and looked at, where there
+ * is no race. Nothing in the game shows it yet; the screen a season will start
+ * from does, and until then a script can (`__arena.studio`). While it is set
+ * the stage draws the stand, fitted to the part of the view `inset` leaves free.
+ */
+let turntable: { spec: ShipSpec; inset: { top: number; right: number; bottom: number; left: number } } | undefined;
+
 type Spot = { x: number; y: number; visible: boolean };
 
 /**
@@ -692,6 +800,38 @@ function spread(spots: readonly Spot[], least: number): Spot[] {
   return out;
 }
 
+/**
+ * Where the names of the stretches go. Beside the road, not on it, so no ship
+ * is ever under one; out of the way of the order, the buttons and the panel;
+ * and never on top of each other or of a ship — where two would be, the one
+ * nearer the middle of the picture is kept.
+ */
+function placeLabels(
+  on: Stage,
+  taken: ReturnType<typeof hud.furniture>,
+  hulls: readonly { x: number; y: number; visible: boolean; clear: number }[],
+  width: number,
+): { x: number; y: number; visible: boolean; text: string; kind: string }[] {
+  const placed: { x: number; y: number; half: number }[] = [];
+  return labels
+    .map((label) => {
+      const spot = on.screenAt(label.at, ROAD_HALF_WIDTH + 9, 2, label.route);
+      // About what its lettering takes: the stylesheet's ten pixels, spaced, and its padding.
+      const half = label.text.length * 4.3 + 8;
+      return { label, spot, half, off: Math.abs(spot.x - width / 2) };
+    })
+    .sort((a, b) => a.off - b.off)
+    .map(({ label, spot, half }) => {
+      const free =
+        spot.visible &&
+        [-half, 0, half].every((dx) => inside(spot.x + dx, spot.y, taken, 9) === undefined) &&
+        placed.every((other) => Math.abs(other.x - spot.x) > other.half + half + 4 || Math.abs(other.y - spot.y) > 18) &&
+        hulls.every((hull) => !hull.visible || Math.abs(hull.x - spot.x) > half + hull.clear || Math.abs(hull.y - spot.y) > 10 + hull.clear);
+      if (free) placed.push({ x: spot.x, y: spot.y, half });
+      return { x: spot.x, y: spot.y, visible: free, text: label.text, kind: label.kind };
+    });
+}
+
 function frame(now: number): void {
   const elapsed = Math.min(0.1, Math.max(0, (now - previous) / 1000));
   previous = now;
@@ -722,6 +862,11 @@ function frame(now: number): void {
       camera === 'chase',
     );
 
+    // How it is looked at this instant: round the whole circuit while the
+    // lights count, from beside the line for a finish, and otherwise as chosen.
+    const holding = cursor < START_HOLD * TICK_HZ;
+    const cut = holding ? undefined : cuts.find((one) => cursor >= one.from && cursor <= one.to);
+    const showing = holding ? 'orbit' : cut !== undefined ? 'tv' : camera;
     const ships = shipsAt(reel, cursor);
     stage?.frame({
       ships,
@@ -732,16 +877,23 @@ function frame(now: number): void {
       seconds: elapsed,
       width: box.width,
       height: box.height,
-      camera,
+      camera: showing,
       studio: false,
+      ...(cut === undefined ? {} : { focus: cut.focus, tvAt: lineAt }),
       // In a solo run every ship has a lane of its own to stay inside: drawn nearer its real size.
       shipScale:
-        camera === 'chase'
+        showing === 'chase'
           ? 1
-          : pending.solo !== undefined
-            ? SCALE_SOLO
-            : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
+          : showing === 'tv'
+            ? SCALE_TRACKSIDE
+            : pending.solo !== undefined
+              ? SCALE_SOLO
+              : showing === 'orbit'
+                ? SCALE_FULL
+                : Math.max(SCALE_LEAST, SCALE_FULL * Math.pow(stage?.zoom ?? 1, 0.8)),
       ownLanes: true,
+      // From above, each ship stands on a ring of its team's colour.
+      rings: showing === 'pack' || showing === 'orbit',
       // What the screen's own furniture covers: the order along the top or
       // down the side, and the player's numbers along the bottom.
       inset: tall
@@ -751,36 +903,40 @@ function frame(now: number): void {
 
     const tick = Math.floor(cursor);
     const done = cursor >= race.ticks - 1;
+    // What stands on the view: nothing that rides on the picture goes under it.
+    const taken = hud.furniture();
+    const hulls = ships.map((_, i) => stage?.tagOf(i) ?? { x: 0, y: 0, visible: false, clear: 0 });
+    // A tag rides above its ship, clear of it. From far off, where a ship is a speck, there are none.
+    const tags = spread(
+      hulls.map((hull) => ({ x: hull.x, y: hull.y - hull.clear - 3, visible: hull.visible && showing !== 'orbit' })),
+      showing === 'pack' ? 23 : 0,
+    ).map((tag, i) => {
+      const hull = hulls[i];
+      // A ship under the running order or the panel has no tag; one beside them has its tag beside them too.
+      if (!tag.visible || hull === undefined || inside(hull.x, hull.y, taken) !== undefined) return { ...tag, visible: false };
+      return { ...clearOf(tag.x, tag.y, taken, 16), visible: true };
+    });
     hud.update({
       standings: standingsAt(reel, cursor),
       frames: race.frames[tick] ?? [],
-      screen: spread(
-        ships.map((_, i) =>
-          stage === undefined ? { x: 0, y: 0, visible: false } : stage.screenOf(i, above),
-        ),
-        camera === 'chase' ? 0 : 23,
-      ),
-      marks:
-        stage === undefined || camera === 'chase'
-          ? []
-          : labels.map((s) => {
-              const spot = stage?.screenAt(s.at, 0, 2, s.route) ?? { x: 0, y: 0, visible: false };
-              // Not under the running order: a label there names nothing anybody can see.
-              const clear = tall ? spot.y > box.height * 0.13 : spot.x > box.width * 0.17 + 30;
-              return { ...spot, visible: spot.visible && clear, text: s.text, kind: s.kind };
-            }),
+      screen: tags,
+      marks: stage === undefined || showing !== 'pack' ? [] : placeLabels(stage, taken, hulls, box.width),
       laps: race.laps,
-      phase: cursor < START_HOLD * TICK_HZ ? 'hold' : done ? 'done' : 'racing',
+      phase: holding ? 'hold' : done ? 'done' : 'racing',
       rate,
       paused,
-      camera,
+      camera: showing === 'pack' ? 'pack' : 'chase',
+      setting: camera,
       progress: cursor / Math.max(1, race.ticks - 1),
     });
 
     if (done) showResults(pending);
-  } else if (mode === 'results' && reel !== undefined && pending !== undefined) {
-    // The finish, held, behind the results.
-    stage?.frame({
+  } else if (mode === 'results' && reel !== undefined && pending !== undefined && stage !== undefined && behind > 0) {
+    // The finish, held, behind the results: drawn, and then left. A sheet is
+    // over it and nothing in it moves, so drawing it sixty times a second was
+    // a whole race's work for a picture nobody can see change.
+    behind -= 1;
+    stage.frame({
       ships: shipsAt(reel, reel.race.ticks - 1),
       fixtures: [],
       sight: { planned: pending.layout.track.sectors.map(() => 0), nav: 3 },
@@ -832,15 +988,34 @@ function frame(now: number): void {
     if (dashStarted && ((mine?.done ?? -1) >= 0 || dash.over)) dashAfter += elapsed;
     if (dashAfter > 1.8) endDash();
   }
+  if (turntable !== undefined && stage !== undefined && mode !== 'race') {
+    const size = canvas.getBoundingClientRect();
+    stage.setStudio(turntable.spec);
+    stage.frame({
+      ships: [],
+      fixtures: [],
+      sight: { planned: [], nav: 0 },
+      filmSeconds: 0,
+      seconds: elapsed,
+      width: size.width,
+      height: size.height,
+      camera: 'orbit',
+      studio: true,
+      inset: turntable.inset,
+    });
+  }
   // The garage draws nothing here: its ship is a diagram, and the page draws that.
   // While something is playing the screen stays on; a film that is paused may sleep.
   wake.hold((mode === 'race' && !paused) || (mode === 'dash' && dashStarted));
   requestAnimationFrame(frame);
 }
 
-// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not.
+// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not —
+// and with nothing to pick up, at the sheet a season starts from.
 const moment = resumed === undefined ? undefined : momentOf(resumed);
-if (moment?.at === 'results') {
+if (asking) {
+  askSetup();
+} else if (moment?.at === 'results') {
   resumeResults(moment.result);
 } else if (moment?.at === 'dashdone') {
   hud.stop();
@@ -856,6 +1031,8 @@ requestAnimationFrame(frame);
 // The ship's diagram stands on its tail in a tall space and lies down in a wide one.
 window.addEventListener('resize', () => {
   if (mode === 'garage') garage.render(season);
+  // A sheet's backdrop is drawn again at the new size.
+  behind = 3;
 });
 
 // For a script: what is on screen, and a way to put a particular moment there.
@@ -871,6 +1048,10 @@ window.__arena = {
     solo: soloDue(season),
     cursor,
     ticks: reel?.race.ticks,
+    /** The hull and the league of the season being played; in `setup`, `choice` is what is picked so far. */
+    hull: hullFrom(playerOf(season).garage.augments),
+    league: season.league,
+    choice,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
     nav: garageStats(playerOf(season).garage).nav,
@@ -878,6 +1059,8 @@ window.__arena = {
     plan: playerOf(season).garage.plan,
     flown: reel?.race.plans,
     quality: stage?.currentQuality,
+    /** What the last frame cost the stage: draw calls and triangles, the whole frame. */
+    draw: stage?.stats(),
     camera,
     rate,
     zoom: stage?.zoom,
@@ -900,6 +1083,21 @@ window.__arena = {
     if (season.over) finishSeason();
     else toGarage();
   },
+  /** The sheet a season starts from, as "New season" puts it up. Nothing is begun until `start`. */
+  setup: () => {
+    sheets.close();
+    dashHud.stop();
+    app.classList.remove('dashing', 'loading');
+    pending = undefined;
+    reel = undefined;
+    dash = undefined;
+    dashEnded = undefined;
+    askSetup();
+  },
+  /** On that sheet: pick a hull, a league, or both — by id, as `state().choice` gives them. */
+  choose: (pick: { hull?: string; league?: string }) => choose(pick),
+  /** On that sheet: Start. A seed makes it a known season. */
+  start: (seed?: number) => beginSeason(seed === undefined ? undefined : seed >>> 0),
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>
     (reel?.race.events ?? [])
@@ -950,6 +1148,40 @@ window.__arena = {
   },
   release: () => {
     scripted = undefined;
+  },
+  /**
+   * The turntable, for a script: a hull, a build as `[part, stars]` pairs, how
+   * many slots, a look, the part of the view to leave free, and an angle to
+   * hold it at. `false` puts it away. The page shows the stage over the garage
+   * while it is up.
+   */
+  studio: (
+    what:
+      | false
+      | {
+          hull?: HullId;
+          parts?: readonly (readonly [string, number])[];
+          slots?: number;
+          look?: Partial<Omit<ShipLook, 'chassis'>>;
+          inset?: { top: number; right: number; bottom: number; left: number };
+          angle?: number;
+        },
+  ) => {
+    app.classList.toggle('studio', what !== false);
+    if (what === false) {
+      turntable = undefined;
+      paint = {};
+      dress(season);
+      return;
+    }
+    paint = what.look ?? {};
+    setPlayerLook(lookFor(what.hull ?? hullFrom(playerOf(season).garage.augments) ?? DEFAULT_HULL, paint));
+    const parts = (what.parts ?? []).map(([id, stars]) => ({ id, copies: COPIES_FOR[Math.max(0, Math.min(2, stars - 1))] ?? 1 }));
+    turntable = {
+      spec: { id: 'player', isPlayer: true, build: kitOf(parts), shieldMax: 0, slots: what.slots ?? parts.length },
+      inset: what.inset ?? { top: 0, right: 0, bottom: 0, left: 0 },
+    };
+    void wantStage().then(() => stage?.poseStudio(what.angle));
   },
   /** Whether sound is on, how loud it is this instant, and the last few sounds a tap or a purchase made. */
   sound: () => ({ on: sound.on, level: sound.level(), heard: [...heard] }),

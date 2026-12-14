@@ -305,6 +305,9 @@ const BODY_FRAGMENT = /* glsl */ `
     // Kept under the bloom threshold: a planet that glows is a lamp, not a planet.
     vec3 shade = colour * (lit * 0.52 + 0.008) * uShade;
     gl_FragColor = vec4(shade + glow, 1.0);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -334,6 +337,9 @@ const RING_FRAGMENT = /* glsl */ `
     // Dimmer than the planet they circle. A circuit can sit right over a ring,
     // and lit ice at full brightness is then the whole picture and the road is gone.
     gl_FragColor = vec4(colour * shadow * 0.4, density * 0.8);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -366,6 +372,9 @@ const HOLE_FRAGMENT = /* glsl */ `
     float alpha = clamp(bright + (1.0 - hole), 0.0, 1.0);
     alpha = max(alpha, (1.0 - smoothstep(0.9, 1.0, r)));
     gl_FragColor = vec4(hot * bright * 2.2, alpha);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -446,6 +455,9 @@ export class Sky {
           float d = length(gl_PointCoord - 0.5);
           float a = 1.0 - smoothstep(0.1, 0.5, d);
           gl_FragColor = vec4(vColour * a * 0.9, 1.0);
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
       blending: THREE.AdditiveBlending,
@@ -568,7 +580,6 @@ export class Sky {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       depthTest: false,
-      toneMapped: false,
     });
     const glow = core.clone();
     glow.opacity = 0.35;
@@ -669,7 +680,7 @@ export class Sky {
 
   /** A shipyard, far enough off to be a silhouette with lights on. */
   private buildStation(spec: { azimuth: number; elevation: number }): void {
-    const materials = shipMaterials(INK.cyan, INK.amber);
+    const materials = shipMaterials();
     const kit = new Kit();
     kit.add(box(60, 3, 3), 'gunmetal');
     kit.add(box(3, 34, 3), 'gunmetal', [-8, 0, 0]);

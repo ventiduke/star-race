@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shopAs, STYLES, type Style } from '../../src/arena/sim/bots';
+import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { ARENA, stageOf, stageStart } from '../../src/arena/sim/circuit';
 import { debriefOf } from '../../src/arena/sim/debrief';
 import { newGarage, worthOf, type Garage } from '../../src/arena/sim/garage';
@@ -36,6 +37,7 @@ import {
   POINTS,
   ROUNDS,
   STAGE_END,
+  START_SLOTS,
   XP_BUY,
   XP_COST,
   XP_FOR,
@@ -61,9 +63,8 @@ describe('a season', () => {
     const season = raceSeason(11);
     expect(season.racers).toHaveLength(FIELD);
     expect(playerOf(season).garage.parts).toHaveLength(0);
-    // One visit buys components, and seldom three alike: a rival has shopped if it holds anything at all.
-    const holds = (r: Season['racers'][number]): number => r.garage.parts.length + r.garage.bench.length + r.garage.loose.length;
-    expect(season.racers.filter((r) => !r.isPlayer).every((r) => holds(r) > 0)).toBe(true);
+    // One copy is a mod, and it fits at once: a rival that has shopped has something on its ship.
+    expect(season.racers.filter((r) => !r.isPlayer).every((r) => r.garage.parts.length > 0)).toBe(true);
   });
 
   it('is the same season for the same seed', () => {
@@ -285,24 +286,30 @@ describe('the pacing laps', () => {
     }
   });
 
-  it('puts ships with something built on the grid for race one', () => {
+  it('puts nobody on a bare hull: not on the first pacing lap, and not on the grid for race one', () => {
     let rivals = 0;
     let mods = 0;
+    let bareAtOnce = 0;
     let bare = 0;
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      let season = newSeason(seed, 'allrounder');
-      while (season.pacing > 0) season = playRound(season, ARENA).season;
-      for (const racer of season.racers) {
-        if (racer.isPlayer) continue;
-        rivals += 1;
-        mods += racer.garage.parts.length;
-        bare += racer.garage.parts.length === 0 ? 1 : 0;
+      for (const league of LEAGUE_IDS) {
+        let season = newSeason(seed, { style: 'allrounder', league });
+        // The first pacing lap: one visit to the shop, six credits, and a copy is a mod.
+        for (const racer of season.racers) if (!racer.isPlayer && racer.garage.parts.length === 0) bareAtOnce += 1;
+        while (season.pacing > 0) season = playRound(season, ARENA).season;
+        for (const racer of season.racers) {
+          if (racer.isPlayer) continue;
+          rivals += 1;
+          mods += racer.garage.parts.length;
+          bare += racer.garage.parts.length === 0 ? 1 : 0;
+        }
       }
     }
-    // Four visits to the shop, three components to a mod: two built, near enough, and hardly anybody on a
-    // bare hull. It was five parts when a part worked the moment it was bought.
-    expect(mods / rivals).toBeGreaterThan(1.5);
-    expect(bare / rivals).toBeLessThan(0.1);
+    // The owner felt 46% of ships bare on the first pacing lap, when three alike were needed to fit anything.
+    expect(bareAtOnce / rivals).toBeLessThan(0.1);
+    // Four visits to the shop by race one: every slot it started with filled, at the least.
+    expect(mods / rivals).toBeGreaterThanOrEqual(START_SLOTS);
+    expect(bare).toBe(0);
   });
 
   it('can be left out, for a season that starts at race one', () => {
@@ -369,12 +376,14 @@ describe('asking for a round the season is not waiting on', () => {
 
   it('never loses a person their augment when the dash is flown for them', () => {
     const waiting = toFirstDash(7);
-    expect(playerOf(waiting).garage.augments).toHaveLength(0);
+    // Nothing but the hull's rule, which was there from the start.
+    expect(playerOf(waiting).garage.augments).toEqual(['hull-needle']);
     // Asked for the next round with the dash unflown: the dash is flown, and the choice it leads to is made.
     const result = playRound(waiting, ARENA);
     expect(result.round).toBe(waiting.round);
     expect(result.season.offer).toBeUndefined();
-    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(1);
+    // The hull's rule, and the one the stage's end gave.
+    for (const racer of activeRacers(result.season)) expect(racer.garage.augments, racer.id).toHaveLength(2);
   });
 
   it('takes one of the augments on offer for a person who races on without choosing', () => {
@@ -384,8 +393,9 @@ describe('asking for a round the season is not waiting on', () => {
     const result = playRound(offered, ARENA);
     expect(result.season.offer).toBeUndefined();
     const taken = playerOf(result.season).garage.augments;
-    expect(taken).toHaveLength(1);
-    expect(offered.offer).toContain(taken[0]);
+    expect(taken).toHaveLength(2);
+    expect(taken[0]).toBe('hull-needle');
+    expect(offered.offer).toContain(taken[1]);
   });
 });
 
@@ -444,9 +454,13 @@ describe('the rivals who build a faction', () => {
   });
 
   it('has every rival buy something before the first race', () => {
+    // A season as it is played: three pacing laps, and so four visits to the shop before anything counts.
+    // (One visit and six credits is not a promise: a rival that is shown nothing it wants keeps its money.)
     for (const seed of [1, 2, 3, 4, 5]) {
-      for (const racer of raceSeason(seed).racers) {
-        if (!racer.isPlayer) expect(racer.garage.parts.length + racer.garage.loose.length).toBeGreaterThan(0);
+      let season = newSeason(seed);
+      while (season.pacing > 0) season = playRound(season, undefined, false, { film: false }).season;
+      for (const racer of season.racers) {
+        if (!racer.isPlayer) expect(racer.garage.parts.length, `${racer.id}, seed ${seed}`).toBeGreaterThan(0);
       }
     }
   });
@@ -465,17 +479,22 @@ describe('the debrief', () => {
   });
 
   it('tells a wrecked ship it was wrecked, and what did it, first', () => {
-    // Find a race in which somebody was wrecked: they are common.
-    for (let seed = 1; seed < 30; seed += 1) {
-      const result = playRound(raceSeason(seed, 'racer'), ARENA);
-      const wrecked = result.race.reports.find((r) => r.wrecks > 0);
-      if (wrecked === undefined) continue;
-      const debrief = debriefOf(result.race, wrecked.ship, result.entrants.map((e) => e.name));
-      expect(debrief.findings[0]?.tone).toBe('bad');
-      expect(debrief.findings.some((f) => /wrecked/i.test(f.title))).toBe(true);
-      return;
+    // Find a race in which somebody was wrecked. Not the first of a season, as a rule: the rivals buy for
+    // pace before they buy guns, so a season is looked through until one turns up.
+    for (let seed = 1; seed < 6; seed += 1) {
+      let season = raceSeason(seed, 'racer');
+      while (!season.over) {
+        const result = playRound(season);
+        season = result.season;
+        const wrecked = result.pacing === undefined && result.solo === undefined ? result.race.reports.find((r) => r.wrecks > 0) : undefined;
+        if (wrecked === undefined) continue;
+        const debrief = debriefOf(result.race, wrecked.ship, result.entrants.map((e) => e.name));
+        expect(debrief.findings[0]?.tone).toBe('bad');
+        expect(debrief.findings.some((f) => /wrecked/i.test(f.title))).toBe(true);
+        return;
+      }
     }
-    throw new Error('no wreck in thirty races: the test has nothing to look at');
+    throw new Error('no wreck in five seasons: the test has nothing to look at');
   });
 
   it('gives every ability a line, and says so when one never fired', () => {

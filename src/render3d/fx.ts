@@ -60,7 +60,6 @@ export class Plume {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
-      toneMapped: false,
     };
     this.sheathMaterial = new THREE.MeshBasicMaterial({ ...base, color: nozzle.tint ?? INK.cyan });
     this.sheath = new THREE.Mesh(PLUME, this.sheathMaterial);
@@ -72,7 +71,6 @@ export class Plume {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.group.position.copy(nozzle.position);
@@ -155,6 +153,9 @@ export class Trail {
           // Soft across its width: a wake, not a strip of tape.
           float soft = 1.0 - abs(vSide);
           gl_FragColor = vec4(uColour * vAlpha * soft * soft * 1.6, 1.0);
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
       transparent: true,
@@ -235,6 +236,9 @@ export class Sparks {
           float d = length(gl_PointCoord - 0.5);
           float a = 1.0 - smoothstep(0.0, 0.5, d);
           gl_FragColor = vec4(vColour.rgb * a * vColour.a * 2.0, 1.0);
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
       transparent: true,
@@ -334,6 +338,9 @@ const SHIELD_FRAGMENT = /* glsl */ `
     float a = rim * (0.02 + 0.13 * uLevel) + cell * (0.006 * uLevel + 0.5 * uFlash) * (0.5 + sweep);
     a += uFlash * (0.2 + rim * 0.9);
     gl_FragColor = vec4(mix(uColour, vec3(1.0), uFlash * 0.6) * a, 1.0);
+    // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -447,7 +454,7 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
     );
     const spikes = new THREE.Mesh(
       new THREE.IcosahedronGeometry(2.1, 0),
-      new THREE.MeshBasicMaterial({ color: colour, wireframe: true, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: colour, wireframe: true }),
     );
     spikes.name = 'pulse';
     const glow = new THREE.Sprite(
@@ -458,7 +465,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         opacity: 0.7,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     glow.scale.setScalar(13);
@@ -472,7 +478,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     ring.rotation.x = -Math.PI / 2;
@@ -492,14 +497,13 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     disc.rotation.x = -Math.PI / 2 + 0.25;
     disc.name = 'spin';
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(3.5, 0.16, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
     );
     rim.name = 'face';
     const glow = new THREE.Sprite(
@@ -510,7 +514,6 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
         opacity: 0.5,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     glow.scale.setScalar(34);
@@ -519,7 +522,11 @@ export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Gr
   return group;
 }
 
-/** A shot between two ships: a streak with a bright head. */
+/**
+ * A shot between two ships. A laser is a bar of light from one to the other
+ * for as long as it burns; a missile is a bright head that travels, with a
+ * tail behind it.
+ */
 export class Shot {
   readonly group = new THREE.Group();
   private readonly beam: THREE.Mesh;
@@ -536,7 +543,6 @@ export class Shot {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.head = new THREE.Sprite(
@@ -546,7 +552,6 @@ export class Shot {
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        toneMapped: false,
       }),
     );
     this.beam.frustumCulled = false;
@@ -555,24 +560,28 @@ export class Shot {
   }
 
   /**
-   * `age` runs 0 at the trigger to 1 when it lands. A beam (tractor) joins the
-   * two ships for as long as it holds; a missile is a head that travels.
+   * `age` runs 0 at the trigger to 1 when it lands. A beam joins the two
+   * ships for as long as it holds; a missile is a head that travels. `scale`
+   * is how much bigger than life the ships are drawn: a shot between two
+   * ships drawn five times their size is drawn five times its own, or it is a
+   * hair between two boards.
    */
-  update(from: THREE.Vector3, to: THREE.Vector3, age: number, beam: boolean, colour: number): void {
+  update(from: THREE.Vector3, to: THREE.Vector3, age: number, beam: boolean, colour: number, scale = 1): void {
     this.group.visible = true;
     const head = beam ? to.clone() : from.clone().lerp(to, Math.min(1, age));
-    if (!beam) head.y += Math.sin(Math.min(1, age) * Math.PI) * 2.2;
-    const tailAt = beam ? from.clone() : from.clone().lerp(to, Math.max(0, age - 0.28));
+    if (!beam) head.y += Math.sin(Math.min(1, age) * Math.PI) * 2.2 * scale;
+    const tailAt = beam ? from.clone() : from.clone().lerp(to, Math.max(0, age - 0.34));
     this.beam.position.copy(tailAt);
     this.beam.lookAt(head);
     const length = tailAt.distanceTo(head);
-    this.beam.scale.set(beam ? 2.2 : 1.4, beam ? 2.2 : 1.4, Math.max(0.01, length));
+    const thick = (beam ? 2.4 : 1.7) * scale;
+    this.beam.scale.set(thick, thick, Math.max(0.01, length));
     const material = this.beam.material as THREE.MeshBasicMaterial;
     material.color.setHex(colour);
-    material.opacity = beam ? 0.55 + 0.25 * Math.sin(age * 40) : 0.9;
+    material.opacity = beam ? 0.6 + 0.3 * Math.sin(age * 40) : 0.75;
     this.head.position.copy(head);
     this.head.material.color.setHex(colour);
-    this.head.scale.setScalar(beam ? 3 : 4.5);
+    this.head.scale.setScalar((beam ? 3.4 : 5.5) * scale);
   }
 
   hide(): void {
@@ -583,5 +592,238 @@ export class Shot {
     this.beam.geometry.dispose();
     (this.beam.material as THREE.Material).dispose();
     this.head.material.dispose();
+  }
+}
+
+/** How a mark is drawn inside its square: a ring between two radii, cut into dashes or not, turning or not. */
+export interface MarkShape {
+  /** Where the ring starts and ends, as shares of the mark's radius. From 0 it is a soft disc. */
+  readonly inner: number;
+  readonly outer: number;
+  /** How many dashes the ring is cut into; none if left out. */
+  readonly dashes?: number;
+  /** How fast the dashes go round, turns a second. */
+  readonly spin?: number;
+}
+
+const MARK_MOST = 224;
+
+/**
+ * Every ring and flash in the race, in one draw call.
+ *
+ * A ring on the road under a ship says what the ship is in — a surge, a
+ * slingshot, a slowing, the moment after a wreck when nothing can touch it. A
+ * ring that grows from a wreck is the wreck. A flash at a muzzle and a ring at
+ * the far end are a shot leaving and landing. They are all the same thing to
+ * a graphics card: a square with a ring drawn in it, lying on the road or
+ * turned to the camera, in a colour. So they are one instanced mesh, filled
+ * again every frame from what the film says is happening at that instant —
+ * nothing here remembers anything, which is why a film can be paused, skipped
+ * and run backwards under it.
+ */
+export class Marks {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly colour: THREE.InstancedBufferAttribute;
+  private readonly shape: THREE.InstancedBufferAttribute;
+  private readonly material: THREE.ShaderMaterial;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly tint = new THREE.Color();
+  private readonly painted: boolean;
+  private count = 0;
+
+  /**
+   * `painted` marks are laid over what is under them, like paint; the others
+   * are light and add to it. A flash is light. A ring that has to stay a
+   * team's colour on a road that is itself lit is paint: light on light goes
+   * white, whatever colour either was.
+   */
+  constructor(painted = false) {
+    const geometry = new THREE.PlaneGeometry(2, 2);
+    geometry.rotateX(-Math.PI / 2);
+    this.colour = new THREE.InstancedBufferAttribute(new Float32Array(MARK_MOST * 4), 4);
+    this.shape = new THREE.InstancedBufferAttribute(new Float32Array(MARK_MOST * 4), 4);
+    this.colour.setUsage(THREE.DynamicDrawUsage);
+    this.shape.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('aColour', this.colour);
+    geometry.setAttribute('aShape', this.shape);
+    this.material = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: /* glsl */ `
+        attribute vec4 aColour;
+        attribute vec4 aShape;
+        varying vec2 vAt;
+        varying vec3 vColour;
+        varying vec4 vShape;
+        void main() {
+          vAt = position.xz;
+          vColour = aColour.rgb;
+          vShape = aShape;
+          vec4 mv;
+          if (aColour.a > 0.5) {
+            // Turned to the camera: the middle is placed, and the corners are laid out on the screen.
+            mv = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            mv.xy += position.xz * length(instanceMatrix[0].xyz);
+          } else {
+            mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          }
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vAt;
+        varying vec3 vColour;
+        varying vec4 vShape;
+        void main() {
+          float r = length(vAt);
+          float edge = 0.035;
+          float a;
+          if (vShape.x <= 0.0) {
+            a = 1.0 - smoothstep(0.0, vShape.y, r);
+            a *= a;
+          } else {
+            a = smoothstep(vShape.x - edge, vShape.x, r) * (1.0 - smoothstep(vShape.y, vShape.y + edge, r));
+          }
+          if (vShape.z > 0.5) {
+            float turn = atan(vAt.y, vAt.x) / 6.2831853 + uTime * vShape.w;
+            a *= smoothstep(0.2, 0.27, abs(fract(turn * vShape.z) - 0.5));
+          }
+          gl_FragColor = ${painted ? 'vec4(vColour, min(1.0, a * vShape.w))' : 'vec4(vColour * a, 1.0)'};
+          // Graded here when the frame goes straight to the screen; left alone when a composer will grade it.
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: painted ? THREE.NormalBlending : THREE.AdditiveBlending,
+    });
+    this.painted = painted;
+    this.mesh = new THREE.InstancedMesh(geometry, this.material, MARK_MOST);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+  }
+
+  /** Start a frame: everything drawn last frame is forgotten. */
+  begin(): void {
+    this.count = 0;
+  }
+
+  private put(at: THREE.Vector3, radius: number, colour: number, strength: number, shape: MarkShape, facing: boolean): void {
+    if (this.count >= MARK_MOST || strength <= 0.004 || radius <= 0) return;
+    const i = this.count;
+    this.count += 1;
+    this.matrix.makeScale(radius, radius, radius).setPosition(at);
+    this.mesh.setMatrixAt(i, this.matrix);
+    // Light is brighter the stronger it is; paint is the colour it is, and only more or less solid.
+    this.tint.setHex(colour).multiplyScalar(this.painted ? 1 : strength);
+    this.colour.setXYZW(i, this.tint.r, this.tint.g, this.tint.b, facing ? 1 : 0);
+    this.shape.setXYZW(i, shape.inner, shape.outer, this.painted ? 0 : (shape.dashes ?? 0), this.painted ? strength : (shape.spin ?? 0));
+  }
+
+  /** A mark lying flat, on the road. */
+  ground(at: THREE.Vector3, radius: number, colour: number, strength: number, shape: MarkShape): void {
+    this.put(at, radius, colour, strength, shape, false);
+  }
+
+  /** A mark turned to the camera: a flash, a puff of smoke, a sphere seen as its outline. */
+  face(at: THREE.Vector3, radius: number, colour: number, strength: number, shape: MarkShape): void {
+    this.put(at, radius, colour, strength, shape, true);
+  }
+
+  /** End a frame: what was put is what is drawn. */
+  end(time: number): void {
+    this.mesh.count = this.count;
+    this.mesh.visible = this.count > 0;
+    (this.material.uniforms.uTime as { value: number }).value = time;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.colour.needsUpdate = true;
+    this.shape.needsUpdate = true;
+  }
+
+  get drawn(): number {
+    return this.count;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
+const CHUNK_MOST = 60;
+/** How many pieces come off one wreck. */
+export const CHUNKS_EACH = 10;
+
+/**
+ * What comes off a wreck: a handful of pieces of hull thrown out and
+ * tumbling, hot at first. One mesh for every wreck in the race, placed from
+ * how long ago each wreck was — so, like the marks, it can be paused and
+ * skipped under.
+ */
+export class Chunks {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly turn = new THREE.Quaternion();
+  private readonly axis = new THREE.Vector3();
+  private readonly at = new THREE.Vector3();
+  private readonly size = new THREE.Vector3();
+  private readonly tint = new THREE.Color();
+  private count = 0;
+
+  constructor() {
+    const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.5, flatShading: true });
+    this.mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1, 0), material, CHUNK_MOST);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+  }
+
+  begin(): void {
+    this.count = 0;
+  }
+
+  /**
+   * The pieces of one wreck. `age` is 0 at the wreck to 1 when the last piece
+   * is gone; `seed` makes each ship's pieces its own; `colour` is the hull's.
+   */
+  burst(origin: THREE.Vector3, age: number, seed: number, colour: number, scale: number): void {
+    const out = 1 - Math.exp(-3.2 * age);
+    for (let k = 0; k < CHUNKS_EACH && this.count < CHUNK_MOST; k += 1) {
+      // A cheap hash to a direction: the same pieces go the same way every time the film is here.
+      const h = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453;
+      const a = (h - Math.floor(h)) * Math.PI * 2;
+      const g = Math.sin((seed + 1) * 4.123 + k * 9.731) * 0.5 + 0.5;
+      const reach = (5 + g * 7) * scale * out;
+      this.at.set(origin.x + Math.cos(a) * reach, origin.y + (0.6 + g * 2.4) * scale * Math.sin(age * Math.PI), origin.z + Math.sin(a) * reach);
+      this.axis.set(Math.cos(a * 3), g - 0.5, Math.sin(a * 2)).normalize();
+      this.turn.setFromAxisAngle(this.axis, age * (6 + g * 10));
+      const big = (0.28 + g * 0.42) * scale * (1 - age * 0.75);
+      this.size.set(big, big * 0.5, big * 0.8);
+      this.matrix.compose(this.at, this.turn, this.size);
+      this.mesh.setMatrixAt(this.count, this.matrix);
+      // Hot off the hull, soot by the time it stops.
+      const hot = Math.max(0, 1 - age * 2.4);
+      this.tint.setHex(colour).multiplyScalar(0.35 * (1 - hot)).add(new THREE.Color(0xff7a2a).multiplyScalar(hot * 2.2));
+      this.mesh.setColorAt(this.count, this.tint);
+      this.count += 1;
+    }
+  }
+
+  end(): void {
+    this.mesh.count = this.count;
+    this.mesh.visible = this.count > 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
   }
 }

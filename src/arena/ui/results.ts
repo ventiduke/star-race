@@ -27,6 +27,26 @@ export const count = (n: number, one: string, many = `${one}s`): string => `${n}
 const listed = (names: readonly string[]): string =>
   names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
+/**
+ * After a warm-up, the one finding that is about the build and not about two
+ * ships made slow on purpose: how much of the ship is filled, how many laps
+ * are left to fill it in, and what there is to spend. `after` is the season
+ * with the lap run and paid.
+ */
+export function shipNote(after: Season): { tone: 'note'; title: string; detail: string } {
+  const garage = playerOf(after).garage;
+  const fitted = garage.parts.length;
+  const waiting = garage.loose.length + garage.bench.length;
+  const left = after.pacing;
+  return {
+    tone: 'note',
+    title: fitted === 0 ? 'Nothing fitted yet' : `${fitted} of ${garage.slots} slots filled`,
+    detail: `${left > 0 ? `${count(left, 'warm-up lap')} left before race 1` : 'Race 1 is next, and it scores'}. ${
+      waiting > 0 ? `${waiting} on the bench, not racing. ` : ''
+    }${CREDIT} ${garage.credits} to spend${fitted < garage.slots ? ': a part bought in the Shop fits at once' : ''}.`,
+  };
+}
+
 /** What a race said, as a sheet. */
 export function resultSheet(result: RoundResult): SheetSpec {
   const { race, entrants } = result;
@@ -78,7 +98,8 @@ export function resultSheet(result: RoundResult): SheetSpec {
 
   // A pacing lap is flown against two ships made slow on purpose. Being quicker
   // than them is not a finding about the build, and is not said as one.
-  const told = pacing ? debrief.findings.filter((finding) => finding.tone !== 'good') : debrief.findings;
+  // What is true of a warm-up is the ship that flew it: what is on it, and what there is to spend on it.
+  const told = pacing ? [shipNote(result.season), ...debrief.findings.filter((finding) => finding.tone !== 'good')] : debrief.findings;
   const findings = told
     .map(
       (finding) => `<div class="res-find f-${finding.tone}">

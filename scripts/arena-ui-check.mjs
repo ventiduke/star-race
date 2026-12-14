@@ -4,15 +4,16 @@
 //   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
 //                                   [--only 844x390,667x375] [--legacy]
 //
-// Drives the garage, the shop, the route sheet, a race, its results, the dash's
-// result, the augment choice and the end of a season under headless Chromium at
+// Drives the sheet a season starts from, the garage, the shop in every state a
+// card can be in, the route sheet, a race, its results, the dash's result, the
+// augment choice and the end of a season under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
 // forgive:
 //
 //   primary   a button that moves the game on is not wholly on the screen
 //   small     something tappable is under 44 px either way
-//   clipped   an element's text is bigger than the box that cuts it off
+//   clipped   an element's text is bigger than the box that cuts it off, or runs out of the button it is on
 //   inset     words or a button are under the notch or the home bar
 //
 // What is allowed to break a rule is listed in ALLOW below, each with its
@@ -81,9 +82,9 @@ const ALLOW = [
   { rule: 'small', selector: '.racer', why: 'the field rail: ten rows cannot be 44 px in a phone on its side; it becomes a sheet when the garage is re-laid' },
   { rule: 'small', selector: '.stat', why: 'six numbers and a tab in the height of a phone: 44 px wide rows, a little under it tall, until the garage is re-laid' },
   { rule: 'small', selector: '.set.league', why: 'as the stat rows: the same column' },
-  { rule: 'small', selector: '.cell', why: 'a bench place is as wide as a sixth of the bench: 44 px at 667 wide and a little under at the narrowest' },
   { rule: 'small', selector: '.mod', why: 'a module is the size the hull gives it' },
   { rule: 'small', selector: '.lnk', why: 'a faction named in a sentence: the Factions tab is the 44 px way to the same thing' },
+  { rule: 'clipped', selector: '.lnk', why: 'its tap area is made 44 px tall by an unseen box that stands out of it, and that box is all that spills' },
   { rule: 'clipped', selector: '.mod .nm, .cell .nm', why: 'a part name on a module is clamped to two lines; its full name is in the strip when tapped' },
   { rule: 'clipped', selector: '.arm *, .fork *', why: 'the route sheet is re-laid in a later stage' },
 ];
@@ -185,7 +186,8 @@ const AUDIT = ({ inset, allow, primary }) => {
 
     const cs = getComputedStyle(el);
     const cuts = /hidden|clip/.test(cs.overflowX + cs.overflowY);
-    if (cuts && textOf(el) !== '' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && !excused('clipped', el)) {
+    // Cut off by its own box — or, on a button that cuts nothing, run out of it and printed over whatever is beside it.
+    if ((cuts || tappable) && textOf(el) !== '' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && !excused('clipped', el)) {
       out.clipped.push({
         el: nameOf(el),
         text: textOf(el),
@@ -205,6 +207,7 @@ const AUDIT = ({ inset, allow, primary }) => {
 /** The buttons that move the game on. */
 const PRIMARY = [
   '[data-primary]',
+  '[data-do=start]',
   '[data-do=race]',
   '[data-do=continue]',
   '[data-do=new]',
@@ -233,10 +236,22 @@ const browser = await chromium.launch({
 
 const report = [];
 const errors = [];
+/** The two families every screen is set in, as `document.fonts.load` is asked for them. */
+const FACES = ['400 14px Barlow', '700 14px "Barlow Condensed"'];
+let fontsSaid = false;
+/**
+ * How long anything is waited for. Software GL stands the 3D stage up in a
+ * second on an idle machine and in most of a minute on a busy one, and a check
+ * that fails because the machine was busy teaches people to run it again
+ * instead of reading it.
+ */
+const WAIT = 90000;
 
 for (const phone of PHONES) {
   const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
 
+  /** Every browser context a scene has opened: shut when the scene ends, however it ends. */
+  const opened = [];
   const open = async (save) => {
     const context = await browser.newContext({
       viewport: { width: phone.width, height: phone.height },
@@ -244,6 +259,7 @@ for (const phone of PHONES) {
       isMobile: true,
       hasTouch: true,
     });
+    opened.push(context);
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`${phone.name} ${save}: ${String(error).slice(0, 300)}`));
     page.on('console', (message) => {
@@ -262,8 +278,29 @@ for (const phone of PHONES) {
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: phone.inset });
     }
     await page.goto(`${URL_BASE}?q=low`);
-    await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: 20000 });
-    if (!LEGACY) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
+    if (!LEGACY && save !== undefined) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    // Nothing is measured in a fallback face: a box that fits Arial says nothing about one that has to fit Barlow.
+    const missing = await page.evaluate(async (faces) => {
+      const out = [];
+      for (const face of faces) {
+        try {
+          if ((await document.fonts.load(face)).length === 0) out.push(face);
+        } catch {
+          out.push(face);
+        }
+      }
+      await document.fonts.ready;
+      return out;
+    }, FACES);
+    if (missing.length > 0 && !fontsSaid) {
+      fontsSaid = true;
+      errors.push(
+        `the game's own type did not load (${missing.join('; ')}), so every screen was measured in a fallback face. ` +
+          'Where node_modules is a link to another folder, as in a git worktree, the dev server refuses to serve the fonts from it: ' +
+          'start it with a config whose server.fs.allow names the real folder, or point --url at `vite preview` of a build.',
+      );
+    }
     await page.waitForTimeout(700);
     return page;
   };
@@ -279,16 +316,19 @@ for (const phone of PHONES) {
     );
   };
 
+  // A tap that did not land leaves the wrong screen up to be measured and passed: it is an error, not a shrug.
+  // (The game before this script had other buttons, so `--legacy` lets them go.)
   const tap = async (page, selector, nth = 0) => {
     try {
-      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 3000 });
+      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 10000 });
       await page.waitForTimeout(200);
       return true;
     } catch {
+      if (!LEGACY) errors.push(`${phone.name}: nothing to tap at ${selector}${nth > 0 ? ` (${nth})` : ''}`);
       return false;
     }
   };
-  const until = async (page, want, timeout = 30000) => {
+  const until = async (page, want, timeout = WAIT) => {
     await page.waitForFunction((m) => m.includes(window.__arena.state().mode), want, { timeout });
   };
   /** Press Race, wait for the film, and go straight to the end of it. */
@@ -304,6 +344,28 @@ for (const phone of PHONES) {
   };
 
   const scenarios = {
+    // No season kept and no seed asked for: the game opens on the sheet a season starts from.
+    async setup() {
+      const page = await open(undefined);
+      await until(page, ['setup']);
+      await snap(page, 'new-season');
+      await tap(page, '[data-do=pickhull]', 2);
+      await tap(page, '[data-do=pickleague]', 2);
+      await snap(page, 'new-season-picked');
+      await tap(page, '[data-do=start]');
+      await until(page, ['garage']);
+      const begun = await page.evaluate(() => {
+        const state = window.__arena.state();
+        return { hull: state.hull, league: state.league, choice: state.choice };
+      });
+      if (begun.hull !== begun.choice.hull || begun.league !== begun.choice.league) {
+        errors.push(`${phone.name} setup: started ${begun.hull}/${begun.league}, not the ${begun.choice.hull}/${begun.choice.league} that was picked`);
+      }
+      await snap(page, 'garage-started');
+      await tap(page, '[data-do=hull]');
+      await snap(page, 'garage-hull');
+      await page.close();
+    },
     async fresh() {
       const page = await open('fresh');
       await snap(page, 'garage-empty');
@@ -341,8 +403,8 @@ for (const phone of PHONES) {
       await tap(page, '[data-do=back]');
       await tap(page, '[data-do=openshop]');
       await snap(page, 'shop');
-      await tap(page, '[data-do=offer]', 1);
-      await snap(page, 'shop-picked');
+      await tap(page, '.s-card .c-name', 1);
+      await snap(page, 'shop-touched');
       await tap(page, '[data-do=closeshop]');
       await tap(page, '[data-do=openroute]');
       await snap(page, 'route-forks');
@@ -364,11 +426,40 @@ for (const phone of PHONES) {
       await snap(page, 'garage-levelup');
       await page.close();
     },
-    async full() {
-      const page = await open('full');
+    // The shop, once for each thing a card can say; and a purchase followed from the card to the slot it took.
+    async shops() {
+      for (const [save, state] of [
+        ['poor', 'shop-unaffordable'],
+        ['shipfull', 'shop-shipfull'],
+        ['full', 'shop-benchfull'],
+        ['wordy', 'shop-wordy'],
+        ['sold', 'shop-empty'],
+      ]) {
+        const page = await open(save);
+        await tap(page, '[data-do=openshop]');
+        await snap(page, state);
+        await page.close();
+      }
+      const page = await open('cards');
+      await snap(page, 'garage-spares');
       await tap(page, '[data-do=openshop]');
-      await tap(page, '[data-do=offer]', 0);
-      await snap(page, 'shop-benchfull');
+      await snap(page, 'shop-cards');
+      // One tap buys: the card is gone, the money with it, and its place says where the purchase went.
+      const before = await page.evaluate(() => window.__arena.state().credits);
+      await tap(page, '.s-card button[data-do=buy]', 0);
+      const after = await page.evaluate(() => ({
+        credits: window.__arena.state().credits,
+        sold: document.querySelectorAll('#shop .s-card.sold em').length,
+        heard: window.__arena.sound().heard.slice(-1)[0],
+      }));
+      if (!(after.credits < before) || after.sold !== 1 || after.heard !== 'buy') {
+        errors.push(`${phone.name} shops: one tap on Buy did not buy (credits ${before} -> ${after.credits}, ${after.sold} places saying where it went, heard ${after.heard})`);
+      }
+      await snap(page, 'shop-bought');
+      await tap(page, '[data-do=closeshop]');
+      const lit = await page.evaluate(() => document.querySelectorAll('.mod.arrived, .cell.arrived').length);
+      if (lit !== 1) errors.push(`${phone.name} shops: ${lit} places lit for one purchase when the shop was put away`);
+      await snap(page, 'garage-arrived');
       await page.close();
     },
     async late() {
@@ -417,7 +508,7 @@ for (const phone of PHONES) {
       await until(page, ['dash']);
       await snap(page, 'dash-brief');
       await page.evaluate(() => window.__arena.go());
-      await until(page, ['dashdone'], 60000);
+      await until(page, ['dashdone']);
       await snap(page, 'dash-done');
       await tap(page, '[data-do=dashdone]');
       await page.waitForTimeout(500);
@@ -432,6 +523,10 @@ for (const phone of PHONES) {
     } catch (error) {
       errors.push(`${phone.name} ${name}: ${String(error).slice(0, 300)}`);
       console.log(`${phone.name} ${name}: FAILED TO RUN — ${String(error).slice(0, 200)}`);
+    } finally {
+      // A scene that failed part-way left its page open with a race still being drawn, and software GL
+      // drawing five abandoned races is what makes the sixth time out.
+      for (const context of opened.splice(0)) await context.close().catch(() => undefined);
     }
   }
 }
@@ -477,8 +572,11 @@ for (const a of ALLOW) {
   console.log(`  ${String(row.count).padStart(4)}× in ${String(row.screens).padStart(3)} screens  ${a.rule.padEnd(7)} ${a.selector}  — ${a.why}`);
 }
 if (errors.length > 0) {
+  // The same line a hundred times is one thing wrong, and it should not bury the others.
+  const told = new Map();
+  for (const error of errors) told.set(error, (told.get(error) ?? 0) + 1);
   console.log(`\n${errors.length} errors while driving the page:`);
-  for (const error of errors) console.log(`  ${error}`);
+  for (const [error, times] of told) console.log(`  ${times > 1 ? `${times}× ` : ''}${error}`);
 }
 if (JSON_OUT !== '') {
   writeFileSync(
