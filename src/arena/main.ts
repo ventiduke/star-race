@@ -18,11 +18,12 @@ import './ui/shop.css';
 import { cssOf, lookOf } from '../render3d/livery';
 import type { Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
-import { hasSeen, RATES, VIEWS, withSeen, withSettings, type Hint, type View } from './app/profile';
+import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
 import { canDraw3d, loadStage, type LoadedStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
+import { hullFrom } from './sim/hulls';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
 import {
   buy,
@@ -64,6 +65,7 @@ import { RULE_LINE } from './ui/partText';
 import { mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
+import { setupSheet } from './ui/setup';
 import { mountSheets } from './ui/sheet';
 
 /**
@@ -193,9 +195,9 @@ function freshSeed(): number {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
-/** A new season, kept from the moment it exists: a reload must find this one, not deal another. */
-function startSeason(seed: number): Season {
-  const fresh = newSeason(seed);
+/** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
+function startSeason(seed: number, setup: SeasonChoice): Season {
+  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
   store.saveRun({ season: fresh });
   return fresh;
 }
@@ -227,6 +229,9 @@ const TAP: Record<string, UiSound> = {
   bench: 'pick',
   racer: 'pick',
   augment: 'pick',
+  pickhull: 'pick',
+  pickleague: 'pick',
+  hull: 'pick',
 };
 /**
  * Whether the tap being handled has already been heard: a buy, a sale, a
@@ -275,13 +280,28 @@ const askedSeed = query.get('seed');
 const wanted = askedSeed === null || askedSeed === '' ? undefined : Number(askedSeed) >>> 0;
 const resumed = found.run !== undefined && (wanted === undefined || found.run.season.seed === wanted) ? found.run : undefined;
 
-let season: Season = resumed?.season ?? startSeason(wanted ?? freshSeed());
 /**
- * What is on screen. `loading` is a race that has been run and is waiting for
- * the stage to arrive; `results` and `dashdone` are a sheet over what was just
- * watched; `over` is the end of a season.
+ * What a season is started with: the hull and the league. It opens on what was
+ * chosen last time. An address that names a seed may name these too
+ * (`?seed=7&hull=anvil&league=works`); a seed alone is the usual hull in the
+ * usual league, whoever opens it, so that a seed is one season and not one
+ * for each player's habits.
  */
-let mode: 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
+let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'));
+/**
+ * With nothing to pick up and no seed asked for, a season is not begun until
+ * its sheet has been answered. Until then this one stands in — never saved,
+ * never drawn — so that everything below has a season to read.
+ */
+const asking = resumed === undefined && wanted === undefined;
+let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
+/**
+ * What is on screen. `setup` is the sheet a season starts from; `loading` is a
+ * race that has been run and is waiting for the stage to arrive; `results` and
+ * `dashdone` are a sheet over what was just watched; `over` is the end of a
+ * season.
+ */
+let mode: 'setup' | 'garage' | 'loading' | 'race' | 'results' | 'over' | 'dash' | 'dashdone' = 'garage';
 let pending: RoundResult | undefined;
 let reel: Reel | undefined;
 let cursor = 0;
@@ -404,13 +424,42 @@ function finishSeason(): void {
   sheets.open(overSheet(season), (act) => {
     if (act !== 'new') return;
     sheets.close();
-    beginSeason();
+    askSetup();
   });
 }
 
-/** A new season, from nothing. Whatever is chosen before a season starts is chosen on the way into here. */
-function beginSeason(): void {
-  season = startSeason(freshSeed());
+/**
+ * Before a season: the sheet that asks for a hull and a league. Nothing is
+ * begun, and nothing saved, until Start. The one way into a new season that
+ * was not asked for by its seed — whatever replaces this sheet replaces it
+ * here.
+ */
+function askSetup(): void {
+  mode = 'setup';
+  hud.stop();
+  setScreen('garage');
+  garage.clear();
+  const show = (): void =>
+    sheets.open(setupSheet(choice), (act, key) => {
+      if (act === 'start') beginSeason();
+      else if (act === 'pickhull' || act === 'pickleague') choose(act === 'pickhull' ? { hull: key } : { league: key });
+    });
+  /** A hull or a league picked: the sheet again, with it lit. Anything that is not one changes nothing. */
+  choose = (pick) => {
+    if (mode !== 'setup') return;
+    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice);
+    show();
+  };
+  show();
+}
+let choose: (pick: { hull?: string; league?: string }) => void = () => undefined;
+
+/** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
+function beginSeason(seed: number = freshSeed()): void {
+  if (mode !== 'setup') return;
+  store.update((profile) => withSetup(profile, choice));
+  sheets.close();
+  season = startSeason(seed, choice);
   toGarage();
 }
 
@@ -839,9 +888,12 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not.
+// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not —
+// and with nothing to pick up, at the sheet a season starts from.
 const moment = resumed === undefined ? undefined : momentOf(resumed);
-if (moment?.at === 'results') {
+if (asking) {
+  askSetup();
+} else if (moment?.at === 'results') {
   resumeResults(moment.result);
 } else if (moment?.at === 'dashdone') {
   hud.stop();
@@ -872,6 +924,10 @@ window.__arena = {
     solo: soloDue(season),
     cursor,
     ticks: reel?.race.ticks,
+    /** The hull and the league of the season being played; in `setup`, `choice` is what is picked so far. */
+    hull: hullFrom(playerOf(season).garage.augments),
+    league: season.league,
+    choice,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
     nav: garageStats(playerOf(season).garage).nav,
@@ -901,6 +957,21 @@ window.__arena = {
     if (season.over) finishSeason();
     else toGarage();
   },
+  /** The sheet a season starts from, as "New season" puts it up. Nothing is begun until `start`. */
+  setup: () => {
+    sheets.close();
+    dashHud.stop();
+    app.classList.remove('dashing', 'loading');
+    pending = undefined;
+    reel = undefined;
+    dash = undefined;
+    dashEnded = undefined;
+    askSetup();
+  },
+  /** On that sheet: pick a hull, a league, or both — by id, as `state().choice` gives them. */
+  choose: (pick: { hull?: string; league?: string }) => choose(pick),
+  /** On that sheet: Start. A seed makes it a known season. */
+  start: (seed?: number) => beginSeason(seed === undefined ? undefined : seed >>> 0),
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>
     (reel?.race.events ?? [])

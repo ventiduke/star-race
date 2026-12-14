@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
+import { handicapOf, LEAGUE_IDS, type League } from '../../src/arena/sim/brain';
 import { gain, newGarage, type Garage } from '../../src/arena/sim/garage';
+import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import {
   dashDue,
   endStage,
@@ -14,9 +17,10 @@ import {
   type RoundResult,
   type Season,
 } from '../../src/arena/sim/season';
-import { COPIES_FOR, KIT, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
 import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
+import { handicapLine, handicapText, leagueLine, setupSheet } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 
 /** Play a season on from where it is — a person who never buys anything — until `stop` says to. */
@@ -180,6 +184,61 @@ describe('what a race said', () => {
     const sheet = augmentSheet(['reinforced', 'sponsor', 'launch-control']);
     expect(sheet.actions).toEqual([]);
     expect(sheet.body.match(/data-do="augment"/g)).toHaveLength(3);
+  });
+});
+
+describe('the sheet a season starts from', () => {
+  const page = (html: string): HTMLElement => {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    return root;
+  };
+
+  it('offers every hull with its one rule and every league with one honest line, and one Start', () => {
+    const sheet = setupSheet({ hull: 'lantern', league: 'rookie' });
+    const root = page(sheetHtml(sheet));
+    const hulls = [...root.querySelectorAll<HTMLElement>('[data-do="pickhull"]')];
+    expect(hulls.map((hull) => hull.dataset['k'])).toEqual([...HULL_IDS]);
+    for (const hull of hulls) {
+      const id = hull.dataset['k'] as HullId;
+      expect(hull.querySelector('b')?.textContent).toBe(HULL_NAME[id]);
+      expect(hull.querySelector('em')?.textContent).toBe(HULL_TRAITS[id].text);
+      expect(hull.getAttribute('aria-pressed')).toBe(String(id === 'lantern'));
+    }
+    const leagues = [...root.querySelectorAll<HTMLElement>('[data-do="pickleague"]')];
+    expect(leagues.map((league) => league.dataset['k'])).toEqual([...LEAGUE_IDS]);
+    for (const league of leagues) {
+      const id = league.dataset['k'] as League;
+      expect(league.querySelector('b')?.textContent).toBe(LEAGUES[id].name);
+      expect(league.querySelector('em')?.textContent).toContain(leagueLine(id));
+      // A league that holds the rivals' pace back says so on its card, and one that does not says nothing of it.
+      expect(league.textContent?.includes('held to')).toBe(handicapOf(id) !== undefined);
+      expect(handicapLine(id) === '').toBe(handicapOf(id) === undefined);
+      expect(league.classList.contains('on')).toBe(id === 'rookie');
+    }
+    // One way on, and it says what is about to be started.
+    expect(sheet.actions).toEqual([{ act: 'start', label: `Start · ${HULL_NAME.lantern} · ${LEAGUES.rookie.name}` }]);
+    expect(root.querySelectorAll('[data-primary]')).toHaveLength(1);
+    expect(sheet.detail).toMatch(/same pay and the same parts/);
+  });
+
+  it('makes a league\'s line from its numbers, so that a league retuned says so', () => {
+    for (const id of LEAGUE_IDS) {
+      const def = LEAGUES[id];
+      const line = leagueLine(id);
+      expect(line).toMatch(/^Rivals .+\.$/);
+      expect(line.includes('never reroll')).toBe(def.rerolls === 0);
+      if (def.rerolls > 0) expect(line).toContain(`reroll up to ${def.rerolls} times a visit`);
+      expect(line.includes('swap weak mods out')).toBe(def.sells > 0);
+      if (def.idle > 0) expect(line).toContain(`leave ◈ ${def.idle} unspent`);
+      // Two lines beside the league's name on the narrowest phone.
+      expect(line.length).toBeLessThanOrEqual(100);
+    }
+    // No two leagues are described alike.
+    expect(new Set(LEAGUE_IDS.map(leagueLine)).size).toBe(LEAGUE_IDS.length);
+    // A pace handicap is printed as what it is.
+    expect(handicapText(undefined)).toBe('');
+    expect(handicapText(0.95)).toBe('Rivals are also held to 95% of their pace.');
   });
 });
 

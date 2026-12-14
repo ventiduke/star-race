@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { withPlayerGarage, newSeason, playerOf, type Season } from '../../src/arena/sim/season';
+import { LEAGUE_IDS } from '../../src/arena/app/profile';
+import type { Style } from '../../src/arena/sim/bots';
+import { personaOf } from '../../src/arena/sim/brain';
 import { costOf, type Garage } from '../../src/arena/sim/garage';
+import { hullFrom, HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import { partById } from '../../src/arena/sim/parts';
-import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, SHOP_SIZE } from '../../src/arena/sim/tuning';
+import { BENCH_MOST, BENCH_START, COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { mountGarage, type GarageFace, type GarageHooks } from '../../src/arena/ui/garage';
+import { leagueLine } from '../../src/arena/ui/setup';
 import { mountSheets } from '../../src/arena/ui/sheet';
 
 /** The garage on a page, with every hook recorded and a face that can be changed. */
@@ -105,6 +110,51 @@ describe('the garage, drawn', () => {
     // None taken, none drawn.
     garage.render(having(season, { augments: [] }));
     expect(document.querySelectorAll('.aug')).toHaveLength(0);
+  });
+
+  it('says the hull and the league quietly under the ship\'s name, and what they are when tapped; the hull is not counted as an augment', () => {
+    const { garage, tap } = stand();
+    for (const hull of HULL_IDS) {
+      for (const league of LEAGUE_IDS) {
+        const chosen = newSeason(7, { hull, league });
+        garage.render(chosen);
+        expect(document.querySelector('.hullbtn i')?.textContent).toBe(`${HULL_NAME[hull]} · ${LEAGUES[league].name}`);
+        // A hull's rule rides among the augments; it is the hull's, and no augment is shown for it.
+        expect(playerOf(chosen).garage.augments).toHaveLength(1);
+        expect(document.querySelectorAll('.aug')).toHaveLength(0);
+      }
+    }
+    garage.render(newSeason(7, { hull: 'anvil', league: 'works' }));
+    tap('[data-do="hull"]');
+    const strip = document.querySelector('.inspect')?.textContent ?? '';
+    expect(strip).toContain('Anvil hull');
+    expect(strip).toContain(HULL_TRAITS.anvil.text);
+    expect(strip).toContain(`${LEAGUES.works.name} league`);
+    expect(strip).toContain(leagueLine('works'));
+    tap('[data-do="hull"]');
+    expect(document.querySelector('.inspect')).toBeNull();
+  });
+
+  it('says of a rival the hull it flies and who it is: the parts it is known by and its way with money', () => {
+    const { garage, tap } = stand();
+    garage.render(season);
+    for (const rival of season.racers.filter((racer) => !racer.isPlayer)) {
+      tap(`[data-do="racer"][data-k="${rival.id}"]`);
+      const hull = hullFrom(rival.garage.augments);
+      expect(hull, rival.name).toBeDefined();
+      const persona = personaOf(rival.style as Style);
+      const strip = document.querySelector('.inspect')?.textContent ?? '';
+      expect(strip).toContain(rival.name);
+      expect(strip).toContain(`${HULL_NAME[hull as HullId]} hull`);
+      expect(strip).toContain(HULL_TRAITS[hull as HullId].text);
+      for (const part of persona.signature) expect(strip, rival.name).toContain(part);
+      expect(strip).toContain(persona.money);
+      expect(strip.includes('Will race you for a dash reward')).toBe(persona.bold);
+      // And the head over its ship says the hull too; the hull's rule is not listed as an augment it took.
+      expect(document.querySelector('.shiphead')?.textContent).toContain(`${HULL_NAME[hull as HullId]} hull`);
+      expect(document.querySelector('.shiphead .aug')).toBeNull();
+      tap('[data-do="back"]');
+    }
   });
 
   it('has no full-screen button where the browser has no full screen', () => {

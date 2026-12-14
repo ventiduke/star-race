@@ -15,6 +15,7 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById, perksOf } from '../sim/augments';
+import { personaOf } from '../sim/brain';
 import { STYLES } from '../sim/bots';
 import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
 import {
@@ -41,6 +42,7 @@ import {
   type StatKey,
 } from '../sim/parts';
 import { stageOf } from '../sim/circuit';
+import { hullFrom, HULL_NAME } from '../sim/hulls';
 import {
   circuitOf,
   cutAfter,
@@ -61,9 +63,11 @@ import {
   CUT_AFTER,
   CUT_COUNT,
   FACTION_SETS,
+  HULL_TRAITS,
   INTEREST_MOST,
   INTEREST_PER,
   KIT,
+  LEAGUES,
   MOST_SLOTS,
   PACING_LAPS,
   PLACE_INCOME,
@@ -77,6 +81,7 @@ import {
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
 import { routeHtml, routeLine } from './route';
+import { handicapLine, leagueLine } from './setup';
 import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
 
 export interface GarageHooks {
@@ -139,6 +144,7 @@ type Pick =
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augments' }
+  | { readonly kind: 'hull' }
   | { readonly kind: 'racer'; readonly id: string }
   | { readonly kind: 'bank' }
   | { readonly kind: 'addslot' };
@@ -202,6 +208,13 @@ const spareStar = (garage: Garage, id: string): 1 | 2 | 3 => {
   const held = builtOf(garage, id);
   return (held === undefined ? 1 : Math.min(3, starsOf(held.copies) + 1)) as 1 | 2 | 3;
 };
+
+/** The augments a racer chose: the hull's rule rides among them, and is said as the hull, not counted as one. */
+const chosen = (augments: readonly string[]) => augments.map((id) => augmentById(id)).filter((augment) => augment.kind !== 'hull');
+
+/** A few names as a phrase: "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 // ---------------------------------------------------------------------------
 // The ship, as a diagram
@@ -517,6 +530,9 @@ export function mountGarage(
       case 'augments':
         look({ kind: 'augments' });
         break;
+      case 'hull':
+        look({ kind: 'hull' });
+        break;
       case 'racer':
         // The player's own line is the way back from looking at somebody else.
         if (target.dataset['k'] === 'player') {
@@ -803,9 +819,17 @@ export function mountGarage(
         return `<div class="info"><b><i class="fi">${FACTION_ICON[faction]}</i>${FACTION_NAME[faction]}</b><span class="cls">Faction · ${FACTION_ROLE[faction]}</span>
           <p class="bonus">${lines}</p></div>`;
       }
+      case 'hull': {
+        const hull = hullFrom(garage.augments);
+        const held = handicapLine(now.league);
+        return `<div class="info"><b>${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b><span class="cls">${
+          hull === undefined ? '' : `${HULL_TRAITS[hull].name} · `
+        }chosen for the season</span>
+          ${hull === undefined ? '' : `<p>${HULL_TRAITS[hull].text}</p>`}
+          <p class="dim"><b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p></div>`;
+      }
       case 'augments': {
-        const lines = garage.augments
-          .map((id) => augmentById(id))
+        const lines = chosen(garage.augments)
           .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augment.blurb}</span>`)
           .join('');
         return `<div class="info"><b>Augments</b><span class="cls">Yours for the season</span>
@@ -827,11 +851,19 @@ export function mountGarage(
         const livery = lookOf(racer.id);
         const stats = garageStats(racer.garage);
         const style = racer.style === undefined ? '' : STYLES[racer.style].label;
-        const augments = racer.garage.augments.map((a) => `✦ ${augmentById(a).name}`).join(' · ');
+        const augments = chosen(racer.garage.augments).map((augment) => `✦ ${augment.name}`).join(' · ');
+        // Who it is: the hull it flies and that hull's rule, the parts it is known by, and its way with money.
+        const hull = hullFrom(racer.garage.augments);
+        const persona = racer.style === undefined ? undefined : personaOf(racer.style);
+        const known =
+          persona === undefined
+            ? ''
+            : `${persona.signature.length === 0 ? '' : `Known for ${listed(persona.signature)}. `}${persona.money}${persona.bold ? '. Will race you for a dash reward' : ''}.`;
         return `<div class="info" style="--k:${cssOf(livery.primary)}">
-          <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${racer.out ? ' · out' : ''}</span>
+          <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${hull === undefined ? '' : ` · ${HULL_NAME[hull]} hull`}${racer.out ? ' · out' : ''}</span>
           <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>
-          ${augments === '' ? '' : `<p class="dim">${augments}</p>`}
+          ${known === '' ? '' : `<p class="who">${known}</p>`}
+          ${hull === undefined && augments === '' ? '' : `<p class="dim">${[hull === undefined ? '' : `${HULL_NAME[hull]}: ${HULL_TRAITS[hull].text}`, augments].filter((line) => line !== '').join(' · ')}</p>`}
         </div>
         <button class="act quiet" data-do="back">My ship</button>`;
       }
@@ -866,7 +898,12 @@ export function mountGarage(
     const livery = lookOf(shown.id);
     // The augments are one button, not a row of chips: a row of them lay over the
     // ship's modules and took the taps meant for the parts underneath.
-    const held = shown.garage.augments.length;
+    const held = chosen(shown.garage.augments).length;
+    // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
+    const hull = hullFrom(shown.garage.augments);
+    const title = mine
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b>Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0
         ? ''
@@ -899,7 +936,7 @@ export function mountGarage(
     over.innerHTML = `
       <div class="shipbox">${diagram}
         <div class="shiphead" style="--c:${cssOf(livery.primary)}">
-          <b>${mine ? 'Your ship' : shown.name}</b>
+          ${title}
           <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
           ${mine ? xpHtml(garage) : ''}
           ${augments}
