@@ -648,8 +648,13 @@ export const DASH_QUEUE_GAP = 26;
  * cost: half as much again, because a copy in the hand is one that did not
  * have to be found, and the shop charges a credit a look. And a point to a
  * rival who would be near the next cut. That was above anything while the cut
- * fell straight after the dash; now the cut is four races off, and the
- * dearest copy, of a mod it flies, is worth a little more to it.
+ * fell straight after the dash; then the cut moved four races off, and the
+ * dearest mod was worth a little more to it — while a part won was a mod of
+ * three (9 x 1.25 against two points at 5). One copy is not: 4 x 1.5, and
+ * 1.3 times that of a mod it has, is 7.8 against 10, so a rival near the cut
+ * is back to wanting the points above anything. Nobody chose that; it is what
+ * the numbers say since 2026-12-14, and `DASH_WORTH_AT_RISK` is where to
+ * change it.
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.5 } as const;
 export const DASH_WORTH_AT_RISK = 5;

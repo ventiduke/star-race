@@ -584,15 +584,19 @@ fast ship. The one thing that can go wrong is being beaten to it.
 **The rivals steer and brake for themselves.** Each sets off for the reward
 worth most to it that no ship ahead of it in the queue wants — a rival that
 would be near the next cut counts a point at 5 where the rest count it at
-2.2, which puts the points ahead of everything but the dearest mod — and if
+2.2, which puts the two points (10) ahead of everything on the table: the
+most credits are 8 and the dearest copy, of a mod it has, 7.8. (While a part
+won was a mod of three the dearest one was worth more than the points, and
+that was meant — the cut is four races off. One copy is not, and nobody has
+decided that it should not be: `DASH_WORTH_AT_RISK` is the number.) And if
 a ship further up the road
 turns toward the one it is going for, it turns off for the best it can still
 be first to, if there is a fork left to turn at. So a rival rarely misses,
 and a person who snipes a rival's reward sends it somewhere else.
-A mod is worth a little more to a rival than what it would have cost, and
-more again when it is a star on a mod it already flies — but a mod it
-already has at three stars, or has nowhere to stand, would be paid out in
-credits, and is worth to it exactly the credits.
+A copy of a part is worth half as much again to a rival as it would have
+cost, and more again when it is a spare toward a star on a mod it already
+has — but a copy of a mod it has at three stars, or one it has nowhere to
+stand, would be paid out in credits, and is worth to it exactly the credits.
 
 **Then the rewards are given, and nobody is cut.** Points won here count
 toward the next cut, four races on; the one that was due fell before the
@@ -689,7 +693,7 @@ be near somebody to matter; a leader with mines punishes whoever is chasing.
 
 ## Parts: a type, a faction, stars and sets
 
-A ship is a row of **slots** — three to start, seven at most, the rest earned
+A ship is a row of **slots** — three to start, nine at most, the rest earned
 (see _Experience_) — and a part in each. Twenty-four parts. **Every part is two things**: a **type**, which says what
 it does and gives it its colour, and a **faction**, which says who built it
 and gives it its shape. Six types by four factions is twenty-four: one part in
@@ -859,9 +863,9 @@ mod at two stars is four times it, and at three stars seven times.
 
 ## Augments
 
-**After each cut, everyone still in is offered three augments and takes one.**
-It is kept for the rest of the season. Three cuts — after races four, six and
-eight — so at most three augments.
+**At the end of each stage but the last, everyone still in is offered three
+augments and takes one.** It is kept for the rest of the season. Three stage
+ends — after races four, eight and twelve — so at most three augments.
 A part is something bought and sold; an augment is something that happens to a
 racer, and it is where a build gets its odd corner.
 
@@ -900,7 +904,10 @@ of its own that is never dealt: see _The hull_.
 The shop shows five offers. A bigger ship sees better ones: **a ship of three
 slots is offered the first tier and nothing else**, so the six credits a
 season starts with are three parts for three slots; with four slots 34% of
-offers are second-tier and 8% third; with nine, 38% and 44%.
+offers are second-tier and 8% third; with nine, 38% and 44%. Every tier is in
+the window of every ship of four slots or more, so **no spare waits for a
+copy the shop cannot deal** — but for a dearer copy won in a dash by a ship
+still at three slots, whose shop will not match it until the fourth.
 
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,

@@ -92,7 +92,7 @@ describe('the tables a rival thinks with', () => {
 });
 
 describe('a rival managing its ship', () => {
-  it('buys the kit that fills its last slot', () => {
+  it('buys the mod that fills its last slot', () => {
     const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
     const garage = big({ parts: eight.map((id) => mod(id)), shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null] });
     const after = works('racer').shop(garage, visit(5));

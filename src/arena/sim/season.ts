@@ -855,10 +855,11 @@ export const dashOrder = (season: Season): readonly Racer[] =>
   [...standings(season)].filter((racer) => !racer.out).reverse();
 
 /**
- * What each reward is worth to a racer. A credit is a credit; a mod is what it
- * would have cost and a little more, and more again if it is a star on a mod
- * the racer already has — unless that mod has every star, or there is nowhere
- * to put a new one, and then it is the credits it would be paid out as;
+ * What each reward is worth to a racer. A credit is a credit; a copy of a part
+ * is what it would have cost and half as much again, and more again if it is a
+ * spare toward a star on a mod the racer already has — unless that mod has
+ * every star, or there is nowhere to put the copy, and then it is the credits
+ * it would be paid out as;
  * experience is nothing to a ship with nothing left to unlock; and a racer
  * who would be near the next cut, as the table stands, wants points above
  * anything.

@@ -59,6 +59,7 @@ import {
   REROLL_COST,
   ROUNDS,
   SELL_LOSS,
+  SHOP_ODDS,
   SHOP_SIZE,
   START_CREDITS,
   START_SLOTS,
@@ -535,6 +536,35 @@ describe('one copy is a mod and a star takes three spares, whatever is pressed',
     const other = PARTS[1]?.id as string;
     expect(whyNot({ ...maxed, credits: 0, shop: [other, null, null, null, null] }, 0)).toBe('Not enough credits');
     expect(whyNot({ ...maxed, credits: 0 }, 1)).toBe('Sold');
+  });
+
+  it('strands no spare: a ship of four slots or more is dealt every part there is, sooner or later', () => {
+    // A spare waits for copies the shop has to deal. Every tier is in the window of every ship past the
+    // first size, so there is no part a spare of which can never be matched...
+    for (let slots = START_SLOTS + 1; slots <= MOST_SLOTS; slots += 1) {
+      for (const odds of SHOP_ODDS[slots] ?? [0, 0, 0]) expect(odds, `${slots} slots`).toBeGreaterThan(0);
+    }
+    // ...and a ship of three is shown the first tier and nothing else: a dearer copy won in a dash is a
+    // spare its shop will not match until the fourth slot — which a level opens, and levels come of racing.
+    expect(SHOP_ODDS[START_SLOTS]).toEqual([1, 0, 0]);
+    // Dealt, and not only allowed: holding a star's worth of spares of a part does not take it out of the window.
+    for (let slots = START_SLOTS; slots <= MOST_SLOTS; slots += 1) {
+      const seen = new Set<string>();
+      const held = PARTS.slice(0, 2).map((part) => part.id);
+      let g: Garage = {
+        ...newGarage(slots),
+        slots,
+        credits: 999,
+        parts: held.map((id) => ({ id, copies: COPIES_FOR[1] })),
+        loose: held.flatMap((id) => Array.from({ length: KIT - 1 }, () => id)),
+      };
+      for (let roll = 0; roll < 400; roll += 1) {
+        g = reroll(g, 31 + slots);
+        for (const id of g.shop) if (id !== null) seen.add(id);
+      }
+      const dealt = PARTS.filter((part) => slots > START_SLOTS || part.tier === 1);
+      expect([...seen].sort(), `${slots} slots`).toEqual(dealt.map((part) => part.id).sort());
+    }
   });
 
   it('does the same whichever way round a mod is moved and its spares are bought', () => {

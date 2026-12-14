@@ -373,7 +373,7 @@ describe('the bench', () => {
     expect(roomy.bench).toHaveLength(0);
   });
 
-  it('takes a mod off the ship onto the bench, until the bench is full — of mods or of components', () => {
+  it('takes a mod off the ship onto the bench, until the bench is full — of mods or of spares', () => {
     const garage = full();
     const stowed = stow(garage, 0);
     expect(stowed.parts.map((p) => p.id)).toEqual(['ion-thruster', 'hull-plating']);
@@ -536,7 +536,7 @@ describe('the garage', () => {
     expect(reroll({ ...garage, credits: 0 }, 3)).toEqual({ ...garage, credits: 0 });
   });
 
-  it('never deals a component for a mod that already has three stars', () => {
+  it('never deals a copy of a mod that already has three stars', () => {
     const maxed: Garage = { ...rich(newGarage(1)), slots: MOST_SLOTS, parts: [mod('ion-thruster', 3)], bench: [mod('winglets', 3)] };
     const plain: Garage = { ...maxed, parts: [mod('ion-thruster', 2)], bench: [mod('winglets', 1)] };
     let dealt = 0;
