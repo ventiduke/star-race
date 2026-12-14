@@ -163,6 +163,8 @@ let labels: Label[] = [];
 /** What stands beside the road: a hole at every gravity well, so a well is a thing and not a tint. */
 let wells: FixtureNow[] = [];
 let staged: Layout | undefined;
+/** Half the width of the road on the stage: the strip is ten lanes wide, and what is beside it is beside all of them. */
+let roadEdge = ROAD_HALF_WIDTH;
 /** Where the circuit on the stage is, as the HUD says it: nothing for the strip, which is nowhere in particular. */
 let venue: string | undefined;
 /** A place asked for by a script, to look at any sky under any race (`__arena.venue`). */
@@ -174,6 +176,7 @@ function showCircuit(layout: Layout, round: number, solo = false): void {
   // Each stage of a season is flown somewhere else. The strip has a sky of its own, under its own name.
   venue = solo ? undefined : (venueAsked ?? venueOf(round));
   const edge = solo ? (FIELD * SOLO_LANE) / 2 : ROAD_HALF_WIDTH;
+  roadEdge = edge;
   wells = stretchesOf(layout)
     .filter((stretch) => stretch.kind === 'well')
     .map((well) => ({
@@ -835,7 +838,7 @@ function placeLabels(
     .map((label) => {
       // A well's name is across the road from what is pulling at it.
       const hole = label.kind === 'well' ? wells.find((well) => well.distance === label.at && well.route === label.route) : undefined;
-      const spot = on.screenAt(label.at, (ROAD_HALF_WIDTH + 9) * (hole === undefined ? 1 : -Math.sign(hole.offset)), 2, label.route);
+      const spot = on.screenAt(label.at, (roadEdge + 9) * (hole === undefined ? 1 : -Math.sign(hole.offset)), 2, label.route);
       // About what its lettering takes: the stylesheet's ten pixels, spaced, and its padding.
       const half = label.text.length * 4.3 + 8;
       return { label, spot, half, off: Math.abs(spot.x - width / 2) };
