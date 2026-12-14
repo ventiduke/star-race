@@ -984,15 +984,18 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
       leftover: take.leftover,
       ...(take.part === undefined ? {} : { part: take.part }),
     };
+    // A copy with nowhere to go is paid out (`gain`): credits, from the dash, like any it hands over as credits.
+    const given = take.kind === 'part' && take.part !== undefined ? gain(taker.garage, take.part) : undefined;
+    const paid = take.kind === 'credits' ? take.amount : given === undefined ? 0 : given.credits - taker.garage.credits;
     const racer: Racer = {
       ...taker,
       ledger: {
         ...taker.ledger,
         dashes: [...taker.ledger.dashes, prize],
-        earned: taker.ledger.earned + (take.kind === 'credits' ? take.amount : 0),
+        earned: taker.ledger.earned + paid,
       },
     };
-    if (take.kind === 'part') return take.part === undefined ? racer : { ...racer, garage: gain(racer.garage, take.part) };
+    if (take.kind === 'part') return given === undefined ? racer : { ...racer, garage: given };
     if (take.kind === 'points') return { ...racer, points: racer.points + take.amount };
     if (take.kind === 'credits') {
       return { ...racer, garage: { ...racer.garage, credits: racer.garage.credits + take.amount } };
