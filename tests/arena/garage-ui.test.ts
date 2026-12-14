@@ -117,8 +117,13 @@ describe('the garage, drawn', () => {
   it('labels the buttons that are only a glyph', () => {
     const { garage } = stand();
     garage.render(season);
-    for (const selector of ['[data-do="full"]', '[data-do="sound"]', '[data-do="bank"]', '[data-do="buyxp"]']) {
+    for (const selector of ['[data-do="full"]', '[data-do="sound"]', '[data-do="bank"]', '[data-do="buyxp"]', '[data-do="buybench"]']) {
       expect(document.querySelector(selector)?.getAttribute('aria-label'), selector).toBeTruthy();
+    }
+    // And nothing a finger can press on this screen is without a name: words on it, or a label.
+    for (const button of document.querySelectorAll('button')) {
+      const named = (button.textContent ?? '').replace(/[^A-Za-z]/g, '').length > 1 || (button.getAttribute('aria-label') ?? '') !== '';
+      expect(named, button.outerHTML.slice(0, 120)).toBe(true);
     }
   });
 

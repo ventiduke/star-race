@@ -653,7 +653,9 @@ export function mountGarage(
       );
     });
     for (let i = cells.length; i < garage.benchSlots; i += 1) {
-      cells.push(`<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}"></button>`);
+      cells.push(
+        `<button class="cell empty ${pick?.kind === 'slot' ? 'drop' : ''}" data-do="bench" data-i="${i}" aria-label="${pick?.kind === 'slot' ? 'Empty bench place: move the part here' : 'Empty bench place'}"></button>`,
+      );
     }
     // One more place, where the next would go: free with a level, or for credits.
     const place = benchPrice(garage);
@@ -661,7 +663,7 @@ export function mountGarage(
       cells.push(
         garage.unlocks > 0
           ? '<button class="cell more ready" data-do="unlock" data-k="bench"><span>+</span><b>Level up</b></button>'
-          : `<button class="cell more" data-do="buybench" ${place > garage.credits ? 'disabled' : ''}><span>+</span><b>${CREDIT} ${place}</b></button>`,
+          : `<button class="cell more" data-do="buybench" aria-label="Buy a bench place for ${place} credits" ${place > garage.credits ? 'disabled' : ''}><span>+</span><b>${CREDIT} ${place}</b></button>`,
       );
     }
     for (let i = cells.length; i < BENCH_MOST; i += 1) cells.push('<span class="cell locked"></span>');
