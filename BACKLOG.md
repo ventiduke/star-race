@@ -3063,7 +3063,9 @@ What landed:
   with 2.7 mods at three stars; the final four end on 11.3 credits.
 - **Two spares to a star was measured and is not it** (`--set KIT=2`): 21.9
   stars at the end, six of nine mods at three, and the race-one winner and
-  stage-one leader take the title 29% and 44% against 18% and 32%.
+  stage-one leader take the title 29% and 44% against 18% and 32% (the same
+  seasons, on the code as it was when the sweep was flown: before the last
+  league numbers).
 - **The snowball is where it was.** Race-one winner takes the title 26% ±3,
   the leader after stage one 38% ±3 (24% and 43% in A17).
 - **The ladder.** Rookie: novice is cut at race eight 77%, casual 61%, casual
