@@ -31,6 +31,7 @@ import {
   itemOf,
   itemsOf,
   liveryOf,
+  TITLES,
   stepNumber,
   trimShows,
   type Item,
@@ -49,6 +50,7 @@ import { RIVALS, type Rival } from '../sim/season';
 import { hullText } from '../sim/describe';
 import { HULL_TRAITS, LEAGUES, SEASON_LENGTHS, SEASON_SHAPES, type SeasonLength } from '../sim/tuning';
 import { leagueFacts, leagueLine } from './setup';
+import { GEAR } from './icons';
 
 // ---------------------------------------------------------------------------
 // Pictures. Drawn here, like every other picture in the game: nothing is loaded.
@@ -318,6 +320,9 @@ function gridHtml(rivals: readonly Rival[]): string {
   return `<div class="ps-grid"><em>${rivals.length} rivals</em>${groups}</div>`;
 }
 
+/** The title worn, by its name: what the plate under the ship says after the number. */
+const titleName = (look: Look): string => TITLES.find((title) => title.key === look.title)?.name ?? 'Rookie';
+
 /** The pass, as a chip: the tier, how far along the next one is, and what it gives. Opens the pass. */
 function passChip(face: PreFace): string {
   const { pass } = face;
@@ -393,6 +398,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
       <div class="ps-brand"><b>New season</b></div>
       ${gridHtml(face.rivals)}
       ${passChip(face)}
+      <button class="ps-gear" data-do="settings" title="Settings" aria-label="Settings">${GEAR}</button>
     </header>
     <section class="ps-hulls" aria-label="Hull">
       <h3>Hull <i>changes how it flies</i></h3>
@@ -400,7 +406,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     </section>
     <div class="ps-stand" aria-label="Your ship. Drag to turn it">
       ${flatShip(choice.hull, look)}
-      <div class="ps-plate"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}</span><i>${HULL_TRAITS[choice.hull].name}</i></div>
+      <button class="ps-plate" data-do="profile" aria-label="Your records, and the title you wear: ${esc(titleName(look))}"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}<i>${HULL_TRAITS[choice.hull].name}</i></span><em>${esc(titleName(look))}<small>Records ›</small></em></button>
     </div>
     <section class="ps-look" aria-label="Look">
       <h3>Look <i>changes nothing but looks</i></h3>
@@ -434,6 +440,10 @@ export interface PreHooks {
   onRefused(): void;
   onStart(): void;
   onPass(): void;
+  /** Open the profile: the records, and the titles to choose from. */
+  onProfile(): void;
+  /** Open the settings sheet. */
+  onSettings(): void;
   /** The ship is being turned by a finger, by this much; undefined when it is let go. */
   onTurn(by: number | undefined): void;
 }
@@ -515,6 +525,8 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
     else if (what === 'picklength') hooks.onLength(key);
     else if (what === 'start') hooks.onStart();
     else if (what === 'pass') hooks.onPass();
+    else if (what === 'profile') hooks.onProfile();
+    else if (what === 'settings') hooks.onSettings();
     else if (what === 'look') wear(key);
     else if (what === 'number') {
       state = { tab: state.tab };

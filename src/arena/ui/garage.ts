@@ -79,12 +79,14 @@ import {
   XP_COST,
   XP_PER_RACE,
 } from '../sim/tuning';
-import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
+import { CLASS_ICON, CREDIT, FACTION_ICON, GEAR, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
 import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
 import { handicapLine, leagueLine } from './setup';
 import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
+import { contractsStrip } from './pass';
+import type { ContractNow } from '../meta/profile';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -111,6 +113,12 @@ export interface GarageHooks {
   readonly onSound: () => void;
   /** A hint has been read and put away. */
   readonly onHint: (id: string) => void;
+  /** Open the pass: its tiers, and the season's contracts. */
+  readonly onPass: () => void;
+  /** Open the settings sheet. */
+  readonly onSettings: () => void;
+  /** Open the codex, at a word if there is one. */
+  readonly onCodex: (word?: string) => void;
   /** What the garage cannot know for itself: asked for at every draw. */
   readonly face: () => GarageFace;
 }
@@ -121,6 +129,8 @@ export interface GarageFace {
   readonly canFull: boolean;
   /** One thing to say, once, when nothing is being looked at: it stays until it is put away. */
   readonly hint?: { readonly id: string; readonly text: string };
+  /** The season's three contracts, each with how far it has got: none, where there is no profile to read them from. */
+  readonly contracts?: readonly ContractNow[];
 }
 
 /** The six places the garage draws into. */
@@ -369,7 +379,7 @@ function xpHtml(garage: Garage): string {
 export function mountGarage(
   roots: GarageRoots,
   hooks: GarageHooks,
-): { render: (season: Season) => void; clear: () => void } {
+): { render: (season: Season) => void; clear: () => void; openShop: () => void } {
   const { top, side, over, rail, deck, shop, route } = roots;
   const all = [top, side, over, rail, deck, shop, route];
   let season: Season | undefined;
@@ -396,6 +406,17 @@ export function mountGarage(
   let arrived = new Map<string, Arrival>();
 
   const same = (a: Pick | undefined, b: Pick): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+  /** The shop, opened: by its button, or by the question Race asks with credits unspent. */
+  function openShop(): void {
+    if (season === undefined) return;
+    shopOpen = true;
+    seenShop = playerOf(season).garage.rolls;
+    pick = undefined;
+    touched = undefined;
+    arrived = new Map();
+    draw();
+  }
 
   /** Tap to look; tap the same thing again to stop looking. */
   const look = (next: Pick): void => {
@@ -457,12 +478,13 @@ export function mountGarage(
         break;
       // --- The shop ---------------------------------------------------------
       case 'openshop':
-        shopOpen = true;
-        seenShop = garage.rolls;
-        pick = undefined;
-        touched = undefined;
-        arrived = new Map();
-        draw();
+        openShop();
+        break;
+      case 'settings':
+        hooks.onSettings();
+        break;
+      case 'codex':
+        hooks.onCodex(target.dataset['k']);
         break;
       case 'closeshop':
         shopOpen = false;
@@ -531,6 +553,9 @@ export function mountGarage(
         break;
       case 'augments':
         look({ kind: 'augments' });
+        break;
+      case 'pass':
+        hooks.onPass();
         break;
       case 'hull':
         look({ kind: 'hull' });
@@ -603,7 +628,7 @@ export function mountGarage(
               : `<b>Race ${Math.min(rounds, now.round + 1)}</b><span>of ${rounds}${shape.length === 'sprint' ? ' · sprint' : ''}</span>`
         }</div>
         <div class="topnote ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
-        <a class="classic" href="classic.html">classic</a>
+        <button class="full gear" data-do="settings" title="Settings" aria-label="Settings">${GEAR}</button>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank" aria-label="Credits: ${me.garage.credits}. What a race pays">
           <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage, pacing ? 0 : purseOf(now)) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}${
             (me.garage.vault ?? 0) > 0 ? ` · vault ${me.garage.vault ?? 0}` : ''
@@ -837,6 +862,15 @@ export function mountGarage(
       case 'hull': {
         const hull = hullFrom(garage.augments);
         const held = handicapLine(now.league);
+        // The season: its three contracts first — what can still be changed — and then the hull and the league it was started on.
+        const contracts = hooks.face().contracts ?? [];
+        if (contracts.length > 0) {
+          return contractsStrip(
+            contracts,
+            now.league,
+            `<p class="dim"><b class="inl">${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b> ${hull === undefined ? '' : hullText(hull)} <b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p>`,
+          );
+        }
         return `<div class="info"><b>${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b><span class="cls">${
           hull === undefined ? '' : `${HULL_TRAITS[hull].name} · `
         }chosen for the season</span>
@@ -930,8 +964,21 @@ export function mountGarage(
     const held = chosen(shown.garage.augments).length;
     // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
     const hull = hullFrom(shown.garage.augments);
+    // The season's contracts ride on the same button, under the hull and the league that are the rest of what the season
+    // is: how many are done, and a bar for how far each has got. The strip says what they are. The garage's top bar has
+    // no room for a chip at 667 px, and the corners beside the nose are full when the strip is open on a short phone.
+    const rows = mine ? (hooks.face().contracts ?? []) : [];
+    const doneCount = rows.filter((row) => row.progress.done).length;
+    const pacts =
+      rows.length === 0
+        ? ''
+        : `<span class="hb-pacts"><em>Contracts ${doneCount}/${rows.length}</em><span class="hb-bars">${rows
+            .map((row) => `<u class="${row.progress.done ? 'done' : ''}" style="--fill:${((row.progress.have / Math.max(1, row.progress.need)) * 100).toFixed(0)}%"></u>`)
+            .join('')}</span></span>`;
     const title = mine
-      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league${
+          rows.length === 0 ? '' : `, contracts ${doneCount} of ${rows.length} done`
+        }. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i>${pacts}</button>`
       : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0
@@ -971,7 +1018,7 @@ export function mountGarage(
           ${augments}
         </div>
       </div>
-      ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
+      ${said === '' ? '' : `<div class="inspect${said.includes('class="gp-list"') ? ' pacts' : ''}">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats, { touched, sold }) : '';
@@ -989,6 +1036,7 @@ export function mountGarage(
   }
 
   return {
+    openShop,
     render(next) {
       season = next;
       // A pick that no longer points at anything is dropped rather than left dangling.

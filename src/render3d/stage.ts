@@ -484,7 +484,7 @@ export class Stage {
   // Frame cost, so a slow device can be given less to draw.
   private slow = 0;
   private frames = 0;
-  private readonly fixedQuality: boolean;
+  private fixedQuality: boolean;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -724,7 +724,17 @@ export class Stage {
     }
   }
 
-  setQuality(quality: Quality): void {
+  /**
+   * Draw at this quality. `held`, if said: true keeps it whatever the frame
+   * rate (the player chose it); false lets a device that cannot keep up be
+   * given less again, as when no quality was asked for.
+   */
+  setQuality(quality: Quality, held?: boolean): void {
+    if (held !== undefined) {
+      this.fixedQuality = held;
+      this.frames = 0;
+      this.slow = 0;
+    }
     if (this.quality === quality) return;
     this.quality = quality;
     this.size = { width: 0, height: 0, ratio: 0 };

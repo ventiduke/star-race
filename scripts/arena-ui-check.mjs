@@ -8,8 +8,11 @@
 // locked, the drawing that stands in for the turntable, and a profile part-way
 // along the pass), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
-// augment choice (the newest augments offered too), the pass and the profile, and the end of a season (as champion,
-// cut, and in the middle; a reward worn from it; a reload on it) under headless Chromium at
+// augment choice (the newest augments offered too), the pass and the profile (from the screen a season starts from, and the
+// contracts and the pass from the garage during a season), and the end of a season (as champion,
+// cut, and in the middle; a reward worn from it; a reload on it), the settings (from both gears),
+// the codex (from the settings, the shop and the pass), the reset that asks first, the question
+// Race asks with credits unspent, and the first season's five coach marks under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
 // forgive:
@@ -25,7 +28,7 @@
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
 // `--only` is the phones to look at and `--scenes` the scenes (setup, looks, end, fresh,
-// augments, nine, levelup, shops, vault, late, cut, out, solo, dash): one phone at a time is
+// augments, nine, levelup, shops, vault, late, cut, out, solo, dash, settings, coach): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
 // nothing about one that has to fit Barlow, and a dev server in a git worktree
@@ -258,6 +261,13 @@ let fontsSaid = false;
  * instead of reading it.
  */
 const WAIT = 90000;
+/**
+ * The first season's coach marks, and whether Race asks first with credits unspent. Every scene but the
+ * one that is there to show them opens on a profile that has been through them: a mark laid beside the
+ * Shop button is not what a scene about the bench is measuring, and a question before the race would
+ * stop a scene that only wants to race. A scene's own profile is laid over this one.
+ */
+const COACHED = { v: 3, seen: ['shop', 'buy', 'step', 'race', 'renown'], settings: { nudge: false } };
 
 for (const phone of PHONES) {
   const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
@@ -286,13 +296,13 @@ for (const phone of PHONES) {
       }, JSON.stringify(saves[save]));
     }
     // A profile to open with: put where the game keeps it, once, before the game reads it.
-    if (profile !== undefined) {
+    if (!LEGACY) {
       await page.addInitScript((text) => {
         if (sessionStorage.getItem('profiled') === null) {
           localStorage.setItem('star-race.profile.v1', text);
           sessionStorage.setItem('profiled', '1');
         }
-      }, JSON.stringify(profile));
+      }, JSON.stringify({ ...COACHED, ...profile }));
     }
     if (phone.inset !== undefined) {
       const cdp = await context.newCDPSession(page);
@@ -496,6 +506,12 @@ for (const phone of PHONES) {
       await tap(page, '#modal [data-do=profile]');
       await snap(page, 'pre-profile');
       await tap(page, '#modal [data-do=close]');
+      // The records are one tap from the screen itself: the plate under the ship, which wears the title.
+      await tap(page, '#pre [data-do=profile]');
+      const plate = await page.evaluate(() => document.querySelector('#modal .sh-profile') !== null);
+      if (!plate) errors.push(`${phone.name} looks: the plate under the ship did not open the records`);
+      await snap(page, 'pre-profile-plate');
+      await tap(page, '#modal [data-do=close]');
       // The look goes with the ship: the garage, the order in a race, and what the race said.
       await tap(page, '[data-do=start]');
       await until(page, ['garage']);
@@ -527,6 +543,21 @@ for (const phone of PHONES) {
     async fresh() {
       const page = await open('fresh');
       await snap(page, 'garage-empty');
+      // The season's contracts, from the garage: on the button with the hull and the league, listed in the strip, and the
+      // pass from there — which, during a season, offers no swap.
+      await tap(page, '[data-do=hull]');
+      const listed = await page.evaluate(() => document.querySelectorAll('.inspect .gp-list li').length);
+      if (listed !== 3) errors.push(`${phone.name} fresh: the garage's strip lists ${listed} contracts, not 3`);
+      await snap(page, 'garage-contracts');
+      await tap(page, '.inspect [data-do=pass]');
+      const pass = await page.evaluate(() => ({
+        rows: document.querySelectorAll('#modal .pc').length,
+        swaps: document.querySelectorAll('#modal [data-do=swap]').length,
+      }));
+      if (pass.rows !== 3 || pass.swaps !== 0) errors.push(`${phone.name} fresh: the pass in a season shows ${pass.rows} contracts and ${pass.swaps} swaps (wanted 3 and none)`);
+      await snap(page, 'garage-pass');
+      await tap(page, '#modal [data-do=close]');
+      await tap(page, '[data-do=hull]');
       await tap(page, '[data-do=bank]');
       await snap(page, 'garage-bank');
       await tap(page, '[data-do=openshop]');
@@ -577,6 +608,9 @@ for (const phone of PHONES) {
       await snap(page, 'race');
       await page.evaluate(() => window.__arena.hold(false));
       await skip(page);
+      // Every round's sheet says the three contracts, with how far each has got.
+      const line = await page.evaluate(() => document.querySelectorAll('#modal .res-pacts span').length);
+      if (line !== 3) errors.push(`${phone.name} nine: the results sheet says ${line} contracts, not 3`);
       await snap(page, 'results-race');
       await page.close();
     },
@@ -801,6 +835,133 @@ for (const phone of PHONES) {
       await page.waitForTimeout(500);
       await snap(page, 'augment');
       await page.close();
+    },
+    // The settings, from the gear on the screen a season starts from and from the garage's; the codex from the
+    // settings, the shop and the pass; the reset, asked first, from before a season and from during one — and done.
+    async settings() {
+      const page = await open(undefined);
+      await until(page, ['setup']);
+      await staged(page);
+      await tap(page, '#pre [data-do=settings]');
+      await snap(page, 'settings-pre');
+      // Each switch says what it is set to, and a tap sets it: kept, and in force.
+      await tap(page, '#modal [data-k="rate:4"]');
+      await tap(page, '#modal [data-k="camera:chase"]');
+      await tap(page, '#modal [data-k="sound:off"]');
+      const set = await page.evaluate(() => ({
+        rate: window.__arena.state().rate,
+        camera: window.__arena.state().camera,
+        sound: window.__arena.sound().on,
+        lit: [...document.querySelectorAll('#modal .st-opt.on')].map((el) => el.getAttribute('data-k')),
+      }));
+      if (set.rate !== 4 || set.camera !== 'chase' || set.sound !== false || !set.lit.includes('rate:4') || !set.lit.includes('sound:off')) {
+        errors.push(`${phone.name} settings: after three taps the film is x${set.rate}, the camera ${set.camera}, sound ${set.sound ? 'on' : 'off'}, and the sheet lights ${set.lit.join(' ')}`);
+      }
+      await tap(page, '#modal [data-k="sound:on"]');
+      await tap(page, '#modal [data-do=codex]');
+      const words = await page.evaluate(() => document.querySelectorAll('#modal .cx-entry').length);
+      if (words < 25) errors.push(`${phone.name} settings: the codex has ${words} words`);
+      await snap(page, 'codex');
+      await page.evaluate(() => {
+        const body = document.querySelector('#modal .sh-body');
+        if (body !== null) body.scrollTop = body.scrollHeight;
+      });
+      await snap(page, 'codex-end');
+      await tap(page, '#modal [data-do=close]');
+      await tap(page, '#modal [data-do=reset]');
+      await snap(page, 'reset-pre');
+      await tap(page, '#modal [data-do=back]');
+      await tap(page, '#modal [data-do=close]');
+      await page.close();
+
+      // During a season: the gear in the garage's bar, a reset that names the season it would end, and the reset done.
+      const mid = await open('nine', { renown: 1500, titles: ['club'] });
+      await tap(mid, '#top [data-do=settings]');
+      await snap(mid, 'settings-garage');
+      await tap(mid, '#modal [data-do=reset]');
+      const said = await mid.evaluate(() => (document.querySelector('#modal .st-lost')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/1,500 Renown/.test(said) || !/season being played/.test(said)) errors.push(`${phone.name} settings: the reset says "${said.slice(0, 160)}"`);
+      await snap(mid, 'reset-garage');
+      await tap(mid, '#modal [data-do=reset]');
+      await until(mid, ['setup']);
+      const after = await mid.evaluate(() => ({ pass: window.__arena.state().pass, run: localStorage.getItem('star-race.run') }));
+      if (after.pass.tier !== 0 || after.run !== null) errors.push(`${phone.name} settings: after the reset the pass is at tier ${after.pass.tier} and a season is ${after.run === null ? 'not ' : ''}kept`);
+      await staged(mid);
+      await snap(mid, 'new-season-reset');
+      await mid.close();
+
+      // The codex from where its words are: the shop's bar, and the pass (at Renown).
+      const shop = await open('fresh');
+      await tap(shop, '[data-do=openshop]');
+      await tap(shop, '#shop [data-do=codex]');
+      await snap(shop, 'codex-shop');
+      await tap(shop, '#modal [data-do=close]');
+      await tap(shop, '[data-do=closeshop]');
+      await tap(shop, '[data-do=hull]');
+      await tap(shop, '.inspect [data-do=pass]');
+      await tap(shop, '#modal [data-do=codex]');
+      const focus = await shop.evaluate(() => {
+        const el = document.querySelector('#modal .cx-entry.focus');
+        const body = document.querySelector('#modal .sh-body');
+        if (el === null || body === null) return 'none';
+        const a = el.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        return a.top >= b.top - 1 && a.bottom <= b.bottom + 1 ? el.getAttribute('data-term') : `${el.getAttribute('data-term')} out of view`;
+      });
+      if (focus !== 'renown') errors.push(`${phone.name} settings: the codex from the pass opened at ${focus}, not Renown in view`);
+      await snap(shop, 'codex-renown');
+      await shop.close();
+    },
+    // The first season, taught: the five coach marks, each on its own screen; and the question Race asks with credits
+    // unspent and the shop not opened, answered "never".
+    async coach() {
+      const fresh = { v: 3, seen: [], settings: { nudge: true } };
+      const page = await open(undefined, fresh);
+      await until(page, ['setup']);
+      await page.evaluate(() => window.__arena.start(7));
+      await until(page, ['garage']);
+      const mark = () => page.evaluate(() => document.querySelector('#coach .coach')?.getAttribute('data-mark') ?? 'none');
+      const expect = async (want, state) => {
+        await page.waitForTimeout(300);
+        const now = await mark();
+        if (now !== want) errors.push(`${phone.name} coach: ${state} shows the ${now} mark, not ${want}`);
+        await snap(page, state);
+      };
+      await expect('shop', 'coach-shop');
+      // A finger goes through a mark: the Shop button is pressed with the mark beside it.
+      await tap(page, '[data-do=openshop]');
+      await expect('buy', 'coach-buy');
+      await tap(page, '#shop [data-do=buy]');
+      await expect('step', 'coach-step');
+      await tap(page, '[data-do=closeshop]');
+      await expect('race', 'coach-race');
+      // Put away for good: Got it, and it is gone, and the strip's how-to line comes after it.
+      await tap(page, '#coach [data-do=coach-x]');
+      await expect('none', 'coach-done');
+      const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('star-race.profile.v1') ?? '{}').seen ?? []);
+      for (const one of ['shop', 'buy', 'step', 'race']) if (!seen.includes(one)) errors.push(`${phone.name} coach: the ${one} mark was said and is not remembered`);
+      await page.close();
+
+      // The Renown on a race's results: a race that scores, with every other mark put away.
+      const raced = await open('nine', { v: 3, seen: ['shop', 'buy', 'step', 'race'], settings: { nudge: false } });
+      await race(raced);
+      await skip(raced);
+      const renown = await raced.evaluate(() => document.querySelector('#coach .coach')?.getAttribute('data-mark') ?? 'none');
+      if (renown !== 'renown') errors.push(`${phone.name} coach: a race's results show the ${renown} mark, not renown`);
+      await snap(raced, 'coach-renown');
+      await raced.close();
+
+      // Race with credits that would buy something and the shop not opened: asked first.
+      const asked = await open('fresh', { v: 3, settings: { nudge: true } });
+      await tap(asked, '#deck [data-do=race]');
+      const up = await asked.evaluate(() => document.querySelector('#modal .sh-nudge') !== null && window.__arena.state().mode === 'garage');
+      if (!up) errors.push(`${phone.name} coach: Race with credits unspent and the shop unopened did not ask first`);
+      await snap(asked, 'nudge');
+      await tap(asked, '#modal [data-do=never]');
+      await until(asked, ['race']);
+      const off = await asked.evaluate(() => JSON.parse(localStorage.getItem('star-race.profile.v1') ?? '{}').settings?.nudge);
+      if (off !== false) errors.push(`${phone.name} coach: "Don't ask again" left the question ${String(off)}`);
+      await asked.close();
     },
   };
 

@@ -80,3 +80,15 @@ export const RENOWN = {
  * `lap` Renown to a lap of the pass: a number on the profile and nothing else.
  */
 export const PASS = { tiers: 30, base: 200, step: 15, lap: 600 } as const;
+
+/**
+ * CONTRACTS: how many seasons a contract is given. One that is not done in
+ * that many goes back in the deck — it comes round again — and the next takes
+ * its place. With no limit, a player who never swaps ends with three
+ * contracts nobody finishes on the board for good. With two (and the hulls'
+ * and leagues' contracts set aside, `contracts.ts`), a career that never
+ * swaps finishes 1.54 a season in the middle of a Club field and walks the
+ * pass in 23 seasons (`npm run arena:renown`, 2026-12-15); with one it was
+ * about a season quicker, with three about the same as two.
+ */
+export const CONTRACT = { seasons: 2 } as const;

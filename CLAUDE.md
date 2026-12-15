@@ -295,10 +295,13 @@ state a card can be in — fits now, to the bench, a spare, the spare that adds
 a star, no room and its way out, every star, cannot be afforded, all sold —
 and one purchase from the card to the slot it took, the route sheet, a race,
 its results, the dash's result, the
-augment choice and the end of a season at 844x390, 667x375 and 740x320 — and at
+augment choice and the end of a season, the settings from both gears, the
+codex, the reset that asks first, the first season's five coach marks and the
+question Race asks with credits unspent at 844x390, 667x375 and 740x320 — and at
 844x390 with a notch and a home bar emulated — from seasons it makes itself
 (`scripts/arena-ui-saves.ts`; each shop scene is held to the cards its save is
-there to show), and fails on four things: a button that moves
+there to show; every scene but `coach` opens on a profile that has had the
+coach marks and does not ask before a race), and fails on four things: a button that moves
 the game on not wholly on the screen; anything tappable under 44 px; text bigger
 than the box that cuts it; words or a button under the notch or the home bar.
 What may break a rule is the short `ALLOW` list at the top of the script, each

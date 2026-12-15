@@ -95,6 +95,8 @@ describe('nothing the pass gives is power', () => {
       onRefused: () => picked.push('refused'),
       onStart: () => undefined,
       onPass: () => undefined,
+      onProfile: () => undefined,
+      onSettings: () => undefined,
       onTurn: () => undefined,
     });
     const fresh: Profile = defaultProfile();
