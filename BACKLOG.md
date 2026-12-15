@@ -3095,3 +3095,78 @@ after the merge the game was walked by script at 844x390 and 667x375 (sheet,
 first purchases, spares, a full bench, five rounds, a reload on the results
 sheet) with no console errors. A reviewer is going over the copy rule and the
 screens on all three phones now; what it finds is the next change.
+
+## A19 — the new rule read on three phones; a place for every stage; a well you can see
+
+_Landed 2026-12-15._ Two reviewers went over A18 before anything else was
+built on it: one tried to break the copy rule in the sim, one played the merged
+build on 667x375, 740x320, 844x390 and 844x390 with a notch in the game's own
+type. This entry is the screen half and the venues; the sim half (the ledger
+fix, a rival that takes a slot before a bench place, Club as a middle league
+and a new baseline) lands with the next balance run.
+
+What landed:
+
+1. **Sell says what the sale pays.** On a mod with spares waiting the button
+   showed the mod's own price and silently took the spares; it now shows the
+   whole sum and "and its spare" / "and 2 spares".
+2. **A spare's card says its numbers are the next star's**: "At ★★ +28 Speed",
+   where "★★ +28 Speed" over "On ship ★" read as what one copy gives now.
+3. **The way out of a full bench names the spare**: "Sell spare +◈2 / Shield
+   Cell / makes room", a line each; it will fit the spare's own mod from the
+   bench when a slot is free; a fitted part that cannot go to the bench says
+   "Bench is full".
+4. **The bench reads on a phone**: the spare count, "3 spares add a star" and
+   the bench-place price were 8 to 9.8 px and are 11 px.
+5. **Each stage is flown somewhere else**: Tessaly Ring, Halo Deep, Cinder
+   Reach and Umbra Gate under the same ring, named under READY
+   (`app/venue.ts`, `render3d/sky.ts`). The venue follows the race's own
+   round, so a reopened result is staged where it was flown.
+6. **A gravity well is a thing beside the road**: a hole with a bright edge
+   and arms of light, stood where no road is (`app/roadside.ts`; on 200 dealt
+   circuits the inside of the bend was another road for 16 wells of 126, and
+   on the strips for 136 of 149), its stretch in the colour of its sign.
+7. On the solo strip a stretch's name stands beside the strip, not in lane
+   three.
+8. The screen check stops (exit 2) when the game's type did not load, takes
+   `--scenes`, holds every shop scene to the cards its save is there to show,
+   and flies the dash for a part. `CLAUDE.md` says what the screens now are.
+
+### Checked
+
+- The reviewer's oracle for the copy rule (the rule written a second time;
+  31,200 random actions with books kept to the credit and the copy; every
+  part probed at every state) found nothing wrong in `garage.ts`. Its tests
+  land with the sim half.
+- Screen check, in the game's type: 0 primary, 0 small, 0 clipped, 0 inset in
+  42 screens on each of the four phones (full runs before the last wording
+  changes; the changed scenes re-run after).
+- Stage cost at one fixed frame (seed 6, race 4, 844x390 at 2x): a well in
+  view is 5 draw calls and 1,450 triangles; the four venues are 456 to 484
+  calls and 95.7 to 100.9 thousand triangles. The classic game's calls and
+  triangles are identical before and after.
+- 1,050 tests; a five-round walk of the built site at 667x375 with a reload on
+  a results sheet: no console or network error.
+
+### Found, not fixed
+
+- **A card still keeps one thing behind a tap: what its set does.** The card
+  says "Drift 1/2" and the hint line says "Touch a card for its set", with a
+  third of the card empty. The owner's note was that every option should be
+  readable without a tap; the set's rule belongs on the card.
+- **A shop often deals the same card two or three times** (three Torque Coils
+  of five seen at round 0). With spares wanted that is sometimes welcome, but
+  in the first shops it is three choices where five were promised.
+- A script that buys whatever is offered fills its bench with mods it has no
+  slot for and then meets "No room" on every card with money in hand. The
+  way out is there and says so; whether a first-time player reads "level up
+  for a slot" from it is not known.
+- Bench part names (8 to 8.6 px), ship-module stars (8 px) and the field rail
+  at 740x320 (10 px) are under the 11 px floor: the older garage, left for
+  its re-lay.
+- Selling a fitted mod closes the gap, so the other parts move to other
+  modules on the diagram.
+- From the Follow camera the four venues differ by horizon and light only; in
+  high quality the glow washes a well's hole dark purple, not black.
+- Not judged: motion, frame rate, feel, a real phone. The well's sliding
+  lines and spinning disc were checked as stills and by reading the shader.
