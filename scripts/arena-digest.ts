@@ -70,6 +70,23 @@ function visit(season: Season): Season {
   return withPlayerGarage(shopped, { ...garage, plan });
 }
 
+/**
+ * A ship's numbers as the race read them, and nothing it was described with:
+ * a fitted ability names its part by id rather than carrying the catalogue
+ * entry, and a set says where it stands without the words for it. The words
+ * and the shape of the catalogue are not a result — every number they carry
+ * is folded into the stats beside them, and what the race did with those is
+ * hashed everywhere else — so rewriting how a part or a set is described, or
+ * how the catalogue is laid out, cannot move a hash, and any number that moves
+ * still does.
+ */
+const statsText = (stats: RoundResult['race']['stats']): unknown =>
+  stats.map((ship) => ({
+    ...ship,
+    abilities: ship.abilities.map((fitted) => ({ ...fitted, part: fitted.part.id })),
+    leagues: ship.leagues.map((set) => ({ key: set.key, count: set.count, level: set.level, toNext: set.toNext })),
+  }));
+
 /** What a round is, as text: everything but the film. */
 const roundText = (result: RoundResult): string =>
   JSON.stringify([
@@ -78,7 +95,7 @@ const roundText = (result: RoundResult): string =>
     result.race.events,
     result.race.order,
     result.race.reports,
-    result.race.stats,
+    statsText(result.race.stats),
     result.race.plans,
     result.race.mines,
     result.payouts,
