@@ -784,15 +784,15 @@ not, and each of their parts does a job no part before them did:
   pay in a **vault** that pays it back with more when the stage ends — if the
   ship is still in the season then: the vault is a bet on surviving the cut,
   and it takes nothing in the final stage. And what a Vault ship holds, in
-  hand and in the vault, is pace: **+2% top speed for every 10 credits held
-  as the race starts** — +3% with four (up to 40 counted). Its parts are honest and a little
+  hand and in the vault, is pace: **+3% top speed for every 10 credits held
+  as the race starts** — +4% with four (up to 40 counted). Its parts are honest and a little
   slow for their price, and pay in other ways: the Governor's reserve is top
   speed **on the last lap**; the Keel makes money held into pace on its own;
   a Strongbox pays for every wreck the ship suffers, a Bounty Hook (a light
   laser) for every wreck it causes, a Tollgate for places made up from the
   grid; a Ledger hands over experience after every race.
-- **Tempo — momentum.** Clean running builds **momentum**, to full in 8
-  seconds — two thirds of a lap — and full momentum is top speed. **A wide or
+- **Tempo — momentum.** Clean running builds **momentum**, to full in 6
+  seconds — about half a lap — and full momentum is top speed. **A wide or
   a wreck empties it; a hit that reaches the hull takes 30% of it.** So a Tempo ship is the
   fastest on the circuit left alone and an ordinary one harassed — which gives
   weapons and Forge a ship worth shooting, and shields a reason to fly with
@@ -842,12 +842,16 @@ weapon damage and reach to Forge, reactor and a charged start to Helix.
 weapon damage and a slow on a hit, and a Helix set a surge when an ability
 fired — nothing at all to a ship with no gun or no ability, and the rivals
 were told to count them as nothing there. So each set now has a second
-half that needs neither: **a Forge ship slows every ship it passes** (−15%
-for a second, the same as a hit), and **a Helix ship surges on its own after
-6 seconds without a surge**, as well as whenever it fires; Helix's levels
-charge abilities faster where they used to add Reactor. Measured
-(`arena:worth`, 30 seasons), Forge's four on a ship with no weapon went
-from nothing to about 0.4 of a place a race, and Helix's to about 0.2.
+half that needs neither: **a Forge set is plating** (+15 Hull, +30 with
+four), and **a Helix ship surges on its own after 6 seconds without a
+surge**, as well as whenever it fires; Helix's levels charge abilities
+faster where they used to add Reactor. (Forge first slowed the ships it
+passed, −15% for a second: measured, that was 0.07 ±0.08 and 0.01 ±0.01 of
+a place a race to an unarmed ship, at two and four — a ship already passed
+is behind — and it was taken out again.) Measured (`arena:worth`, 60
+seasons), Helix's two and four are 0.14 ±0.06 and 0.16 ±0.06 of a place a
+race each to a ship with no ability; Forge's are under _What has been
+measured_.
 
 **A hit is pace for the shooter.** A weapon hit that reaches the hull slows
 its target by 15% for a second — and gives the ship that landed it +20% top
@@ -864,11 +868,11 @@ This is where one mod is a reason to want another:
 | Faction | What it is about | 2 of them | 4 of them | 6 of them |
 | --- | --- | --- | --- | --- |
 | **Helix** | Abilities feed speed | Fired or 6s idle: +10% speed 2s · Charge 15% faster | Fired or 6s idle: +20% speed 2.5s · Charge 60% faster · Start charged | 4-set + surging: charge twice as fast |
-| **Forge** | Hits that slow | Hits slow 25% for 1.5s · +20% weapon damage · Ships passed: −15% 1s | Hits slow 40% for 2.5s · +55% weapon damage · Ships passed: −15% 1s | 4-set + weapons go through shields |
+| **Forge** | Hits that slow | +15 Hull · Hits slow 25% for 1.5s · +20% weapon damage | +30 Hull · Hits slow 40% for 2.5s · +55% weapon damage | 4-set + weapons go through shields |
 | **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
 | **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
-| **Vault** | Money held is power later | +2% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +3% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
-| **Tempo** | Momentum from clean running | +10% speed at full momentum, built in 8s · Keeps 60% momentum when wide | +14% speed at full momentum, built in 8s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
+| **Vault** | Money held is power later | +3% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +4% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
+| **Tempo** | Momentum from clean running | +12% speed at full momentum, built in 6s · Keeps 60% momentum when wide | +20% speed at full momentum, built in 6s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
 <!-- /table:sets -->
 
 The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **Ward**, Drift's **Slipstream**, Vault's **Uncapped** and Tempo's **Carry**.
@@ -1013,7 +1017,7 @@ mod at two stars is four times it, and at three stars seven times.
 | **Afterburner** | Drive | Helix | 2 | ◈ 3 | +6 Speed · Burns +20% speed 1.2s every 8s | +11 Speed · Burns +20% speed 1.8s every 8s | +20 Speed · Burns +20% speed 2.8s every 8s |
 | **Fusion Drive** | Drive | Forge | 3 | ◈ 4 | +22 Speed · +16 Accel | +40 Speed · +28 Accel | +72 Speed · +50 Accel |
 | **Governor** | Drive | Vault | 1 | ◈ 2 | +10 Speed · +4% speed, last lap | +19 Speed · +6% speed, last lap | +34 Speed · +10% speed, last lap |
-| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed at full momentum, built in 8s | +22 Speed · +9% speed at full momentum, built in 8s | +40 Speed · +15% speed at full momentum, built in 8s |
+| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed at full momentum, built in 6s | +22 Speed · +9% speed at full momentum, built in 6s | +40 Speed · +15% speed at full momentum, built in 6s |
 | **Winglets** | Aero | Aegis | 1 | ◈ 2 | +13 Grip | +24 Grip | +45 Grip |
 | **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 30% harder | +11 Grip · Brakes 55% harder | +20 Grip · Brakes 90% harder |
 | **Gyro** | Aero | Helix | 1 | ◈ 2 | +6 Grip · Runs wide 50% less | +12 Grip · Runs wide 75% less | +24 Grip · Your ship never runs wide |
@@ -1081,7 +1085,7 @@ racer, and it is where a build gets its odd corner.
 | **Supply Line** | money | A free copy of the mod nearest its next star, now and at every stage end. |
 | **Scholar** | money | +2 experience after every race. |
 | **Strongroom** | build | 2 ◈ of every race's pay go into the vault, which pays back ×2 at each stage end — not in the final stage, and not to a ship that is cut. |
-| **Cadence** | build | Momentum: up to +5% top speed, built over 8s of clean running; a wide or a wreck loses it, a hull hit halves it. The momentum a race ends with starts the next. |
+| **Cadence** | build | Momentum: up to +5% top speed, built over 6s of clean running; a wide or a wreck loses it, a hull hit halves it. The momentum a race ends with starts the next. |
 | **Helix Emblem** | emblem | Counts as one more Helix part toward its set. |
 | **Forge Emblem** | emblem | Counts as one more Forge part toward its set. |
 | **Aegis Emblem** | emblem | Counts as one more Aegis part toward its set. |
@@ -1285,7 +1289,7 @@ anything. Tapping a racer in the standings shows what they carry.
 | Vex Ardo      | Gunship       | Anvil   | Pulse Laser · Missile Rack · EMP            | roller   | 0.30  |
 | Nyx Tarrow    | Forge works   | Anvil   | Air Brake · Missile Rack · Fusion Drive     | spender  | 0.22  |
 | Sable Rook    | Unbreakable   | Anvil   | Hull Plating · Shield Cell · Repair Drone   | saver    | 0.05  |
-| Pell Garrow   | Vault works   | Anvil   | Keel · Strongbox · Governor                 | saver    | 0.10  |
+| Pell Garrow   | Vault works   | Anvil   | Keel · Strongbox · Governor                 | spender  | 0.10  |
 
 **A season draws nine of the twelve** (`fieldOf` in `season.ts`), from the
 season's seed and dice of its own: one of each hull's four sits the season
@@ -1416,8 +1420,8 @@ itself is four things, all in `RIVAL_MINDS`:
   politely taking nine different rewards.
 
 **Being somebody costs pace**, because the parts a rival can be told by are
-mostly not the parts that make a lap quicker — a weapon gains its carrier no
-time. That is the trade the leagues are made of, and it is why the rivals
+mostly not the parts that make a lap quicker — a weapon gains its carrier
+less time than a pace part of its price. That is the trade the leagues are made of, and it is why the rivals
 known by drives and wings finish above the ones known by armour and guns. It
 will stay so until the weapons and the armour are worth carrying (see _Later_).
 
@@ -1441,21 +1445,22 @@ was simply given more could not be learned from.
 |  | Rookie | Club | Works |
 | --- | --- | --- | --- |
 | Buys experience (`levels`) | **never** | yes | yes |
-| Paid rerolls a visit, at most (`rerolls`) | 0 | 3 | 30 |
+| Paid rerolls a visit, at most (`rerolls`) | 1 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
 | Sells and swaps (`sells`) | no | yes | yes |
 | Spends down before the end (`spends`) | no | yes | yes |
-| Credits it never spends (`idle`) | 4 | 0 | 0 |
+| Credits it never spends (`idle`) | 0 | 0 | 0 |
 | Wants a navigator from visit (`navFrom`, from 0) | 8 | 2 | 0 |
 | Held to a share of its pace (`pace`) | no | no | no |
 | Renown multiplied by (`renown`) | 1 | 1.4 | 1.7 |
 <!-- /table:leagues -->
 
-A Rookie rival buys from the first shop it sees, never looks again, hoards,
-and **never buys experience**: its ship grows as fast as racing grows it — a
+A Rookie rival buys from the first shop it sees and looks once more at
+most, never sells, banks what it does not spend, and **never buys
+experience**: its ship grows as fast as racing grows it — a
 sixth slot by race eight, a seventh by the end. A Club rival is a character
 who shops properly and **has favourites**: each season it believes a few
 parts are worth what they are not, flies them and keeps them, and it believes

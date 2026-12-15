@@ -30,8 +30,6 @@ import {
   BOOST_SPEED,
   EMP_DRAIN,
   FACTION_SETS,
-  HIT_SLOW,
-  HIT_SLOW_TIME,
   HOARD_MOST,
   HULL_TRAITS,
   MINE_TRIGGER,
@@ -185,7 +183,6 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   // --- A set that works for any ship ---
   // Said with `surge`, which it is the other half of.
   spark: () => ({ long: '' }),
-  ram: () => ({ long: `ships you pass are slowed ${pct(HIT_SLOW)}% for ${HIT_SLOW_TIME}s`, short: `ships passed: −${pct(HIT_SLOW)}% ${HIT_SLOW_TIME}s` }),
 };
 
 /** The order things are said in: the stats, then what makes a set itself, then the rest. */

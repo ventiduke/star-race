@@ -274,11 +274,14 @@ export const SPARK_EVERY = 6;
 
 /**
  * Momentum (Tempo): how many seconds of clean running build it from nothing to
- * full. A lap is about fourteen seconds, so a Tempo ship left alone is at full
- * pace by the second lap. A wide empties it, a wreck empties it, and a hit that
- * reaches the hull halves it — less of each with a part that keeps some.
+ * full. A lap is about eleven seconds, so a Tempo ship left alone is at full
+ * pace half way round its first. A wide empties it, a wreck empties it, and a
+ * hit that reaches the hull takes 30% of it — less of each with a part that
+ * keeps some. It was 12, then 8: in a field of ten a ship is hit or runs wide
+ * often enough that at 12 it was seldom full, and the Tempo works took 1% of
+ * titles (Club, 200 seasons); at 6, with the set's pace raised, 3%.
  */
-export const TEMPO_BUILD = 8;
+export const TEMPO_BUILD = 6;
 /** What a hit that reaches the hull leaves of a ship's momentum, at least. */
 export const TEMPO_HIT_KEEP = 0.7;
 /** Momentum counts as full from here: what the film flags, and the debrief counts. */
@@ -336,8 +339,11 @@ export const FACTION_SETS = {
     { chain: 1 },
   ],
   forge: [
-    { scorch: 0.25, scorchTime: 1.5, damage: 0.2, ram: true },
-    { scorch: 0.4, scorchTime: 2.5, damage: 0.55, ram: true },
+    // Hull as well as the guns' rules, so the set is something to a ship with no weapon. It slowed the ships it
+    // passed instead, for a while: measured (`arena:worth`, 60 seasons) that was 0.07 ±0.08 and 0.01 ±0.01 of a
+    // place a race to an unarmed ship, two and four — a ship already passed is behind.
+    { scorch: 0.25, scorchTime: 1.5, damage: 0.2, hull: 15 },
+    { scorch: 0.4, scorchTime: 2.5, damage: 0.55, hull: 30 },
     // Breach: its weapons go through shields. Aegis's answer is Forge's problem.
     { pierce: true },
   ],
@@ -358,16 +364,16 @@ export const FACTION_SETS = {
   // the season when it does: the vault is a bet on surviving the cut. What is
   // held, in hand and in the vault, is also pace.
   vault: [
-    { bank: 2, bankBack: 1.5, hoard: 0.002 },
-    { bank: 3, bankBack: 2, hoard: 0.003 },
+    { bank: 2, bankBack: 1.5, hoard: 0.003 },
+    { bank: 3, bankBack: 2, hoard: 0.004 },
     // Uncapped: interest has no ceiling. A Vault six stops buying and races on its money.
     { uncapped: true },
   ],
   // Tempo: momentum, built by running clean and lost by not. The fastest ship
   // left alone, and an ordinary one harassed.
   tempo: [
-    { tempo: 0.1, keep: 0.6 },
-    { tempo: 0.14, keep: 0.8 },
+    { tempo: 0.12, keep: 0.6 },
+    { tempo: 0.2, keep: 0.8 },
     // Carry: the momentum a race ends with is where the next race starts.
     { carry: true },
   ],
@@ -852,14 +858,19 @@ export const DASH_QUEUE_GAP = 26;
  * choosing a reward — and a copy of a part, for each credit it would have
  * cost: half as much again, because a copy in the hand is one that did not
  * have to be found, and the shop charges a credit a look. And a point to a
- * rival who would be near the next cut. That was above anything while the cut
- * fell straight after the dash; then the cut moved four races off, and the
- * dearest mod was worth a little more to it — while a part won was a mod of
- * three (9 x 1.25 against two points at 5). One copy is not: 4 x 1.5, and
- * 1.3 times that of a mod it has, is 7.8 against 10, so a rival near the cut
- * is back to wanting the points above anything. Nobody chose that; it is what
- * the numbers say since 2026-12-14, and `DASH_WORTH_AT_RISK` is where to
- * change it.
+ * rival who would be near the next cut, which is four races off whenever
+ * there is a dash before one: two points at 5 is 10, above anything else on
+ * the table (the dearest copy, 4 x 1.5 x 1.3 for a mod it has, is 7.8; the
+ * most credits 8), so a rival near the cut goes for the points — a thing a
+ * player can see it do and count on.
+ *
+ * Measured 2026-12-15 (`arena:sweep`, Club, 200 seasons, season against the
+ * same season): at 8 nothing moves at all, because the points already come
+ * first; at 2.2 — no different from a rival with nothing to fear — a ship is
+ * wrecked 0.02 ±0.01 more a race, the Reactor build finishes 0.50 ±0.24
+ * places better and the Aegis works 0.53 ±0.20 worse, and nothing else moves
+ * by more than its noise. So it decides little but who chases the points, and
+ * it is kept for being readable rather than for what it wins.
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.5 } as const;
 export const DASH_WORTH_AT_RISK = 5;
@@ -996,6 +1007,14 @@ export const RIVAL_WORTH = {
    * What a mod is worth that a lap estimate does not show, in seconds a race
    * gained by the ship that carries it, at one, two and three stars. A part
    * not named is worth what its lap says.
+   *
+   * The weapons (2026-12-15): a hit that reaches the hull speeds its shooter
+   * (`HIT_GAIN`), and measured (`arena:worth`, 60 seasons) a one-star weapon
+   * now gains its own ship −0.27 to 0.00 s a race in seconds and 0.42 to 1.39
+   * places — the places are what it costs the ships it hits. A rival buys for
+   * its own race, so these are small: set at what rivals counted for them
+   * before, a field of nine bought armour against nine guns and a ship was
+   * wrecked twice a race; at these it is once.
    */
   parts: {
     afterburner: [0.5, 0.65, 0.8],
@@ -1017,26 +1036,33 @@ export const RIVAL_WORTH = {
     'evasion-plotter': [0.15, 0.45, 0.75],
   } as Readonly<Record<string, readonly [number, number, number]>>,
   /**
-   * A set at its three levels, to a ship that can use it: a Helix set does
-   * nothing for a ship with no ability, and a Forge set gains its ship no
-   * time whatever it is armed with.
+   * A set at its three levels, to any ship: since 2026-12-15 every set does
+   * something without a weapon or an ability (a Helix ship surges anyway, a
+   * Forge set is plating), so the brain no longer counts Forge and Helix as
+   * nothing to a ship that cannot fire them.
    *
-   * The six, and both new houses, measured by `arena:worth` (30 seasons,
-   * seconds a race the step gains, emblems switched on in a full field): the
-   * six adds 0.41 s to Helix, 0.06 to Aegis, 0.05 to Drift and 0.03 to Forge
-   * (left at 0, as Forge's four is). Vault's two and four gain 0.03 and -0.03
-   * s: what they give is money, and a rival values money by its economy,
-   * not here. Tempo's two and four gain 0.04 and 0.15; its six carries the
-   * momentum into the next race, which one race cannot measure, and is put
-   * at what a one-star Pace Clock's launch is worth (0.44 s) over its four.
+   * Measured by `arena:worth` (60 seasons, emblems switched on in a full
+   * field, places a race each step gains, two / four / six): Helix 0.34 /
+   * 0.64 / 0.87, Forge 0.40 / 0.53 / 0.04 (armed; the plating was added after,
+   * and is counted here at what Hull Plating's hull is to a rival), Aegis
+   * 0.70 / 0.45 / 0.04, Drift 0.64 / 0.43 / 0.02, Vault 0.02 / 0.05 / −0.06,
+   * Tempo 0.50 / 0.07 / −0.05. A place a race is about 1.3 s of a rival's
+   * lap estimate, which these are added to; but the numbers are not that
+   * alone. They are what put each set on the ships at the last race of a
+   * Club season (200 seasons): a house team flies its own set and the other
+   * eight are free to, and Vault's and Tempo's are put higher than they
+   * measure — Vault's sets pay in money a race cannot see, and Tempo's six
+   * carries momentum into the next — so that a ship that has two of either
+   * goes on to four now and then: 6% and 5% of ships at the end, against 9%
+   * to 22% for the other four.
    */
   sets: {
     helix: [0.2, 0.55, 1.0],
-    forge: [0.18, 0.5, 0.55],
+    forge: [0.28, 0.7, 0.75],
     aegis: [0.7, 1.3, 1.36],
     drift: [0.57, 0.91, 0.96],
-    vault: [0.3, 0.75, 0.8],
-    tempo: [0.28, 0.4, 0.85],
+    vault: [0.4, 0.9, 0.95],
+    tempo: [0.35, 0.75, 1.2],
   },
   /**
    * An augment that changes the ship. Four were cut on 2026-12-15 (+18 Grip
@@ -1151,7 +1177,12 @@ export const RIVAL_BRAIN = {
    * signature mod is (`LEAGUES.pride`) to it, on top of what it does.
    */
   housePride: 0.4,
-  /** A works team values its own set this much more than it is worth. */
+  /**
+   * A works team values its own set this much more than it is worth. It was
+   * 1.4; at 3.5 (2026-12-15) a house team that is in a season ends it with
+   * its own four 92% of the time for Helix, 76% Drift, 71% Forge, 60% Aegis,
+   * 58% Vault and 58% Tempo (40 seasons, Club, cut or not).
+   */
   houseSet: 3.5,
   /**
    * What an augment's money is worth to a rival choosing one. Credits a race (`income`), a free reroll
@@ -1213,7 +1244,9 @@ export const RIVAL_MINDS: Record<
   forge: { signature: ['air-brake', 'missile-rack', 'fusion-drive'], economy: 'spender', greed: 1, nerve: 0.22, brakes: 0.95 },
   aegis: { signature: ['shield-cell', 'ion-thruster', 'emp'], economy: 'saver', greed: 1, nerve: 0.08, brakes: 0.93 },
   drift: { signature: ['torque-coil', 'debris-scanner', 'tow-scoop'], economy: 'roller', greed: 1, nerve: 0.2, brakes: 0.96 },
-  vault: { signature: ['keel', 'strongbox', 'governor'], economy: 'saver', greed: 1.5, nerve: 0.1, brakes: 0.94 },
+  // Spends, since 2026-12-15: banking for interest as well as holding for its set left it last, cut at race eight
+  // in 52% of the seasons it was drawn for, with 33 credits unspent at the end. Its money is in its set and its parts.
+  vault: { signature: ['keel', 'strongbox', 'governor'], economy: 'spender', greed: 1, nerve: 0.1, brakes: 0.94 },
   tempo: { signature: ['flywheel', 'trim-vanes', 'crash-cage'], economy: 'spender', greed: 0.7, nerve: 0.15, brakes: 0.96 },
 };
 
@@ -1225,7 +1258,13 @@ export const RIVAL_MINDS: Record<
 // from. Every rival in every league has the same income, the same shop odds
 // and the same parts as the player.
 //
-//   rerolls   paid rerolls a visit, at most.
+//   rerolls   paid rerolls a visit, at most. Rookie's is 1 and its idle 0
+//             since 2026-12-15 (they were 0 and 4): the casual buyer who
+//             rerolls took 70% of Rookie titles, and takes 56% ±3.5; the one
+//             who never rerolls reaches race nine 67% ±3.3 of the time, where
+//             it was 70% (`arena:ladder --league rookie`, 200 seasons). Three
+//             rerolls was no better (58%); levelling made Rookie a wall (the
+//             casual reached race nine 9% of the time).
 //   spread    how much of `RIVAL_WORTH.parts` and `.sets` it believes: what
 //             the lap estimate cannot see — armour, a tow, an afterburner, a
 //             set. 0 is a rival that buys only what makes its own lap quicker
@@ -1338,7 +1377,7 @@ export interface LeagueDef {
 }
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
-  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
+  rookie: { name: 'Rookie', rerolls: 1, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 0, levels: 0, navFrom: 8, pace: 1, renown: 1 },
   club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
   works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 1.7 },
 };

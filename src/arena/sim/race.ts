@@ -1213,8 +1213,6 @@ export function runRace(
             a.passes += 1;
             // Drift: a pass slings the ship that made it.
             if (a.stats.sling > 0) a.slingUntil = tick + Math.round(a.stats.slingTime * TICK_HZ);
-            // Forge: and scorches the ship it was made on.
-            if (a.stats.ram && tick >= b.safeUntil) slow(b, HIT_SLOW, HIT_SLOW_TIME);
             b.passed += 1;
             events.push({ tick, kind: 'pass', ship: a.index, other: b.index });
           }

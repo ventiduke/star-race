@@ -75,8 +75,9 @@ describe('phaseOf', () => {
     // Every phase there is appears in it.
     expect(new Set(want)).toEqual(new Set<Phase>(['pacing', 'race', 'solo', 'dash', 'augment', 'over']));
     let finished = 0;
-    // 3 and 8 are seasons a person shopping as a racer lasts with six factions; the others now see a cut.
-    for (const seed of [7, 21, 1000, 8919, 16838, 3, 8]) {
+    // 3 and 8 were seasons a person shopping as a racer lasted with six factions; since the balance pass of
+    // 2026-12-15 the seasons it lasts include 72271 and 80190 (seasons 9 and 10), and the others see a cut.
+    for (const seed of [7, 21, 1000, 8919, 16838, 3, 8, 72271, 80190]) {
       const { phases, season } = walk(seed);
       const me = playerOf(season);
       if (me.out) {
@@ -90,7 +91,7 @@ describe('phaseOf', () => {
       finished += 1;
     }
     expect(finished).toBeGreaterThan(0);
-    // Seven seasons, each race of each rehearsed ten times: slow on a busy machine, and nothing is wrong with that.
+    // Nine seasons, each race of each rehearsed ten times: slow on a busy machine, and nothing is wrong with that.
   }, 240_000);
 
   it('walks a sprint the same way: one dash, an augment at the end of each stage but the last, one cut', () => {

@@ -130,8 +130,6 @@ export interface Effect {
   // --- Since the balance pass (2026-12-15): a set that does something for any ship --------
   /** Helix: with no surge for `SPARK_EVERY` seconds, the ship surges anyway — an ability or none. */
   readonly spark?: boolean;
-  /** Forge: a ship it passes is slowed as its weapon hits slow — armed or not. */
-  readonly ram?: boolean;
 }
 
 export type EffectKey = keyof Effect;
@@ -216,7 +214,6 @@ export const COMBINE = {
   relaunch: or,
   chase: add,
   spark: or,
-  ram: or,
 } as const satisfies { readonly [K in EffectKey]: Rule };
 
 /** A bare ship: what a fold starts from. A multiplier starts at one, a chance at none, the hull at its base. */
@@ -276,7 +273,6 @@ export const BARE: Readonly<Totals> = {
   relaunch: false,
   chase: 0,
   spark: false,
-  ram: false,
 };
 
 export const EFFECT_KEYS = Object.keys(COMBINE) as readonly EffectKey[];

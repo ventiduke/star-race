@@ -29,10 +29,12 @@ function waysOf(league: League): readonly Way[] {
   return [
     def.rerolls === 0
       ? { said: 'never reroll', short: 'no rerolls' }
-      : {
-          said: `reroll up to ${def.rerolls} times a visit`,
-          short: `${def.rerolls} rerolls`,
-        },
+      : def.rerolls === 1
+        ? { said: 'reroll once a visit', short: '1 reroll' }
+        : {
+            said: `reroll up to ${def.rerolls} times a visit`,
+            short: `${def.rerolls} rerolls`,
+          },
     def.sells > 0
       ? { said: 'swap weak mods out', short: 'swap weak mods' }
       : { said: 'keep what they first fit', short: 'keep first fit' },

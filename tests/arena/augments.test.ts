@@ -393,11 +393,15 @@ describe('the augments that change a build or a season (since twenty-three)', ()
   });
 
   it('is quicker in the back half of the field with Underdog, and is no different alone', () => {
-    // A race is chaos after the first thing that differs, so this is a count, not a race-by-race rule.
+    // A race is chaos after the first thing that differs, so this is a count, not a race-by-race rule. Since a hit
+    // became pace for the shooter (2026-12-15) it is more chaos than it was: over 40 races Underdog was faster 19
+    // times to 12, where it had been more than two to one, and over 160 it gains 0.14 s a race, faster 75 times to 64.
+    // So the average over 160 is what is held, to the same bar as before.
+    const races = 160;
     let faster = 0;
     let slower = 0;
     let gained = 0;
-    for (let k = 0; k < 40; k += 1) {
+    for (let k = 0; k < races; k += 1) {
       const who = k % 10;
       const a = raceWith(who, [], 2000 + k);
       const b = raceWith(who, ['underdog'], 2000 + k);
@@ -405,8 +409,8 @@ describe('the augments that change a build or a season (since twenty-three)', ()
       if ((b?.time ?? 0) > (a?.time ?? 0)) slower += 1;
       gained += (a?.time ?? 0) - (b?.time ?? 0);
     }
-    expect(faster).toBeGreaterThan(slower * 2);
-    expect(gained / 40).toBeGreaterThan(0.1);
+    expect(faster).toBeGreaterThan(slower);
+    expect(gained / races).toBeGreaterThan(0.1);
     for (const seed of SEEDS) {
       const alone = runRace(ARENA, [{ id: 'a', name: 'a', parts: [] }], seed).reports[0]?.time;
       expect(runRace(ARENA, [{ id: 'a', name: 'a', parts: [], augments: ['underdog'] }], seed).reports[0]?.time).toBe(alone);
