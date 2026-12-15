@@ -383,26 +383,26 @@ export const passFor = (profile: Profile): PassState => passOf(profile.renown);
 
 /**
  * A look out of anything, that may be worn: a thing this game does not have,
- * or one that is not owned, is the default for its kind, and every other
- * choice is kept.
+ * or one that is not owned, is `fallback`'s for its kind — the default look's,
+ * if not said — and every other choice is kept.
  */
-export function cleanLook(value: unknown, unlocks: Unlocks): Look {
+export function cleanLook(value: unknown, unlocks: Unlocks, fallback: Look = DEFAULT_LOOK): Look {
   const raw = isRecord(value) ? value : {};
-  const look: Record<string, string> = { number: numberFrom(raw['number']) };
+  const look: Record<string, string> = { number: numberFrom(raw['number'], fallback.number) };
   for (const kind of LOOK_KINDS) {
     const key = raw[kind];
-    look[kind] = hasKey(kind, key) && unlocks.has(idOf(kind, key)) ? key : DEFAULT_LOOK[kind];
+    look[kind] = hasKey(kind, key) && unlocks.has(idOf(kind, key)) ? key : fallback[kind];
   }
   return look as unknown as Look;
 }
 
 /**
  * Wear something else. A change to a thing that is not owned, or that this
- * game does not have, is not made — the rest of the change is. The same
- * profile back when nothing changed.
+ * game does not have, is not made — what was worn stays — and the rest of the
+ * change is. The same profile back when nothing changed.
  */
 export function withLook(profile: Profile, change: Partial<Look>): Profile {
-  const look = cleanLook({ ...profile.look, ...change }, unlocksOf(profile));
+  const look = cleanLook({ ...profile.look, ...change }, unlocksOf(profile), profile.look);
   const same = (Object.keys(look) as (keyof Look)[]).every((key) => look[key] === profile.look[key]);
   return same ? profile : { ...profile, look };
 }
@@ -498,15 +498,14 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
 }
 
 /**
- * The three contracts, each with how far the season being played has got with
- * it: what a pass sheet lists. With no season, how far nothing has got.
+ * The three contracts, each with how far a season has got with it: what a
+ * pass sheet lists. `summary` is the season being played — or, between
+ * seasons, a season nothing has been flown in, which says what each wants.
  */
-export function contractsNow(profile: Profile, summary?: SeasonSummary): readonly { readonly contract: Contract; readonly progress: Progress; readonly slot: number }[] {
+export function contractsNow(profile: Profile, summary: SeasonSummary): readonly { readonly contract: Contract; readonly progress: Progress; readonly slot: number }[] {
   return profile.contracts.active.flatMap((id, slot) => {
     const contract = contractOf(id);
-    if (contract === undefined) return [];
-    const [, need] = summary === undefined ? [0, 1] : contract.measure(summary);
-    return [{ contract, slot, progress: summary === undefined ? { have: 0, need, done: false } : progressOf(contract, summary) }];
+    return contract === undefined ? [] : [{ contract, slot, progress: progressOf(contract, summary) }];
   });
 }
 

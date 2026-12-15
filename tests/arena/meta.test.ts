@@ -831,6 +831,12 @@ describe('the profile', () => {
     const rich: Profile = { ...profile, renown: renownFor(1) };
     expect(withLook(rich, { paint: 'bronze' }).look.paint).toBe('bronze');
     expect(withLook(rich, { title: 'champion' })).toBe(rich);
+    // What cannot be worn leaves what was worn, not the default: a paint, a badge that is not one, a number that is not one.
+    const dressed = withLook(rich, { paint: 'bronze', trim: 'white', emblem: 'chevron', number: '23' });
+    expect(dressed.look).toEqual({ ...DEFAULT_LOOK, paint: 'bronze', trim: 'white', emblem: 'chevron', number: '23' });
+    expect(withLook(dressed, { paint: 'amethyst' })).toBe(dressed);
+    expect(withLook(dressed, { emblem: 'no-such' as never, number: 'x7' })).toBe(dressed);
+    expect(withLook(dressed, { paint: 'amethyst', pattern: 'solid' }).look).toEqual({ ...dressed.look, pattern: 'solid' });
     expect(withLook({ ...rich, titles: ['champion'] }, { title: 'champion' }).look.title).toBe('champion');
     expect(cleanLook({ paint: 'bronze', trim: 'white', emblem: 'no-such', number: 3 }, unlocksOf(profile))).toEqual({ ...DEFAULT_LOOK, trim: 'white', number: '03' });
     expect(cleanLook('junk', ALL_OPEN)).toEqual(DEFAULT_LOOK);
@@ -849,8 +855,12 @@ describe('the profile', () => {
 
   it('lists the three contracts with how far the season has got, and says which a round finished', () => {
     const profile = defaultProfile();
-    expect(contractsNow(profile).map((row) => [row.contract.id, row.slot, row.progress.have, row.progress.done])).toEqual(STARTERS.map((id, slot) => [id, slot, 0, false]));
-    for (const row of contractsNow(profile)) expect(row.progress.need).toBeGreaterThan(0);
+    // Between seasons: a season nothing has been flown in says what each wants.
+    expect(contractsNow(profile, summary()).map((row) => [row.contract.id, row.slot, row.progress.have, row.progress.need, row.progress.done])).toEqual([
+      ['first-cut', 0, 0, 1, false],
+      ['solo-five', 1, 0, 2, false],
+      ['full-ship', 2, 0, 8, false],
+    ]);
     const before = summary({ races: 7, places: [5, 5, 5, 5, 5, 5, 5], soloTopFive: 1, modsRaced: 8 });
     const after = summary({ races: 8, places: [5, 5, 5, 5, 5, 5, 5, 5], soloTopFive: 1, modsRaced: 8, cutsSurvived: 1 });
     expect(contractsNow(profile, before).map((row) => [row.contract.id, row.progress.have, row.progress.need, row.progress.done])).toEqual([
