@@ -20,6 +20,7 @@
     "arena:census": "tsx scripts/arena-census.ts",
     "arena:worth": "tsx scripts/arena-worth.ts",
     "arena:ladder": "tsx scripts/arena-ladder.ts",
+    "arena:renown": "tsx scripts/arena-renown.ts",
     "arena:sweep": "tsx scripts/arena-sweep.ts",
     "arena:report": "tsx scripts/arena-report.ts",
     "arena:check": "tsx scripts/arena-check.ts",

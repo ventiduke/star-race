@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Emblem } from './livery';
+import type { Emblem, Plate } from './livery';
 
 /** The palette, from the style guide. One place, so a ship and a gate agree. */
 export const INK = {
@@ -695,12 +695,19 @@ export const SHEET = {
   team: [0, 0, 1, 0.375],
 } as const;
 
+/** The box a mark of the wearer's own is drawn in: `ShipLook.mark` is path data for a square this big. */
+export const MARK_BOX = 24;
+
 /**
  * Everything a ship has written on it, on one canvas: its number, its mark
  * and its team's name. One texture and one mesh, where there were a texture
  * and a mesh for every place a number went.
+ *
+ * `mark` is a mark of the wearer's own, as path data, drawn where the emblem
+ * goes and in place of it; `plate` is how the number is lettered. Neither
+ * said, and the sheet is what it always was.
  */
-export function liverySheet(number: string, team: string, emblem: Emblem): THREE.CanvasTexture {
+export function liverySheet(number: string, team: string, emblem: Emblem, mark = '', plate: Plate = 'slant'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
@@ -709,14 +716,29 @@ export function liverySheet(number: string, team: string, emblem: Emblem): THREE
   ctx.strokeStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fit = (text: string, size: number, width: number): void => {
-    ctx.font = `italic 700 ${size}px ${LETTERING}`;
+  const fit = (text: string, size: number, width: number, style = 'italic '): void => {
+    ctx.font = `${style}700 ${size}px ${LETTERING}`;
     const wide = ctx.measureText(text).width;
-    if (wide > width * 0.92) ctx.font = `italic 700 ${(size * width * 0.92) / wide}px ${LETTERING}`;
+    if (wide > width * 0.92) ctx.font = `${style}700 ${(size * width * 0.92) / wide}px ${LETTERING}`;
   };
-  fit(number, 118, 256);
-  ctx.fillText(number, 128, 68);
-  drawEmblem(ctx, emblem, 256 + 8, 8, 112);
+  fit(number, plate === 'outline' ? 108 : 118, 256, plate === 'slant' ? 'italic ' : '');
+  if (plate === 'outline') {
+    // The outline alone: heavy enough to be a number from where a race is watched.
+    ctx.lineWidth = 9;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(number, 128, 68);
+  } else {
+    ctx.fillText(number, 128, 68);
+  }
+  if (mark !== '' && typeof Path2D !== 'undefined') {
+    ctx.save();
+    ctx.translate(256 + 8, 8);
+    ctx.scale(112 / MARK_BOX, 112 / MARK_BOX);
+    ctx.fill(new Path2D(mark));
+    ctx.restore();
+  } else {
+    drawEmblem(ctx, emblem, 256 + 8, 8, 112);
+  }
   fit(team.toUpperCase(), 78, 512);
   ctx.fillText(team.toUpperCase(), 256, 160 + 50);
   const texture = new THREE.CanvasTexture(canvas);

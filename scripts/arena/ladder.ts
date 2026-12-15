@@ -462,7 +462,12 @@ export interface LadderRecord {
 /** The seat's own dice: the ones the season deals its shops from. */
 const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>> 0;
 
-export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
+/**
+ * One season with a script in the seat, flown until it is over for the script:
+ * to the last race, or to the cut that took it. The season as it then stands,
+ * and the race after which the script was cut (0 if it never was).
+ */
+export function ladderFly(seed: number, params: LadderParams): { readonly season: Season; readonly cutAt: number } {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
   const hull = hullAsked(params.hull);
@@ -483,6 +488,11 @@ export function ladderSeason(seed: number, _index: number, params: LadderParams)
     if (result.cuts.includes('player')) cutAt = result.round + 1;
     season = result.season;
   }
+  return { season, cutAt };
+}
+
+export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
+  const { season, cutAt } = ladderFly(seed, params);
   const me = playerOf(season);
   return {
     rank: standings(season).findIndex((r) => r.isPlayer) + 1,

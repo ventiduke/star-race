@@ -1109,7 +1109,12 @@ export const RIVAL_MINDS: Record<
 //   pace      a share of speed, acceleration and grip every rival is held to in
 //             a race and a solo run. 1 is none. **This is not shopping, and a
 //             league that has it must say so on its card**: `handicapOf`.
-//   renown    what a season in it multiplies the pass's Renown by.
+//   renown    what a season in it multiplies the pass's Renown by. Nothing in a
+//             race reads it. 1 / 1.4 / 1.7 since 2026-12-15 (it was 1 / 1.5 /
+//             2, set before anything was paid): chosen with the tables in
+//             `meta/numbers.ts`, where the measurement is — a player who is
+//             in the top four most seasons walks the pass in about twenty
+//             seasons whichever league that is true of them in.
 // ---------------------------------------------------------------------------
 
 export interface LeagueDef {
@@ -1130,8 +1135,8 @@ export interface LeagueDef {
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
   rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
-  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
+  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 1.7 },
 };
 
 /** The league a season is in when nobody has said. */

@@ -130,11 +130,12 @@ wait for the dash, and fall on the table as the prizes left it; the owner:
 _cuts should not happen following a reward run. That feels bad._ So the
 results of race eight say who is out, the three are gone, and **the dash is
 flown by the seven who are left** — for prizes they get to use. A person who
-is cut has no dash, and no season left to play: it stops on the results sheet.
-**It does not stop for anybody else.** `finishSeason` runs what is left
+is cut has no dash, and no season left to play: the results sheet says so,
+and the next is the season's own. **It does not stop for anybody else.** `finishSeason` runs what is left
 without them — the dash for the seven, their augments and their shops, every
 race to the last, nobody watching and no film kept — so that there is a
-champion to name and a final table to show. The person's own row is not
+champion to name and a final table to show — on the season's own sheet, to
+the person who was cut as to anybody. The person's own row is not
 touched: **their rank is where the cut left them**, eighth to tenth after the
 first cut and fifth to seventh after the second.
 
@@ -1167,7 +1168,7 @@ was simply given more could not be learned from.
 | Spends down before the end | no, and leaves 4 in its pocket | yes | yes |
 | Wants a navigator from | the second cut | race three | before race one |
 | Held to a share of its pace | **no** | no | no |
-| Renown multiplied by | 1 | 1.5 | 2 |
+| Renown multiplied by (see _The Pass_) | 1 | 1.4 | 1.7 |
 
 A Rookie rival buys from the first shop it sees, never looks again, hoards,
 and **never buys experience**: its ship grows as fast as racing grows it — a
@@ -1241,31 +1242,268 @@ first still holds and the second does not:
 
 What each league is like to play is under _What has been measured_.
 
+## The Pass
+
+What a player keeps from one season to the next. **None of it reaches a race**:
+the pass gives looks and records, never power, and a hull or a league is never
+locked. No timers, no expiry, nothing to buy, nothing lost by not playing. All
+of it is pure and lives in `src/arena/meta/`, under the simulation's lint
+boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
+else. A season is numbered when it starts and paid into the profile when it
+ends. **Where it is seen**: "+N Renown" on every round's sheet, the season's
+own sheet when it ends, the pass sheet behind the chip on the screen a season
+starts from, and the profile behind the pass — all under _What the player
+sees_.
+
+### Renown
+
+A season pays **Renown** for what was done in it (`renownOf`, numbers in
+`meta/numbers.ts`):
+
+| For | Renown |
+| --- | --- |
+| Each race, by place 1 to 10 | 19, 16, 14, 12, 10, 9, 8, 7, 6, 5 |
+| Each solo run, places 1 to 5 | 15, 12, 10, 8, 6 |
+| A reward reached in a dash (not a leftover) | 10 |
+| Each cut survived | 40 |
+| Final place in the championship, 1 to 10 | 120, 100, 85, 70, 55, 55, 55, 40, 40, 40 |
+| The first season flown on each hull | 100 |
+| A contract finished | 40, 50 or 60 |
+| The league | the whole sum × 1 (Rookie), × 1.4 (Club), × 1.7 (Works), rounded once |
+
+A season that is cut short has the rest run without the player and is paid its
+final place; one that is abandoned has no final place and is paid for
+everything else. **Every round's sheet says what it added** — a race's
+results and the dash's, _+19 Renown_ in gold under the credits
+(`renownGain(before, after)`, the league's multiplier already in it): those
+add up, exactly, to what the track paid (`earnedSoFar`), and the season's own
+sheet pays the rest — the final place, the hull, the contracts — and says how
+much of its total was already said race by race. A warm-up says it earns
+none.
+
+### Tiers
+
+Thirty tiers; tier *n* costs `200 + 15·n` Renown, 12,975 in all (`passOf`).
+After the thirtieth the bar counts **laps of the pass**, 600 Renown each: a
+number and nothing else. Every tier gives one thing to wear (`PASS_TIERS`):
+
+| Tier | Gives | Tier | Gives | Tier | Gives |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Paint: Bronze | 11 | Paint: Mulberry | 21 | Badge: Comet |
+| 2 | Pattern: Split | 12 | Badge: Gate | 22 | Pattern: Band |
+| 3 | Badge: Spark | 13 | Pattern: Chevrons | 23 | Paint: Lagoon |
+| 4 | Trim: Ink | 14 | Paint: Indigo | 24 | Badge: Orbit |
+| 5 | Paint: Orchid | 15 | Badge: Pennant | 25 | Plate: Outline |
+| 6 | Badge: Delta | 16 | Trim: Gilt | 26 | Paint: Amethyst |
+| 7 | Finish: Matte | 17 | Paint: Coral | 27 | Badge: Corona |
+| 8 | Paint: Olive | 18 | Badge: Flight | 28 | Trim: Ember |
+| 9 | Badge: Rails | 19 | Finish: Gloss | 29 | Badge: Nova |
+| 10 | Plate: Block | 20 | Paint: Magenta | 30 | Finish: Polished metal |
+
+### What there is to wear
+
+| Kind | What it is | In all | Free from the start |
+| --- | --- | --- | --- |
+| Paint | the hull's main colour | 12 | Cobalt, Sky, Heather |
+| Trim | the second colour, laid on by the pattern | 5 | Ice, White |
+| Finish | how the paint takes the light | 4 | Satin |
+| Pattern | how the trim is laid on | 5 | Solid, Stripe |
+| Badge | the mark beside the number | 12, and none | Star, Chevron |
+| Plate | how the number is lettered | 3 | Slant |
+| Number | two digits, 00 to 99, never a rival's | — | all |
+| Title | a word under the player's name | 11 | Rookie |
+
+A fresh profile wears what the game wore before any of this: Cobalt with an
+Ice stripe, a Star, 07. **Every paint is a colour no rival flies**: at least
+0.14 from every rival's colour in OKLab (the two nearest rivals, red and
+orange, are 0.13 apart) and at least 0.12 from every other paint, with a
+contrast of 3.5 or more on the page; a test measures it against the livery
+table as it is. A badge is called an emblem in the code and by the renderer,
+and a *badge* on screen, because an emblem is already an augment.
+
+**Titles come from records, not tiers**: Club Racer (reach the final in Club
+or Works), Works Driver (top four in Works), Champion, Double Champion, Works
+Champion, Untouchable (a whole season, flown to the last race, never wrecked),
+Tycoon (end such a season with 60 credits), and one for a title on each hull —
+Needlepoint, Lamplighter, Ironsmith.
+
+### Contracts
+
+Three are active at a time (`meta/contracts.ts`). Each is a question asked of
+**one season's** summary, with a number for how far it has got: nothing is
+carried over, and nothing expires — a contract stays until it is done or
+swapped. When a season is paid, the contracts it finished pay and are replaced
+from a deck: every contract once, shuffled by the seeded generator, dealt by a
+counter in the profile, never one that is already active. **One contract a
+season may be swapped** for the next in the deck, free — but not one the
+season being played has already done: it would go unpaid, so it has no Swap
+button and is marked done, paid when the season ends. A new profile starts
+on three a first season can reach: survive the first cut, finish two solo runs
+in the first five, take eight mods to a grid.
+
+Twenty-eight: survive the first cut · two solo runs in the first five · eight
+mods on a grid · a mod from a dash · three different sets · a season on each
+hull (three) — 40 each. Win a race · three podiums · all sixteen races · finish
+fifth or better · win a solo run · a reward in every dash · race a three-star
+mod · nine slots · a set of four · six races with no wreck either way · wreck
+four rivals · pass 80 ships · end holding 15 stars — 50 each. Three wins · two
+wins running · a podium in the final · the title · two sets of four · survive
+a cut holding 30 credits · top four in Works — 60 each.
+
+**Wanted and not there, because a season's record cannot say them**: wrecking
+three rivals in *one* race, gaining five places from the grid, winning from
+the back row (the ledger keeps totals and no grid), a title without a reroll
+(rerolls are not counted), a set of six (there is none). A whole season
+unwrecked was measured — 27% of a casual's Rookie seasons, none in a hundred
+in Club or Works — and is a title, not a contract.
+
+### The profile
+
+`star-race.profile.v1` holds, beside the settings: the Renown, the look
+chosen, the records (seasons, finals and titles by league and hull, best
+place, races, wins, podiums, the longest run of wins, wrecks, the quickest
+race of each stage, the faction whose set of four is raced most often,
+contracts done), the titles earned, the three contracts and where the deck
+stands, and which seasons have been paid. It is version 2; a version 1 profile
+keeps its settings, hints and setup, and gains the rest from nothing.
+
+**A season is paid once** (`applySeason(profile, summary, id)`). What
+identifies a season is not its seed — the same seed can be played twice — but
+a number taken from the profile when the season is started (`beginSeason`) and
+kept beside the season in the save. Handed a number that has been paid, the
+profile comes back untouched, with what that season paid if it was the last.
+
+### How fast it goes
+
+Measured 2026-12-15 on the game as released (Club's rivals with favourites)
+with the ladder's scripted players in the seat, 100 seasons a row, seeds 1000
+on (`npm run arena:renown`). *A season pays* is before the hull's first
+season and before any contract.
+
+| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 |
+| --- | --- | --- | --- | --- | --- |
+| Rookie | casual, rerolls | 86% | 473 | 572 | 23 |
+| Rookie | the old All-rounder | 96% | 546 | 645 | 21 |
+| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 |
+| Club | casual, rerolls | 23% | 328 | 467 | 28 |
+| Club | the old All-rounder | 47% | 471 | 610 | 22 |
+| Club | a rival's brain | 45% | 445 | 584 | 23 |
+| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 |
+| Works | a rival's brain | 57% | 601 | 769 | 17 |
+| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 |
+
+- **A player in the top four most seasons, doing two contracts a season,
+  walks the pass in 17 to 21 seasons** in any league; the middle of a Club
+  field (a rival's brain, top four 45 seasons in a hundred) in 23. Doing
+  none, 18 to 27.
+- **A first season in Club that ends in the middle of the table (4th to 7th)
+  reaches tier 2 or 3**: all 138 such seasons of the four Club rows (67 tier
+  2, 71 tier 3). **A first season in Rookie that ends there reaches tier 1 or
+  2** (3 and 10 of the casual's 13): a first season is in Rookie, and the pass
+  is slower there than the target written for Club.
+- **A strong player is paid about the same in every league** before contracts
+  (577 in Rookie, 600 in Club, 594 in Works for the searcher) and more in a
+  harder one with them. The spec's table (30 for a win, 200 for the title, × 1
+  / 1.5 / 2) paid a Rookie season won from the front 840 and walked the pass
+  in 13; the tables were flattened until it did not.
+- **No contract is worth more than a fifth of a season**: the dearest is 60,
+  against the 318 a season pays the middle of the Club field before the
+  league and before contracts. Against a season that ends strictly fourth to
+  seventh, with its own two contracts, it is about a seventh.
+- **Why a race pays 19 to 5 and a cut 40**: when Club's rivals were given
+  favourites the middle of the Club field fell from the top four in 62
+  seasons of a hundred to 45, was paid 293 a season, and walked the pass in 24
+  to 25 seasons, with the dearest contract above a fifth of its season. A
+  point more for every place (it was 18 to 4) and the spec's own 40 for a cut
+  (it was 30) put both back inside, and moved the strong players by two
+  seasons at most.
+- The scripts do not chase contracts: left alone they finish one season in
+  nine, because the deck soon deals a hull they do not fly. Two a season is
+  what a player who reads them is assumed to do, not something measured.
+
 ## What the player sees
 
-**A season starts from a sheet.** With no season to pick up, and from _New
-season_ when one has ended, the game asks the two things that are chosen once
-and kept: **the hull** — three, each with its name and its one rule, as
-`HULL_TRAITS` has it — and **the league** — three, each with one line made
-from the numbers that league is (Club's: _Rivals reroll up to 3 times a visit,
-swap weak mods out, spend it all and fly parts they overrate_), so a league
-that is retuned says so without
-anybody rewriting it. The sheet's header says what does not change between
-leagues: the pay and the parts. A league that also held the rivals' pace back
-would print that on its card, in amber; none does today. One button, _Start_,
-with what is about to be started written on it. What was chosen is remembered
-with the player's settings and is what the sheet opens on next time. **The
-first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the league the
-balance tools fly: a first season has to be one that somebody who has not
-found the reroll button can survive. Measured on 200 seasons a script, a
-player who fits what is new, pace first, collects spares and never rerolls or
-buys experience reaches race nine in 77% of Rookie seasons and
-15% of Club ones. Club is the second league. An
-address that names a seed (`?seed=7`) skips the sheet — a seed is one season,
-on the usual hull in the usual league, unless the address names those too
-(`&hull=anvil&league=works`). It is a plain sheet on purpose: the pre-season
-screen with the ship on a turntable replaces it, and is handed the same
-choice.
+**A season starts from a screen of its own.** With no season to pick up, and
+from _New season_ when one has ended, the game shows one screen, made for a
+phone on its side from 640 by 340 upward, on which three things are chosen and
+one button starts. Two of them change play and are kept for the whole season;
+the third changes nothing but what the ship looks like.
+
+- **Left, the hull** — headed _Hull · changes how it flies_: three cards, each
+  with the hull seen from above, its name, the name of its rule and the rule
+  itself as `HULL_TRAITS` has it. All three are on screen at once and none is
+  ever locked.
+- **Along the bottom, the league** — three buttons side by side, each with its
+  name, what it pays in Renown (_×1.4 Renown_) and what its rivals do, said in
+  two or three words a fact under the one word _Rivals_ at the left: _no
+  rerolls · keep first fit · ◈ 4 unspent · often misjudge_ against _30 rerolls
+  · swap weak mods · spend all · rarely misjudge_. The words are made from the
+  numbers the league is (`leagueFacts` in `ui/setup.ts`, from the same table
+  as the sentence `leagueLine` makes, which is what a screen reader is given),
+  so a league that is retuned says so without anybody rewriting it. **Facts,
+  not three sentences**: a sentence a league is 95 letters, three of them do
+  not fit a phone at a size that can be read, and the choice is a comparison —
+  so every league's facts are on screen together and nothing is behind a tap.
+  A league that also held the rivals' pace back would say _held to 95% pace_
+  among them; none does today.
+- **In the middle, the ship**, on a turntable, wearing what is chosen: the 3D
+  stage, fetched as the screen opens, with the ship fitted to the window the
+  panels leave. It turns by itself and under a finger. A Lantern stands there
+  with its shield up — its rule is in the picture. **Until the stage has
+  arrived, and for good where there is no WebGL, the ship is a drawing** —
+  the hull from above in the paint, the trim laid on by the pattern, the badge
+  and the number — so the screen is whole from its first frame and nothing
+  waits on three.js. Under the ship, a plate: its number as it is lettered,
+  its badge, its hull and that hull's rule.
+- **Right, the look** — headed _Look · changes nothing but looks_: five tabs,
+  **each showing what is worn in it** (the paint, the trim, the coat as a
+  small panel of the hull, the badge, the number as it is lettered), so the
+  whole look is read off the tabs and off the ship with nothing opened. One
+  is open at a time: _Paint_ (twelve), _Trim_ (five), _Coat_ (the five
+  patterns and the four finishes), _Badge_ (twelve and none) and _Number_
+  (the three plates, and the number stepped by one or by ten past every
+  number a rival flies). Each thing is a picture of itself at least 44 px
+  square. **A thing that has to be earned is shown, as the colour or the shape
+  it is, with a padlock and the tier that gives it (_Tier 7_), and cannot be
+  put on**: a tap on it sounds the refusal and its heading says _Bronze ·
+  unlocks at Tier 1_. From 320 px of height every paint and every badge is on
+  screen at once in three rows; under that there are two rows, which slide
+  sideways and fade at the edge that has more. A trim that cannot be seen —
+  no pattern to lay it, or a paint too near it — says so beside its name.
+- **Along the top**: _New season_; **who is on the grid** — the nine rivals'
+  tags under the hull each flies, three and three and three, each underlined
+  in its colour; and **the pass as a chip** — the tier, a bar toward the next
+  and what the next gives (_Next · Bronze paint_). The chip opens the pass
+  (below).
+- **Bottom right, _Start season_**, always on the screen, with what is about
+  to be started written under it (_Anvil · Works_).
+
+What is worn is kept in the profile the instant it is put on; the hull and the
+league are kept when the season is started, and are what the screen opens on
+next time. **The first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the
+league the balance tools fly: measured on 200 seasons a script, a player who
+fits what is new, pace first, collects spares and never rerolls or buys
+experience reaches race nine in 77% of Rookie seasons and 15% of Club ones,
+and a first season has to be one that somebody who has not found the reroll
+button can survive. Club is the second league. An address that names a seed (`?seed=7`) skips
+the screen — a seed is one season, on the usual hull in the usual league,
+unless the address names those too (`&hull=anvil&league=works`) — and that
+season is flown in the look the profile holds.
+
+**The look goes where the ship goes.** On the stage the player's hull is the
+paint, with the trim laid on by the pattern, in the finish, carrying the badge
+and the number as its plate letters it. On a paint too pale for white — Sky,
+Orchid, Coral — what is written on the hull is dark (`ShipLook.ink`; white
+wherever white has a contrast of 2.2 or more on the paint, which is every
+other paint and every rival). Off the stage the paint is the colour of the
+player's row and marker everywhere, as it always was, and **the badge stands
+before _You_ wherever the player is named**: the order in a race, a race's
+results, the season's table, what the dash gave — but not the field beside
+the garage, whose rows are too narrow on a phone for a badge and _YOU_ side by
+side. The garage heads the ship with its badge and its number as the hull
+letters it, and the
+player's marker in the dash wears its trim down the middle. A finish is light
+and is seen only on the stage. Rivals are painted as they always were.
 
 **The garage is one pane, held on its side.**
 
@@ -1460,9 +1698,9 @@ of a ship. The run itself is watched like a race — the same two cameras, the
 same order down the side — with a gate marked FINISH where it ends; the
 results give times, and credits where points would be.
 
-**After a race, a sheet.** Results, the augment choice, what the dash gave
-and the end of a season are the same object: a header that says what this is
-— the place, and **what it paid** — a middle that scrolls when it has to, and
+**After a race, a sheet.** Results, the augment choice, what the dash gave,
+the end of a season, the pass and the profile are the same object: a header
+that says what this is — the place, and **what it paid** — a middle that scrolls when it has to, and
 a footer whose buttons never leave the screen, clear of the notch and the home
 bar. **The cut is said in words**, in a band of its own between the two: who
 is out, and where that leaves the player. A pacing lap's sheet is headed
@@ -1471,7 +1709,78 @@ purpose; it says what is true of the ship instead — how many slots are
 filled, how many warm-up laps are left, and what there is to spend. A part
 won in the dash says where it went, read off the garage before and after: on
 the ship, on the bench, a star added, a spare that waits — or, with nowhere to
-put it, that it was paid out, and how much.
+put it, that it was paid out, and how much. Under the credits a round paid,
+in gold, **what it added to the pass** (_+19 Renown_); a contract the round
+finished is the first thing in its middle, with what it will pay when the
+season ends; and the title the player wears stands after _You_ wherever the
+sheet lists the field.
+
+**The end of a season is a sheet of its own** (`ui/summary.ts`). It is the
+same whichever way the season ended: a player who was cut sees the season
+flown to its end without them (`finishSeason`), so there is a champion to
+name and a final table to read.
+
+- **The header**: the place in the championship — _Champion_, _2nd_, or _Cut
+  · 10th_ in red — the league and the hull, a sentence naming who won and with
+  how many points (_Cut after race 8. The season was flown to its end without
+  you: Ilsa Crane won it, 174 points._), and in gold what the season paid and
+  where it moved the pass (_+651 Renown · Tier 0 → Tier 2_).
+- **Left, the final table**, the champion's row crowned and outlined in gold,
+  the cut faded with _cut_ beside them, the player's row lit. It stays in view
+  while the other column is read down.
+- **Right, the pass first**: a bar of a cell for every tier the season reached
+  and one for the tier under way, filling one after another as the sheet
+  opens (once: a tap on the sheet does not play it again; a phone asked for
+  less motion shows it filled). Then **every thing the season unlocked,
+  pictured as it will look** — a paint, a trim, a pattern or a finish on the
+  player's own ship in the rest of what they wear, a badge as its glyph, a
+  plate as their number lettered that way — **with one tap to wear it now**
+  (_Wear_, and then _Worn_); titles earned the same way. Then **what the
+  season paid, line by line** — races, solo runs, dash rewards, cuts, the
+  championship, a first season on the hull, each contract — **the league's
+  share on a line of its own** (_Club league ×1.4 +186_), the total, and how
+  much of it each race's sheet had already said. Then the contracts finished,
+  each with the one that took its place and what that pays in this league.
+  (The rewards come before the paid lines because they are what is new and
+  what can be acted on; the header has already said the total.)
+- **New season** is the only button, and goes to the screen a season starts
+  from, wearing whatever was put on.
+
+**A season is paid once, and its sheet survives a reload.** The finished
+season stays saved until _New season_ is pressed (`store.loadRun` keeps it,
+standing nowhere): coming back on its sheet shows the same sheet — the season
+is paid by its number, so the second showing pays nothing and reads what the
+first paid from the profile (`profile.last`).
+
+**The pass is a sheet**, from the chip on the screen a season starts from
+(`passSheet` in `ui/pass.ts`). The garage has no chip: its top bar on a phone
+is full, and there was no honest place for one.
+
+- **The thirty tiers side by side**, a strip to slide with a thumb: each its
+  reward pictured as above, its tier, and where it stands — _Yours_ (or
+  _Worn_), **exactly one _next_** with how much Renown is left to it and a bar
+  along its foot, or padlocked with the Renown it is reached at (_at 2,140_).
+  The strip opens with the next tier in its middle.
+- Under it, **the three contracts**: what each wants, how far along it is
+  (_0 / 8_), what it pays in the league picked (_56_, _40 ×1.4_), and a
+  **Swap** on each while the season's one free swap is unused; between
+  seasons a swap counts for the season about to start.
+- **How it is walked**, in a sentence, and once, plainly: _Nothing here is
+  power, nothing has a timer, nothing is bought._
+- The header: the tier, Renown to the next, and Renown earned in all.
+  _Records_ opens the profile.
+
+**The profile is a sheet** behind the pass (`profileSheet`): every record the
+profile keeps — seasons and how many reached the last race, titles in all, by
+league and by hull, best finish, most points, races, wins, podiums, the most
+wins in a row, ships passed, wrecks dealt and taken, clean races, seasons
+unwrecked, solo runs won, dash rewards, contracts done, the most banked at a
+season's end, seasons by hull, the favourite set, the fastest race of each
+stage, laps of the pass — and **the eleven titles**: those earned with _Wear_,
+the rest padlocked with how each is earned, and **a title not earned cannot be
+worn**. The one worn heads the sheet and stands after _You_ on every sheet
+that lists the field — all but Rookie, the one everybody starts with, which
+stands nowhere: "You ROOKIE" in a Rookie season's table read as the league.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the
@@ -1586,8 +1895,9 @@ barrel is a Pulse Laser and a drum at the tail a Mine Layer; a dish, a whip,
 a dome and a probe are the four navigators. Two stars and three are a size
 bigger and a pip of the same light. A part with no shape yet — one a later
 faction brings — is drawn as its type's plain one, in the right colour and
-the right place. A look can also carry a finish and a mark beside the number;
-nothing chooses either yet. Which of this a pattern, a mark or a part shows
+the right place. A look also carries a finish, a mark beside the number and
+the way the number is lettered: the player's are chosen on the screen a
+season starts from. Which of this a pattern, a mark or a part shows
 from the height the race is watched from is limited: colour and silhouette
 carry; the rest is for the finish, the Follow camera and the turntable.
 

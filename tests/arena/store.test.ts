@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySeason,
+  beginSeason,
   choiceFrom,
   DEFAULT_CHOICE,
   DEFAULT_SETTINGS,
@@ -15,9 +17,11 @@ import {
 } from '../../src/arena/app/profile';
 import { momentOf, runRound } from '../../src/arena/app/run';
 import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend } from '../../src/arena/app/store';
+import { endSeason, numberSeason } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { DEFAULT_HULL, HULL_IDS } from '../../src/arena/sim/hulls';
 import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
+import { summaryOf } from '../../src/arena/sim/summary';
 import { DEFAULT_LEAGUE, FIRST_LEAGUE } from '../../src/arena/sim/tuning';
 
 /** A storage that is a Map: what the browser's is, as far as the store can tell. */
@@ -54,6 +58,23 @@ describe('the season, kept', () => {
     expect(loaded.lost).toBe(false);
     expect(loaded.run?.season).toEqual(season);
     expect(loaded.run?.stand).toBeUndefined();
+  });
+
+  it('keeps the season\u2019s number beside it, and reads a run saved before seasons had one', () => {
+    const backend = memory();
+    const season = newSeason(7);
+    createStore(backend).saveRun({ season, id: 4, stand: { kind: 'results' } });
+    expect(createStore(backend).loadRun().run).toEqual({ season, id: 4, stand: { kind: 'results' } });
+    // The number is not part of the season, and adding it did not change the shape of a run.
+    expect(JSON.parse(backend.data.get(RUN_KEY) ?? '')).toEqual({ v: RUN_VERSION, season: JSON.parse(JSON.stringify(season)), stand: { kind: 'results' }, id: 4 });
+    createStore(backend).saveRun({ season });
+    expect(createStore(backend).loadRun().run).toEqual({ season });
+    expect(createStore(backend).loadRun().run?.id).toBeUndefined();
+    // A number that is not one is no number.
+    for (const id of [0, -2, 1.5, '3', null, 2 ** 53, 1e308]) {
+      backend.data.set(RUN_KEY, JSON.stringify({ v: RUN_VERSION, season, id }));
+      expect(createStore(backend).loadRun().run).toEqual({ season });
+    }
   });
 
   it('is nothing, and nothing lost, where there was never one', () => {
@@ -107,9 +128,57 @@ describe('the season, kept', () => {
     }
   });
 
-  it('does not call a finished season lost', () => {
-    const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season: { ...newSeason(3), over: true } }) });
+  it('keeps a finished season, for its sheet, until it is cleared — standing nowhere but there', () => {
+    const over = { ...newSeason(3), over: true };
+    const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season: over, id: 4, stand: { kind: 'results' } }) });
+    expect(createStore(backend).loadRun()).toEqual({ run: { season: over, id: 4 }, lost: false });
+    createStore(backend).clearRun();
     expect(createStore(backend).loadRun()).toEqual({ run: undefined, lost: false });
+  });
+
+  it('shows the end of a season again after a reload on its sheet, and pays it once', () => {
+    const backend = memory();
+    const first = createStore(backend);
+    const begun = beginSeason(first.profile);
+    first.update(() => begun.profile);
+    // A season the player is cut from: nothing fitted and no points, so the first cut takes them.
+    let season = newSeason(21, { league: 'club' });
+    season = { ...season, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, style: undefined } : racer)) };
+    first.saveRun({ season, id: begun.id });
+    while (!season.over) {
+      season = playRound(season, undefined, false, { film: false }).season;
+      first.saveRun({ season, id: begun.id });
+    }
+    const cut = season.racers.find((racer) => racer.isPlayer)?.out === true;
+    // The season's sheet goes up: run to its end, and paid.
+    const shown = endSeason(first, season, begun.id);
+    expect(shown.applied?.paid).toBe(true);
+    const renown = first.profile.renown;
+    expect(renown).toBe(shown.applied?.earned.total);
+    // The player was cut; the season it shows has still been flown to its last race, and somebody won it.
+    expect(summaryOf(shown.final).complete).toBe(true);
+    expect(summaryOf(shown.final).championName).toBeTruthy();
+    expect(cut).toBe(true);
+    expect(shown.final.racers.find((racer) => racer.isPlayer)?.out).toBe(true);
+
+    // A reload on the sheet: the finished season is there to show again, under its number.
+    const second = createStore(backend);
+    const back = second.loadRun().run;
+    expect(back?.season.over).toBe(true);
+    expect(back?.id).toBe(begun.id);
+    const again = endSeason(second, back?.season as Season, back?.id as number);
+    // The same sheet: the same table, the same earnings, the same tiers — and nothing paid twice.
+    expect(again.applied?.paid).toBe(false);
+    expect(again.applied?.earned).toEqual(shown.applied?.earned);
+    expect(again.applied?.unlocked).toEqual(shown.applied?.unlocked);
+    expect(summaryOf(again.final).table).toEqual(summaryOf(shown.final).table);
+    expect(second.profile.renown).toBe(renown);
+    expect(createStore(backend).profile.renown).toBe(renown);
+
+    // New season is pressed: the finished season is let go, and a reload finds nothing to show.
+    second.clearRun();
+    expect(createStore(backend).loadRun().run).toBeUndefined();
+    expect(createStore(backend).profile.renown).toBe(renown);
   });
 
   it('is gone when it is cleared', () => {
@@ -201,6 +270,64 @@ describe('the profile', () => {
     expect(hasSeen(again, 'install')).toBe(false);
   });
 
+  it('pays a season into the profile once, across visits, by the number kept with the run', () => {
+    const backend = memory();
+    const first = createStore(backend);
+    // A season is started: the profile counts it, and the run carries the number.
+    const begun = beginSeason(first.profile);
+    first.update(() => begun.profile);
+    let season = newSeason(1000, { style: 'racer', league: 'club' });
+    first.saveRun({ season, id: begun.id });
+    while (!season.over) season = playRound(season, undefined, false, { film: false }).season;
+    // Another visit: the number comes back with the run, and the season is paid under it.
+    const second = createStore(backend);
+    const id = second.loadRun().run?.id;
+    expect(id).toBe(1);
+    const paid = applySeason(second.profile, summaryOf(season), id as number);
+    expect(paid.paid).toBe(true);
+    expect(paid.earned.total).toBeGreaterThan(0);
+    second.update(() => paid.profile);
+    // And another, before the run was cleared: nothing is paid twice, and the sheet can be shown again.
+    const third = createStore(backend);
+    expect(third.profile).toEqual(paid.profile);
+    const again = applySeason(third.profile, summaryOf(season), id as number);
+    expect(again.paid).toBe(false);
+    expect(again.profile).toBe(third.profile);
+    expect(again.earned).toEqual(paid.earned);
+    expect(third.update(() => again.profile)).toBe(third.profile);
+    // The next season is another number.
+    expect(beginSeason(third.profile).id).toBe(2);
+  });
+
+  it('gives two visits open at once two numbers, and pays both seasons into one profile', () => {
+    // Found in review: the game open twice (a tab and the Home Screen) each held the profile it read at the start,
+    // so both numbered their season 1 — the second was then never paid — and each wrote its own Renown over the other's.
+    const backend = memory();
+    const tab = createStore(backend);
+    const home = createStore(backend);
+    const a = numberSeason(tab);
+    const b = numberSeason(home);
+    expect(b).not.toBe(a);
+    let one = newSeason(1000, { style: 'racer', league: 'club' });
+    let two = newSeason(1001, { style: 'racer', league: 'rookie' });
+    while (!one.over) one = playRound(one, undefined, false, { film: false }).season;
+    while (!two.over) two = playRound(two, undefined, false, { film: false }).season;
+    const paidA = endSeason(tab, one, a).applied;
+    const paidB = endSeason(home, two, b).applied;
+    expect(paidA?.paid).toBe(true);
+    expect(paidB?.paid).toBe(true);
+    const stored = createStore(backend).profile;
+    expect(stored.renown).toBe((paidA?.earned.total ?? 0) + (paidB?.earned.total ?? 0));
+    expect(stored.records.seasons).toBe(2);
+    // And a setting changed in one is not undone by the other.
+    tab.update((profile) => withSettings(profile, { sound: false }));
+    home.update((profile) => withSeen(profile, 'howto'));
+    const both = createStore(backend).profile;
+    expect(both.settings.sound).toBe(false);
+    expect(hasSeen(both, 'howto')).toBe(true);
+    expect(both.renown).toBe(stored.renown);
+  });
+
   it('is never dropped by anything that happens to the season', () => {
     const backend = memory({ 'star-race.arena.v14': '{"broken":' });
     const store = createStore(backend);
@@ -231,7 +358,9 @@ describe('the profile', () => {
       seen: ['howto', 'howto', 'something-later'],
       pass: { tier: 4 },
     });
+    // Everything the pass keeps is there too, from nothing: `tests/arena/meta.test.ts` reads those fields.
     expect(migrated).toEqual({
+      ...defaultProfile(),
       v: PROFILE_VERSION,
       settings: { sound: false, rate: 1, camera: 'pack', quality: 'high' },
       seen: ['howto'],

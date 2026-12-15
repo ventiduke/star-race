@@ -17,6 +17,8 @@
 }
 #modal.on {
   display: grid;
+  /* One column the width of the screen, whatever is inside: a strip that slides sideways is wider than any screen. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .sh {
@@ -25,6 +27,7 @@
   width: min(100%, 860px);
   max-height: 100%;
   min-height: 0;
+  min-width: 0;
   background: var(--carbon);
   border-top: 3px solid var(--cyan);
 }
@@ -97,6 +100,27 @@
   line-height: 1.2;
   color: var(--soft);
 }
+/* What a round added to the pass: Renown is gold, wherever it is said. */
+.sh-aside .rn {
+  margin-top: var(--s1);
+  font: 700 var(--t-label) / 1.2 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.sh-aside .rn.none {
+  color: var(--dim);
+}
+/* The title the player wears, after their name in a list of racers. */
+.ttl {
+  margin-left: var(--s2);
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
 
 /* --- The band: the one thing that must not be missed ---------------------- */
 
@@ -121,6 +145,7 @@
 .sh-body {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -290,6 +315,13 @@
 .res-find.f-note {
   border-left-color: var(--amber);
 }
+/* A contract a round finished: the pass's colour. */
+.res-find.f-pass {
+  border-left-color: var(--gold);
+}
+.res-find.f-pass b {
+  color: var(--gold);
+}
 .res-find b {
   display: block;
   font: 700 var(--t-body) var(--display);
@@ -366,85 +398,8 @@
   border-left-color: var(--cyan);
 }
 
-/* --- Before a season: a hull and a league ---------------------------------- */
-
-.su {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
-  gap: var(--s4);
-  align-items: start;
-}
-.su-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  min-width: 0;
-}
-.su-col h3 {
-  margin: 0;
-  font: 600 var(--t-micro) / 1.2 var(--display);
-  letter-spacing: var(--ls-wide);
-  text-transform: uppercase;
-  color: var(--soft);
-}
-/* One thing that can be picked: its name down the left, what it is in a sentence beside it. */
-.su-pick {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--s3);
-  min-height: var(--tap);
-  padding: var(--s2) var(--s3);
-  background: var(--plate);
-  border: 1px solid var(--rule);
-  border-left: 3px solid var(--rule);
-  text-align: left;
-}
-.su-pick b {
-  font: 700 var(--t-title) / 1.05 var(--display);
-  letter-spacing: var(--ls-name);
-  text-transform: uppercase;
-  color: var(--soft);
-}
-.su-pick i {
-  grid-column: 1;
-  font: 600 var(--t-micro) / 1.1 var(--display);
-  font-style: normal;
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.su-pick em {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  font-style: normal;
-  font-size: var(--t-label);
-  line-height: 1.25;
-  color: var(--soft);
-}
-/* What a league does that is not shopping: never in small print. */
-.su-pick u {
-  text-decoration: none;
-  font-weight: 600;
-  color: var(--amber);
-}
-.su-pick.on {
-  background: color-mix(in srgb, var(--cyan) 12%, var(--plate));
-  border-color: var(--cyan);
-}
-.su-pick.on b {
-  color: var(--cyan);
-}
-.su-pick.on em {
-  color: var(--ink);
-}
-.su-pick:active {
-  filter: brightness(1.15);
-}
-
 /* Upright there is no room for two columns, or for three cards abreast. */
 @media (max-aspect-ratio: 1/1) {
-  .su,
   .res-cols,
   .res-augs {
     grid-template-columns: minmax(0, 1fr);

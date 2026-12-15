@@ -3,17 +3,24 @@
 //
 // Two records, kept apart because they live for different lengths of time:
 //
-//   star-race.run          the season being played: `{ v, season, stand? }`.
+//   star-race.run          the season being played: `{ v, season, stand?, id? }`.
+//                          `id` is the season's number, taken from the profile
+//                          when the season was started: what the pass pays a
+//                          season by, once. A run saved before there was a pass
+//                          has none, and is given one when it is picked up.
 //                          `v` is the shape of a season. When the rules change
 //                          that shape, RUN_VERSION goes up, a run of another
 //                          version is not carried over, and the player is told
 //                          so once — never silently handed a different season.
-//   star-race.profile.v1   the player: settings, hints seen, and later what
-//                          they have earned. Versioned inside and migrated
-//                          (`profile.ts`), so nothing a change to the season
-//                          does can drop it.
+//   star-race.profile.v1   the player: settings, hints seen, and what they
+//                          have earned, chosen and done. Versioned inside and
+//                          migrated (`meta/profile.ts`), so nothing a change to
+//                          the season does can drop it.
 //
 // A run is written the moment a season is made, and again whenever it moves.
+// A season that has ended is kept too, until the player presses New season:
+// coming back on the season's own sheet finds that sheet again (the pass pays
+// a season by its number, once, so showing it again pays nothing twice).
 // It also says where the season *stands* when that is not "in the garage": a
 // race is committed when it is run, not when its sheet is closed, so a reload
 // on the results cannot be used to take the same race again on the same dice
@@ -24,7 +31,7 @@
 import type { DashTake } from '../sim/dash';
 import type { Season } from '../sim/season';
 import { FIELD } from '../sim/tuning';
-import { defaultProfile, migrateProfile, withSettings, type Profile } from './profile';
+import { defaultProfile, isSeasonId, migrateProfile, withSettings, type Profile } from './profile';
 
 export const RUN_KEY = 'star-race.run';
 export const PROFILE_KEY = 'star-race.profile.v1';
@@ -63,6 +70,8 @@ export type Stand =
 export interface Run {
   readonly season: Season;
   readonly stand?: Stand;
+  /** The season's number (`beginSeason`): what `applySeason` pays it by. Not in a run saved before the pass. */
+  readonly id?: number;
 }
 
 export interface Loaded {
@@ -74,10 +83,13 @@ export interface Loaded {
 export interface Store {
   loadRun(): Loaded;
   saveRun(run: Run): void;
-  /** The season is over: there is nothing to come back to. */
+  /** The season is over and its sheet has been left: there is nothing to come back to. */
   clearRun(): void;
   readonly profile: Profile;
-  /** Change the profile and keep it. */
+  /**
+   * Change the profile and keep it. `change` is handed the profile as it is stored now — another visit may
+   * have written it — so a change must be made to what it is handed, never to a profile read before.
+   */
   update(change: (profile: Profile) => Profile): Profile;
 }
 
@@ -178,9 +190,13 @@ export function createStore(backend: Backend | undefined): Store {
     }
   };
 
-  // The profile is read once and held: every later change goes through `update`.
+  // The profile is read once and held: every later change goes through `update`, which reads it again first
+  // if something else has written it since — the game open twice, in a tab and from the Home Screen, must not
+  // give two seasons one number (the second would never be paid) or write one visit's Renown over the other's.
   let profile = defaultProfile();
   const kept = read(PROFILE_KEY);
+  /** The text of the profile as this visit last read or wrote it. */
+  let known = kept;
   if (kept !== null) {
     profile = migrateProfile(parse(kept));
   } else {
@@ -188,7 +204,8 @@ export function createStore(backend: Backend | undefined): Store {
     const sound = read(OLD_SOUND);
     if (sound !== null) {
       profile = withSettings(profile, { sound: sound !== '0' });
-      write(PROFILE_KEY, JSON.stringify(profile));
+      known = JSON.stringify(profile);
+      write(PROFILE_KEY, known);
     }
   }
   drop(OLD_SOUND);
@@ -211,17 +228,18 @@ export function createStore(backend: Backend | undefined): Store {
         return { run: undefined, lost: true };
       }
       const season = stored['season'];
-      // A season that had ended is not one that was lost.
-      if (season.over) {
-        drop(RUN_KEY);
-        return { run: undefined, lost };
-      }
-      const stand = standOf(stored['stand'], season);
-      return { run: stand === undefined ? { season } : { season, stand }, lost };
+      // A season that had ended is kept, for its sheet, until New season is pressed; it stands nowhere but there.
+      const stand = season.over ? undefined : standOf(stored['stand'], season);
+      const id = stored['id'];
+      const numbered = isSeasonId(id) ? { id } : {};
+      return { run: { season, ...(stand === undefined ? {} : { stand }), ...numbered }, lost };
     },
 
     saveRun(run) {
-      write(RUN_KEY, JSON.stringify({ v: RUN_VERSION, season: run.season, ...(run.stand === undefined ? {} : { stand: run.stand }) }));
+      write(
+        RUN_KEY,
+        JSON.stringify({ v: RUN_VERSION, season: run.season, ...(run.stand === undefined ? {} : { stand: run.stand }), ...(run.id === undefined ? {} : { id: run.id }) }),
+      );
     },
 
     clearRun() {
@@ -233,10 +251,16 @@ export function createStore(backend: Backend | undefined): Store {
     },
 
     update(change) {
+      const now = read(PROFILE_KEY);
+      if (now !== null && now !== known) {
+        profile = migrateProfile(parse(now));
+        known = now;
+      }
       const next = change(profile);
       if (next !== profile) {
         profile = next;
-        write(PROFILE_KEY, JSON.stringify(profile));
+        known = JSON.stringify(profile);
+        write(PROFILE_KEY, known);
       }
       return profile;
     },

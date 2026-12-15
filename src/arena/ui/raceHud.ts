@@ -15,6 +15,8 @@ export interface HudShip {
   readonly name: string;
   readonly tag: string;
   readonly colour: string;
+  /** The racer's own badge, as HTML, to stand before its name in the order: nothing for most. */
+  readonly badge?: string;
   readonly isPlayer: boolean;
   readonly hull: number;
   readonly shield: number;
@@ -229,7 +231,7 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
           ${ships
             .map(
               (ship, i) => `<div class="r-row ${ship.isPlayer ? 'me' : ''}" data-ship="${i}" style="--c:${ship.colour}">
-                <i></i><span>${ship.isPlayer ? 'YOU' : ship.tag}</span><em></em><u><s></s></u>
+                <i></i><span>${ship.badge ?? ''}${ship.isPlayer ? 'YOU' : ship.tag}</span><em></em><u><s></s></u>
               </div>`,
             )
             .join('')}

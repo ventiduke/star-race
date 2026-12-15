@@ -7,11 +7,13 @@
 
 import { censusSeason } from './census';
 import { ladderSeason } from './ladder';
+import { renownSeason } from './renown';
 import { worthSeason } from './worth';
 
 export const TASKS = {
   census: censusSeason,
   ladder: ladderSeason,
+  renown: renownSeason,
   worth: worthSeason,
 } as const;
 

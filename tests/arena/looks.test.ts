@@ -7,6 +7,7 @@ import {
   EMBLEMS,
   FINISHES,
   PATTERNS,
+  PLATES,
   PLAYER_LOOK,
   lookKey,
   lookOf,
@@ -58,7 +59,7 @@ describe('lookKey: what makes a model a different model', () => {
     expect(lookKey({ ...PLAYER_LOOK })).toBe(lookKey(PLAYER_LOOK));
     // What is left out is what it defaults to.
     const plain: ShipLook = { chassis: 'apex', primary: 1, accent: 2, number: '1', team: 'T', tag: 'TTT' };
-    expect(lookKey(plain)).toBe(lookKey({ ...plain, body: 'satin', pattern: 'solid', emblem: 'none' }));
+    expect(lookKey(plain)).toBe(lookKey({ ...plain, body: 'satin', pattern: 'solid', emblem: 'none', mark: '', plate: 'slant' }));
   });
 
   it('changes with everything that is painted or built: chassis, both colours, finish, pattern, mark, number, team', () => {
@@ -73,6 +74,9 @@ describe('lookKey: what makes a model a different model', () => {
       ...FINISHES.filter((f) => f !== 'satin').map((body) => ({ body })),
       ...PATTERNS.filter((p) => p !== 'solid').map((pattern) => ({ pattern })),
       ...EMBLEMS.filter((e) => e !== 'none').map((emblem) => ({ emblem })),
+      // A mark of the wearer's own, and how the number is lettered: both are painted on the hull.
+      { mark: 'M2 2L22 2L12 22Z' },
+      ...PLATES.filter((p) => p !== 'slant').map((plate) => ({ plate })),
     ];
     const keys = new Set([lookKey(base), ...changes.map((change) => lookKey({ ...base, ...change }))]);
     expect(keys.size).toBe(changes.length + 1);
