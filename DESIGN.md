@@ -2265,9 +2265,15 @@ cuts, Downforce +18 was 1.41 and Launch Control +22 was 1.04.
 **The sprint ship**, 30 seasons, the allrounder seat at the last race: a full
 season ends with 15.4 stars fitted and 2.1 three-star mods; a sprint with its
 +6 purse ends with 12.5 and 0.7; a sprint without the purse ended with 10.1
-and none. **The sprint's contracts**, 60 seasons of `arena:renown`: only the
-contract for stars is done in under one sprint in ten (5%), so it alone is
-marked _seldom done in a sprint_.
+and none. **The sprint's contracts and Renown**, 60 seasons of
+`arena:renown -- --length sprint` in Club, with the eight new augments: only
+Constellation (15 stars) is done in under one sprint in ten (0% by the rival
+script, 7% by the regular), so it alone is marked _seldom done in a sprint_.
+Clean Hands (six clean races) is halved by a sprint, 50% to 25% for the rival
+script and 17% to 3% for the regular one, and is not marked; it is the next
+to mark if the line is drawn for the weaker player. A sprint pays the rival
+script 318 ± 16 Renown and the regular 229 ± 13, against 442 ± 25 and 272 ±
+17 for a full season: more a race, less a season.
 
 ### As the game is now: favourites in Club, three leagues, hulls (2026-12-15)
 
