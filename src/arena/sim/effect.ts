@@ -8,10 +8,11 @@
 // `foldEffects` is the only place that rule is applied. So a part may give what
 // a set gives and an augment may give what a part gives: there is no wall
 // between them but the data — except money. What pays credits is paid where
-// it is itemised: `salvage`, `insure`, `bounty`, `climb` and `study` from parts
-// (`statsOf`, `payoutFor`), `income`, `interest` and `rerolls` from augments
-// (`perksOf`, `payoutFor`), and the vault (`bank`, `bankBack`, `uncapped`)
-// from a Vault set. A set or a hull that gave
+// it is itemised: `salvage`, `insure`, `bounty` and `climb` from parts
+// (`statsOf`, `payoutFor`), `study` from parts and augments (`studied`),
+// `income`, `interest` and `rerolls` from augments (`perksOf`, `payoutFor`),
+// and the vault (`bank`, `bankBack`, `uncapped`) from whatever gives it — a
+// Vault set, or the Strongroom. A set or a hull that gave
 // one would be described and never paid; `tests/arena/effect.test.ts` holds
 // the tables to that. `describe.ts` writes every card, chip and set line
 // from the same fields, so the words cannot say something the numbers do not.
@@ -121,6 +122,11 @@ export interface Effect {
   readonly bankBack?: number;
   /** Vault six: interest has no cap. */
   readonly uncapped?: boolean;
+  // --- Since twenty-three augments (2026-12-15) --------------------------------
+  /** A wrecked ship restarts at full speed, not from a standstill. */
+  readonly relaunch?: boolean;
+  /** Top speed, as a share, while the ship is running in the back half of the field. */
+  readonly chase?: number;
 }
 
 export type EffectKey = keyof Effect;
@@ -202,6 +208,8 @@ export const COMBINE = {
   bank: add,
   bankBack: max,
   uncapped: or,
+  relaunch: or,
+  chase: add,
 } as const satisfies { readonly [K in EffectKey]: Rule };
 
 /** A bare ship: what a fold starts from. A multiplier starts at one, a chance at none, the hull at its base. */
@@ -258,6 +266,8 @@ export const BARE: Readonly<Totals> = {
   bank: 0,
   bankBack: 1,
   uncapped: false,
+  relaunch: false,
+  chase: 0,
 };
 
 export const EFFECT_KEYS = Object.keys(COMBINE) as readonly EffectKey[];

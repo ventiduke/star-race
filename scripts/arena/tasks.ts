@@ -8,13 +8,14 @@
 import { censusSeason } from './census';
 import { ladderSeason } from './ladder';
 import { renownSeason } from './renown';
-import { worthSeason } from './worth';
+import { augmentSeason, worthSeason } from './worth';
 
 export const TASKS = {
   census: censusSeason,
   ladder: ladderSeason,
   renown: renownSeason,
   worth: worthSeason,
+  'augment-worth': augmentSeason,
 } as const;
 
 export type TaskName = keyof typeof TASKS;

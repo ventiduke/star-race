@@ -26,6 +26,7 @@ import {
   sellLoose,
   sellsFor,
   stow,
+  supplyOf,
   takeAugment,
   takesMod,
   unlockBench,
@@ -366,16 +367,31 @@ function walk(seed: number, tally: Tally, probe = true, reload = false): Garage 
       books.credits += pay;
       given += pay;
       g = gainXp(g, 2);
+      // The one payout that moves a copy: a Supply Line, taken, hands over a copy of the mod nearest its next
+      // star (`supplyOf`) — by the rule, like any copy given — and nothing else moves.
+      let places = before;
       if (rng.unitInterval() < 0.15) {
         const id = (AUGMENTS[pick(AUGMENTS.length)] as (typeof AUGMENTS)[number]).id;
+        const sent = !g.augments.includes(id) && augmentById(id).supply === true ? supplyOf(g) : undefined;
         if (!g.augments.includes(id)) {
           books.credits += augmentById(id).credits ?? 0;
           given += augmentById(id).credits ?? 0;
         }
+        const pre = g;
         g = takeAugment(g, id);
+        if (sent !== undefined) {
+          const lands = ruleSays(pre, sent);
+          if (lands === undefined) fail(step, `a Supply Line sent ${sent}, which has nowhere to go`);
+          const wrong = wrongLanding(pre, g, sent, lands as Exclude<Lands, undefined>);
+          if (wrong !== undefined) fail(step, `a Supply Line's ${sent} should land on ${String(lands)}: ${wrong}`);
+          books.held.set(sent, (books.held.get(sent) ?? 0) + 1);
+          books.taken += 1;
+          places = g;
+          count(`supplied: ${String(lands)}`);
+        }
       }
       g = reroll(g, seed, true);
-      if (!samePlaces(g, before)) fail(step, 'a payout moved a mod or a spare');
+      if (!samePlaces(g, places)) fail(step, 'a payout moved a mod or a spare');
     }
 
     // The books, to the credit and to the copy.
@@ -720,8 +736,9 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // the first thirteen and wins a part with a slot free in a season they last in none of the first sixty: the
     // first two that do both were seasons 69 and 72 (547411, 571168). With nine rivals drawn from twelve each season,
     // a racer lasts the season in about one in four, and the first to win a part with a slot free is season 13
-    // (103947); season 72 still lasts.
-    for (const [seed, person] of [[103947, true], [571168, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // (103947); season 72 still lasts. With the eight augments of 2026-12-15 season 72 no longer does; 103947 still
+    // lasts and wins one, and so does season 34 (270246), the next that both lasts and wins a part with a slot free.
+    for (const [seed, person] of [[103947, true], [270246, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);
@@ -750,7 +767,17 @@ describe('a part won in the dash is one copy, by the rule', () => {
               credits += take.amount;
               earned += take.amount;
             }
-            if (take.kind === 'part') {
+            // A Supply Line held delivers at the stage end too, after the prize: the prize lands by the rule, then a
+            // copy of the mod nearest its next star does, and that is all that moves.
+            if (was.garage.augments.some((id) => augmentById(id).supply === true)) {
+              const prized = take.kind === 'part' ? gain(was.garage, take.part as string) : was.garage;
+              const sent = supplyOf(prized);
+              expect(samePlaces(now, sent === undefined ? prized : gain(prized, sent)), at).toBe(true);
+              if (take.kind === 'part' && ruleSays(was.garage, take.part as string) === undefined) {
+                credits += priceOf(take.part as string);
+                earned += priceOf(take.part as string);
+              }
+            } else if (take.kind === 'part') {
               const id = take.part as string;
               expect(take.amount, at).toBe(priceOf(id));
               const lands = ruleSays(was.garage, id);

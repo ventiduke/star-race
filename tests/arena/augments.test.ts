@@ -10,6 +10,7 @@ import {
   garageStats,
   interestOn,
   newGarage,
+  supplyOf,
   payoutFor,
   reroll,
   rerollPrice,
@@ -17,12 +18,19 @@ import {
   takeAugment,
   type Garage,
 } from '../../src/arena/sim/garage';
-import { runRace } from '../../src/arena/sim/race';
+import { runRace, type Entrant } from '../../src/arena/sim/race';
 import {
+  activeRacers,
   chooseAugment,
+  circuitOf,
+  dashDue,
+  endStage,
+  entrantOf,
+  gridOf,
   newSeason,
   playerOf,
   playRound,
+  withPlayerGarage,
   type Season,
 } from '../../src/arena/sim/season';
 import {
@@ -35,6 +43,8 @@ import {
   PLACE_INCOME,
   REROLL_COST,
   FACTION_SETS,
+  KIT,
+  XP_FOR,
 } from '../../src/arena/sim/tuning';
 
 /**
@@ -53,7 +63,10 @@ describe('the catalogue', () => {
         (augment.gives !== undefined && Object.keys(augment.gives).length > 0) ||
         augment.emblem !== undefined ||
         augment.credits !== undefined ||
-        augment.slot === true;
+        augment.slot === true ||
+        augment.keystone !== undefined ||
+        augment.reserves === true ||
+        augment.supply === true;
       expect(does).toBe(true);
     }
   });
@@ -79,9 +92,9 @@ describe('the catalogue', () => {
 describe('what an augment does', () => {
   it('adds its stat to the ship', () => {
     expect(statsOf([], ['overtuned']).speed).toBe(18);
-    expect(statsOf([], ['reinforced']).hull).toBe(statsOf([]).hull + 70);
+    expect(statsOf([], ['reinforced']).hull).toBe(statsOf([]).hull + 45);
     expect(statsOf([], ['steady-hands']).steady).toBe(0);
-    expect(statsOf([], ['second-wind']).stall).toBe(0.5);
+    expect(statsOf([], ['second-wind']).stall).toBe(0.7);
   });
 
   it('counts an emblem as a part toward its faction, and there is one for each faction and no other', () => {
@@ -239,6 +252,164 @@ describe('augments in a season', () => {
         const offer = dealAugments([], true, makeRng(seed), AUGMENT_CHOICES);
         expect(offer).toContain(pickAugment(newGarage(seed), style, offer, 3));
       }
+    }
+  });
+});
+
+describe('the augments that change a build or a season (since twenty-three)', () => {
+  const level = (stats: ReturnType<typeof statsOf>, key: string): number => stats.leagues.find((l) => l.key === key)?.count ?? 0;
+
+  it('counts two more toward the set held most of with a Keystone — the first of two level ones — and nothing toward none', () => {
+    // Ion Thruster is Aegis, Debris Scanner and Torque Coil are Drift.
+    const ship = [{ id: 'ion-thruster', copies: 1 }, { id: 'debris-scanner', copies: 1 }, { id: 'torque-coil', copies: 1 }];
+    expect(level(statsOf(ship, ['keystone']), 'drift')).toBe(level(statsOf(ship), 'drift') + 2);
+    expect(level(statsOf(ship, ['keystone']), 'aegis')).toBe(level(statsOf(ship), 'aegis'));
+    // Level: the first in FACTIONS order.
+    const level2 = [{ id: 'ion-thruster', copies: 1 }, { id: 'torque-coil', copies: 1 }];
+    const first = FACTIONS.find((f) => level(statsOf(level2), f) === 1) as string;
+    expect(level(statsOf(level2, ['keystone']), first)).toBe(3);
+    // An emblem counts first: it can make the set the Keystone adds to.
+    expect(level(statsOf(ship, ['emblem-aegis', 'emblem-aegis', 'keystone']), 'aegis')).toBe(5);
+    expect(statsOf([], ['keystone']).leagues.every((l) => l.count === 0)).toBe(true);
+    // A set, and nothing of a type.
+    expect(statsOf(ship, ['keystone']).types).toEqual(statsOf(ship).types);
+  });
+
+  it('counts the bench toward its sets with Reserves, and nothing else of it: not its stats, not its type, and nothing at all without', () => {
+    const ship = [{ id: 'torque-coil', copies: 1 }];
+    const bench = [{ id: 'debris-scanner', copies: 3 }];
+    expect(level(statsOf(ship, [], bench), 'drift')).toBe(1);
+    const reserved = statsOf(ship, ['reserves'], bench);
+    expect(level(reserved, 'drift')).toBe(2);
+    expect(reserved.leagues.find((l) => l.key === 'drift')?.level).toBe(1);
+    expect(reserved.types).toEqual(statsOf(ship).types);
+    // What a set gives is the ship's; what the benched mod gives is not.
+    expect(reserved.thread).toBe(statsOf(ship, [], []).thread);
+    // A garage is counted with its bench, and a race with the entrant's.
+    const garage: Garage = { ...newGarage(1), parts: ship, bench, augments: ['reserves'] };
+    expect(garageStats(garage).leagues.find((l) => l.key === 'drift')?.level).toBe(1);
+  });
+
+  it('sends a copy of the mod nearest its next star with a Supply Line, the moment it is taken', () => {
+    const garage: Garage = {
+      ...newGarage(1),
+      parts: [{ id: 'ion-thruster', copies: 1 }, { id: 'fusion-drive', copies: 1 }],
+      loose: Array.from({ length: KIT - 1 }, () => 'ion-thruster'),
+    };
+    // Ion Thruster has every spare but one waiting: one more is its star.
+    expect(supplyOf(garage)).toBe('ion-thruster');
+    const taken = takeAugment(garage, 'supply-line');
+    expect(taken.parts.find((p) => p.id === 'ion-thruster')?.copies).toBe(1 + KIT);
+    expect(taken.loose).toEqual([]);
+    // Level spares: the dearer.
+    expect(supplyOf({ ...garage, loose: [] })).toBe('fusion-drive');
+    // Nothing held, nothing sent; nothing taken twice.
+    expect(supplyOf(newGarage(1))).toBeUndefined();
+    expect(takeAugment(taken, 'supply-line')).toBe(taken);
+  });
+
+  it('delivers again at every stage end after, and to nobody without one', () => {
+    let season = newSeason(7);
+    while (!dashDue(season)) {
+      // Held at the dash, for a person to fly.
+      season = playRound(season, undefined, true).season;
+      if (season.offer !== undefined) season = chooseAugment(season, season.offer[0] as string);
+    }
+    const give = (augments: readonly string[]): Season =>
+      withPlayerGarage(season, {
+        ...playerOf(season).garage,
+        parts: [{ id: 'ion-thruster', copies: 1 }],
+        bench: [],
+        loose: Array.from({ length: KIT - 1 }, () => 'ion-thruster'),
+        augments: [...playerOf(season).garage.augments, ...augments],
+      });
+    const held = playerOf(endStage(give(['supply-line']), []).season).garage;
+    const bare = playerOf(endStage(give([]), []).season).garage;
+    expect(held.parts.find((p) => p.id === 'ion-thruster')?.copies).toBe(1 + KIT);
+    expect(bare.parts.find((p) => p.id === 'ion-thruster')?.copies).toBe(1);
+  });
+
+  it('pays experience after every race with a Scholar, as a Ledger pays it', () => {
+    const total = (g: Garage): number => XP_FOR.slice(0, g.level).reduce((a, b) => a + b, 0) + g.xp;
+    let season = newSeason(11);
+    // Past the pacing laps, to a championship race: what pays experience by the race.
+    while (season.pacing > 0) season = playRound(season).season;
+    const plain = playRound(season).season;
+    const scholar: Season = { ...season, racers: season.racers.map((r) => (r.isPlayer ? { ...r, garage: { ...r.garage, augments: [...r.garage.augments, 'scholar'] } } : r)) };
+    const studied = playRound(scholar).season;
+    expect(total(playerOf(studied).garage) - total(playerOf(plain).garage)).toBe(2);
+  });
+
+  it('keeps a vault with a Strongroom, without a Vault part aboard', () => {
+    const garage: Garage = { ...newGarage(1), augments: ['strongroom'] };
+    const into = payoutFor(garage, 5, 0, { wrecks: 0, caused: 0, gained: 0, stageEnds: false, banking: true });
+    expect(into.lines.find((line) => line.kind === 'vault')?.amount).toBe(-2);
+    const opens = payoutFor({ ...garage, vault: 6 }, 5, 0, { wrecks: 0, caused: 0, gained: 0, stageEnds: true, banking: true });
+    expect(opens.lines.filter((line) => line.kind === 'vault').map((line) => line.amount)).toEqual([-2, 16]);
+  });
+
+  it('gives a little momentum of its own with Cadence, carried from race to race', () => {
+    const stats = statsOf([], ['cadence']);
+    expect(stats.tempo).toBeCloseTo(0.05, 9);
+    expect(stats.carry).toBe(true);
+  });
+
+  /** Ten ships of a season part way through it, as entrants, on its circuit and its grid. */
+  const midSeason = (() => {
+    let season = newSeason(1, 'allrounder', 0);
+    while (season.round < 6) {
+      season = playRound(season).season;
+      if (season.offer !== undefined) season = chooseAugment(season, season.offer[0] as string);
+    }
+    const layout = circuitOf(season);
+    const entrants = activeRacers(season).map((r) => entrantOf(season, r, layout));
+    const grid = gridOf(season).map((id) => entrants.findIndex((e) => e.id === id));
+    return { entrants, layout, grid };
+  })();
+  /** The field, the one at `who` holding `extra` too: a race of it, on `dice`. */
+  const raceWith = (who: number, extra: readonly string[], dice: number) => {
+    const { entrants, layout, grid } = midSeason;
+    const field: Entrant[] = entrants.map((e, i) => (i === who ? { ...e, augments: [...(e.augments ?? []), ...extra] } : e));
+    return runRace(layout, field, dice, { grid, film: false }).reports[who];
+  };
+
+  it('restarts a wreck at full speed with Hot Restart: less lost to it, race for race', () => {
+    let pairs = 0;
+    let plain = 0;
+    let hot = 0;
+    for (let k = 0; k < 80; k += 1) {
+      const who = k % 10;
+      const a = raceWith(who, [], 1000 + k);
+      const b = raceWith(who, ['hot-restart'], 1000 + k);
+      // The same race until the first restart: where it wrecked as often either way, what each wreck cost.
+      if (a === undefined || b === undefined || a.wrecks === 0 || a.wrecks !== b.wrecks) continue;
+      pairs += 1;
+      plain += a.wreckLost;
+      hot += b.wreckLost;
+    }
+    expect(pairs).toBeGreaterThanOrEqual(5);
+    // The stall itself is most of what a wreck costs; the climb back up to speed is the rest, and it is gone.
+    expect(hot).toBeLessThan(plain * 0.9);
+  });
+
+  it('is quicker in the back half of the field with Underdog, and is no different alone', () => {
+    // A race is chaos after the first thing that differs, so this is a count, not a race-by-race rule.
+    let faster = 0;
+    let slower = 0;
+    let gained = 0;
+    for (let k = 0; k < 40; k += 1) {
+      const who = k % 10;
+      const a = raceWith(who, [], 2000 + k);
+      const b = raceWith(who, ['underdog'], 2000 + k);
+      if ((b?.time ?? 0) < (a?.time ?? 0)) faster += 1;
+      if ((b?.time ?? 0) > (a?.time ?? 0)) slower += 1;
+      gained += (a?.time ?? 0) - (b?.time ?? 0);
+    }
+    expect(faster).toBeGreaterThan(slower * 2);
+    expect(gained / 40).toBeGreaterThan(0.1);
+    for (const seed of SEEDS) {
+      const alone = runRace(ARENA, [{ id: 'a', name: 'a', parts: [] }], seed).reports[0]?.time;
+      expect(runRace(ARENA, [{ id: 'a', name: 'a', parts: [], augments: ['underdog'] }], seed).reports[0]?.time).toBe(alone);
     }
   });
 });

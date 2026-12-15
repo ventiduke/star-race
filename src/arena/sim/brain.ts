@@ -41,6 +41,7 @@ import {
   sellBench,
   sellLoose,
   unlockBench,
+  supplyOf,
   unlockSlot,
   waitingOf,
   whyNot,
@@ -65,7 +66,9 @@ import {
   ROUNDS,
   SHOP_ODDS,
   SHOP_SIZE,
+  STAGE_RACES,
   START_SLOTS,
+  XP_BUY,
   XP_COST,
   type Economy,
 } from './tuning';
@@ -276,7 +279,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
 
     // The roads are chosen once, for the ship as it came in; and a ship is asked what it is worth many
     // times a visit, most of the askings the same ship.
-    const roads = { steered: bestPlan(layout, statsOf(garage.parts, garage.augments), 0), ring: ringPlan(layout) };
+    const roads = { steered: bestPlan(layout, statsOf(garage.parts, garage.augments, garage.bench), 0), ring: ringPlan(layout) };
     const kept = new Map<string, number>();
     const worth = (parts: readonly Owned[]): number => {
       let key = '';
@@ -553,7 +556,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
   const augment = (garage: Garage, offer: readonly string[], visit: Visit): string | undefined => {
     const tilt = tiltOf(visit.seed, q.misjudge);
     const left = visitsLeft(visit.round, visit.rounds);
-    const before = statsOf(garage.parts, garage.augments);
+    const before = statsOf(garage.parts, garage.augments, garage.bench);
     const able = before.abilities.length > 0;
     const armed = before.abilities.some((fitted) => WEAPONS.includes(fitted.ability.id));
     const waiting = garage.bench.length > 0 || garage.parts.length >= garage.slots;
@@ -562,14 +565,19 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     for (const id of offer) {
       const def = augmentById(id);
       let value = RW.augments[id] ?? 0;
-      if (def.emblem !== undefined) {
-        const key = def.emblem;
-        const was = before.leagues.find((set) => set.key === key)?.level ?? 0;
-        const now = statsOf(garage.parts, [...garage.augments, id]).leagues.find((set) => set.key === key)?.level ?? 0;
-        const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
-        const step =
-          now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : RA.emblemIdle;
-        value = step * (key === mind.house ? RB.houseSet : 1);
+      // What counts toward a set — an emblem, a Keystone, Reserves — is worth the steps it reaches.
+      if (def.emblem !== undefined || def.keystone !== undefined || def.reserves === true) {
+        const after = statsOf(garage.parts, [...garage.augments, id], garage.bench).leagues;
+        let steps = 0;
+        for (const set of after) {
+          const key = set.key;
+          const was = before.leagues.find((held) => held.key === key)?.level ?? 0;
+          const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
+          if (set.level <= was || !usable) continue;
+          const step = (RW.sets[key][set.level - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0);
+          steps += step * (key === mind.house ? RB.houseSet : 1);
+        }
+        value = steps > 0 ? steps : RA.emblemIdle;
       }
       // Money is worth what it would be spent on, for as long as there is season left to spend it in.
       if (def.gives?.income !== undefined) value += def.gives.income * (left / RA.perRace) * RW.creditPace;
@@ -579,6 +587,21 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         value += def.gives.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
       }
       if (def.slot === true) value += RW.slot[waiting ? 0 : 1] as number;
+      // A Supply Line's copies are worth what they would cost, now and at every stage end to come.
+      if (def.supply === true) {
+        const mod = supplyOf(garage);
+        const deliveries = 1 + Math.floor(Math.max(0, left - 1) / STAGE_RACES);
+        if (mod !== undefined) value += deliveries * costOf(mod) * RW.creditPace * Math.min(1, left / RA.creditsLife);
+      }
+      // Experience is worth what it would cost to buy, while there is anything left for a level to open.
+      if (def.gives?.study !== undefined && xpNeeded(garage) !== undefined) {
+        value += def.gives.study * (XP_COST / XP_BUY) * (left / RA.perRace) * RW.creditPace;
+      }
+      // A vault pays back more than went in: the difference, a race, to a ship that saves.
+      if (def.gives?.bank !== undefined) {
+        const more = def.gives.bank * ((def.gives.bankBack ?? 1) - 1);
+        value += more * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
+      }
       value *= tilt(id);
       if (value > most) {
         most = value;

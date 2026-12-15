@@ -26,7 +26,7 @@ import { makeRng } from '../../sim/rng';
 import { augmentById, dealAugments } from './augments';
 import type { Style } from './bots';
 import { brainOf, handicapOf, STOCK_LEAGUE, type Brain, type League, type Visit } from './brain';
-import { effectOf, setsOf, starsOf, statsOf } from './build';
+import { effectOf, setsOf, starsOf } from './build';
 import { DEFAULT_HULL, HULL_IDS, type HullId } from './hulls';
 import { FACTIONS, partById, type Faction } from './parts';
 import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
@@ -39,6 +39,7 @@ import {
   payoutOf,
   reroll,
   slotWouldCount,
+  supplyGrant,
   takeAugment,
   takesMod,
   xpNeeded,
@@ -467,6 +468,8 @@ export function entrantOf(season: Season, racer: Racer, layout: Layout, brains: 
     name: racer.name,
     parts: garage.parts,
     augments: garage.augments,
+    // Toward a set, with Reserves; nothing otherwise.
+    ...(garage.bench.length === 0 ? {} : { bench: garage.bench }),
     plan: racer.style === undefined ? garage.plan : (rivalPlan(season, racer, layout, brains) ?? []),
     ...(held === undefined ? {} : { handicap: held }),
     ...carried(garage),
@@ -481,12 +484,18 @@ function carried(garage: Garage): Pick<Entrant, 'purse' | 'momentum'> {
   };
 }
 
-/** Experience a racer's mods hand over after every race (a Ledger), by name. */
+/** Experience a racer's mods and augments hand over after every race (a Ledger, a Scholar), by name. */
 function studied(garage: Garage): GrantLine[] {
-  return garage.parts.flatMap((owned) => {
+  const fromParts = garage.parts.flatMap((owned) => {
     const xp = effectOf(owned).study;
     return xp === undefined ? [] : [{ gives: 'xp', from: 'race', label: partById(owned.id).name, amount: xp } as const];
   });
+  const fromAugments = garage.augments.flatMap((id) => {
+    const augment = augmentById(id);
+    const xp = augment.gives?.study;
+    return xp === undefined ? [] : [{ gives: 'xp', from: 'augment', label: augment.name, amount: xp } as const];
+  });
+  return [...fromParts, ...fromAugments];
 }
 
 /**
@@ -928,7 +937,7 @@ export function playRound(
     const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, report) };
     const paid = give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp, ...studied(racer.garage)]);
     // A Tempo six: the momentum it ended on is where the next race starts. Anyone else carries none.
-    const keeps = statsOf(racer.garage.parts, racer.garage.augments).carry;
+    const keeps = garageStats(racer.garage).carry;
     if (keeps) return { ...paid, garage: { ...paid.garage, momentum: report?.momentum ?? 0 } };
     if (paid.garage.momentum === undefined) return paid;
     const rest: { -readonly [K in keyof Garage]?: Garage[K] } = { ...paid.garage };
@@ -999,11 +1008,11 @@ export function playRound(
 /** A racer's ledger with one more race in it: what it did. What it was paid is counted as it is given (`give`). */
 function raced(racer: Racer, place: number, report: Race['reports'][number] | undefined): Ledger {
   const was = racer.ledger;
-  const { parts, augments } = racer.garage;
+  const { parts, augments, bench } = racer.garage;
   const dealt = report?.wrecksCaused ?? 0;
   const taken = report?.wrecks ?? 0;
   const sets = { ...was.sets };
-  for (const set of setsOf(parts, augments).leagues) sets[set.key] = Math.max(sets[set.key], set.level);
+  for (const set of setsOf(parts, augments, bench).leagues) sets[set.key] = Math.max(sets[set.key], set.level);
   return {
     ...was,
     wins: was.wins + (place === 1 ? 1 : 0),
@@ -1189,6 +1198,9 @@ function closeStage(season: Season, options: RoundOptions): Season {
       : { ...racer, garage: reroll(racer.garage, racerSeed(season.seed, index), true) },
   );
 
+  // A Supply Line delivers: a copy of the mod nearest its next star, to everyone still in who holds one.
+  racers = racers.map((racer) => (racer.out || over ? racer : supplied(racer)));
+
   // At the end of a stage, everyone still in is offered augments. A rival takes
   // one on the spot; a person is shown theirs, and the season waits for the choice.
   let offer: readonly string[] | undefined;
@@ -1225,6 +1237,14 @@ function closeStage(season: Season, options: RoundOptions): Season {
     ...(offer === undefined ? {} : { offer }),
   };
   return over ? next : visitShop(next, brains);
+}
+
+/** A racer holding a Supply Line, given what it delivers at a stage end (`supplyGrant`); anybody else as they are. */
+function supplied(racer: Racer): Racer {
+  const grant = supplyGrant(racer.garage);
+  if (grant.length === 0) return racer;
+  const { garage, earned } = applyGrant(racer.garage, grant);
+  return { ...racer, garage, ledger: { ...racer.ledger, earned: racer.ledger.earned + earned } };
 }
 
 /** A racer with an augment taken: whatever it hands over is handed over (`takeAugment`), and money it hands over is money earned. */

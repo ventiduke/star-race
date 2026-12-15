@@ -344,3 +344,26 @@ describe('the title after You', () => {
     for (const title of TITLES.filter((one) => one.key !== 'rookie')) expect(titleShown(title.key)).toBe(title.name);
   });
 });
+
+describe('a contract in a sprint', () => {
+  it('is asked of the sprint being flown, and the one a sprint seldom finishes says so — on a sprint, and on nothing else', () => {
+    const profile: Profile = { ...defaultProfile(), contracts: { active: ['stars', 'distance', 'dash-all'], drawn: 0, swapped: false } };
+    const sheetOf = (length: 'full' | 'sprint'): Element[] => {
+      const progress = summaryOf(newSeason(1, { league: 'club', length }));
+      const page = document.createElement('div');
+      page.innerHTML = sheetHtml(passSheet({ profile, hull: 'needle', league: 'club', progress, running: true }));
+      return [...page.querySelectorAll('.pc')];
+    };
+    const sprint = sheetOf('sprint');
+    const full = sheetOf('full');
+    expect(contractOf('stars')?.full).toBe(true);
+    expect(sprint[0]?.textContent).toContain('seldom done in a sprint');
+    expect(full[0]?.textContent).not.toContain('sprint');
+    // Every race of the season it is, and every dash of it: nine and one in a sprint, sixteen and three in a full season.
+    expect(sprint[1]?.querySelector('em')?.textContent).toBe('0 / 9');
+    expect(full[1]?.querySelector('em')?.textContent).toBe('0 / 16');
+    expect(sprint[2]?.querySelector('em')?.textContent).toBe('0 / 1');
+    expect(full[2]?.querySelector('em')?.textContent).toBe('0 / 3');
+    for (const row of [...sprint.slice(1), ...full]) expect(row.textContent).not.toContain('seldom');
+  });
+});

@@ -904,11 +904,14 @@ export function mountGarage(
     let preview: ShipStats | undefined;
     if (pick?.kind === 'slot') {
       const index = pick.index;
-      preview = statsOf(garage.parts.filter((_, i) => i !== index), garage.augments);
+      const off = garage.parts[index];
+      // Off the ship is onto the bench, where it still counts toward its set with Reserves.
+      preview = statsOf(garage.parts.filter((_, i) => i !== index), garage.augments, off === undefined ? garage.bench : [...garage.bench, off]);
     } else if (pick?.kind === 'bench') {
-      const owned = garage.bench[pick.index];
+      const from = pick.index;
+      const owned = garage.bench[from];
       if (owned !== undefined && garage.parts.length < garage.slots) {
-        preview = statsOf([...garage.parts, owned], garage.augments);
+        preview = statsOf([...garage.parts, owned], garage.augments, garage.bench.filter((_, i) => i !== from));
       }
     }
 

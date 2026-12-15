@@ -169,6 +169,9 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   // Said with `bank`, which it is the other half of.
   bankBack: () => ({ long: '' }),
   uncapped: () => ({ long: 'interest has no cap', short: 'interest uncapped' }),
+  // --- Augments that are rules of the race ---
+  relaunch: () => ({ long: 'after a wreck, your ship restarts at full speed', short: 'restarts from a wreck at full speed' }),
+  chase: (v) => ({ long: `+${pct(v)}% top speed while in the back half of the field`, short: `+${pct(v)}% speed in the back half` }),
 };
 
 /** The order things are said in: the stats, then what makes a set itself, then the rest. */
@@ -320,6 +323,18 @@ export function augmentFacts(augment: AugmentDef): Fact[] {
   if (augment.emblem !== undefined) {
     const long = `counts as one more ${FACTION_NAME[augment.emblem]} part toward its set`;
     facts.push({ key: 'emblem', long, short: capital(long) });
+  }
+  if (augment.keystone !== undefined) {
+    const long = `whichever set you hold most of counts ${augment.keystone === 1 ? 'one more part' : `${augment.keystone} more parts`}`;
+    facts.push({ key: 'emblem', long, short: capital(long) });
+  }
+  if (augment.reserves === true) {
+    const long = 'mods on the bench count toward their sets (their stats stay on the bench)';
+    facts.push({ key: 'emblem', long, short: 'Bench mods count toward sets' });
+  }
+  if (augment.supply === true) {
+    const long = 'a free copy of the mod nearest its next star, now and at every stage end';
+    facts.push({ key: 'gift', long, short: capital(long) });
   }
   // What it hands over the moment it is taken, as the grant that hands it over says. A free reroll is
   // already said by what it gives every shop.

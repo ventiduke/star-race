@@ -118,6 +118,10 @@ export interface ShipStats {
   readonly bank: number;
   readonly bankBack: number;
   readonly uncapped: boolean;
+  /** Whether a wreck restarts at full speed (Hot Restart). */
+  readonly relaunch: boolean;
+  /** Top speed, as a share, while running in the back half of the field (Underdog). */
+  readonly chase: number;
   readonly abilities: readonly FittedAbility[];
   /** How many parts of each type are aboard. A type is what a part does; it pays nothing by itself. */
   readonly types: Readonly<Record<PartClass, number>>;
@@ -125,10 +129,19 @@ export interface ShipStats {
   readonly leagues: readonly SetState<Faction>[];
 }
 
-/** How many of each type and faction are aboard. Each part counts once, whatever its stars. */
+/**
+ * How many of each type and faction are aboard. Each part counts once, whatever its stars.
+ *
+ * Toward a set, besides the parts: an emblem counts as one more of its
+ * faction; with Reserves, every mod on the bench counts toward its faction
+ * (`bench`; its stats stay on the bench, and so does its type); and with a
+ * Keystone, whichever set the ship then holds most of counts `keystone` more —
+ * the first in `FACTIONS` order, if two are level.
+ */
 export function tally(
   parts: readonly Owned[],
   augments: readonly string[] = [],
+  bench: readonly Owned[] = [],
 ): { types: Record<PartClass, number>; factions: Record<Faction, number> } {
   const types: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0, nav: 0 };
   const factions = Object.fromEntries(FACTIONS.map((faction) => [faction, 0])) as Record<Faction, number>;
@@ -137,9 +150,17 @@ export function tally(
     types[part.cls] += 1;
     factions[part.faction] += 1;
   }
-  for (const id of augments) {
-    const mark = augmentById(id).emblem;
-    if (mark !== undefined) factions[mark] += 1;
+  const held = augments.map(augmentById);
+  for (const augment of held) {
+    if (augment.emblem !== undefined) factions[augment.emblem] += 1;
+  }
+  if (held.some((augment) => augment.reserves === true)) {
+    for (const owned of bench) factions[partById(owned.id).faction] += 1;
+  }
+  const keystone = held.reduce((sum, augment) => sum + (augment.keystone ?? 0), 0);
+  if (keystone > 0) {
+    const most = FACTIONS.reduce((best, faction) => (factions[faction] > factions[best] ? faction : best), FACTIONS[0] as Faction);
+    if (factions[most] > 0) factions[most] += keystone;
   }
   return { types, factions };
 }
@@ -159,8 +180,9 @@ function stateOf<K extends string>(key: K, count: number): SetState<K> {
 export function setsOf(
   parts: readonly Owned[],
   augments: readonly string[] = [],
+  bench: readonly Owned[] = [],
 ): { leagues: SetState<Faction>[] } {
-  const { factions } = tally(parts, augments);
+  const { factions } = tally(parts, augments, bench);
   return { leagues: FACTIONS.map((faction) => stateOf(faction, factions[faction])) };
 }
 
@@ -196,7 +218,8 @@ export function effectsAboard(parts: readonly Owned[], augments: readonly string
   return effects;
 }
 
-export function statsOf(parts: readonly Owned[], augments: readonly string[] = []): ShipStats {
+/** A ship: what its parts, its sets and its augments come to. `bench` counts toward a set only with Reserves (`tally`). */
+export function statsOf(parts: readonly Owned[], augments: readonly string[] = [], bench: readonly Owned[] = []): ShipStats {
   const abilities: FittedAbility[] = [];
   parts.forEach((owned, slot) => {
     const part = partById(owned.id);
@@ -205,7 +228,7 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     abilities.push({ slot, part, ability: part.ability, stars, power: part.ability.power[stars - 1] as number });
   });
 
-  const { leagues } = setsOf(parts, augments);
+  const { leagues } = setsOf(parts, augments, bench);
   const { types } = tally(parts);
   const t = foldEffects(effectsAboard(parts, augments, leagues));
 
@@ -261,6 +284,8 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     bank: t.bank,
     bankBack: t.bankBack,
     uncapped: t.uncapped,
+    relaunch: t.relaunch,
+    chase: t.chase,
     abilities,
     types,
     leagues,

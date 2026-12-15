@@ -152,7 +152,7 @@ another: `SPRINT_STAGES` in `tuning.ts`, beside `STAGES`, and every rule that
 says when something happens reads the shape of the season being played
 (`shapeOf`). A sprint is **nine races in three stages of three**: a solo run
 and the ring growing after the first race of each stage, **one dash**, after
-race three, **one cut**, after race six — three out, a final four of seven —
+race three, **one cut**, after race six — three out, and seven fly the last stage —
 and the last race counts double. The circuit forks two ways in the second
 stage and three in the last. **An augment is offered at the end of every
 stage but the last**, dash or none, as in a full season — two in a sprint.
@@ -1016,10 +1016,57 @@ racer, and it is where a build gets its odd corner.
 
 | Kind        | Augments                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------- |
-| The ship    | Overtuned +18 Speed · Launch Control +22 Accel · Downforce +18 Grip · Reinforced +70 Hull · Deflectors +50 Shield · Overclock +35 Reactor |
-| The money   | Sponsor +2 credits a race · Windfall +10 now · Extra Bay a free slot now · Banker interest up to 3 more · Dealer the first reroll of every shop is free |
-| A rule bent | Clean Air the debris does nothing · Second Wind wrecks last half as long · Steady Hands never run wide · Slipstreamer tow twice as strong |
+| The ship    | Overtuned +18 Speed · Launch Control +12 Accel · Downforce +10 Grip · Reinforced +45 Hull · Deflectors +50 Shield · Overclock +35 Reactor |
+| The money   | Sponsor +2 credits a race · Windfall +10 now · Extra Bay a free slot now · Banker interest up to 3 more · Dealer the first reroll of every shop is free · Supply Line a free copy of the mod nearest its next star, now and at every stage end · Scholar +2 experience a race |
+| A rule bent | Clean Air the debris does nothing · Second Wind wrecks last 70% as long · Steady Hands never run wide · Slipstreamer tow twice as strong · Hot Restart a wreck restarts at full speed · Underdog +12% top speed in the back half of the field |
+| A build     | Keystone the set you hold most of counts two more · Reserves mods on the bench count toward their sets · Strongroom (Vault) a vault of your own: 2 credits of every race's pay in, ×2 back at each stage end · Cadence (Tempo) momentum up to +5%, and every race ends where the next begins |
 | An emblem   | one for each faction: counts as one more part of it, toward its set                            |
+
+**Twenty-three, and six emblems** (fifteen until 2026-12-15). The eight that
+came then are the ones a ship is built around or a season is played around:
+
+- **Keystone** makes the set the ship is furthest into two parts nearer —
+  always the next step of it, whatever its count. A set of three is a set of
+  five with it, so it is the augment for the ship that has a faction already.
+  (One more was worth 0.10 places a race: half the time it reached nothing.)
+- **Reserves** puts the bench in the set: a mod on the bench counts toward its
+  faction, though its stats and its type stay there. A ship can fly its best
+  six parts and keep a set half-built beside them.
+- **Strongroom** is a vault without a Vault part, and on top of a Vault set's:
+  the Vault build's bet, taken by anybody. **Cadence** is Tempo's: a small
+  momentum of its own and the Tempo six's rule, that a race ends where the
+  next begins.
+- **Supply Line** sends a copy of the mod nearest its next star — the one with
+  the most spares waiting, then the dearest — the moment it is taken and at
+  every stage end after: a season where holding a mod one short of a star pays.
+  **Scholar** is experience, so slots, sooner.
+- **Hot Restart** and **Underdog** are for the ship that is behind: a wreck
+  costs the stall and not the climb back up to speed, and a ship in the back
+  half of the field is quicker for being there (the back half of whatever
+  field is left: sixth of ten, fifth of seven, third of four).
+
+**What each is worth**, measured with `npm run arena:worth` (an augment that
+acts in a race, against the same race without it, in a full field) and
+`npm run arena:worth -- --season` (every augment, money ones too: the seat
+takes it at its first offer, against the same season taking nothing then; see
+_What has been measured_). **None is worth more than about twice the median
+augment**: over a season the median is 0.30 places a race, and the most any
+is worth is Extra Bay's 0.71 ± 0.11 — twice the median and a standard error.
+`tests/arena/augment-worth.test.ts` holds the table and the bound. To get
+there four were cut on 2026-12-15: Downforce +18 Grip to +10 and Launch
+Control +22 Accel to +12 (in a race they had been worth 1.41 and 1.04 places,
+four and three times the median), Reinforced +70 Hull to +45 and Second Wind
+from wrecks half as long to 70% as long (over a season, 0.75 and 0.87 places a
+race, two and a half and three times it).
+
+**What is cheap**, measured the same way: Reserves, Banker, Strongroom and
+the Forge, Tempo and Vault emblems are worth nothing to a seat that shops as
+A bit of everything — it has no use for a bench set, a vault or a Tempo ship.
+To the builder of the house they are for, they are worth something (see
+_What has been measured_); they are offered to everybody. Strongroom is cheap
+even to a Vault builder, and paying it back ×3 instead of ×2 did not change
+that (0.05 ± 0.09 places a race to a Vault seat, 0.04 ± 0.10 to the
+allrounder), so it stays at ×2 and is an open call.
 
 The offer is three different augments, none already held, drawn from the
 season's seed. A ship already at nine slots is not offered Extra Bay. Rivals
@@ -2158,6 +2205,69 @@ moved against the baseline by more than the noise in the two runs. Any number
 in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
 `--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
 no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
+
+### Nine rivals of twelve, eight new augments, the sprint (2026-12-15)
+
+Measured on lane `sim6`, Club league, stock hull; season _i_ is seed
+1000 + 7919·_i_; ± is one standard error.
+
+**The pool**, 100 seasons of `arena:census`, before the eight new augments
+(each rival is counted over the seasons it was drawn for; a Forge rival is
+drawn in about 80% of them):
+
+| Who                  | Average place | Final four | Titles |
+| -------------------- | ------------- | ---------- | ------ |
+| the Forge rivals     | 4.20          |            | 24%    |
+| Wren Halloway (wild) | 5.44          |            |        |
+| the seat             | 5.82          | 36%        | 5%     |
+| Pell Garrow (Vault)  | 6.25          |            |        |
+| Lio Sendra (Tempo)   | 7.04          | 15%        | 1%     |
+
+Before the pool the seat won 9% of seasons, reached the final four in 35% and
+finished 5.57 on average. Lio Sendra is the weakest rival because the Tempo
+house's parts are the weakest in a full field, not because of how he shops.
+
+**What an augment is worth over a season**: `arena:worth -- --season`, 160
+seasons, the allrounder seat takes the augment at its first offer against
+the same season taking nothing then; places a race after the offer, in a
+field of ten. Median 0.30.
+
+| Augment        | Worth        | Augment         | Worth        |
+| -------------- | ------------ | --------------- | ------------ |
+| Extra Bay      | 0.71 ± 0.11  | Overclock       | 0.30         |
+| Launch Control | 0.69 ± 0.10  | Clean Air       | 0.29         |
+| Downforce      | 0.68 ± 0.09  | Scholar         | 0.27         |
+| Overtuned      | 0.60         | Dealer          | 0.25         |
+| Steady         | 0.60         | Cadence         | 0.24         |
+| Keystone       | 0.55         | Helix emblem    | 0.23         |
+| Windfall       | 0.52         | Hot Restart     | 0.23         |
+| Reinforced     | 0.51         | Supply Line     | 0.21         |
+| Second Wind    | 0.50         | Underdog        | 0.17         |
+| Slipstreamer   | 0.50         | Forge emblem    | 0.06         |
+| Deflectors     | 0.41         | Reserves        | 0.02         |
+| Sponsor        | 0.38         | Tempo emblem    | 0.00         |
+| Drift emblem   | 0.38         | Banker          | −0.01        |
+| Aegis emblem   | 0.31         | Vault emblem    | −0.05        |
+|                |              | Strongroom      | −0.07 ± 0.08 |
+
+The errors run 0.08 to 0.11. **In the seat of the house it is for**, 120
+seasons each: a Tempo seat gets 0.28 ± 0.09 from Cadence and 0.09 from the
+Tempo emblem (Sponsor 0.39); a Vault seat gets 0.15 ± 0.09 from the Vault
+emblem and −0.07 ± 0.08 from Strongroom (Sponsor 0.28).
+
+**Per race**, `arena:worth`, 40 seasons, with the cuts already made except
+Launch Control (still +16 then): Launch 0.90, Steady 0.75, Downforce 0.73,
+Reinforced 0.72, Slipstreamer 0.71, Second Wind 0.68, Overtuned 0.67,
+Keystone 0.42, Deflectors 0.37, Clean Air 0.32, Underdog 0.20, Cadence 0.16,
+Hot Restart 0.14, Overclock 0.14, Reserves 0.11; median 0.42. Before the
+cuts, Downforce +18 was 1.41 and Launch Control +22 was 1.04.
+
+**The sprint ship**, 30 seasons, the allrounder seat at the last race: a full
+season ends with 15.4 stars fitted and 2.1 three-star mods; a sprint with its
++6 purse ends with 12.5 and 0.7; a sprint without the purse ended with 10.1
+and none. **The sprint's contracts**, 60 seasons of `arena:renown`: only the
+contract for stars is done in under one sprint in ten (5%), so it alone is
+marked _seldom done in a sprint_.
 
 ### As the game is now: favourites in Club, three leagues, hulls (2026-12-15)
 

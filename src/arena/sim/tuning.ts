@@ -1003,13 +1003,25 @@ export const RIVAL_WORTH = {
     vault: [0.03, 0.03, 0.03],
     tempo: [0.04, 0.19, 0.63],
   },
-  /** An augment that changes the ship. */
+  /**
+   * An augment that changes the ship. Four were cut on 2026-12-15 (+18 Grip
+   * to +10, +22 Accel to +12, +70 Hull to +45, wrecks half as long to 70% as
+   * long): Downforce is this table's old figure scaled by what its cut did to
+   * the measured seconds (0.93 to 0.47, 40 seasons), the other three scaled by
+   * the cut itself. Hot Restart and Cadence are that run's seconds, Underdog
+   * its scaled to +12%. Keystone and Reserves are worth the set steps they
+   * reach, as an emblem is, and the money ones what their money would buy
+   * (`brain.ts`).
+   */
   augments: {
-    downforce: 1.06,
-    'launch-control': 0.88,
+    'launch-control': 0.54,
+    downforce: 0.54,
+    'hot-restart': 0.14,
+    cadence: 0.1,
+    underdog: 0.12,
     overtuned: 0.63,
-    'second-wind': 0.57,
-    reinforced: 0.54,
+    'second-wind': 0.34,
+    reinforced: 0.35,
     deflectors: 0.52,
     'steady-hands': 0.5,
     slipstreamer: 0.46,

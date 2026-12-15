@@ -9,6 +9,7 @@ import { partById } from '../../src/arena/sim/parts';
 import {
   activeRacers,
   atRisk,
+  championOf,
   cutAfter,
   dashDue,
   endStage,
@@ -542,5 +543,31 @@ describe('the debrief', () => {
       }
       expect(entrant.id.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('a sprint', () => {
+  it('is nine races, one dash and one cut — three out after race six, seven to the end — and ends with a champion, by the same rules', () => {
+    for (const seed of [1000, 8919, 16838]) {
+      let season = newSeason(seed, { style: 'allrounder', length: 'sprint' });
+      let dashes = 0;
+      const outAfter = new Map<number, number>();
+      while (!season.over) {
+        const before = activeRacers(season).length;
+        const played = playRound(season, undefined, false, { film: false });
+        if (played.season.round > season.round && dashDue(season)) dashes += 1;
+        season = played.season;
+        const gone = before - activeRacers(season).length;
+        if (gone > 0) outAfter.set(season.round, gone);
+      }
+      expect(season.round, `seed ${seed}`).toBe(9);
+      expect([...outAfter.entries()], `seed ${seed}`).toEqual([[6, 3]]);
+      expect(activeRacers(season)).toHaveLength(7);
+      expect(championOf(season)).toBeDefined();
+      expect(standings(season)[0]?.id).toBe(championOf(season)?.id);
+      // Every racer still in has flown every race; the three cut flew six.
+      for (const racer of season.racers) expect(racer.places).toHaveLength(racer.out ? 6 : 9);
+      expect(dashes).toBeLessThanOrEqual(1);
+    }
   });
 });

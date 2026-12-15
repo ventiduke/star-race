@@ -43,6 +43,6 @@ tool(async () => {
     rows.push(summariseLadder(script, records, length));
   }
   console.log(`arena:ladder — ${sayRun(cli)}${cli.own.league === "" ? "" : `; the ${cli.own.league as string} league`}${length === 'sprint' ? '; sprints' : ''}; each script in the player's seat against the nine rivals.\n`);
-  console.log(sayLadder(rows));
+  console.log(sayLadder(rows, length));
   writeJson(cli.json, rows);
 });

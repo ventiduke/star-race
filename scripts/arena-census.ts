@@ -35,7 +35,7 @@ tool(async () => {
   const records = await runSeasons<CensusRecord>({
     task: 'census', params: { seat, hull, league, length: cli.own.length as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker('census'),
   });
-  const summary = summariseCensus(records, cli.from, seat);
+  const summary = summariseCensus(records, cli.from, seat, cli.own.length === 'sprint' ? 'sprint' : 'full');
   console.log(`arena:census — ${sayRun(cli)}; '${seat}' in the player's seat${hull === '' ? '' : `, on the ${hull}`}${league === '' ? '' : `; the ${league} league`}${cli.own.length === 'sprint' ? '; sprints' : ''}.\n`);
   console.log(sayCensus(summary));
   writeJson(cli.json, summary);

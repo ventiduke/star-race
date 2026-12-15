@@ -203,10 +203,14 @@ function prospectOf(garage: Garage, stats: ShipStats, id: string) {
   const outcome = outcomeOf(garage, id);
   const fi = stats.leagues.findIndex((league) => league.key === part.faction);
   const before = stats.leagues[fi];
+  const fresh = { id, copies: COPIES_FOR[0] };
+  // A new mod on the bench counts toward its set too, with Reserves.
   const after =
     outcome.lands === 'ship'
-      ? statsOf([...garage.parts, { id, copies: COPIES_FOR[0] }], garage.augments).leagues[fi]
-      : before;
+      ? statsOf([...garage.parts, fresh], garage.augments, garage.bench).leagues[fi]
+      : outcome.lands === 'bench'
+        ? statsOf(garage.parts, garage.augments, [...garage.bench, fresh]).leagues[fi]
+        : before;
   return {
     part,
     held,

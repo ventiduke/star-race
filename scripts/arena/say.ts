@@ -3,13 +3,14 @@
  * census inside `arena:report` cannot say the same thing two ways.
  */
 
-import { CUT_AFTER, FIELD } from '../../src/arena/sim/tuning';
+import { FIELD, SEASON_SHAPES, type SeasonLength } from '../../src/arena/sim/tuning';
 import type { CensusSummary } from './census';
 import type { LadderRow } from './ladder';
 import { num, pct, pm, pmPct, table } from './stats';
-import type { WorthSummary } from './worth';
+import type { AugmentSeasonSummary, WorthSummary } from './worth';
 
-const cutHeads = CUT_AFTER.map((round) => `cut at ${round}`);
+/** The cut columns of a season of this length. */
+const cutsOf = (length: SeasonLength): string[] => SEASON_SHAPES[length].cutAfter.map((round) => `cut at ${round}`);
 
 export function sayCensus(c: CensusSummary): string {
   const out: string[] = [];
@@ -19,7 +20,7 @@ export function sayCensus(c: CensusSummary): string {
   );
   out.push(
     table(
-      ['style', 'drawn', 'titles', 'final four', ...cutHeads, 'avg rank', 'points', 'place', 'wrecks', 'wide', 'steers', 'credits/race', 'credits at end', 'slots', 'mods', 'stars'],
+      ['style', 'drawn', 'titles', 'final four', ...cutsOf(c.length), 'avg rank', 'points', 'place', 'wrecks', 'wide', 'steers', 'credits/race', 'credits at end', 'slots', 'mods', 'stars'],
       c.styles.map((s) => [
         s.label, pct(s.flew), pmPct(s.titles), pct(s.finalFour.mean), ...s.cut.map((x) => pct(x.mean)), pm(s.rank), num(s.points.mean, 1),
         num(s.place), num(s.wrecks), num(s.wide), pct(s.steering), num(s.income, 1), num(s.endCredits, 1),
@@ -103,10 +104,10 @@ export function sayCensus(c: CensusSummary): string {
   return out.join('\n');
 }
 
-export function sayLadder(rows: readonly LadderRow[]): string {
+export function sayLadder(rows: readonly LadderRow[], length: SeasonLength = 'full'): string {
   return [
     table(
-      ['in the seat', 'titles', 'final four', ...cutHeads, 'avg rank', 'points', 'races flown', 'unspent', 'slots', 'mods', 'stars'],
+      ['in the seat', 'titles', 'final four', ...cutsOf(length), 'avg rank', 'points', 'races flown', 'unspent', 'slots', 'mods', 'stars'],
       rows.map((r) => [
         r.script, pmPct(r.titles), pmPct(r.finalFour), ...r.cut.map((x) => pmPct(x)), pm(r.rank), num(r.points.mean, 1),
         num(r.races.mean, 1), num(r.endCredits.mean, 1), num(r.slots, 1), num(r.mods, 1), num(r.stars, 1),
@@ -152,5 +153,23 @@ export function sayWorth(w: WorthSummary): string {
     ),
   );
   out.push(`\n  ± is one standard error over n ships. Each ship's race was flown ${w.reps} times for every variant, before races ${w.at.map((r) => r + 1).join(', ')}.`);
+  return out.join('\n');
+}
+
+export function sayAugmentSeasons(w: AugmentSeasonSummary): string {
+  const out: string[] = [];
+  out.push('an augment over a season: taken at the first offer, against the same season taking nothing then');
+  out.push(
+    table(
+      ['augment', 'kind', 'places a race', 'of the median', 'points a season', 'final rank gained'],
+      [...w.augments]
+        .sort((a, b) => b.places.mean - a.places.mean)
+        .map((a) => [a.name, a.kind, pm(a.places), num(a.places.mean / w.median, 1), pm(a.points), pm(a.rank)]),
+    ),
+  );
+  out.push(
+    `\n  places a race: of the races flown after the offer, in a field of ten. Median ${num(w.median, 3)}; the most any is worth is ${num(w.most, 2)} of it. ` +
+      `± is one standard error over ${w.seasons} seasons.`,
+  );
   return out.join('\n');
 }

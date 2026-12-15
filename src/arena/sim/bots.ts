@@ -153,7 +153,7 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
     score *= W.benchedPull;
   }
   // One short of a set is worth reaching for.
-  const counts = tally(garage.parts, garage.augments);
+  const counts = tally(garage.parts, garage.augments, garage.bench);
   if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= W.setReach;
   return score;
 }
@@ -273,7 +273,7 @@ export function pickAugment(
   rounds = ROUNDS,
 ): string | undefined {
   const style = STYLES[styleId];
-  const counts = tally(garage.parts, garage.augments);
+  const counts = tally(garage.parts, garage.augments, garage.bench);
   const left = Math.max(0, rounds - round) / rounds;
   let best: string | undefined;
   let bestScore = -1;

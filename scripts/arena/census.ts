@@ -18,7 +18,7 @@ import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
 import { isWild, newSeason, playRound, RIVALS, shapeOf, soloDue, standings, type Season } from '../../src/arena/sim/season';
-import { CUT_AFTER, FIELD, PACING_LAPS, ROUNDS, SEASON_LENGTHS, STAGE_RACES, type SeasonLength } from '../../src/arena/sim/tuning';
+import { FIELD, PACING_LAPS, ROUNDS, SEASON_LENGTHS, SEASON_SHAPES, STAGE_RACES, type SeasonLength } from '../../src/arena/sim/tuning';
 import { foldSums, meanSe, share, type Est } from './stats';
 
 export interface CensusParams {
@@ -240,7 +240,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         tally.carried3 += starsOf(part.copies) === 3 ? 1 : 0;
         tally.place += at;
       }
-      for (const league of setsOf(entrant.parts, entrant.augments ?? []).leagues) {
+      for (const league of setsOf(entrant.parts, entrant.augments ?? [], entrant.bench ?? []).leagues) {
         const tally = sets[league.key] as SetSums;
         if (league.level === 1) {
           tally.two += 1;
@@ -282,7 +282,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       tally.end3 += starsOf(part.copies) === 3 ? 1 : 0;
       tally.champion += i === 0 ? 1 : 0;
     }
-    for (const league of setsOf(r.garage.parts, r.garage.augments).leagues) {
+    for (const league of setsOf(r.garage.parts, r.garage.augments, r.garage.bench).leagues) {
       const tally = sets[league.key] as SetSums;
       tally.endTwo += league.level >= 1 ? 1 : 0;
       tally.endFour += league.level >= 2 ? 1 : 0;
@@ -318,7 +318,7 @@ export interface StyleRow {
   readonly flew: number;
   readonly titles: Est;
   readonly finalFour: Est;
-  /** Cut at each of `CUT_AFTER`, in order. */
+  /** Cut at each cut of the season's length (`CensusSummary.length`), in order. */
   readonly cut: readonly Est[];
   readonly rank: Est;
   readonly points: Est;
@@ -345,6 +345,8 @@ export interface StyleRow {
 
 export interface CensusSummary {
   readonly seasons: number;
+  /** Full seasons or sprints: which cuts `StyleRow.cut` is of. */
+  readonly length: SeasonLength;
   readonly from: number;
   readonly seat: string;
   readonly styles: readonly StyleRow[];
@@ -390,7 +392,8 @@ const idsOf = (records: readonly CensusRecord[]): string[] => {
   return [...order.filter((id) => seen.has(id)), ...[...seen].filter((id) => !order.includes(id)).sort()];
 };
 
-export function summariseCensus(records: readonly CensusRecord[], from: number, seat: string): CensusSummary {
+export function summariseCensus(records: readonly CensusRecord[], from: number, seat: string, length: SeasonLength = 'full'): CensusSummary {
+  const cuts = SEASON_SHAPES[length].cutAfter;
   const seasons = records.length;
   const first = records[0];
   if (first === undefined) throw new Error('No seasons to summarise');
@@ -411,7 +414,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       flew: n / seasons,
       titles: share(flown.filter((r) => r.rank[id] === 1).length, n),
       finalFour: share(flown.filter((r) => r.cut[id] === 0).length, n),
-      cut: CUT_AFTER.map((round) => share(flown.filter((r) => r.cut[id] === round).length, n)),
+      cut: cuts.map((round) => share(flown.filter((r) => r.cut[id] === round).length, n)),
       rank: meanSe(flown.map((r) => r.rank[id] as number)),
       points: meanSe(flown.map((r) => r.points[id] as number)),
       place: div(sums.place, sums.races),
@@ -470,6 +473,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
   const shipRaces = total.health.shipRaces;
   return {
     seasons,
+    length,
     from,
     seat,
     styles,

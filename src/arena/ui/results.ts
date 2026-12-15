@@ -192,6 +192,7 @@ const AUGMENT_KIND: Record<string, string> = {
   ship: 'The ship',
   money: 'The money',
   rule: 'A rule, bent',
+  build: 'A build',
   emblem: 'An emblem',
 };
 

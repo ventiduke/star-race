@@ -120,6 +120,8 @@ export interface Entrant {
   readonly purse?: number;
   /** The momentum, 0 to 1, it carries in from the race before (a Tempo six). None, if left out. */
   readonly momentum?: number;
+  /** The mods on its racer's bench: they count toward a set with Reserves, and do nothing else. None, if left out. */
+  readonly bench?: readonly Owned[];
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -448,7 +450,7 @@ export function runRace(
   const order = grid ?? entrants.map((_, i) => i);
   const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
 
-  const built = entrants.map((entrant) => statsOf(entrant.parts, entrant.augments ?? []));
+  const built = entrants.map((entrant) => statsOf(entrant.parts, entrant.augments ?? [], entrant.bench ?? []));
 
   // The way each ship goes: what it asked for, cut down to the roads there are
   // — or, with no navigation fitted, whichever road it happens on at each fork.
@@ -577,6 +579,7 @@ export function runRace(
   const before = new Float64Array(n);
   /** Running ships, in the order they were in when the tick began: scratch for the passing check. */
   const byPlace: number[] = ships.map((ship) => ship.index);
+  const placeNow = new Int32Array(n);
   const goTick = Math.round(START_HOLD * TICK_HZ);
   const lastTick = Math.round(RACE_LIMIT * TICK_HZ);
   const finishLine = distance ?? laps * length;
@@ -885,6 +888,8 @@ export function runRace(
     }
 
     for (let k = 0; k < n; k += 1) before[k] = (ships[k] as Ship).d;
+    // Where each stood as the tick began, from 0 at the front: the order kept from the last tick.
+    for (let k = 0; k < n; k += 1) placeNow[byPlace[k] as number] = k;
 
     // --- Every ship moves --------------------------------------------------
     for (const ship of ships) {
@@ -907,6 +912,8 @@ export function runRace(
       const down = wrecked(ship);
       if (!down && ship.wreckedUntil >= 0 && tick === ship.wreckedUntil) {
         ship.hull = ship.stats.hull;
+        // Hot Restart: back up to the speed of the road, not from a standstill.
+        if (ship.stats.relaunch) ship.v = Math.max(ship.v, Math.min(ship.pace.top, limit[i] as number));
         events.push({ tick, kind: 'restart', ship: ship.index });
       }
 
@@ -961,9 +968,11 @@ export function runRace(
       // Vault: the last lap is when the reserve is spent; a whole race is one last lap when it is one lap long.
       ship.onReserve = ship.stats.reserve > 0 && ship.d >= finishLine - length && !down;
       const reserve = ship.onReserve ? ship.stats.reserve : 0;
+      // Underdog: quicker while running in the back half of the field, by where it began the tick.
+      const chase = ship.stats.chase > 0 && (placeNow[ship.index] as number) >= n / 2 ? ship.stats.chase : 0;
       const top =
         ship.pace.top *
-        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean + whip + tempo + reserve + ship.hoarded) *
+        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean + whip + tempo + reserve + ship.hoarded + chase) *
         drag;
       const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean + whip);
       const open = Math.min(top, limit[i] as number);

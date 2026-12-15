@@ -89,7 +89,7 @@ export interface Garage {
 }
 
 /** The ship this garage adds up to: its parts, and its racer's augments. */
-export const garageStats = (garage: Garage): ShipStats => statsOf(garage.parts, garage.augments);
+export const garageStats = (garage: Garage): ShipStats => statsOf(garage.parts, garage.augments, garage.bench);
 
 export const costOf = (id: string): number => TIER_COST[partById(id).tier - 1] as number;
 
@@ -502,7 +502,41 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
 export function takeAugment(garage: Garage, id: string): Garage {
   if (garage.augments.includes(id)) return garage;
   // What it hands over now, by the one rule for handing things over; a slot may be the one a level was waiting to open: see `settled`.
-  return settled(applyGrant({ ...garage, augments: [...garage.augments, id] }, augmentGrant(augmentById(id))).garage);
+  const holding = { ...garage, augments: [...garage.augments, id] };
+  return settled(applyGrant(holding, [...augmentGrant(augmentById(id)), ...supplyGrant(holding, id)]).garage);
+}
+
+/**
+ * The mod a Supply Line sends a copy of: of the mods held, fitted or on the
+ * bench, short of every star, the one with the most spares already waiting —
+ * the one nearest its next star — and of those the dearest, then the first.
+ * None, when no mod could take a copy.
+ */
+export function supplyOf(garage: Garage): string | undefined {
+  let best: Owned | undefined;
+  for (const owned of [...garage.parts, ...garage.bench]) {
+    if (finishedMod(owned) || !takesMod(garage, owned.id)) continue;
+    if (
+      best === undefined ||
+      waitingOf(garage, owned.id) > waitingOf(garage, best.id) ||
+      (waitingOf(garage, owned.id) === waitingOf(garage, best.id) && costOf(owned.id) > costOf(best.id))
+    ) {
+      best = owned;
+    }
+  }
+  return best?.id;
+}
+
+/**
+ * What a Supply Line hands over: a copy of `supplyOf`, if the garage holds one
+ * and there is a mod to send. `only` is the augment just taken, when it is
+ * being taken: a Supply Line delivers the moment it is taken, and not again
+ * because something else was.
+ */
+export function supplyGrant(garage: Garage, only?: string): Grant {
+  const line = (only === undefined ? garage.augments : [only]).map(augmentById).find((augment) => augment.supply === true);
+  const mod = line === undefined ? undefined : supplyOf(garage);
+  return line === undefined || mod === undefined ? [] : [{ gives: 'mod', from: 'augment', label: line.name, amount: 1, mod }];
 }
 
 /**
