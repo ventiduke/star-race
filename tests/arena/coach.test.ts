@@ -3,6 +3,8 @@
 // what, the settings sheet, the reset that says what it costs, and the
 // question Race asks with credits unspent.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applySeason, beginSeason, COACH, defaultProfile, DEFAULT_SETTINGS, withSeen, type Coach, type Hint } from '../../src/arena/meta/profile';
 import { newSeason } from '../../src/arena/sim/season';
@@ -72,6 +74,13 @@ describe('the coach marks', () => {
     expect(clear.left + size.w - (race.left + race.right) / 2).toBeGreaterThanOrEqual(16);
     // Where every place covers something, the first is taken: a mark is never left unsaid.
     expect(placeMark(race, size, glass, 'above', () => true)).toEqual(plain);
+  });
+
+  it('point their arrow at their thing from whichever side they are laid', () => {
+    // Found in review: a careless edit replaced both side rules, and every mark laid above its thing pointed away from it.
+    const css = readFileSync(resolve(process.cwd(), 'src/arena/ui/settings.css'), 'utf8').replace(/\s+/g, ' ');
+    expect(css).toContain(".coach[data-side='above'] .coach-arrow { bottom: -6px; }");
+    expect(css).toContain(".coach[data-side='below'] .coach-arrow { top: -6px; }");
   });
 
   it('lay a mark beside its thing, put it away when its thing is done, and let a finger through', async () => {
