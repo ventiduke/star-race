@@ -1221,7 +1221,9 @@ locked. No timers, no expiry, nothing to buy, nothing lost by not playing. All
 of it is pure and lives in `src/arena/meta/`, under the simulation's lint
 boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
 else. *The screens that show it are not built yet: this is the rule they will
-show.*
+show. It is already being kept — a season is numbered when it starts and paid
+into the profile when it ends — so what is played now will be there when the
+screens arrive.*
 
 ### Renown
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySeason,
+  beginSeason,
   choiceFrom,
   DEFAULT_CHOICE,
   DEFAULT_SETTINGS,
@@ -18,6 +20,7 @@ import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend 
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { DEFAULT_HULL, HULL_IDS } from '../../src/arena/sim/hulls';
 import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
+import { summaryOf } from '../../src/arena/sim/summary';
 import { DEFAULT_LEAGUE, FIRST_LEAGUE } from '../../src/arena/sim/tuning';
 
 /** A storage that is a Map: what the browser's is, as far as the store can tell. */
@@ -54,6 +57,23 @@ describe('the season, kept', () => {
     expect(loaded.lost).toBe(false);
     expect(loaded.run?.season).toEqual(season);
     expect(loaded.run?.stand).toBeUndefined();
+  });
+
+  it('keeps the season\u2019s number beside it, and reads a run saved before seasons had one', () => {
+    const backend = memory();
+    const season = newSeason(7);
+    createStore(backend).saveRun({ season, id: 4, stand: { kind: 'results' } });
+    expect(createStore(backend).loadRun().run).toEqual({ season, id: 4, stand: { kind: 'results' } });
+    // The number is not part of the season, and adding it did not change the shape of a run.
+    expect(JSON.parse(backend.data.get(RUN_KEY) ?? '')).toEqual({ v: RUN_VERSION, season: JSON.parse(JSON.stringify(season)), stand: { kind: 'results' }, id: 4 });
+    createStore(backend).saveRun({ season });
+    expect(createStore(backend).loadRun().run).toEqual({ season });
+    expect(createStore(backend).loadRun().run?.id).toBeUndefined();
+    // A number that is not one is no number.
+    for (const id of [0, -2, 1.5, '3', null]) {
+      backend.data.set(RUN_KEY, JSON.stringify({ v: RUN_VERSION, season, id }));
+      expect(createStore(backend).loadRun().run).toEqual({ season });
+    }
   });
 
   it('is nothing, and nothing lost, where there was never one', () => {
@@ -199,6 +219,35 @@ describe('the profile', () => {
     expect(again.settings).toEqual({ ...DEFAULT_SETTINGS, rate: 4, camera: 'chase', sound: false });
     expect(hasSeen(again, 'howto')).toBe(true);
     expect(hasSeen(again, 'install')).toBe(false);
+  });
+
+  it('pays a season into the profile once, across visits, by the number kept with the run', () => {
+    const backend = memory();
+    const first = createStore(backend);
+    // A season is started: the profile counts it, and the run carries the number.
+    const begun = beginSeason(first.profile);
+    first.update(() => begun.profile);
+    let season = newSeason(1000, { style: 'racer', league: 'club' });
+    first.saveRun({ season, id: begun.id });
+    while (!season.over) season = playRound(season, undefined, false, { film: false }).season;
+    // Another visit: the number comes back with the run, and the season is paid under it.
+    const second = createStore(backend);
+    const id = second.loadRun().run?.id;
+    expect(id).toBe(1);
+    const paid = applySeason(second.profile, summaryOf(season), id as number);
+    expect(paid.paid).toBe(true);
+    expect(paid.earned.total).toBeGreaterThan(0);
+    second.update(() => paid.profile);
+    // And another, before the run was cleared: nothing is paid twice, and the sheet can be shown again.
+    const third = createStore(backend);
+    expect(third.profile).toEqual(paid.profile);
+    const again = applySeason(third.profile, summaryOf(season), id as number);
+    expect(again.paid).toBe(false);
+    expect(again.profile).toBe(third.profile);
+    expect(again.earned).toEqual(paid.earned);
+    expect(third.update(() => again.profile)).toBe(third.profile);
+    // The next season is another number.
+    expect(beginSeason(third.profile).id).toBe(2);
   });
 
   it('is never dropped by anything that happens to the season', () => {

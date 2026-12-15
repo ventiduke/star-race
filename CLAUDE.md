@@ -50,13 +50,22 @@ src/arena/     THE GAME.
                what a way round is worth to a ship; garage.ts the shop; season.ts
                the season, the solo runs, the dashes and the simulator; bots.ts the
                rivals; debrief.ts what a race said.
+  meta/        THE PASS. PURE, by the same lint rule as the sim, and it reads the
+               sim's record of a season (`summaryOf`) and nothing else. numbers.ts
+               holds what Renown is paid for and what a tier costs; renown.ts pays
+               a season; pass.ts is the tiers; cosmetics.ts the catalogue of looks
+               and which tier gives each; contracts.ts the contracts and their
+               deck; profile.ts the profile and `applySeason`, the one function
+               that pays; colour.ts how far apart two colours are. No screen
+               shows any of it yet.
   app/         What the shell stands on, none of it a screen. store.ts is the ONLY
                code that touches localStorage: the season (`star-race.run`, with a
-               version inside and where the season stands) and the profile
-               (`star-race.profile.v1`, migrated, never dropped: settings, hints
-               seen, and `setup`, the hull and the league last chosen for a
-               season). profile.ts and
-               run.ts are pure, and so are venue.ts, which names where each stage
+               version inside, the season's number and where the season stands)
+               and the profile (`star-race.profile.v1`, migrated, never dropped:
+               settings, hints seen, `setup` — the hull and the league last chosen
+               for a season — and everything the pass keeps). profile.ts is the
+               door to meta/profile.ts;
+               run.ts is pure, and so are venue.ts, which names where each stage
                of a season is flown, and roadside.ts, which says where each stretch
                is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is a
                race to watch and not before (stageKit.ts is the only file that
@@ -89,8 +98,8 @@ design/        The design rounds, the catalogue, and the framework.
 
 ## Conventions (these are enforced or reviewed, not optional)
 
-- `src/sim` and `src/arena/sim` import nothing from `render`, `render3d`, `ui`
-  or `main.ts`, and nothing nondeterministic. ESLint enforces this
+- `src/sim`, `src/arena/sim` and `src/arena/meta` import nothing from `render`,
+  `render3d`, `ui`, `app` or `main.ts`, and nothing nondeterministic. ESLint enforces this
   (`eslint.config.js`, the simulation-boundary block). A violation is a lint
   error, not a review comment.
 - The visual stages (S1, S2) are judged by eye, so they carry determinism
@@ -98,7 +107,11 @@ design/        The design rounds, the catalogue, and the framework.
   answers are numbers rather than feel.
 - Balance numbers live in one place: `src/arena/sim/tuning.ts` and the part
   table in `src/arena/sim/parts.ts` (the classic game's are in
-  `src/sim/tuning.ts`). Never inline a tuning constant.
+  `src/sim/tuning.ts`). The pass's are in `src/arena/meta/numbers.ts`, with
+  what a contract pays beside the contract and what a league multiplies by in
+  `LEAGUES`. Never inline a tuning constant. `tests/arena/pacing.test.ts` flies
+  twelve seasons and holds the pass to its pace: a change to how a season goes
+  can fail it, and `npm run arena:renown` is how the numbers are found again.
 - Commit messages describe the player-visible change first, the code change
   second. Example: `Shields now absorb gamma bursts fully; add shieldAbsorb to hazards.ts`.
 - Update `DESIGN.md` in the same PR as any rule change. The doc is the source
@@ -120,6 +133,7 @@ npm run arena:digest     # whole seasons, hashed: the proof a refactor changed n
 npm run arena:census     # whole seasons: titles, head to head, the rivals race by race, what is flown
 npm run arena:worth      # what each part, star, set step and augment is worth in a full field, with errors
 npm run arena:ladder     # scripted players of rising skill in the seat: how far each gets
+npm run arena:renown     # the same players, read by the pass: Renown a season, contracts, seasons to tier 30
 npm run arena:sweep -- WIDE_CHANCE=0.08,0.12,0.16    # the same seasons under other numbers; no file edited
 npm run arena:report     # all of it → balance/baseline.json and public/design/balance.html
 npm run arena:check      # a fresh run against the baseline; exit 1 if anything moved beyond the noise

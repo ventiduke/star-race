@@ -18,12 +18,26 @@ import './ui/shop.css';
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
-import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, STOCK_CHOICE, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
+import {
+  applySeason,
+  beginSeason as countSeason,
+  choiceFrom,
+  hasSeen,
+  RATES,
+  VIEWS,
+  withSeen,
+  withSettings,
+  STOCK_CHOICE,
+  withSetup,
+  type Hint,
+  type SeasonChoice,
+  type View,
+} from './app/profile';
 import { momentOf, runRound } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
-import { browserBackend, createStore } from './app/store';
+import { browserBackend, createStore, type Stand } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
 import { DEFAULT_HULL, hullFrom, type HullId } from './sim/hulls';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
@@ -49,6 +63,7 @@ import {
   circuitOf,
   dashDue,
   endStage,
+  finishSeason as runToTheEnd,
   newDash,
   newSeason,
   playerOf,
@@ -63,6 +78,8 @@ import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
+import { liveryOf } from './meta/cosmetics';
+import { summaryOf } from './sim/summary';
 import { lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
@@ -225,25 +242,58 @@ function freshSeed(): number {
 }
 
 /**
- * What the player has chosen to look like, beyond the hull: paint, finish,
- * pattern, mark, number. Nothing chooses any of it yet — the screen that will
- * sets this and calls `dress` — so it is the game's own livery.
+ * A look put on the player's ship for a script's turntable, in place of the
+ * one they chose: nothing, almost always. What the player chose — paint, trim,
+ * finish, pattern, badge, number — is in the profile (`profile.look`), and the
+ * screen that changes it there calls `dress`.
  */
-let paint: Partial<Omit<ShipLook, 'chassis'>> = {};
+let paint: Partial<Omit<ShipLook, 'chassis'>> | undefined;
 
 /**
- * The player's ship is the hull the season is flown on, in that paint. Said
- * to the one place every screen asks (`lookOf('player')`), whenever a season
- * is started, picked up or put in place.
+ * The player's ship is the hull the season is flown on, in the look the
+ * profile holds. Said to the one place every screen asks (`lookOf('player')`),
+ * whenever a season is started, picked up or put in place.
  */
 function dress(of: Season): void {
-  setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint));
+  setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint ?? liveryOf(store.profile.look)));
+}
+
+/**
+ * The number of the season being played (the profile's `beginSeason`): what the pass pays
+ * it by, once. 0 until there is a season — the one that stands in while the
+ * new-season sheet is up is never numbered, never saved and never paid.
+ */
+let seasonId = 0;
+
+/** Take the next number for a season: the profile counts it. */
+function numberSeason(): number {
+  const begun = countSeason(store.profile);
+  store.update(() => begun.profile);
+  return begun.id;
+}
+
+/** Keep the season, with its number, and where it stands if that is not the garage. */
+function keep(stand?: Stand): void {
+  store.saveRun({ season, id: seasonId, ...(stand === undefined ? {} : { stand }) });
+}
+
+/**
+ * Pay a season into the profile: Renown, records, titles, contracts
+ * (`applySeason`). A season the player was cut from is run to its end without
+ * them first, so that it has a final place to be paid for. Paid once, however
+ * often this is called for the same number; a season with no number is not paid.
+ */
+function paySeason(of: Season, id: number): void {
+  if (id <= 0) return;
+  const summary = summaryOf(runToTheEnd(of, { film: false }));
+  store.update((profile) => applySeason(profile, summary, id).profile);
 }
 
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
 function startSeason(seed: number, setup: SeasonChoice): Season {
   const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
-  store.saveRun({ season: fresh });
+  seasonId = numberSeason();
+  store.saveRun({ season: fresh, id: seasonId });
   dress(fresh);
   return fresh;
 }
@@ -252,7 +302,7 @@ function startSeason(seed: number, setup: SeasonChoice): Season {
 function commit(next: Season): void {
   season = next;
   dress(season);
-  store.saveRun({ season });
+  keep();
 }
 
 // ---------------------------------------------------------------------------
@@ -341,7 +391,14 @@ let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFr
  * never drawn — so that everything below has a season to read.
  */
 const asking = resumed === undefined && wanted === undefined;
+// A season asked for by its seed, with another one in the middle of being played: that one is given up, and paid for what was done in it.
+if (resumed === undefined && found.run?.id !== undefined) paySeason(found.run.season, found.run.id);
 let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
+if (resumed !== undefined) {
+  // Picked up: under its own number, or — saved before seasons had numbers — under one given now.
+  seasonId = resumed.id ?? numberSeason();
+  if (resumed.id === undefined) store.saveRun({ ...resumed, id: seasonId });
+}
 dress(season);
 /**
  * What is on screen. `setup` is the sheet a season starts from; `loading` is a
@@ -476,6 +533,7 @@ function finishSeason(): void {
   hud.stop();
   setScreen('garage');
   garage.clear();
+  paySeason(season, seasonId);
   store.clearRun();
   sheets.open(overSheet(season), (act) => {
     if (act !== 'new') return;
@@ -625,7 +683,7 @@ function startRace(): void {
   // A person flies the dash at the end of a stage themselves: the season waits there for them.
   pending = runRound(season);
   // And it is run for good: coming back finds its results, not the garage and the same dice.
-  store.saveRun({ season, stand: { kind: 'results' } });
+  keep({ kind: 'results' });
   say('race');
   toFilm(pending);
 }
@@ -745,7 +803,7 @@ function endDash(): void {
   if (dash === undefined) return;
   const takes = takesOf(finishDash(dash));
   // Flown, and for good: it was flown by hand, so what was taken is what is kept.
-  store.saveRun({ season, stand: { kind: 'dashdone', takes } });
+  keep({ kind: 'dashdone', takes });
   const mine = takes.find((take) => take.id === 'player');
   ui(mine !== undefined && !mine.leftover ? 'augment' : 'no');
   showDashDone(takes, endStage(season, takes));
@@ -1104,6 +1162,8 @@ window.__arena = {
     reel = undefined;
     dash = undefined;
     dashEnded = undefined;
+    // A season of its own, with a number of its own: whatever was being played is not paid as this one.
+    seasonId = numberSeason();
     commit(next);
     if (season.over) finishSeason();
     else toGarage();
@@ -1222,7 +1282,7 @@ window.__arena = {
     app.classList.toggle('studio', what !== false);
     if (what === false) {
       turntable = undefined;
-      paint = {};
+      paint = undefined;
       dress(season);
       return;
     }
