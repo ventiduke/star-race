@@ -24,7 +24,7 @@ export const COMMON_HELP = `
   --set NAME=v    change a number for this run, without editing a file. NAME is an export of
                   tuning.ts, parts.ts or augments.ts; reach into a table with dots:
                     --set WIDE_CHANCE=0.1  --set SOLO_PRIZE=[0,0,0,0,0]
-                    --set RIVAL_WEIGHTS.styles.racer.rerolls=3  --set PARTS.ion-thruster.stats.speed=[16,26,40]
+                    --set RIVAL_WEIGHTS.styles.racer.rerolls=3  --set PARTS.ion-thruster.gives.speed=[16,26,40]
                   May be given more than once.
   --json FILE     also write everything measured, as JSON
   --help          this

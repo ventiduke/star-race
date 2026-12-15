@@ -29,3 +29,14 @@ export function momentOf(run: Run): Moment {
   if (stand?.kind === 'dashdone') return { at: 'dashdone', season, takes: stand.takes, end: endStage(season, stand.takes) };
   return { at: 'garage', season };
 }
+
+/**
+ * The season as far as a saved run has really got: a race whose results are up,
+ * or a dash whose sheet is up, has been flown and paid on the sheet, though the
+ * run keeps the season from before it (the sheet is made again on a reload).
+ * What a season given up is paid for.
+ */
+export function reachedOf(run: Run): Season {
+  const moment = momentOf(run);
+  return moment.at === 'results' ? moment.result.season : moment.at === 'dashdone' ? moment.end.season : moment.season;
+}

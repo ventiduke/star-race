@@ -29,10 +29,9 @@ import { brainOf, handicapOf, STOCK_LEAGUE, type Brain, type League, type Visit 
 import { setsOf, starsOf } from './build';
 import { DEFAULT_HULL, type HullId } from './hulls';
 import { FACTIONS, type Faction } from './parts';
-import { circuitFor, stageOf, stageStart, type Layout, type Plan } from './circuit';
+import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
-  gain,
-  gainXp,
+  applyGrant,
   garageStats,
   newGarage,
   NO_PAYOUT,
@@ -46,6 +45,7 @@ import {
   type Garage,
   type Payout,
 } from './garage';
+import { augmentGrant, creditsIn, creditsOf, dashGrant, type Grant, type GrantLine } from './grant';
 import { dealRewards, finishDash, startDash, takesOf, type Dash, type DashTake, type PrizeKind, type Reward } from './dash';
 import { runRace, type Entrant, type Race, type RaceEvent, type ShipFrame } from './race';
 import { stripFor, type Strip } from './strip';
@@ -55,13 +55,12 @@ import {
   CREDIT_HORIZON,
   CREDIT_WORTH,
   CUT_AFTER,
-  CUT_COUNT,
   CUT_MARGIN,
   DASH_WORTH,
   DASH_WORTH_AT_RISK,
+  DASH_AFTER,
   DASH_WORTH_OWNED,
   FIELD,
-  FINAL_WEIGHT,
   LANES,
   LANE_ALONE,
   PACE_HANDICAP,
@@ -70,11 +69,11 @@ import {
   POINTS,
   ROUNDS,
   SIM_RACES,
-  SOLO_AFTER,
   SOLO_LANE,
   SOLO_PRIZE,
   SOLO_SWAY,
   STAGE_END,
+  STAGES,
   XP_PER_RACE,
 } from './tuning';
 
@@ -307,7 +306,7 @@ export const circuitOf = (season: Season): Layout => circuitFor(season.seed, sea
 export const soloDue = (season: Season): boolean =>
   season.pacing === 0 &&
   !season.over &&
-  season.round - stageStart(stageOf(season.round)) === SOLO_AFTER &&
+  season.round - stageStart(stageOf(season.round)) === soloAfter(stageOf(season.round)) &&
   season.solos === stageOf(season.round);
 
 /** The strip the stage the season is in flies its solo run on. */
@@ -327,7 +326,8 @@ export function atRisk(season: Season, racer: Racer): boolean {
   if (!CUT_AFTER.some((cut) => cut > season.round)) return false;
   if (racer.places.length === 0) return true;
   const table = standings(season).filter((r) => !r.out);
-  return table.findIndex((r) => r.id === racer.id) >= table.length - CUT_COUNT - CUT_MARGIN;
+  const next = CUT_AFTER.find((cut) => cut > season.round) ?? 0;
+  return table.findIndex((r) => r.id === racer.id) >= table.length - cutSize(next - 1) - CUT_MARGIN;
 }
 
 /**
@@ -403,10 +403,42 @@ export const activeRacers = (season: Season): readonly Racer[] =>
 export const cutAfter = (round: number): boolean =>
   (CUT_AFTER as readonly number[]).includes(round + 1);
 
-/** Does a stage end with the race about to be run? Then the dash follows it — after the cut, at the stages that have one. */
-export const stageEnds = (round: number): boolean => (STAGE_END as readonly number[]).includes(round + 1);
+/** How many the cut after the race about to be run takes: that stage's, or nobody. */
+export const cutSize = (round: number): number => (cutAfter(round) ? (STAGES[stageOf(round)]?.cut ?? 0) : 0);
+
+/** Does a stage end with the race about to be run? The next stage begins after it. */
+export const stageEnds = (round: number): boolean => STAGE_END.includes(round + 1);
+
+/** Is the race about to be run followed by the dash — after the cut, at the stages that have one? */
+export const dashAfter = (round: number): boolean => DASH_AFTER.includes(round + 1);
 
 export const isFinal = (round: number): boolean => round === ROUNDS - 1;
+
+/** What the points of the race about to be run count for: its stage's weight if it is that stage's last race, and once otherwise. */
+export const weightOf = (round: number): number => {
+  const stage = stageOf(round);
+  const last = stageStart(stage) + (STAGES[stage]?.races ?? 0) - 1;
+  return round === last ? (STAGES[stage]?.weight ?? 1) : 1;
+};
+
+/** What the season is waiting on. */
+export type Phase = 'pacing' | 'race' | 'solo' | 'dash' | 'augment' | 'over';
+
+/**
+ * What the season is waiting on, in the one order it is asked: nothing, when
+ * it is over; a choice of augment; the dash at the end of a stage; a pacing
+ * lap; the solo run in the middle of a stage; and otherwise a race.
+ * `playRound`, the rehearsal and the page all go by this, so that none of
+ * them can ask in another order.
+ */
+export function phaseOf(season: Season): Phase {
+  if (season.over) return 'over';
+  if (season.offer !== undefined) return 'augment';
+  if (dashDue(season)) return 'dash';
+  if (season.pacing > 0) return 'pacing';
+  if (soloDue(season)) return 'solo';
+  return 'race';
+}
 
 /**
  * The grid for the race about to be run: racer ids, pole first.
@@ -493,12 +525,8 @@ function playPacing(season: Season, layout: Layout, options: RoundOptions): Roun
   const racers = season.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
     // Paid, and a little more experienced: a pacing lap counts for that as a race does.
-    const paid = gainXp({ ...racer.garage, credits: racer.garage.credits + pay.total }, XP_PER_RACE);
-    return {
-      ...racer,
-      garage: reroll(paid, racerSeed(season.seed, index), true),
-      ledger: { ...racer.ledger, earned: racer.ledger.earned + pay.total },
-    };
+    const paid = give(racer, [...creditsOf(pay), raceXp]);
+    return { ...paid, garage: reroll(paid.garage, racerSeed(season.seed, index), true) };
   });
 
   const next: Season = { ...season, racers, pacing: season.pacing - 1 };
@@ -598,16 +626,9 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
   const racers = season.racers.map((racer, index) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
-    const paid = { ...racer.garage, credits: racer.garage.credits + prize(ship) };
-    return {
-      ...racer,
-      garage: reroll(paid, racerSeed(season.seed, index), true),
-      ledger: {
-        ...racer.ledger,
-        solos: [...racer.ledger.solos, race.reports[ship]?.place ?? entrants.length],
-        earned: racer.ledger.earned + prize(ship),
-      },
-    };
+    const flown = { ...racer, ledger: { ...racer.ledger, solos: [...racer.ledger.solos, race.reports[ship]?.place ?? entrants.length] } };
+    const paid = give(flown, creditsOf(payouts[ship] as Payout));
+    return { ...paid, garage: reroll(paid.garage, racerSeed(season.seed, index), true) };
   });
   const next: Season = { ...season, racers, solos: season.solos + 1 };
   return {
@@ -652,13 +673,13 @@ export interface Rehearsal {
  * Nothing if what comes next is not a race.
  */
 export function rehearse(season: Season, turn: number, layout: Layout = circuitOf(season)): Rehearsal | undefined {
-  if (season.pacing > 0 || season.over || soloDue(season) || dashDue(season)) return undefined;
+  if (phaseOf(season) !== 'race') return undefined;
   const active = activeRacers(season);
   const entrants: Entrant[] = active.map((racer) => entrantOf(season, racer, layout));
   const me = entrants.findIndex((entrant) => entrant.id === playerOf(season).id);
   if (me < 0) return undefined;
   const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
-  const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
+  const weight = weightOf(season.round);
   const places: number[] = [];
   const wins = new Map<string, number>();
   let behind = 0;
@@ -731,16 +752,23 @@ export function playRound(
   hold = false,
   options: RoundOptions = {},
 ): RoundResult {
-  // Nothing is left to run. Said loudly: a seventeenth race, scored and paid, is not a thing to do quietly.
-  if (season.over) throw new Error('The season is over: there is no round left to play.');
-  // An augment left unchosen, and somebody asks for the next round: one is taken for them.
-  if (season.offer !== undefined) return playRound(chooseFor(season), layout, hold, options);
-  // A dash left waiting, and somebody asks for the next round: fly it for them.
-  if (dashDue(season)) {
-    return playRound(endStage(season, takesOf(finishDash(newDash(season, undefined, options))), options).season, undefined, hold, options);
+  switch (phaseOf(season)) {
+    case 'over':
+      // Nothing is left to run. Said loudly: a seventeenth race, scored and paid, is not a thing to do quietly.
+      throw new Error('The season is over: there is no round left to play.');
+    case 'augment':
+      // An augment left unchosen, and somebody asks for the next round: one is taken for them.
+      return playRound(chooseFor(season), layout, hold, options);
+    case 'dash':
+      // A dash left waiting, and somebody asks for the next round: fly it for them.
+      return playRound(endStage(season, takesOf(finishDash(newDash(season, undefined, options))), options).season, undefined, hold, options);
+    case 'pacing':
+      return playPacing(season, layout, options);
+    case 'solo':
+      return playSolo(season, options);
+    case 'race':
+      break;
   }
-  if (season.pacing > 0) return playPacing(season, layout, options);
-  if (soloDue(season)) return playSolo(season, options);
   // Everybody has shopped already: a person in the garage, and everybody else when the round before ended.
   const active = activeRacers(season);
   const brains = options.brains ?? stockBrains;
@@ -748,7 +776,7 @@ export function playRound(
   const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), { grid, film: options.film });
 
-  const weight = isFinal(season.round) ? FINAL_WEIGHT : 1;
+  const weight = weightOf(season.round);
   const payouts: Payout[] = [];
   const scored: number[] = [];
   const racers = season.racers.map((racer) => {
@@ -759,19 +787,15 @@ export function playRound(
     const points = (POINTS[place - 1] ?? 0) * weight;
     payouts[ship] = payout;
     scored[ship] = points;
-    return {
-      ...racer,
-      points: racer.points + points,
-      places: [...racer.places, place],
-      garage: gainXp({ ...racer.garage, credits: racer.garage.credits + payout.total }, XP_PER_RACE),
-      ledger: raced(racer, place, payout.total, race.reports[ship]),
-    };
+    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, race.reports[ship]) };
+    return give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp]);
   });
 
   const round = season.round + 1;
   // Not every stage ends in a cut: the first does not, so that everybody sees a whole one.
   const table = standings({ ...season, racers }).filter((racer) => !racer.out);
-  const cuts = cutAfter(season.round) ? table.slice(-CUT_COUNT).map((racer) => racer.id) : [];
+  const cutting = cutSize(season.round);
+  const cuts = cutting > 0 ? table.slice(-cutting).map((racer) => racer.id) : [];
   const stay = racers.map((racer) => {
     if (cuts.includes(racer.id)) return { ...racer, out: true };
     // In the race a cut fell on, and still here: that is a cut survived, and what was in the bank as it fell.
@@ -798,7 +822,7 @@ export function playRound(
 
   // The last race of a stage but the last: the dash, for everybody the cut
   // left. A person flies it themselves, so the season stops here and waits.
-  if (stageEnds(season.round)) {
+  if (dashAfter(season.round)) {
     if (hold) return { ...result, season: { ...after, dash: true } };
     const ended = endStage({ ...after, dash: true }, takesOf(finishDash(newDash({ ...after, dash: true }, undefined, options))), options);
     return { ...result, season: ended.season, dash: ended };
@@ -816,8 +840,8 @@ export function playRound(
   return { ...result, season: over ? next : visitShop(next, brains) };
 }
 
-/** A racer's ledger with one more race in it. */
-function raced(racer: Racer, place: number, paid: number, report: Race['reports'][number] | undefined): Ledger {
+/** A racer's ledger with one more race in it: what it did. What it was paid is counted as it is given (`give`). */
+function raced(racer: Racer, place: number, report: Race['reports'][number] | undefined): Ledger {
   const was = racer.ledger;
   const { parts, augments } = racer.garage;
   const dealt = report?.wrecksCaused ?? 0;
@@ -833,7 +857,6 @@ function raced(racer: Racer, place: number, paid: number, report: Race['reports'
     cleanRaces: was.cleanRaces + (dealt === 0 && taken === 0 ? 1 : 0),
     passes: was.passes + (report?.passes ?? 0),
     times: [...was.times, report?.time ?? 0],
-    earned: was.earned + paid,
     mods: Math.max(was.mods, parts.length),
     threeStars: Math.max(was.threeStars, parts.filter((part) => starsOf(part.copies) === 3).length),
     sets,
@@ -986,22 +1009,7 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
       ...(take.part === undefined ? {} : { part: take.part }),
     };
     // A copy with nowhere to go is paid out (`gain`): credits, from the dash, like any it hands over as credits.
-    const given = take.kind === 'part' && take.part !== undefined ? gain(taker.garage, take.part) : undefined;
-    const paid = take.kind === 'credits' ? take.amount : given === undefined ? 0 : given.credits - taker.garage.credits;
-    const racer: Racer = {
-      ...taker,
-      ledger: {
-        ...taker.ledger,
-        dashes: [...taker.ledger.dashes, prize],
-        earned: taker.ledger.earned + paid,
-      },
-    };
-    if (take.kind === 'part') return given === undefined ? racer : { ...racer, garage: given };
-    if (take.kind === 'points') return { ...racer, points: racer.points + take.amount };
-    if (take.kind === 'credits') {
-      return { ...racer, garage: { ...racer.garage, credits: racer.garage.credits + take.amount } };
-    }
-    return { ...racer, garage: gainXp(racer.garage, take.amount) };
+    return give({ ...taker, ledger: { ...taker.ledger, dashes: [...taker.ledger.dashes, prize] } }, [dashGrant(take)]);
   });
 
   // The circuit is dealt again for the new stage: a plan made for the old one is a plan for nothing.
@@ -1052,14 +1060,29 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
   return { season: over ? next : visitShop(next, brains), takes };
 }
 
-/** A racer with an augment taken: whatever it hands over is handed over, and money it hands over is money earned. */
-const withAugment = (racer: Racer, id: string): Racer => ({
-  ...racer,
-  garage: takeAugment(racer.garage, id),
-  ledger: racer.garage.augments.includes(id)
-    ? racer.ledger
-    : { ...racer.ledger, earned: racer.ledger.earned + (augmentById(id).credits ?? 0) },
-});
+/** A racer with an augment taken: whatever it hands over is handed over (`takeAugment`), and money it hands over is money earned. */
+const withAugment = (racer: Racer, id: string): Racer =>
+  racer.garage.augments.includes(id)
+    ? racer
+    : {
+        ...racer,
+        garage: takeAugment(racer.garage, id),
+        ledger: { ...racer.ledger, earned: racer.ledger.earned + creditsIn(augmentGrant(augmentById(id))) },
+      };
+
+/** The experience a race or a pacing lap is worth. */
+const raceXp: GrantLine = { gives: 'xp', from: 'race', label: 'race', amount: XP_PER_RACE };
+
+/**
+ * Hand a racer what it is given (grant.ts), by the one rule `applyGrant`
+ * keeps: the garage takes what is the garage's, the points go on the table,
+ * and every credit it came to is counted as earned.
+ */
+export function give(racer: Racer, grant: Grant): Racer {
+  if (grant.length === 0) return racer;
+  const { garage, points, earned } = applyGrant(racer.garage, grant);
+  return { ...racer, points: racer.points + points, garage, ledger: { ...racer.ledger, earned: racer.ledger.earned + earned } };
+}
 
 /** The player takes one of the augments on offer, and the season moves on. */
 export function chooseAugment(season: Season, id: string): Season {
@@ -1095,7 +1118,7 @@ export function finishSeason(season: Season, options: RoundOptions = {}): Season
   const cut = season.over && season.round < ROUNDS && season.racers.some((racer) => isHuman(racer) && racer.out);
   if (!cut) return season;
   // The race the cut fell on ended a stage, and the dash that follows it was never lined up.
-  let now: Season = { ...season, over: false, ...(stageEnds(season.round - 1) ? { dash: true } : {}) };
+  let now: Season = { ...season, over: false, ...(dashAfter(season.round - 1) ? { dash: true } : {}) };
   for (let guard = 0; guard < ROUNDS * 3 && !now.over; guard += 1) {
     now = playRound(now, undefined, false, { ...options, film: false }).season;
   }

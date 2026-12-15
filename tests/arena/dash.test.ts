@@ -530,7 +530,7 @@ describe('the end of a stage', () => {
   it('ends the first stage with a dash and no cut: everybody is still in for the second', () => {
     const season = lastOfStage(7, 0);
     const whole = playRound(season);
-    expect(whole.round).toBe(STAGE_END[0] - 1);
+    expect(whole.round).toBe((STAGE_END[0] as number) - 1);
     expect(whole.dash?.takes).toHaveLength(activeRacers(season).length);
     expect(whole.cuts).toEqual([]);
     expect(activeRacers(whole.season)).toHaveLength(activeRacers(season).length);

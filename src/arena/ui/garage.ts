@@ -18,6 +18,7 @@ import { augmentById, perksOf } from '../sim/augments';
 import { personaOf } from '../sim/brain';
 import { STYLES } from '../sim/bots';
 import { copiesToNext, starsOf, statsOf, type Owned, type ShipStats } from '../sim/build';
+import { augmentText, hullText, setSteps } from '../sim/describe';
 import {
   benchUsed,
   builtOf,
@@ -46,11 +47,12 @@ import { hullFrom, HULL_NAME } from '../sim/hulls';
 import {
   circuitOf,
   cutAfter,
+  cutSize,
+  dashAfter,
   isFinal,
   playerOf,
   rehearse,
   soloDue,
-  stageEnds,
   standings,
   stripOf,
   type Racer,
@@ -61,8 +63,6 @@ import {
   BASE_INCOME,
   BENCH_MOST,
   CUT_AFTER,
-  CUT_COUNT,
-  FACTION_SETS,
   HULL_TRAITS,
   INTEREST_MOST,
   INTEREST_PER,
@@ -80,6 +80,7 @@ import {
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
+import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
 import { handicapLine, leagueLine } from './setup';
 import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
@@ -580,8 +581,8 @@ export function mountGarage(
       : isFinal(now.round)
       ? 'Final · double points'
       : cutDue
-        ? `Bottom ${CUT_COUNT} are cut on this race · then the dash`
-        : stageEnds(now.round)
+        ? `Bottom ${cutSize(now.round)} are cut on this race${dashAfter(now.round) ? ' · then the dash' : ''}`
+        : dashAfter(now.round)
           ? 'Then the dash, for a reward · nobody is cut yet'
         : nextCut === undefined
           ? ''
@@ -606,12 +607,18 @@ export function mountGarage(
       </div>`;
   }
 
-  /** The field: one line each, in championship order, with the cut marked where it falls. */
+  /**
+   * The field: one line each, in championship order, with the cut marked where it falls.
+   * The player's badge is not here, though it is in every other list: a row of this rail
+   * is 66 px wide on a phone, and the badge and "YOU" side by side need more than the
+   * name's column has once the points are two digits — they broke onto two lines and the
+   * row was cut. The badge heads the ship's own panel beside it instead.
+   */
   function railHtml(now: Season): string {
     const table = standings(now);
     const alive = table.filter((racer) => !racer.out);
     const cutDue = now.pacing === 0 && cutAfter(now.round);
-    const doomed = new Set(alive.slice(-CUT_COUNT).map((racer) => racer.id));
+    const doomed = new Set(alive.slice(alive.length - cutSize(now.round)).map((racer) => racer.id));
     const rows = table
       .map((racer, i) => {
         const livery = lookOf(racer.id);
@@ -647,7 +654,8 @@ export function mountGarage(
       }).join('');
       return `${tabs}<div class="stats">${cells}</div>`;
     }
-    const goal = (level: number): number => (level === 2 ? SET_SIZES[1] : (SET_SIZES[level] as number));
+    // The size of the next step; at the top, the top.
+    const goal = (level: number): number => SET_SIZES[Math.min(level, SET_SIZES.length - 1)] as number;
     // A faction makes one part of each type. The six pips are those six
     // parts: lit when it is on the ship, outlined when it is on the bench.
     const factions = stats.leagues
@@ -815,11 +823,8 @@ export function mountGarage(
       case 'league': {
         const faction = pick.faction;
         const league = garageStats(garage).leagues.find((l) => l.key === faction);
-        const lines = FACTION_SETS[faction]
-          .map(
-            (bonus, i) =>
-              `<span class="${(league?.level ?? 0) > i ? 'got' : ''}">${SET_SIZES[i]} parts: ${bonus.text}</span>`,
-          )
+        const lines = setSteps(faction)
+          .map((step, i) => `<span class="${(league?.level ?? 0) > i ? 'got' : ''}">${step.size} parts: ${step.text}</span>`)
           .join('');
         return `<div class="info"><b><i class="fi">${FACTION_ICON[faction]}</i>${FACTION_NAME[faction]}</b><span class="cls">Faction · ${FACTION_ROLE[faction]}</span>
           <p class="bonus">${lines}</p></div>`;
@@ -830,12 +835,12 @@ export function mountGarage(
         return `<div class="info"><b>${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b><span class="cls">${
           hull === undefined ? '' : `${HULL_TRAITS[hull].name} · `
         }chosen for the season</span>
-          ${hull === undefined ? '' : `<p>${HULL_TRAITS[hull].text}</p>`}
+          ${hull === undefined ? '' : `<p>${hullText(hull)}</p>`}
           <p class="dim"><b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p></div>`;
       }
       case 'augments': {
         const lines = chosen(garage.augments)
-          .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augment.blurb}</span>`)
+          .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augmentText(augment)}</span>`)
           .join('');
         return `<div class="info"><b>Augments</b><span class="cls">Yours for the season</span>
           <p class="bonus">${lines}</p></div>`;
@@ -868,7 +873,7 @@ export function mountGarage(
           <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${hull === undefined ? '' : ` · ${HULL_NAME[hull]} hull`}${racer.out ? ' · out' : ''}</span>
           <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>
           ${known === '' ? '' : `<p class="who">${known}</p>`}
-          ${hull === undefined && augments === '' ? '' : `<p class="dim">${[hull === undefined ? '' : `${HULL_NAME[hull]}: ${HULL_TRAITS[hull].text}`, augments].filter((line) => line !== '').join(' · ')}</p>`}
+          ${hull === undefined && augments === '' ? '' : `<p class="dim">${[hull === undefined ? '' : `${HULL_NAME[hull]}: ${hullText(hull)}`, augments].filter((line) => line !== '').join(' · ')}</p>`}
         </div>
         <button class="act quiet" data-do="back">My ship</button>`;
       }
@@ -907,7 +912,7 @@ export function mountGarage(
     // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
     const hull = hullFrom(shown.garage.augments);
     const title = mine
-      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b>Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
       : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0

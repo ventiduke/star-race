@@ -10,15 +10,18 @@
 //
 // So a card is facts, not sentences, and the same facts in the same place on
 // every card: what kind of part and what it costs; its name; what it does, in
-// numbers; its faction and where that set stands; what the racer already has
-// of it; what buying it does this instant, in two or three words; and a button
-// that buys it at one tap. The five are rows of one grid, so the same fact is
-// on the same line all the way across and the eye can run along it.
+// numbers; its faction, where that set stands and what the set's step gives,
+// lit when this copy completes it; what the racer already has of it; and a
+// button that buys it at one tap and says, in two or three words, what buying
+// it does this instant. The five are rows of one grid, so the same fact is on
+// the same line all the way across and the eye can run along it.
 //
 // Nothing is said only somewhere else. Under the cards, where the phone is
 // tall enough to spare the room, a strip gives the sentences a card has no
-// room for — the blurb and the whole text of the set — for the card last
-// touched. It is a bonus: every card can be chosen without it.
+// room for — the part in full sentences and every step of its set in full —
+// for the card last touched, and how a set is counted until one is. It is a
+// bonus: every card can be chosen without it. (Until 2026-12-15 the set's
+// step was there and not on the card, and the owner had to tap each one.)
 
 import { starsOf, statsOf, type ShipStats } from '../sim/build';
 import {
@@ -32,8 +35,9 @@ import {
   xpNeeded,
   type Garage,
 } from '../sim/garage';
-import { CLASS_NAME, FACTION_NAME, partById, STAT_NAME, type PartDef } from '../sim/parts';
-import { COPIES_FOR, FACTION_SETS, KIT, SET_SIZES, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
+import { partText, setSteps } from '../sim/describe';
+import { CLASS_NAME, FACTION_NAME, partById, STAT_NAME, type Faction, type PartDef } from '../sim/parts';
+import { COPIES_FOR, KIT, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON } from './icons';
 import { cardFactsOf, classStyle, RULE_LINE, wordOf } from './partText';
 
@@ -59,8 +63,9 @@ export function refusalOf(garage: Garage, offer: number): Refusal | undefined {
   if (said === undefined) return undefined;
   const id = garage.shop[offer];
   if (id === null || id === undefined) return { kind: 'sold' };
-  if (costOf(id) > garage.credits) return { kind: 'credits', short: costOf(id) - garage.credits };
+  // In `whyNot`'s order: a mod with every star is said to have them, whatever the money — more of it would not buy one.
   if ((builtOf(garage, id)?.copies ?? 0) >= (COPIES_FOR[MOST_STARS - 1] as number)) return { kind: 'maxed' };
+  if (costOf(id) > garage.credits) return { kind: 'credits', short: costOf(id) - garage.credits };
   if (landsOn(garage, id) === undefined) return { kind: 'room' };
   return { kind: 'other', text: said };
 }
@@ -163,8 +168,24 @@ export function arrivalText(id: string, arrival: Arrival): string {
   return arrival.to === 'ship' ? `${name}: fitted to your ship` : `${name}: on the bench, no slot free`;
 }
 
-/** The size a set has to reach for its next step, or the last step when it has them all. */
-const goalOf = (level: number): number => SET_SIZES[Math.min(level, SET_SIZES.length - 1)] as number;
+/**
+ * The step of a set a card speaks of: the one buying it completes (`lift`);
+ * otherwise the next one there is (`next`); and of a set with every step, the
+ * last, which it has (`have`). Its words are the set's own numbers, short
+ * (`setShort`), so the card and the set table cannot disagree.
+ */
+export function stepOf(
+  faction: Faction,
+  level: number,
+  lifts: boolean,
+): { readonly size: number; readonly text: string; readonly state: 'lift' | 'next' | 'have' } {
+  const steps = setSteps(faction);
+  const k = lifts ? level - 1 : Math.min(level, steps.length - 1);
+  const step = steps[k] as (typeof steps)[number];
+  // Never a line that starts with a separator, nor a number on one line and what it is a number of on the next.
+  const text = step.short.replaceAll(' · ', '\u00a0· ').replace(/(\+\d+) (?=[A-Z])| (?=×)/g, (_, n?: string) => `${n ?? ''}\u00a0`);
+  return { size: step.size, text, state: lifts ? 'lift' : level > k ? 'have' : 'next' };
+}
 
 /**
  * What a copy of this part would be and do: the star the mod would stand at
@@ -224,6 +245,9 @@ const pipsHtml = (waiting: number, full: boolean): string =>
     (_, k) => `<i class="${k < waiting ? 'on' : k === waiting ? 'next' : ''}"></i>`,
   ).join('')}</span>`;
 
+/** What buying a copy does, as one word a script can read: `ship`, `bench`, `wait`, `star`, `none` (no room) or `done` (every star). */
+const landsWord = (outcome: Outcome): string => (outcome.tone === 'done' ? 'done' : outcome.lands ?? 'none');
+
 /** A place in the window where an offer was: what was bought from it, and where that went. */
 function soldHtml(note: string | undefined): string {
   return `<div class="s-card sold"><span>Sold</span>${note === undefined ? '' : `<em>${note}</em>`}</div>`;
@@ -240,13 +264,15 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
   // they are said to be that star's — "at ★★" — or they read as what one more copy does today, which is nothing.
   const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">At ${starred(star)}</em>`);
 
-  // Its faction, and where the set stands — with this aboard, when buying it puts it aboard.
+  // Its faction, where the set stands — with this aboard, when buying it puts it aboard — and what the step it is
+  // counting toward gives, run in after it: lit, when this is the copy that completes it.
+  const step = set === undefined ? undefined : stepOf(part.faction, set.level, lifts);
   const tie =
-    set === undefined
+    set === undefined || step === undefined
       ? ''
-      : `<i class="fi">${FACTION_ICON[part.faction]}</i><b>${FACTION_NAME[part.faction]} ${set.count}/${
-          lifts ? SET_SIZES[set.level - 1] : goalOf(set.level)
-        }</b>${lifts ? '<em>set bonus</em>' : ''}`;
+      : `<b class="c-tie"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} ${set.count > step.size ? set.count : `${set.count}/${step.size}`}</b>${
+          lifts ? ' <em>set bonus</em>' : ''
+        } <span class="c-step">${step.text}</span>`;
 
   // What the racer already has of it: the mod and its stars, and the spares toward the next.
   const own =
@@ -256,10 +282,12 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
         ? `<b>${waiting} of ${KIT} held</b>${pipsHtml(waiting, outcome.lands !== 'wait' && outcome.lands !== undefined)}`
         : '';
 
-  // The one button: it buys, or it says why not — and where the bench is what is in the way, it is the way out.
+  // The one button: it buys, and says what buying does; or it says why not — and where the bench is what is in the
+  // way, it is the way out.
+  const does = `<em class="c-does t-${outcome.tone}">${outcome.text}</em>`;
   let foot: string;
   if (no === undefined) {
-    foot = `<button class="c-buy" data-do="buy" data-i="${i}" data-primary aria-label="Buy ${part.name} for ${cost} credits: ${outcome.text}">Buy<b>${CREDIT} ${cost}</b></button>`;
+    foot = `<button class="c-buy" data-do="buy" data-i="${i}" data-primary aria-label="Buy ${part.name} for ${cost} credits: ${outcome.text}">Buy<b>${CREDIT} ${cost}</b>${does}</button>`;
   } else if (no.kind === 'room') {
     const way = wayOut(garage, id);
     foot =
@@ -271,19 +299,19 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
             `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}" aria-label="Sell a spare ${partById(way.id).name} for ${costOf(way.id)} credits: makes room">Sell spare<b>+${CREDIT} ${costOf(way.id)}</b><em>${partById(way.id).name}<br>makes room</em></button>`;
   } else {
     const why = no.kind === 'credits' ? `Need ${CREDIT} ${no.short} more` : no.kind === 'maxed' ? 'Has every star' : no.kind === 'other' ? no.text : 'Sold';
-    foot = `<button class="c-buy no" disabled>${why}</button>`;
+    // Short of credits, what it would do is still worth knowing: whether to sell something for it.
+    foot = `<button class="c-buy no" disabled>${why}${no.kind === 'credits' ? does : ''}</button>`;
   }
 
   const state = [touched ? 'touched' : '', no === undefined ? '' : 'no', no?.kind === 'credits' ? 'dear' : '', held !== undefined || waiting > 0 ? 'owned' : '', lifts ? 'lift' : '']
     .filter((c) => c !== '')
     .join(' ');
-  return `<article class="s-card ${state}" data-do="offer" data-i="${i}" ${classStyle(part.cls)}>
+  return `<article class="s-card ${state}" data-do="offer" data-i="${i}" data-lands="${landsWord(outcome)}" ${classStyle(part.cls)}>
       <header class="c-head"><span class="ico">${CLASS_ICON[part.cls]}</span><i class="c-cls">${CLASS_NAME[part.cls]}</i><b class="c-cost">${CREDIT} ${cost}</b></header>
       <h3 class="c-name">${part.name}</h3>
       <div class="c-facts">${facts}</div>
-      <p class="c-set ${lifts ? 'hit' : ''}">${tie}</p>
+      <p class="c-set ${step?.state ?? ''}">${tie}</p>
       <p class="c-own">${own}</p>
-      <p class="c-does t-${outcome.tone}">${outcome.text}</p>
       ${foot}
     </article>`;
 }
@@ -292,15 +320,23 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
 function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined): string {
   const id = touched === undefined ? undefined : garage.shop[touched];
   if (id === null || id === undefined) {
-    return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. Touch a card for its set.</p>`;
+    return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. ${SET_RULE}</p>`;
   }
-  const part = partById(id);
+  const { part, star } = prospectOf(garage, stats, id);
   const level = stats.leagues.find((league) => league.key === part.faction)?.level ?? 0;
-  const steps = FACTION_SETS[part.faction]
-    .map((bonus, k) => `<span class="${level > k ? 'got' : ''}"><i>${SET_SIZES[k]}</i> ${bonus.text}</span>`)
+  const steps = setSteps(part.faction)
+    .map((step, k) => `<span class="${level > k ? 'got' : ''}"><i>${step.size}</i> ${step.text}</span>`)
     .join('');
-  return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${part.blurb} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
+  // The card's star, said in full: what the card had room only to list, and when what it fires fires.
+  return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${partText(part, star)} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
 }
+
+/**
+ * How a set is counted, which the "2/4" on every card does not say: a mod a
+ * part, on the ship — whatever its stars, and nothing on the bench (`tally`).
+ */
+export const SET_RULE =
+  'A set counts each mod on the ship once, whatever its stars, and an emblem as one; never the bench. A step replaces the last.';
 
 /** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */
 export interface ShopView {

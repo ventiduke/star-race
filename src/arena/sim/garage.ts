@@ -19,7 +19,8 @@
 
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
-import { starsOf, statsOf, type Owned, type ShipStats } from './build';
+import { effectOf, statsOf, type Owned, type ShipStats } from './build';
+import { augmentGrant, type Grant } from './grant';
 import { traitOf, type HullId } from './hulls';
 import { partById, partsOfTier, type PartDef } from './parts';
 import {
@@ -493,15 +494,48 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
 /** Take an augment: it is kept for the season, and anything it hands over is handed over now. */
 export function takeAugment(garage: Garage, id: string): Garage {
   if (garage.augments.includes(id)) return garage;
-  const augment = augmentById(id);
-  // A slot handed over may be the one a level was waiting to open: see `settled`.
-  return settled({
-    ...garage,
-    augments: [...garage.augments, id],
-    credits: garage.credits + (augment.credits ?? 0),
-    slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
-    freeRolls: garage.freeRolls + (augment.rerolls ?? 0),
-  });
+  // What it hands over now, by the one rule for handing things over; a slot may be the one a level was waiting to open: see `settled`.
+  return settled(applyGrant({ ...garage, augments: [...garage.augments, id] }, augmentGrant(augmentById(id))).garage);
+}
+
+/**
+ * Hand a grant over, line by line in order: the one function everything a
+ * racer is given goes through (grant.ts). Points are not the garage's and are
+ * handed back to be added to the racer; so are the credits it came to — paid
+ * as credits, or a copy of a part with nowhere to go, paid out instead (`gain`).
+ */
+export function applyGrant(garage: Garage, grant: Grant): { garage: Garage; points: number; earned: number } {
+  let now = garage;
+  let points = 0;
+  let earned = 0;
+  for (const line of grant) {
+    switch (line.gives) {
+      case 'credits':
+        now = { ...now, credits: now.credits + line.amount };
+        earned += line.amount;
+        break;
+      case 'points':
+        points += line.amount;
+        break;
+      case 'xp':
+        now = gainXp(now, line.amount);
+        break;
+      case 'mod': {
+        if (line.mod === undefined) break;
+        const before = now.credits;
+        now = gain(now, line.mod);
+        earned += now.credits - before;
+        break;
+      }
+      case 'slot':
+        now = { ...now, slots: Math.min(MOST_SLOTS, now.slots + line.amount) };
+        break;
+      case 'rerolls':
+        now = { ...now, freeRolls: now.freeRolls + line.amount };
+        break;
+    }
+  }
+  return { garage: now, points, earned };
 }
 
 /** The interest the bank will pay on what is held right now. `more` raises the cap. */
@@ -572,13 +606,13 @@ export function payoutFor(garage: Garage, place: number, road = 0): Payout {
   ];
   // Each part that pays, and each augment that does, by its own name: a Sponsor is not salvage.
   for (const owned of garage.parts) {
-    const part = partById(owned.id);
-    if (part.passive?.id !== 'salvage') continue;
-    lines.push({ kind: 'salvage', label: part.name, amount: part.passive.value[starsOf(owned.copies) - 1] as number });
+    const salvage = effectOf(owned).salvage;
+    if (salvage !== undefined) lines.push({ kind: 'salvage', label: partById(owned.id).name, amount: salvage });
   }
   for (const id of garage.augments) {
     const augment = augmentById(id);
-    if (augment.income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: augment.income });
+    const income = augment.gives?.income;
+    if (income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: income });
   }
   lines.push({ kind: 'road', label: 'off the road', amount: road });
   return payoutOf(lines);

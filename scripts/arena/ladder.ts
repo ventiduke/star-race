@@ -70,7 +70,7 @@ import {
   type Garage,
 } from '../../src/arena/sim/garage';
 import { partById } from '../../src/arena/sim/parts';
-import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
+import { bestPlan, estimateLap, lapCostOf as lapCost } from '../../src/arena/sim/route';
 import {
   atRisk,
   chooseAugment,
@@ -138,10 +138,10 @@ const novice: Policy = {
 const PACE_STATS = ['speed', 'accel', 'grip'] as const;
 
 /** Whether a part's card shows Speed, Accel or Grip: all the judgement a casual has. */
-export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).stats?.[stat] !== undefined);
+export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).gives[stat] !== undefined);
 
 /** And an augment's. */
-const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).bonus?.[stat] !== undefined);
+const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).gives?.[stat] !== undefined);
 
 /**
  * How far that preference goes: it settles between two things the casual would buy as soon — two new
@@ -401,10 +401,10 @@ const searcher: Policy = {
       const augment = augmentById(id);
       let score = now - lapOf(layout, g.parts, [...g.augments, id]);
       if (augment.slot === true) score += 0.3;
-      if (augment.income !== undefined) score += 0.02 * augment.income * (ROUNDS - round);
+      if (augment.gives?.income !== undefined) score += 0.02 * augment.gives.income * (ROUNDS - round);
       if (augment.credits !== undefined) score += 0.02 * augment.credits;
-      if (augment.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
-      if (augment.bonus?.tow !== undefined) score += 0.15;
+      if (augment.gives?.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
+      if (augment.gives?.scoop !== undefined) score += 0.15;
       if (score > most) {
         most = score;
         best = id;
@@ -462,7 +462,12 @@ export interface LadderRecord {
 /** The seat's own dice: the ones the season deals its shops from. */
 const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>> 0;
 
-export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
+/**
+ * One season with a script in the seat, flown until it is over for the script:
+ * to the last race, or to the cut that took it. The season as it then stands,
+ * and the race after which the script was cut (0 if it never was).
+ */
+export function ladderFly(seed: number, params: LadderParams): { readonly season: Season; readonly cutAt: number } {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
   const hull = hullAsked(params.hull);
@@ -483,6 +488,11 @@ export function ladderSeason(seed: number, _index: number, params: LadderParams)
     if (result.cuts.includes('player')) cutAt = result.round + 1;
     season = result.season;
   }
+  return { season, cutAt };
+}
+
+export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
+  const { season, cutAt } = ladderFly(seed, params);
   const me = playerOf(season);
   return {
     rank: standings(season).findIndex((r) => r.isPlayer) + 1,
@@ -533,6 +543,6 @@ export function summariseLadder(script: string, records: readonly LadderRecord[]
     slots: mean((r) => r.slots),
     mods: mean((r) => r.mods),
     stars: mean((r) => r.stars),
-    early: Array.from({ length: CUT_AFTER[0] }, (_, i) => mean((r) => r.places[i] ?? NaN)),
+    early: Array.from({ length: (CUT_AFTER[0] as number) }, (_, i) => mean((r) => r.places[i] ?? NaN)),
   };
 }

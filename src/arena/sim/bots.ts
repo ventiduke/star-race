@@ -274,8 +274,8 @@ export function pickAugment(
   for (const id of offer) {
     const augment = augmentById(id);
     let score: number = W.augment.plain;
-    if (augment.bonus !== undefined) {
-      const stat = (Object.keys(STAT_CLASS) as StatKey[]).find((key) => augment.bonus?.[key] !== undefined);
+    if (augment.gives !== undefined) {
+      const stat = (Object.keys(STAT_CLASS) as StatKey[]).find((key) => augment.gives?.[key] !== undefined);
       score = stat === undefined ? W.augment.rule : style.lean[STAT_CLASS[stat]];
     }
     if (augment.emblem !== undefined) {

@@ -111,7 +111,7 @@ describe('a season', () => {
   it('does not cut anyone before race eight: everybody sees a whole stage first', () => {
     expect(CUT_AFTER).toEqual([8, 12]);
     expect(CUT_COUNT).toBe(3);
-    expect(Math.min(...CUT_AFTER)).toBeGreaterThan(STAGE_END[0]);
+    expect(Math.min(...CUT_AFTER)).toBeGreaterThan((STAGE_END[0] as number));
     const { results } = play(6);
     for (const result of results.filter((r) => r.round + 1 < Math.min(...CUT_AFTER))) expect(result.cuts).toHaveLength(0);
   });

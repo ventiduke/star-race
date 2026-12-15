@@ -4,6 +4,9 @@
 // Rates are written per second and distances in track units, because that is
 // how a person reads them. The tick loop converts with DT.
 
+import type { Effect } from './effect';
+import type { Faction } from './parts';
+
 export const TICK_HZ = 60;
 export const DT = 1 / TICK_HZ;
 
@@ -135,23 +138,16 @@ export const DEBRIS_FIELD = 118;
 // there are, and what is on them, is dealt again at the end of every stage.
 // ---------------------------------------------------------------------------
 
-/**
- * How many sides have a fork at each stage of the season: the first, and each
- * of the three after it. None to begin with: the circuit starts as the ring,
- * and grows — and at the end of each stage its forks are dealt afresh.
- */
-export const FORKS_BY_STAGE = [0, 2, 3, 4] as const;
-/**
- * And the ring itself grows: **in the middle of a stage, after its solo run**,
- * for the first this-many stages. The first time is half way through the
- * first stage, so that it is seen before anything else has changed. One pair
- * of opposite sides — the two straights, or the two ends — is made this much
- * longer, each: a pair, because a ring only closes if what is added to one
- * side is added to the one across from it. One of the two gets something on
- * its new road; the other is only longer. Nothing that is added is ever
- * taken away.
- */
-export const GROW_STAGES = 3;
+// How many sides fork in each stage (`forks`) and which stages the ring grows
+// in (`grows`) are columns of `STAGES`, with the rest of the season.
+//
+// The ring grows **in the middle of a stage, after its solo run**. The first
+// time is half way through the first stage, so that it is seen before
+// anything else has changed. One pair of opposite sides — the two straights,
+// or the two ends — is made this much longer, each: a pair, because a ring
+// only closes if what is added to one side is added to the one across from
+// it. One of the two gets something on its new road; the other is only
+// longer. Nothing that is added is ever taken away.
 export const GROW_STRAIGHT = 110;
 export const GROW_END = 90;
 /** How much of a new stretch is rock, when rock is what it is: the rest is the way in and out. */
@@ -270,59 +266,52 @@ export const EMP_DRAIN = 0.6;
 // without — weapon damage, reactor — went to the faction it belongs with.
 // ---------------------------------------------------------------------------
 
+/**
+ * How many of a faction aboard reach each level of its set: two, then four. A
+ * set has as many levels as this has sizes, and every faction's table below
+ * one entry for each; a higher level replaces the one below it, it does not
+ * stack on it.
+ */
 export const SET_SIZES = [2, 4] as const;
 
+/**
+ * What each level of each set gives, as an `Effect` (effect.ts). The words on
+ * every set line are written from these numbers (describe.ts): there are none
+ * here to fall out of step with them.
+ */
 export const FACTION_SETS = {
   helix: [
-    { surge: 0.1, surgeTime: 2, reactor: 15, text: 'Firing any ability: +10% top speed for 2s. +15 Reactor' },
-    {
-      surge: 0.2,
-      surgeTime: 2.5,
-      hasten: 0.25,
-      reactor: 30,
-      primed: true,
-      text: 'Surge is +20% for 2.5s. +30 Reactor, abilities charge 25% faster and start charged',
-    },
+    { surge: 0.1, surgeTime: 2, reactor: 15 },
+    { surge: 0.2, surgeTime: 2.5, hasten: 0.25, reactor: 30, primed: true },
   ],
   forge: [
-    {
-      scorch: 0.25,
-      scorchTime: 1.5,
-      damage: 0.2,
-      text: 'Your weapon hits slow the target 25% for 1.5s, and hit 20% harder',
-    },
-    {
-      scorch: 0.4,
-      scorchTime: 2.5,
-      damage: 0.45,
-      range: 0.3,
-      text: 'Hits slow 40% for 2.5s. Weapons hit 45% harder and reach 30% further',
-    },
+    { scorch: 0.25, scorchTime: 1.5, damage: 0.2 },
+    { scorch: 0.4, scorchTime: 2.5, damage: 0.45, range: 0.3 },
   ],
   aegis: [
-    { shield: 25, regen: 2, shieldPace: 0.03, text: '+25 Shield that grows back twice as fast, and +3% pace while any shield is up' },
-    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield that still grows back twice as fast, and +8% pace while any shield is up' },
+    { shield: 25, regen: 2, shieldPace: 0.03 },
+    { shield: 60, regen: 2, shieldPace: 0.08 },
   ],
   drift: [
-    { sling: 0.12, slingTime: 2, tow: 0.5, text: 'Passing a ship: +12% top speed for 2s. Tow 50% stronger' },
-    { sling: 0.24, slingTime: 3, tow: 1, text: 'Slingshot is +24% for 3s, and the tow is twice as strong' },
+    { sling: 0.12, slingTime: 2, scoop: 0.5 },
+    { sling: 0.24, slingTime: 3, scoop: 1 },
   ],
-} as const;
+} as const satisfies Record<Faction, readonly Effect[]>;
 
 // ---------------------------------------------------------------------------
 // THE HULLS
 //
 // Chosen before a season and kept for all of it: what the ship is before a
-// single part is fitted. Three, one line each, and each one a bonus in the
-// same terms a set's is. Every rival flies one too — three of each
-// (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+// single part is fitted. Three, each with a name for its rule and the rule as
+// an `Effect`, in the same terms a set's is. Every rival flies one too — three
+// of each (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
 // ---------------------------------------------------------------------------
 
 export const HULL_TRAITS = {
-  needle: { name: 'Slipstream', tow: 0.5, text: 'The tow pulls it half again as hard.' },
-  lantern: { name: 'Shielded', shield: 25, text: 'Starts with a 25 Shield that grows back.' },
-  anvil: { name: 'Plated', hull: 40, text: '+40 Hull before a single part is fitted.' },
-} as const;
+  needle: { name: 'Slipstream', gives: { scoop: 0.5 } },
+  lantern: { name: 'Shielded', gives: { shield: 25 } },
+  anvil: { name: 'Plated', gives: { hull: 40 } },
+} as const satisfies Record<string, { readonly name: string; readonly gives: Effect }>;
 
 // ---------------------------------------------------------------------------
 // THE ECONOMY
@@ -472,43 +461,93 @@ export const PACING_LENGTH = 1;
 export const PACE_HANDICAP = 0.7;
 
 export const FIELD = 10;
+export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
+
+// ---------------------------------------------------------------------------
+// THE SEASON, AS ONE TABLE
+//
+// A season is a row of stages, and everything about its shape is a column
+// here: every other number about when things happen is worked out from this
+// table below it, and `phaseOf` (season.ts) is the one place that says what
+// the season is waiting on. A shorter season or a fifth stage is a different
+// table, not a different game. `tests/arena/tuning.test.ts` holds the
+// derived numbers to what they were when they were written by hand.
+// ---------------------------------------------------------------------------
+
+/** One stage of a season. */
+export interface StageDef {
+  /** How many races it has. */
+  readonly races: number;
+  /** How many sides of the circuit fork while it is raced: dealt afresh for every stage. */
+  readonly forks: number;
+  /** Whether the ring grows in it, in the middle — after its solo run. */
+  readonly grows: boolean;
+  /**
+   * THE SOLO RUN: after this many of its races everybody flies a straight
+   * strip of obstacles, one at a time, against the clock. No points: it pays,
+   * by place.
+   */
+  readonly solo: number;
+  /**
+   * How many racers with the fewest points are out after its last race; 0 for
+   * none. **The cut falls on that race, before the dash that follows it** —
+   * never after a reward run, which the owner found bad. See `playRound`.
+   */
+  readonly cut: number;
+  /** Whether its last race is followed by the dash, new forks for the next stage, and an augment for everyone still in. */
+  readonly dash: boolean;
+  /** What the points of its last race count for: the final's are doubled. */
+  readonly weight: number;
+}
+
 /**
  * Sixteen races, in four stages of four. It was ten, with two between one cut
  * and the next, and the owner found that too fast — a circuit was dealt and
  * gone before a ship had been built for it.
- */
-export const ROUNDS = 16;
-export const POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
-/**
- * How many races there are in a stage. `STAGE_END` and `ROUNDS` are this many
- * apart, and `tests/arena/tuning.test.ts` holds them to it: the season reads
- * those two, not this.
- */
-export const STAGE_RACES = 4;
-/**
- * After these rounds (counted from one) a stage ends: the dash is flown, the
- * circuit is dealt new forks, and everybody takes an augment. The last stage
- * ends the season instead.
- */
-export const STAGE_END = [4, 8, 12] as const;
-/**
- * After these rounds the racers with the fewest points are out. **Not after
- * the first stage**: the owner wanted everybody to see one whole stage — the
- * solo run, the ring growing, the dash — before anybody is cut. So two cuts,
- * after the second stage and the third, and three racers at each: ten, seven,
- * and a final four.
  *
- * **The cut falls on that race, before the dash that follows it** — never
- * after a reward run, which the owner found bad. See `playRound`.
+ * Nobody is cut after the first stage: the owner wanted everybody to see one
+ * whole stage — the solo run, the ring growing, the dash — before anybody is.
+ * So two cuts, after the second stage and the third, three racers at each:
+ * ten, seven, and a final four. The forks: none to begin with — the circuit
+ * starts as the ring — and more in every stage after. The ring grows in the
+ * first three.
  */
-export const CUT_AFTER = [8, 12] as const;
+export const STAGES: readonly StageDef[] = [
+  { races: 4, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1 },
+  { races: 4, forks: 2, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
+  { races: 4, forks: 3, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
+  { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
+];
 
+/** After each stage, the number of races run so far: where each stage ends, counted from one. */
+const STAGE_ENDS: readonly number[] = STAGES.map((_, k) => STAGES.slice(0, k + 1).reduce((sum, stage) => sum + stage.races, 0));
+
+/** How many races a season has. */
+export const ROUNDS = STAGE_ENDS[STAGE_ENDS.length - 1] ?? 0;
+/** How many races there are in the first stage. Read by the tools; the season reads `STAGES`. */
+export const STAGE_RACES = STAGES[0]?.races ?? 0;
 /**
- * THE SOLO RUN. In the middle of every stage — after this many of its races —
- * everybody flies a straight strip of obstacles, one at a time, against the
- * clock. No points: it pays, by place.
+ * After these rounds (counted from one) a stage ends and the next begins:
+ * every stage end but the last, which ends the season instead.
  */
-export const SOLO_AFTER = 2;
+export const STAGE_END: readonly number[] = STAGE_ENDS.slice(0, -1);
+/** After these rounds (counted from one) the dash is flown, the circuit is dealt new forks, and everybody takes an augment. */
+export const DASH_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => STAGES[k]?.dash === true);
+/** After these rounds the racers with the fewest points are out. */
+export const CUT_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => (STAGES[k]?.cut ?? 0) > 0);
+/** How many go at a cut: the most any stage's cut takes. What the page says; the season reads each stage's own. */
+export const CUT_COUNT = Math.max(0, ...STAGES.map((stage) => stage.cut));
+/** How many sides have a fork at each stage of the season. */
+export const FORKS_BY_STAGE: readonly number[] = STAGES.map((stage) => stage.forks);
+/** Which stages the ring grows in, from 0, in order: the first piece in the first of them, and so on. */
+export const GROWING: readonly number[] = STAGES.flatMap((stage, k) => (stage.grows ? [k] : []));
+/** How many times the ring grows in a season. */
+export const GROW_STAGES = GROWING.length;
+/** After how many of a stage's races its solo run comes, in the first stage. Read by the tools; the season reads `STAGES`. */
+export const SOLO_AFTER = STAGES[0]?.solo ?? 0;
+/** What the last race of the season counts for. */
+export const FINAL_WEIGHT = STAGES[STAGES.length - 1]?.weight ?? 1;
+
 /**
  * How wide a lane of the strip is. Every ship flies the strip alone, and the
  * runs are shown together, a lane each: wide enough that ten ships side by
@@ -552,12 +591,8 @@ export const STRIP = {
  */
 export const SIM_COST = 1;
 export const SIM_RACES = 10;
-/** How many go at each cut. Ten, seven, and a final four. */
-export const CUT_COUNT = 3;
 /** At the end of a stage, everyone still in is offered this many augments and takes one. */
 export const AUGMENT_CHOICES = 3;
-/** The last race counts for this many times the points. */
-export const FINAL_WEIGHT = 2;
 
 // ---------------------------------------------------------------------------
 // THE DASH
@@ -713,7 +748,7 @@ export const RIVAL_WEIGHTS = {
    * measured against: `RIVAL_BRAIN.values`. The brain's own timing is
    * `LEAGUES.navFrom`.)
    */
-  nav: { from: STAGE_END[0] - 1, need: 2.6, spare: 0.5 },
+  nav: { from: (STAGE_END[0] ?? 0) - 1, need: 2.6, spare: 0.5 },
   /** What an offer has to be worth to be bought at all. */
   buyBar: 1.2,
   /** The last free place on the bench, to the first of something new: mostly it is kept for a second of something. */
@@ -1074,7 +1109,12 @@ export const RIVAL_MINDS: Record<
 //   pace      a share of speed, acceleration and grip every rival is held to in
 //             a race and a solo run. 1 is none. **This is not shopping, and a
 //             league that has it must say so on its card**: `handicapOf`.
-//   renown    what a season in it multiplies the pass's Renown by.
+//   renown    what a season in it multiplies the pass's Renown by. Nothing in a
+//             race reads it. 1 / 1.4 / 1.7 since 2026-12-15 (it was 1 / 1.5 /
+//             2, set before anything was paid): chosen with the tables in
+//             `meta/numbers.ts`, where the measurement is — a player who is
+//             in the top four most seasons walks the pass in about twenty
+//             seasons whichever league that is true of them in.
 // ---------------------------------------------------------------------------
 
 export interface LeagueDef {
@@ -1095,8 +1135,8 @@ export interface LeagueDef {
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
   rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
-  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
+  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 1.7 },
 };
 
 /** The league a season is in when nobody has said. */

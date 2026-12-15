@@ -33,14 +33,14 @@ import {
   FORKS_BY_STAGE,
   GROW_END,
   GROW_ROUGH,
-  GROW_STAGES,
+  GROWING,
   GROW_STRAIGHT,
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
   ROUNDS,
-  SOLO_AFTER,
   STAGE_END,
+  STAGES,
   TIGHT_RADIUS,
 } from './tuning';
 
@@ -887,14 +887,18 @@ const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm',
  */
 export const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? ROUNDS));
 
+/** After how many of its races a stage's solo run comes: `STAGES`; a stage past the last has none. */
+export const soloAfter = (stage: number): number | undefined => STAGES[stage]?.solo;
+
 /**
  * How many pieces the ring has grown by when a race is run: one for every
- * stage so far whose solo run has been flown — the ring grows in the middle
- * of a stage, after the solo run — for the first few stages.
+ * stage that grows (`STAGES`) whose solo run has been flown by then — the
+ * ring grows in the middle of a stage, after the solo run.
  */
 export const grownBy = (round: number): number => {
   const stage = stageOf(round);
-  return Math.min(GROW_STAGES, stage + (round - stageStart(stage) >= SOLO_AFTER ? 1 : 0));
+  const past = round - stageStart(stage) >= (soloAfter(stage) ?? Infinity);
+  return GROWING.filter((grows) => grows < stage || (grows === stage && past)).length;
 };
 
 /**
@@ -908,9 +912,9 @@ export const grownBy = (round: number): number => {
 export function dealGrowth(seed: number, pieces: number): GrowSpec[] {
   const grown: GrowSpec[] = [];
   const used = new Set<GrowSpec['effect']>();
-  for (let s = 1; s <= Math.min(pieces, GROW_STAGES); s += 1) {
+  for (let s = 1; s <= Math.min(pieces, GROWING.length); s += 1) {
     const rng = makeRng(seed).fork(1213 + s * 17);
-    const forked = new Set(dealSplits(seed, s - 1).map((spec) => spec.side));
+    const forked = new Set(dealSplits(seed, GROWING[s - 1] as number).map((spec) => spec.side));
     const free = SIDES.filter((side) => !forked.has(side));
     const from = free.length > 0 ? free : SIDES;
     const side = from[Math.floor(rng.unitInterval() * from.length)] as Side;

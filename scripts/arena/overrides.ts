@@ -22,7 +22,7 @@
  *   SOLO_PRIZE=[0,0,0,0,0]
  *   SHOP_ODDS.3=[0.8,0.2,0]
  *   RIVAL_WEIGHTS.styles.racer.rerolls=3
- *   PARTS.ion-thruster.stats.speed=[16,26,40]
+ *   PARTS.ion-thruster.gives.speed=[16,26,40]
  */
 
 import ts from 'typescript';
@@ -162,6 +162,16 @@ export interface Patched {
  * rest of the path leads nowhere, or the value is the wrong shape for what is
  * there — a sweep that silently ran the stock game would be worse than none.
  */
+/** The table the season's shape is read from, and the names it is worked out through. */
+const SCHEDULE = 'STAGES';
+const SCHEDULE_NAMES: ReadonlySet<string> = new Set([SCHEDULE, 'STAGE_ENDS', 'GROWING']);
+
+/** Whether an export's value is worked out from the season's table. */
+function readsSchedule(node: ts.Node): boolean {
+  if (ts.isIdentifier(node) && SCHEDULE_NAMES.has(node.text)) return true;
+  return ts.forEachChild(node, (child) => (readsSchedule(child) ? true : undefined)) === true;
+}
+
 export function patchSource(source: string, override: Override): Patched | undefined {
   const [root, ...steps] = override.path.split('.') as [string, ...string[]];
   const file = ts.createSourceFile('numbers.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -174,6 +184,12 @@ export function patchSource(source: string, override: Override): Patched | undef
     }
   }
   if (found === undefined) return undefined;
+  // The season's shape is one table, and `ROUNDS`, `CUT_AFTER`, `CUT_COUNT` and the rest are worked out from it:
+  // one of those set on its own would leave the table — which is what the season reads — as it was, or (`ROUNDS`)
+  // end a season the table has not ended. The table is what is set.
+  if (root !== SCHEDULE && readsSchedule(found)) {
+    throw new Error(`${root} is worked out from ${SCHEDULE}: set a column of it instead, e.g. ${SCHEDULE}.1.cut=2`);
+  }
   let node = found;
   const walked = [root];
   for (const key of steps) {

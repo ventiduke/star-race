@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hullText } from '../../src/arena/sim/describe';
 
 import { makeRng } from '../../src/sim/rng';
 import { AUGMENTS, HULL_AUGMENTS, augmentById, dealAugments } from '../../src/arena/sim/augments';
@@ -28,7 +29,7 @@ describe('the hull', () => {
     for (const hull of HULL_IDS) {
       expect(HULL_NAME[hull].length).toBeGreaterThan(0);
       expect(HULL_TRAITS[hull].name.length).toBeGreaterThan(0);
-      expect(HULL_TRAITS[hull].text.length).toBeLessThanOrEqual(40);
+      expect(hullText(hull).length).toBeLessThanOrEqual(40);
       expect(augmentById(traitOf(hull)).kind).toBe('hull');
     }
     expect(changed('needle')).toEqual(['scoop']);

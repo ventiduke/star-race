@@ -5,33 +5,21 @@
 // built it; the faction is the set (`FACTION_SETS` in tuning.ts). One part of
 // each type from each faction, so a set is always a mix of types.
 //
+// What a part gives is an `Effect` at each star (effect.ts): the same fields a
+// set, an augment and a hull give in, so a part can give anything they can.
+// Its words are written from those numbers (describe.ts); a part carries none.
+//
 // The sixth type is navigation. A ship with a navigation part fitted goes the
 // way its racer chooses at a fork, and its racer is shown what each road
 // would do for it; a ship with none takes whatever road it comes to. And each
 // of the four does one more thing, because a slot is a lot to pay for a map.
 
+import type { ByStar, PartEffect } from './effect';
+
 export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech' | 'nav';
 export type Faction = 'helix' | 'forge' | 'aegis' | 'drift';
 export type StatKey = 'speed' | 'accel' | 'grip' | 'hull' | 'shield' | 'reactor';
 export type AbilityId = 'boost' | 'repair' | 'laser' | 'missile' | 'mine' | 'emp';
-export type PassiveId =
-  | 'brakes'
-  | 'steady'
-  | 'reflect'
-  | 'scoop'
-  | 'jam'
-  | 'salvage'
-  /** Navigation: the chance that it threads a debris field without touching it. */
-  | 'scan'
-  /** Navigation: the chance that enemy fire of any kind misses it. */
-  | 'dodge'
-  /** Navigation: what an outing gives it is multiplied by this. */
-  | 'survey'
-  /** Navigation: its racer is shown where every rival means to go, and may pay to have the race simulated. */
-  | 'scout';
-
-/** A value at one, two and three stars. */
-export type ByStar = readonly [number, number, number];
 
 export interface Ability {
   readonly id: AbilityId;
@@ -50,11 +38,9 @@ export interface PartDef {
   /** Who built it. One part of each class per faction. */
   readonly faction: Faction;
   readonly tier: 1 | 2 | 3;
-  readonly stats?: Partial<Record<StatKey, ByStar>>;
+  /** What it gives the ship, field by field, at one, two and three stars. */
+  readonly gives: PartEffect;
   readonly ability?: Ability;
-  readonly passive?: { readonly id: PassiveId; readonly value: ByStar };
-  /** One line, for the card. What it does, not what it is. */
-  readonly blurb: string;
 }
 
 export const CLASSES: readonly PartClass[] = ['drive', 'aero', 'bulwark', 'arms', 'tech', 'nav'];
@@ -122,8 +108,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'aegis',
     tier: 1,
-    stats: { speed: [15, 28, 50] },
-    blurb: 'Top speed.',
+    gives: { speed: [15, 28, 50] },
   },
   {
     id: 'torque-coil',
@@ -131,8 +116,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'drift',
     tier: 1,
-    stats: { accel: [15, 28, 50] },
-    blurb: 'Punch out of every corner.',
+    gives: { accel: [15, 28, 50] },
   },
   {
     id: 'afterburner',
@@ -140,9 +124,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'helix',
     tier: 2,
-    stats: { speed: [6, 11, 20] },
+    gives: { speed: [6, 11, 20] },
     ability: { id: 'boost', charge: 8, power: [1.2, 1.8, 2.8] },
-    blurb: 'Charges, then burns for a burst of speed on a straight.',
   },
   {
     id: 'fusion-drive',
@@ -150,8 +133,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'forge',
     tier: 3,
-    stats: { speed: [22, 40, 72], accel: [16, 28, 50] },
-    blurb: 'A lot of speed and the shove to reach it.',
+    gives: { speed: [22, 40, 72], accel: [16, 28, 50] },
   },
   // --- Aero ----------------------------------------------------------------
   {
@@ -160,8 +142,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'aegis',
     tier: 1,
-    stats: { grip: [13, 24, 45] },
-    blurb: 'Corner speed.',
+    gives: { grip: [13, 24, 45] },
   },
   {
     id: 'air-brake',
@@ -169,9 +150,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'forge',
     tier: 1,
-    stats: { grip: [6, 11, 20] },
-    passive: { id: 'brakes', value: [0.45, 0.8, 1.3] },
-    blurb: 'Brakes later into every corner.',
+    gives: { grip: [6, 11, 20], brake: [0.45, 0.8, 1.3] },
   },
   {
     id: 'gyro',
@@ -179,9 +158,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'helix',
     tier: 2,
-    stats: { grip: [6, 12, 24] },
-    passive: { id: 'steady', value: [0.5, 0.25, 0] },
-    blurb: 'Halves how often it runs wide. Never, at three stars.',
+    gives: { grip: [6, 12, 24], steady: [0.5, 0.25, 0] },
   },
   {
     id: 'ground-effect',
@@ -189,8 +166,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'drift',
     tier: 3,
-    stats: { grip: [20, 36, 66], speed: [8, 14, 26] },
-    blurb: 'A lot of grip, and some speed with it.',
+    gives: { grip: [20, 36, 66], speed: [8, 14, 26] },
   },
   // --- Bulwark -------------------------------------------------------------
   {
@@ -199,8 +175,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'drift',
     tier: 1,
-    stats: { hull: [55, 100, 180] },
-    blurb: 'More hull to lose before a wreck.',
+    gives: { hull: [55, 100, 180] },
   },
   {
     id: 'shield-cell',
@@ -208,8 +183,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'aegis',
     tier: 1,
-    stats: { shield: [40, 72, 130] },
-    blurb: 'A shield that soaks hits and grows back.',
+    gives: { shield: [40, 72, 130] },
   },
   {
     id: 'repair-drone',
@@ -217,9 +191,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'helix',
     tier: 2,
-    stats: { hull: [20, 36, 66] },
+    gives: { hull: [20, 36, 66] },
     ability: { id: 'repair', charge: 6, power: [28, 50, 90] },
-    blurb: 'Charges, then patches the hull mid-race.',
   },
   {
     id: 'reactive-armor',
@@ -227,9 +200,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'forge',
     tier: 3,
-    stats: { hull: [60, 110, 200] },
-    passive: { id: 'reflect', value: [0.4, 0.6, 0.9] },
-    blurb: 'Heavy hull that throws weapon damage back at whoever fired.',
+    gives: { hull: [60, 110, 200], reflect: [0.4, 0.6, 0.9] },
   },
   // --- Arms ----------------------------------------------------------------
   {
@@ -238,8 +209,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'helix',
     tier: 1,
+    gives: {},
     ability: { id: 'laser', charge: 2.2, power: [14, 25, 44], range: 110 },
-    blurb: 'Quick, light shots at the ship just ahead.',
   },
   {
     id: 'mine-layer',
@@ -247,8 +218,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'drift',
     tier: 2,
+    gives: {},
     ability: { id: 'mine', charge: 6.5, power: [46, 82, 145] },
-    blurb: 'Drops a mine when somebody is chasing. Good for a leader.',
   },
   {
     id: 'missile-rack',
@@ -256,8 +227,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'forge',
     tier: 2,
+    gives: {},
     ability: { id: 'missile', charge: 8, power: [56, 100, 175], range: 238 },
-    blurb: 'Slow to charge, long reach, one heavy hit on the ship ahead.',
   },
   {
     id: 'emp',
@@ -265,8 +236,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'aegis',
     tier: 3,
+    gives: {},
     ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 100 },
-    blurb: 'Hits everyone nearby, strips their shields and drains their abilities.',
   },
   // --- Tech ----------------------------------------------------------------
   {
@@ -275,8 +246,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'helix',
     tier: 1,
-    stats: { reactor: [25, 45, 80] },
-    blurb: 'Every ability charges faster.',
+    gives: { reactor: [25, 45, 80] },
   },
   {
     id: 'tow-scoop',
@@ -284,9 +254,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'drift',
     tier: 2,
-    stats: { accel: [8, 14, 26] },
-    passive: { id: 'scoop', value: [1, 1.6, 2.4] },
-    blurb: 'A stronger tow from further back. Good for a chaser.',
+    gives: { accel: [8, 14, 26], scoop: [1, 1.6, 2.4] },
   },
   {
     id: 'jammer',
@@ -294,9 +262,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'aegis',
     tier: 2,
-    stats: { reactor: [12, 22, 40] },
-    passive: { id: 'jam', value: [0.35, 0.5, 0.7] },
-    blurb: 'Lasers and missiles aimed at it often miss.',
+    gives: { reactor: [12, 22, 40], jam: [0.35, 0.5, 0.7] },
   },
   {
     id: 'salvage-rig',
@@ -304,8 +270,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'forge',
     tier: 2,
-    passive: { id: 'salvage', value: [1, 2, 3] },
-    blurb: 'Pays credits after every race. Does nothing on the track.',
+    gives: { salvage: [1, 2, 3] },
   },
   // --- Nav -----------------------------------------------------------------
   // Every one of these lets its racer choose a road at each fork and measures
@@ -316,8 +281,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'drift',
     tier: 1,
-    passive: { id: 'scan', value: [0.4, 0.6, 0.8] },
-    blurb: 'Finds a way through debris fields.',
+    gives: { thread: [0.4, 0.6, 0.8] },
   },
   {
     id: 'race-uplink',
@@ -326,9 +290,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'helix',
     // The dear one: it is the only navigation that knows anything about anybody else.
     tier: 3,
-    stats: { reactor: [20, 36, 64] },
-    passive: { id: 'scout', value: [1, 1, 1] },
-    blurb: 'Listens in on every rival, and can run the race before it is run.',
+    gives: { reactor: [20, 36, 64], scout: [true, true, true] },
   },
   {
     id: 'evasion-plotter',
@@ -336,8 +298,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'aegis',
     tier: 2,
-    passive: { id: 'dodge', value: [0.18, 0.28, 0.42] },
-    blurb: 'Plots round enemy fire: some of it misses.',
+    gives: { dodge: [0.18, 0.28, 0.42] },
   },
   {
     id: 'prospector',
@@ -345,8 +306,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'forge',
     tier: 2,
-    passive: { id: 'survey', value: [1.5, 1.75, 2] },
-    blurb: 'Gets more out of every outing.',
+    gives: { keen: [1.5, 1.75, 2] },
   },
 ];
 

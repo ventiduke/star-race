@@ -7,7 +7,9 @@
 // the race that was just run.
 
 import type { ShipStats } from './build';
-import { CLASS_NAME } from './parts';
+import { describe } from './describe';
+import { effectAt } from './effect';
+import { CLASS_NAME, PARTS } from './parts';
 import type { Cause, Race, ShipReport } from './race';
 import { DEBRIEF } from './tuning';
 
@@ -107,6 +109,13 @@ function partLines(report: ShipReport, stats: ShipStats): PartLine[] {
 }
 
 /** `forks` is how many forks the circuit had: what there was to navigate. */
+/** The part that steadies a ship, and what one star of it does: the debrief's advice is written from its numbers. */
+const STEADIER = ((): { name: string; says: string } => {
+  const part = PARTS.find((p) => p.gives.steady !== undefined);
+  const fact = part === undefined ? undefined : describe(effectAt(part.gives, 1)).find((f) => f.key === 'steady');
+  return { name: part?.name ?? 'steadier part', says: fact?.long ?? 'runs wide less' };
+})();
+
 export function debriefOf(race: Race, ship: number, names: readonly string[], forks = 0): Debrief {
   const report = race.reports[ship] as ShipReport;
   const stats = race.stats[ship] as ShipStats;
@@ -127,11 +136,11 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
     findings.push({
       tone: 'bad',
       title: `Ran wide ${report.wide}× — ${secs(report.wideLost)} lost`,
-      // Not said to a ship that is already steadied: it has the Gyro, and wants to know what more there is.
+      // Not said to a ship that is already steadied: it has the steadier, and wants to know what more there is.
       detail:
         stats.steady < 1
-          ? `Already down to ${Math.round(stats.steady * 100)}% of a bare hull's chance. More stars on a Gyro cut it further.`
-          : 'A Gyro halves how often that happens.',
+          ? `Already down to ${Math.round(stats.steady * 100)}% of a bare hull's chance. More stars on a ${STEADIER.name} cut it further.`
+          : `A ${STEADIER.name} at ★: ${STEADIER.says}.`,
       cost: report.wideLost,
     });
   }

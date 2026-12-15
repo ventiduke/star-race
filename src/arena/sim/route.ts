@@ -227,7 +227,7 @@ export function readArms(layout: Layout, stats: ShipStats, plan: Plan): ArmReadi
  * charge, less what the road pays. `credit` is what a credit is worth to this
  * rival right now, in seconds a lap.
  */
-export function costOf(estimate: LapEstimate, stats: ShipStats, credit = 0): number {
+export function lapCostOf(estimate: LapEstimate, stats: ShipStats, credit = 0): number {
   const pool = Math.max(1, stats.hull + stats.shield);
   const wreck =
     ((estimate.hull - estimate.mend * DOCK_TRUST) / pool) * WRECK_STALL * stats.stall * DEBRIS_DREAD -
@@ -249,7 +249,7 @@ export function bestPlan(layout: Layout, stats: ShipStats, credit = 0): Plan {
     let best = 0;
     let least = Infinity;
     for (const arm of fork.arms) {
-      const cost = costOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route)), stats, credit);
+      const cost = lapCostOf(estimateLap(layout, stats, withArm(plan, fork.sector, arm.route)), stats, credit);
       if (cost < least - 1e-9) {
         least = cost;
         best = arm.route;

@@ -48,7 +48,7 @@ import {
   type Garage,
 } from './garage';
 import { PARTS, partById, partsOfTier, type Faction } from './parts';
-import { bestPlan, costOf as lapCost, estimateLap } from './route';
+import { bestPlan, estimateLap, lapCostOf as lapCost } from './route';
 import {
   COPIES_FOR,
   DASH_RIVAL,
@@ -568,11 +568,11 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         value = step * (key === mind.house ? RB.houseSet : 1);
       }
       // Money is worth what it would be spent on, for as long as there is season left to spend it in.
-      if (def.income !== undefined) value += def.income * (left / RA.perRace) * RW.creditPace;
+      if (def.gives?.income !== undefined) value += def.gives.income * (left / RA.perRace) * RW.creditPace;
       if (def.credits !== undefined) value += def.credits * RW.creditPace * Math.min(1, left / RA.creditsLife);
-      if (def.rerolls !== undefined) value += def.rerolls * (left / RA.perRace) * RW.creditPace;
-      if (def.interest !== undefined) {
-        value += def.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
+      if (def.gives?.rerolls !== undefined) value += def.gives.rerolls * (left / RA.perRace) * RW.creditPace;
+      if (def.gives?.interest !== undefined) {
+        value += def.gives.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
       }
       if (def.slot === true) value += RW.slot[waiting ? 0 : 1] as number;
       value *= tilt(id);

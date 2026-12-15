@@ -22,7 +22,7 @@ its tools, each of which takes --help, --seasons, --from, --jobs, --json and
   seasons under different numbers, the difference season against the same
   season with its error. NAME is any export of tuning.ts, parts.ts or
   augments.ts, with dots into a table (RIVAL_WEIGHTS.buyBar,
-  PARTS.ion-thruster.stats.speed). No file is edited.
+  PARTS.ion-thruster.gives.speed, STAGES.1.cut). No file is edited.
 
 Never edit a file to try a number: use --set or arena:sweep. Do not run
 `npm run arena:report`: it rewrites the committed baseline, and that is the
