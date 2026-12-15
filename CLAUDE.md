@@ -56,15 +56,17 @@ src/arena/     THE GAME.
                a season; pass.ts is the tiers; cosmetics.ts the catalogue of looks
                and which tier gives each; contracts.ts the contracts and their
                deck; profile.ts the profile and `applySeason`, the one function
-               that pays; colour.ts how far apart two colours are. No screen
-               shows any of it yet.
+               that pays; colour.ts how far apart two colours are. The screens
+               that show it are in ui/ (pass.ts, summary.ts).
   app/         What the shell stands on, none of it a screen. store.ts is the ONLY
                code that touches localStorage: the season (`star-race.run`, with a
-               version inside, the season's number and where the season stands)
+               version inside, the season's number and where the season stands;
+               a season that is over is kept, for its sheet, until New season)
                and the profile (`star-race.profile.v1`, migrated, never dropped:
                settings, hints seen, `setup` — the hull and the league last chosen
                for a season — and everything the pass keeps). profile.ts is the
-               door to meta/profile.ts;
+               door to meta/profile.ts; seasonEnd.ts runs a season that is over
+               to its end (a cut player's too) and pays it, once, for its sheet;
                run.ts is pure, and so are venue.ts, which names where each stage
                of a season is flown, and roadside.ts, which says where each stretch
                is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is
@@ -80,17 +82,20 @@ src/arena/     THE GAME.
                hulls, three leagues, the look — paint, trim, coat, badge, number —
                with what is locked shown locked, the pass as a chip, Start; the
                ship in its middle is the 3D turntable under the screen, and a
-               drawing until that arrives; `passStubSheet` there is a stand-in for
-               the pass's own sheet), setup.ts (a league in words: `leagueLine`
+               drawing until that arrives), pass.ts (the pass on sheets: the
+               "+N Renown" of a round, a reward pictured as it will look with a
+               Wear button, the pass sheet — thirty tiers to slide, contracts, the
+               swap — and the profile sheet — records, titles), summary.ts (the
+               season's own sheet when it ends), setup.ts (a league in words: `leagueLine`
                the sentence, `leagueFacts` the few words a button has room for),
                looks.ts (the player's `ShipLook` from a hull and the profile's
-               look; `badgeOf(id)` for a list), dash.ts (the
+               look; `badgeOf(id)` and `titleOf(id)` for a list), dash.ts (the
                dash, drawn flat on a canvas of its own), and audio.ts: every sound,
                synthesised, no files. tokens.css holds every size, gap and colour;
-               sheets.css, shop.css and preseason.css are written on it, arena.css
-               is the rest.
-  main.ts      New-season screen → garage → race → results, and a cursor through a
-               film. Imports nothing from three.
+               sheets.css, shop.css, preseason.css and pass.css are written on it,
+               arena.css is the rest.
+  main.ts      New-season screen → garage → race → results → the season's sheet,
+               and a cursor through a film. Imports nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
                no imports from render/ or ui/.
@@ -237,7 +242,12 @@ it is now worn, `false` and nothing changed if it is not owned — and
 `wear({ number: 42 })` sets the number; `lookTab('paint' | 'trim' | 'coat' |
 'badge' | 'number')` opens a group of looks and `state().lookTab` says which is
 open; `turn(angle)` holds the ship on its turntable at an angle in radians
-and `turn()` lets it go; `state().pass` is where the pass stands. To open the
+and `turn()` lets it go; `state().pass` is where the pass stands. The pass,
+the profile and the season's own sheet are sheets: a script taps them
+(`[data-do=pass]` on that screen, then `#modal [data-do=swap]`,
+`[data-do=profile]`, `[data-do=wearit][data-k="paint:bronze"]`,
+`[data-do=new]`), and `state().mode` is `'over'` while the season's sheet is
+up — a reload there comes back to it. To open the
 game on a particular profile — some tiers reached, a look worn — a script
 writes `localStorage['star-race.profile.v1']` before the page loads
 (`{ v: 2, renown: 3300, look: {…}, setup: {…} }`: anything missing takes its
@@ -255,8 +265,12 @@ playing a season to reach it. Frame rate cannot be judged this way; say so.
 **Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
 screen a season starts from (every group of looks, a locked thing tapped, the
 drawing that stands in for the turntable, a season started from it — and, in
-the `looks` scene, a profile at tier eleven, the pass chip, and that look
-followed into the garage, a race and its results), the garage, the shop in every
+the `looks` scene, a profile at tier eleven, the pass — thirty tiers, one next,
+the swap — and the profile, and that look followed into the garage, a race and
+its results), the end of a season (the `end` scene: as champion with two tiers
+and more gained, a reward worn from it, a reload on it, New season wearing it;
+cut, with the champion named; and in the middle of the table), the garage,
+the shop in every
 state a card can be in — fits now, to the bench, a spare, the spare that adds
 a star, no room and its way out, every star, cannot be afforded, all sold —
 and one purchase from the card to the slot it took, the route sheet, a race,

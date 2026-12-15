@@ -8,7 +8,8 @@
 // locked, the drawing that stands in for the turntable, and a profile part-way
 // along the pass), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
-// augment choice and the end of a season under headless Chromium at
+// augment choice, the pass and the profile, and the end of a season (as champion,
+// cut, and in the middle; a reward worn from it; a reload on it) under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
 // forgive:
@@ -463,7 +464,33 @@ for (const phone of PHONES) {
         await snap(page, `pre-unlocked-${tab}`);
       }
       await tap(page, '[data-do=pass]');
+      // The pass: thirty tiers, exactly one of them next and in view; three contracts, each with a swap.
+      const passed = await page.evaluate(() => {
+        const next = document.querySelector('#modal .pt.next');
+        const strip = document.querySelector('#modal .pt-strip');
+        const box = next?.getBoundingClientRect();
+        const view = strip?.getBoundingClientRect();
+        return {
+          tiles: document.querySelectorAll('#modal .pt').length,
+          next: document.querySelectorAll('#modal .pt.next').length,
+          seen: box !== undefined && view !== undefined && box.left >= view.left - 1 && box.right <= view.right + 1,
+          swaps: document.querySelectorAll('#modal [data-do=swap]').length,
+        };
+      });
+      if (passed.tiles !== 30 || passed.next !== 1 || !passed.seen || passed.swaps !== 3) {
+        errors.push(`${phone.name} looks: the pass shows ${passed.tiles} tiers, ${passed.next} next (${passed.seen ? 'in view' : 'out of view'}), ${passed.swaps} swaps`);
+      }
       await snap(page, 'pre-pass');
+      await page.evaluate(() => {
+        const body = document.querySelector('#modal .sh-body');
+        if (body !== null) body.scrollTop = body.scrollHeight;
+      });
+      await tap(page, '#modal [data-do=swap]', 1);
+      const swapped = await page.evaluate(() => document.querySelectorAll('#modal [data-do=swap]').length);
+      if (swapped !== 0) errors.push(`${phone.name} looks: after the free swap ${swapped} swaps are still offered`);
+      await snap(page, 'pre-pass-swapped');
+      await tap(page, '#modal [data-do=profile]');
+      await snap(page, 'pre-profile');
       await tap(page, '#modal [data-do=close]');
       // The look goes with the ship: the garage, the order in a race, and what the race said.
       await tap(page, '[data-do=start]');

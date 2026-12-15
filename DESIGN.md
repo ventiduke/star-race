@@ -122,11 +122,12 @@ wait for the dash, and fall on the table as the prizes left it; the owner:
 _cuts should not happen following a reward run. That feels bad._ So the
 results of race eight say who is out, the three are gone, and **the dash is
 flown by the seven who are left** — for prizes they get to use. A person who
-is cut has no dash, and no season left to play: it stops on the results sheet.
-**It does not stop for anybody else.** `finishSeason` runs what is left
+is cut has no dash, and no season left to play: the results sheet says so,
+and the next is the season's own. **It does not stop for anybody else.** `finishSeason` runs what is left
 without them — the dash for the seven, their augments and their shops, every
 race to the last, nobody watching and no film kept — so that there is a
-champion to name and a final table to show. The person's own row is not
+champion to name and a final table to show — on the season's own sheet, to
+the person who was cut as to anybody. The person's own row is not
 touched: **their rank is where the cut left them**, eighth to tenth after the
 first cut and fifth to seventh after the second.
 
@@ -1220,10 +1221,11 @@ the pass gives looks and records, never power, and a hull or a league is never
 locked. No timers, no expiry, nothing to buy, nothing lost by not playing. All
 of it is pure and lives in `src/arena/meta/`, under the simulation's lint
 boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
-else. *The screens that show it are not built yet: this is the rule they will
-show. It is already being kept — a season is numbered when it starts and paid
-into the profile when it ends — so what is played now will be there when the
-screens arrive.*
+else. A season is numbered when it starts and paid into the profile when it
+ends. **Where it is seen**: "+N Renown" on every round's sheet, the season's
+own sheet when it ends, the pass sheet behind the chip on the screen a season
+starts from, and the profile behind the pass — all under _What the player
+sees_.
 
 ### Renown
 
@@ -1243,10 +1245,13 @@ A season pays **Renown** for what was done in it (`renownOf`, numbers in
 
 A season that is cut short has the rest run without the player and is paid its
 final place; one that is abandoned has no final place and is paid for
-everything else. A results sheet can show what a round added
-(`renownGain(before, after)`): those add up, exactly, to what the track paid
-(`earnedSoFar`), and the season's own sheet pays the rest — the final place,
-the hull, the contracts.
+everything else. **Every round's sheet says what it added** — a race's
+results and the dash's, _+19 Renown_ in gold under the credits
+(`renownGain(before, after)`, the league's multiplier already in it): those
+add up, exactly, to what the track paid (`earnedSoFar`), and the season's own
+sheet pays the rest — the final place, the hull, the contracts — and says how
+much of its total was already said race by race. A warm-up says it earns
+none.
 
 ### Tiers
 
@@ -1438,9 +1443,8 @@ the third changes nothing but what the ship looks like.
 - **Along the top**: _New season_; **who is on the grid** — the nine rivals'
   tags under the hull each flies, three and three and three, each underlined
   in its colour; and **the pass as a chip** — the tier, a bar toward the next
-  and what the next gives (_Next · Bronze paint_). The chip opens the pass.
-  (Today that is a stand-in on the ordinary sheet — where the pass stands and
-  the next five things it gives; the pass's own sheet takes its place.)
+  and what the next gives (_Next · Bronze paint_). The chip opens the pass
+  (below).
 - **Bottom right, _Start season_**, always on the screen, with what is about
   to be started written under it (_Anvil · Works_).
 
@@ -1645,9 +1649,9 @@ of a ship. The run itself is watched like a race — the same two cameras, the
 same order down the side — with a gate marked FINISH where it ends; the
 results give times, and credits where points would be.
 
-**After a race, a sheet.** Results, the augment choice, what the dash gave
-and the end of a season are the same object: a header that says what this is
-— the place, and **what it paid** — a middle that scrolls when it has to, and
+**After a race, a sheet.** Results, the augment choice, what the dash gave,
+the end of a season, the pass and the profile are the same object: a header
+that says what this is — the place, and **what it paid** — a middle that scrolls when it has to, and
 a footer whose buttons never leave the screen, clear of the notch and the home
 bar. **The cut is said in words**, in a band of its own between the two: who
 is out, and where that leaves the player. A pacing lap's sheet is headed
@@ -1656,7 +1660,77 @@ purpose; it says what is true of the ship instead — how many slots are
 filled, how many warm-up laps are left, and what there is to spend. A part
 won in the dash says where it went, read off the garage before and after: on
 the ship, on the bench, a star added, a spare that waits — or, with nowhere to
-put it, that it was paid out, and how much.
+put it, that it was paid out, and how much. Under the credits a round paid,
+in gold, **what it added to the pass** (_+19 Renown_); a contract the round
+finished is the first thing in its middle, with what it will pay when the
+season ends; and the title the player wears stands after _You_ wherever the
+sheet lists the field.
+
+**The end of a season is a sheet of its own** (`ui/summary.ts`). It is the
+same whichever way the season ended: a player who was cut sees the season
+flown to its end without them (`finishSeason`), so there is a champion to
+name and a final table to read.
+
+- **The header**: the place in the championship — _Champion_, _2nd_, or _Cut
+  · 10th_ in red — the league and the hull, a sentence naming who won and with
+  how many points (_Cut after race 8. The season was flown to its end without
+  you: Ilsa Crane won it, 174 points._), and in gold what the season paid and
+  where it moved the pass (_+651 Renown · Tier 0 → Tier 2_).
+- **Left, the final table**, the champion's row crowned and outlined in gold,
+  the cut faded with _cut_ beside them, the player's row lit. It stays in view
+  while the other column is read down.
+- **Right, the pass first**: a bar of a cell for every tier the season reached
+  and one for the tier under way, filling one after another as the sheet
+  opens (once: a tap on the sheet does not play it again; a phone asked for
+  less motion shows it filled). Then **every thing the season unlocked,
+  pictured as it will look** — a paint, a trim, a pattern or a finish on the
+  player's own ship in the rest of what they wear, a badge as its glyph, a
+  plate as their number lettered that way — **with one tap to wear it now**
+  (_Wear_, and then _Worn_); titles earned the same way. Then **what the
+  season paid, line by line** — races, solo runs, dash rewards, cuts, the
+  championship, a first season on the hull, each contract — **the league's
+  share on a line of its own** (_Club league ×1.4 +186_), the total, and how
+  much of it each race's sheet had already said. Then the contracts finished,
+  each with the one that took its place and what that pays in this league.
+  (The rewards come before the paid lines because they are what is new and
+  what can be acted on; the header has already said the total.)
+- **New season** is the only button, and goes to the screen a season starts
+  from, wearing whatever was put on.
+
+**A season is paid once, and its sheet survives a reload.** The finished
+season stays saved until _New season_ is pressed (`store.loadRun` keeps it,
+standing nowhere): coming back on its sheet shows the same sheet — the season
+is paid by its number, so the second showing pays nothing and reads what the
+first paid from the profile (`profile.last`).
+
+**The pass is a sheet**, from the chip on the screen a season starts from
+(`passSheet` in `ui/pass.ts`). The garage has no chip: its top bar on a phone
+is full, and there was no honest place for one.
+
+- **The thirty tiers side by side**, a strip to slide with a thumb: each its
+  reward pictured as above, its tier, and where it stands — _Yours_ (or
+  _Worn_), **exactly one _next_** with how much Renown is left to it and a bar
+  along its foot, or padlocked with the Renown it is reached at (_at 2,140_).
+  The strip opens with the next tier in its middle.
+- Under it, **the three contracts**: what each wants, how far along it is
+  (_0 / 8_), what it pays in the league picked (_56_, _40 ×1.4_), and a
+  **Swap** on each while the season's one free swap is unused; between
+  seasons a swap counts for the season about to start.
+- **How it is walked**, in a sentence, and once, plainly: _Nothing here is
+  power, nothing has a timer, nothing is bought._
+- The header: the tier, Renown to the next, and Renown earned in all.
+  _Records_ opens the profile.
+
+**The profile is a sheet** behind the pass (`profileSheet`): every record the
+profile keeps — seasons and how many reached the last race, titles in all, by
+league and by hull, best finish, most points, races, wins, podiums, the most
+wins in a row, ships passed, wrecks dealt and taken, clean races, seasons
+unwrecked, solo runs won, dash rewards, contracts done, the most banked at a
+season's end, seasons by hull, the favourite set, the fastest race of each
+stage, laps of the pass — and **the eleven titles**: those earned with _Wear_,
+the rest padlocked with how each is earned, and **a title not earned cannot be
+worn**. The one worn heads the sheet and stands after _You_ on every sheet
+that lists the field.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the
