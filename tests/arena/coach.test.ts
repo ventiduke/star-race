@@ -8,7 +8,7 @@ import { applySeason, beginSeason, COACH, defaultProfile, DEFAULT_SETTINGS, with
 import { newSeason } from '../../src/arena/sim/season';
 import { summaryOf } from '../../src/arena/sim/summary';
 import { INTEREST_PER, KIT, SHOP_SIZE } from '../../src/arena/sim/tuning';
-import { COACH_TEXT, coachDoneBy, coachDue, mountCoach } from '../../src/arena/ui/coach';
+import { COACH_TEXT, coachDoneBy, coachDue, mountCoach, placeMark } from '../../src/arena/ui/coach';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { nudgeSheet, resetSheet, settingsSheet } from '../../src/arena/ui/settings';
 
@@ -52,6 +52,26 @@ describe('the coach marks', () => {
     // Found in review: the mark said "Race when it is ready" beside a button that says Pacing lap the first time.
     expect(COACH_TEXT.race).not.toMatch(/\bRace\b/);
     for (const mark of COACH) expect(COACH_TEXT[mark].split(/[.!?](?:\s|$)/).filter((s) => s.trim() !== '').length).toBeLessThanOrEqual(2);
+  });
+
+  it('are laid where their Got it stands over nothing else that can be tapped', () => {
+    // Found in review (667x375, the Race mark): centred over the Race button and kept on the glass, the bubble's Got it
+    // stood over the field's rows 8 to 10, so a tap on a rival put the mark away instead of looking at the rival.
+    const glass = { left: 6, top: 6, right: 661, bottom: 369 };
+    const race = { left: 539, top: 319, right: 657, bottom: 369 };
+    const size = { w: 320, h: 56, x: 70 };
+    // Nothing in the way: centred on its thing, above it, as it always was.
+    const plain = placeMark(race, size, glass, 'above');
+    expect(plain).toEqual({ left: 341, top: 251, side: 'above', x: 'end' });
+    // The field's rows are tappable from x 585: a place is found whose Got it is clear of them, the arrow still on the button.
+    const rows = (box: { left: number; right: number }): boolean => box.right > 585;
+    const clear = placeMark(race, size, glass, 'above', rows);
+    const button = clear.x === 'end' ? { left: clear.left + size.w - size.x, right: clear.left + size.w } : { left: clear.left, right: clear.left + size.x };
+    expect(rows(button)).toBe(false);
+    expect((race.left + race.right) / 2 - clear.left).toBeGreaterThanOrEqual(16);
+    expect(clear.left + size.w - (race.left + race.right) / 2).toBeGreaterThanOrEqual(16);
+    // Where every place covers something, the first is taken: a mark is never left unsaid.
+    expect(placeMark(race, size, glass, 'above', () => true)).toEqual(plain);
   });
 
   it('lay a mark beside its thing, put it away when its thing is done, and let a finger through', async () => {

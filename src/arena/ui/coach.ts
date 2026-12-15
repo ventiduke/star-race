@@ -87,6 +87,64 @@ export function coachDoneBy(act: string, showing: Coach | undefined): readonly C
   }
 }
 
+/** A box on the screen, in pixels. */
+export interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** Where a mark is laid: its box's corner, the side of its thing it is on, and which end its Got it is at. */
+export interface Placing {
+  readonly left: number;
+  readonly top: number;
+  readonly side: 'above' | 'below';
+  readonly x: 'end' | 'start';
+}
+
+/**
+ * Where to lay a mark of `size` beside `anchor`, on the glass: on its own side
+ * of the thing if there is room, else the other — and, of the places there,
+ * the first in which its Got it button stands over nothing else that can be
+ * tapped (`covers`). The bubble lets a finger through; its button does not, so
+ * a Got it over a rival's row or a card would take the tap meant for it.
+ * Where every place covers something, the first is taken. Pure: the page is
+ * asked only through `covers`.
+ */
+export function placeMark(
+  anchor: Box,
+  size: { readonly w: number; readonly h: number; readonly x: number },
+  glass: Box,
+  prefer: 'above' | 'below',
+  covers: (button: Box) => boolean = () => false,
+): Placing {
+  const gap = 12;
+  const { w, h } = size;
+  const roomAbove = anchor.top - gap - h >= glass.top;
+  const roomBelow = anchor.bottom + gap + h <= glass.bottom;
+  const first: 'above' | 'below' = prefer === 'above' ? (roomAbove || !roomBelow ? 'above' : 'below') : roomBelow || !roomAbove ? 'below' : 'above';
+  const other: 'above' | 'below' = first === 'above' ? 'below' : 'above';
+  const sides: readonly ('above' | 'below')[] = (first === 'above' ? roomBelow : roomAbove) ? [first, other] : [first];
+  const middle = (anchor.left + anchor.right) / 2;
+  const clamp = (left: number): number => Math.min(Math.max(glass.left, left), glass.right - w);
+  // Centred on the thing first; then with the thing at either end of it, the arrow still pointing at it.
+  const lefts = [...new Set([middle - w / 2, middle - w + 24, middle - 24].map((left) => Math.round(clamp(left))))].filter(
+    (left) => middle - left >= 16 && left + w - middle >= 16,
+  );
+  const places: Placing[] = [];
+  for (const side of sides) {
+    const top = Math.round(side === 'above' ? Math.max(glass.top, anchor.top - gap - h) : Math.min(glass.bottom - h, anchor.bottom + gap));
+    for (const x of ['end', 'start'] as const) for (const left of lefts) places.push({ left, top, side, x });
+  }
+  const fallback = places[0] ?? { left: Math.round(clamp(middle - w / 2)), top: Math.round(anchor.top - gap - h), side: first, x: 'end' };
+  const button = (place: Placing): Box => {
+    const from = place.x === 'end' ? place.left + w - size.x : place.left;
+    return { left: from, right: from + size.x, top: place.top, bottom: place.top + h };
+  };
+  return places.find((place) => !covers(button(place))) ?? fallback;
+}
+
 export interface CoachHooks {
   /** What the profile has put away. */
   readonly seen: () => readonly Hint[];
@@ -132,6 +190,25 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
     };
   };
 
+  /**
+   * Whether a Got it laid in `box` would stand over something else that can be
+   * tapped: asked of the page at nine points of the box. The mark's own layer
+   * is passed through (only its button can be hit, and that is what is being
+   * placed); so is the thing it points at, which it is never laid over.
+   */
+  const coversTap = (box: Box, anchor: HTMLElement): boolean => {
+    if (typeof document.elementsFromPoint !== 'function') return false;
+    const xs = [box.left + 2, (box.left + box.right) / 2, box.right - 2];
+    const ys = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2];
+    return xs.some((px) =>
+      ys.some((py) => {
+        const hit = document.elementsFromPoint(px, py).find((el) => !layer.contains(el));
+        const tap = hit?.closest('button, a, [data-do]');
+        return tap !== null && tap !== undefined && tap !== anchor && !tap.contains(anchor);
+      }),
+    );
+  };
+
   function place(mark: Coach, anchor: HTMLElement): void {
     let bubble = layer.querySelector<HTMLElement>('.coach');
     if (bubble === null || bubble.dataset['mark'] !== mark) {
@@ -143,19 +220,15 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
       bubble = layer.querySelector<HTMLElement>('.coach');
     }
     if (bubble === null) return;
-    const g = glass();
     const r = anchor.getBoundingClientRect();
     const w = bubble.offsetWidth;
     const h = bubble.offsetHeight;
-    const gap = 12;
-    const roomAbove = r.top - gap - h >= g.top;
-    const roomBelow = r.bottom + gap + h <= g.bottom;
-    const side = SPOT[mark].side === 'above' ? (roomAbove || !roomBelow ? 'above' : 'below') : roomBelow || !roomAbove ? 'below' : 'above';
-    const top = side === 'above' ? Math.max(g.top, r.top - gap - h) : Math.min(g.bottom - h, r.bottom + gap);
-    const left = Math.min(Math.max(g.left, r.left + r.width / 2 - w / 2), g.right - w);
-    bubble.style.left = `${Math.round(left)}px`;
-    bubble.style.top = `${Math.round(top)}px`;
+    const x = bubble.querySelector<HTMLElement>('.coach-x')?.offsetWidth ?? 0;
+    const { left, top, side, x: end } = placeMark(r, { w, h, x }, glass(), SPOT[mark].side, (box) => coversTap(box, anchor));
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
     bubble.dataset['side'] = side;
+    bubble.dataset['x'] = end;
     // The arrow points at the middle of the thing, wherever the bubble had to stand to stay on the glass.
     bubble.style.setProperty('--arrow', `${Math.round(Math.min(w - 16, Math.max(16, r.left + r.width / 2 - left)))}px`);
   }
