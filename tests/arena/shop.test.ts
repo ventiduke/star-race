@@ -6,7 +6,7 @@ import { costOf, garageStats, landsOn, newGarage, waitingOf, whyNot, type Garage
 import { CLASS_NAME, FACTION_NAME, PARTS, partById, type Faction } from '../../src/arena/sim/parts';
 import { COPIES_FOR, FACTION_SETS, KIT, SET_ADDS, SET_SIZES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { cardFactsOf, factsOf, RULE_LINE, wordOf } from '../../src/arena/ui/partText';
-import { arrivalOf, arrivalText, outcomeOf, refusalOf, SET_RULE, shopHtml, spareComponent, stepOf, wayOut } from '../../src/arena/ui/shop';
+import { arrivalOf, arrivalText, outcomeOf, refusalOf, setRule, shopHtml, spareComponent, stepOf, wayOut } from '../../src/arena/ui/shop';
 
 // The owner, 2026-12-14: "Not seeing all the info on the cards made it impossible to scan my five
 // options quickly, I had to tap each one." So: five cards, everything on each, one tap to buy.
@@ -268,11 +268,23 @@ describe('the shop: five cards with everything on them', () => {
     expect(root.querySelector('[data-do="closeshop"]')).not.toBeNull();
   });
 
+  it('says how a set is counted as the sim counts it: the six on top of the four, and the bench with Reserves', () => {
+    // It said "a step replaces the last" once the six came on top of the four, and "never the bench" to a racer holding Reserves.
+    const g = garage();
+    const plain = setRule(g);
+    expect(plain).toContain('4 replaces 2; 6 adds to 4');
+    expect(plain).toContain('never the bench');
+    expect(plain).not.toMatch(/replaces the last/);
+    const reserved = setRule({ augments: ['reserves'] });
+    expect(reserved).toContain('with Reserves, the bench too');
+    expect(reserved).not.toContain('never the bench');
+  });
+
   it('says the rule under the cards until one is touched, and then that card\'s sentences: a bonus, never the only place', () => {
     const g = garage();
     expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(RULE_LINE);
     // Not "touch a card for its set": the set is on the card. What the card does not say is how a set is counted.
-    expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(SET_RULE);
+    expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(setRule(g));
     expect(text(drawn(g).root.querySelector('.s-strip'))).not.toMatch(/touch/i);
     const touched = drawn(g, { touched: 0 });
     const strip = text(touched.root.querySelector('.s-strip'));

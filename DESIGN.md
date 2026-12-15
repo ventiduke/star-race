@@ -876,7 +876,7 @@ This is where one mod is a reason to want another:
 | **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
 | **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
 | **Vault** | Money held is power later | +3% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +4% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
-| **Tempo** | Momentum from clean running | +12% speed at full momentum, built in 6s · Keeps 60% momentum when wide | +20% speed at full momentum, built in 6s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
+| **Tempo** | Momentum from clean running | +12% speed, full momentum in 6s; hull hit −30% · Keeps 60% momentum when wide | +20% speed, full momentum in 6s; hull hit −30% · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
 <!-- /table:sets -->
 
 The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **Ward**, Drift's **Slipstream**, Vault's **Uncapped** and Tempo's **Carry**.
@@ -1022,7 +1022,7 @@ mod at two stars is four times it, and at three stars seven times.
 | **Afterburner** | Drive | Helix | 2 | ◈ 3 | +6 Speed · Burns +20% speed 1.2s every 8s | +11 Speed · Burns +20% speed 1.8s every 8s | +20 Speed · Burns +20% speed 2.8s every 8s |
 | **Fusion Drive** | Drive | Forge | 3 | ◈ 4 | +22 Speed · +16 Accel | +40 Speed · +28 Accel | +72 Speed · +50 Accel |
 | **Governor** | Drive | Vault | 1 | ◈ 2 | +10 Speed · +4% speed, last lap | +19 Speed · +6% speed, last lap | +34 Speed · +10% speed, last lap |
-| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed at full momentum, built in 6s | +22 Speed · +9% speed at full momentum, built in 6s | +40 Speed · +15% speed at full momentum, built in 6s |
+| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed, full momentum in 6s; hull hit −30% | +22 Speed · +9% speed, full momentum in 6s; hull hit −30% | +40 Speed · +15% speed, full momentum in 6s; hull hit −30% |
 | **Winglets** | Aero | Aegis | 1 | ◈ 2 | +13 Grip | +24 Grip | +45 Grip |
 | **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 30% harder | +11 Grip · Brakes 55% harder | +20 Grip · Brakes 90% harder |
 | **Gyro** | Aero | Helix | 1 | ◈ 2 | +6 Grip · Runs wide 50% less | +12 Grip · Runs wide 75% less | +24 Grip · Your ship never runs wide |
@@ -1035,12 +1035,12 @@ mod at two stars is four times it, and at three stars seven times.
 | **Reactive Armor** | Bulwark | Forge | 2 | ◈ 3 | +60 Hull · Throws back 40% of weapon damage | +110 Hull · Throws back 60% of weapon damage | +200 Hull · Throws back 90% of weapon damage |
 | **Strongbox** | Bulwark | Vault | 1 | ◈ 2 | +40 Hull · +2 ◈ per wreck suffered | +72 Hull · +3 ◈ per wreck suffered | +130 Hull · +4 ◈ per wreck suffered |
 | **Crash Cage** | Bulwark | Tempo | 2 | ◈ 3 | +50 Hull · First wreck keeps momentum | +90 Hull · 2 wrecks keep momentum | +160 Hull · 3 wrecks keep momentum |
-| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 14 damage every 2.2s · reach 110 | 25 damage every 2.2s · reach 110 | 44 damage every 2.2s · reach 110 |
-| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 46 damage every 6s | +14 Speed · Mine: 82 damage every 6s | +26 Speed · Mine: 145 damage every 6s |
-| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 56 damage every 6.5s · reach 238 | 100 damage every 6.5s · reach 238 | 175 damage every 6.5s · reach 238 |
-| **EMP** | Arms | Aegis | 3 | ◈ 4 | 28 damage to all within 100 every 9s | 50 damage to all within 100 every 9s | 88 damage to all within 100 every 9s |
-| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 14 damage every 2.6s · reach 100 · +2 ◈ per wreck caused | 25 damage every 2.6s · reach 100 · +3 ◈ per wreck caused | 44 damage every 2.6s · reach 100 · +4 ◈ per wreck caused |
-| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 18 dmg + forces a wide, every 5s · Keeps 30% momentum when wide | 32 dmg + forces a wide, every 5s · Keeps 45% momentum when wide | 56 dmg + forces a wide, every 5s · Keeps 60% momentum when wide |
+| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 14 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s | 25 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s | 44 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s |
+| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 46 damage every 6s · Hull hit: it −15%, you +20% for 1s | +14 Speed · Mine: 82 damage every 6s · Hull hit: it −15%, you +20% for 1s | +26 Speed · Mine: 145 damage every 6s · Hull hit: it −15%, you +20% for 1s |
+| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 56 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s | 100 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s | 175 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s |
+| **EMP** | Arms | Aegis | 3 | ◈ 4 | 28 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s | 50 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s | 88 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s |
+| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 14 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +2 ◈ per wreck caused | 25 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +3 ◈ per wreck caused | 44 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +4 ◈ per wreck caused |
+| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 18 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 30% momentum when wide | 32 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 45% momentum when wide | 56 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 60% momentum when wide |
 | **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
 | **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
 | **Jammer** | Tech | Aegis | 2 | ◈ 3 | +20 Shield · +12 Reactor · 35% of shots at it miss | +36 Shield · +22 Reactor · 50% of shots at it miss | +64 Shield · +40 Reactor · 70% of shots at it miss |
@@ -1951,8 +1951,9 @@ the garage says how many offers are left and turns amber when the shop is new.
 Under the cards, where the phone is tall enough to spare two lines, is a
 strip: the rule of the shop in words — and how a set is counted, which the
 _2/4_ on a card does not say: each of its faction's mods on the ship once,
-whatever its stars, an emblem as one more, and nothing on the bench; and that
-a step replaces the one before it — until a card is touched, and
+whatever its stars, an emblem as one more, and nothing on the bench (the
+bench too, for a racer holding Reserves); and how the steps meet — the four
+replaces the two, the six is added to the four — until a card is touched, and
 then that card's sentences: the part in full, at the card's star, with when
 what it fires fires, and every step of its faction's set in full. It is a
 bonus and is simply not there on a phone 320 px tall; no card needs it.

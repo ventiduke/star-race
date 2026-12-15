@@ -30,6 +30,9 @@ import {
   BOOST_SPEED,
   EMP_DRAIN,
   FACTION_SETS,
+  HIT_GAIN,
+  HIT_SLOW,
+  HIT_SLOW_TIME,
   HOARD_MOST,
   HULL_TRAITS,
   MINE_TRIGGER,
@@ -143,7 +146,8 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   // --- Tempo ---
   tempo: (v) => ({
     long: `momentum: up to +${pct(v)}% top speed, built over ${TEMPO_BUILD}s of clean running; a wide or a wreck loses it, a hull hit takes ${pct(1 - TEMPO_HIT_KEEP)}% of it`,
-    short: `+${pct(v)}% speed at full momentum, built in ${TEMPO_BUILD}s`,
+    // The hit's share is said short too: a card leaves out no number its long form gives.
+    short: `+${pct(v)}% speed, full momentum in ${TEMPO_BUILD}s; hull hit −${pct(1 - TEMPO_HIT_KEEP)}%`,
   }),
   build: (v) => ({ long: `momentum builds ${pct(v)}% faster`, short: `momentum builds ${pct(v)}% faster` }),
   keep: (v) => ({
@@ -283,6 +287,14 @@ export function partFacts(part: PartDef, star: 1 | 2 | 3): Fact[] {
   const stats = facts.filter((fact) => fact.stat !== undefined);
   const rest = facts.filter((fact) => fact.stat === undefined);
   const ability = part.ability === undefined ? [] : [abilityFact(part.ability, star)];
+  // Every weapon's hit does more than damage (race.ts `hurt`), and it is most of what a weapon is worth: said on each.
+  if (part.cls === 'arms') {
+    ability.push({
+      key: 'ability',
+      long: `a hit that reaches the hull slows its target ${pct(HIT_SLOW)}% and speeds your ship ${pct(HIT_GAIN)}%, for ${HIT_SLOW_TIME}s`,
+      short: `Hull hit: it −${pct(HIT_SLOW)}%, you +${pct(HIT_GAIN)}% for ${HIT_SLOW_TIME}s`,
+    });
+  }
   const type: Fact[] =
     part.cls === 'nav'
       ? [{ key: 'type', long: `${CLASS_NAME.nav}: fitted, you choose your road at every fork`, short: 'Choose your road' }]
