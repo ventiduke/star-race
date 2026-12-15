@@ -111,7 +111,7 @@ export function codexSheet(focus?: string): SheetSpec {
 }
 
 /** What starting again costs, said before it is done: the whole of it, in numbers. `season` is the race the one being played stands at, if one is. */
-export function resetSheet(profile: Profile, season?: { readonly round: number; readonly over: boolean }): SheetSpec {
+export function resetSheet(profile: Profile, season?: { readonly round: number; readonly over: boolean; readonly earned?: number }): SheetSpec {
   const pass = passOf(profile.renown);
   const lost = [
     `<b>${plural(profile.renown, 'Renown', 'Renown')}</b>: tier ${pass.tier} of the pass${pass.tier === 0 ? '' : `, and the ${plural(pass.tier, 'thing')} it gave to wear`}`,
@@ -120,7 +120,14 @@ export function resetSheet(profile: Profile, season?: { readonly round: number; 
       ? []
       : [`<b>The records of ${plural(profile.records.seasons, 'season')}</b>: ${plural(profile.records.titles, 'championship')}, ${plural(profile.records.wins, 'race win')}, ${plural(profile.records.contracts, 'contract')} done`]),
     `<b>Your three contracts</b>, and where the deck of them stands`,
-    ...(season !== undefined && !season.over ? [`<b>The season being played</b>, at race ${Math.min(ROUNDS, season.round + 1)} of ${ROUNDS}: unpaid`] : []),
+    // What it has earned so far is said: it is the Renown a reset in the middle of a season costs on top of the rest.
+    ...(season !== undefined && !season.over
+      ? [
+          `<b>The season being played</b>, at race ${Math.min(ROUNDS, season.round + 1)} of ${ROUNDS}${
+            season.earned === undefined || season.earned <= 0 ? '' : `, and the <b>${plural(season.earned, 'Renown', 'Renown')}</b> it has earned so far`
+          }: unpaid`,
+        ]
+      : []),
   ];
   return {
     kind: 'reset',

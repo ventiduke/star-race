@@ -94,6 +94,7 @@ import { endSeason, numberSeason as countSeason, type SeasonEnd } from './app/se
 import { badgeOf, lookFor, setPlayerTitle, titleShown } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
+import { earnedSoFar } from './meta/renown';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, resultSheet } from './ui/results';
 import { seasonSheet } from './ui/summary';
@@ -750,7 +751,7 @@ function openCodex(word?: string, back?: () => void): void {
 
 /** Starting again, asked first and said in full; done, it is the screen a season starts from, as the first time. */
 function openReset(): void {
-  const running = mode === 'setup' ? undefined : { round: season.round, over: season.over };
+  const running = mode === 'setup' ? undefined : { round: season.round, over: season.over, earned: earnedSoFar(summaryOf(season)) };
   sheets.open(resetSheet(store.profile, running), (act) => {
     if (act === 'back') {
       openSettings();

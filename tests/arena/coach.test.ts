@@ -105,6 +105,9 @@ describe('the reset', () => {
     expect(html).toContain('tier 5 of the pass');
     expect(html).toContain('race 5 of 16');
     expect(html).toContain('Kept: your settings.');
+    // Found in review: the Renown the season under way had earned goes with it, and the sheet did not say how much.
+    expect(sheetHtml(resetSheet(profile, { round: 4, over: false, earned: 87 }))).toContain('<b>87 Renown</b> it has earned so far');
+    expect(html).not.toContain('earned so far');
     // With no season under way, none is said to be lost.
     expect(sheetHtml(resetSheet(defaultProfile()))).not.toContain('season being played');
   });

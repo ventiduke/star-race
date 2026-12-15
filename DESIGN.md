@@ -1412,7 +1412,8 @@ for them again keeps asking.
 **A profile can be reset**, from the settings, and only after a sheet that
 says what goes in numbers: the Renown and the tier, the things the tiers gave,
 the titles and the look worn, the records (when there are any), the three
-contracts, and the season being played, at its race, unpaid. The settings and
+contracts, and the season being played, at its race, with the Renown it has
+earned so far, unpaid. The settings and
 the note about this browser's full screen stay. Then the game is as it was the
 first time: the screen a season starts from, on the stock hull in Rookie. One
 thing the player never sees goes on: the count that numbers seasons. A season
