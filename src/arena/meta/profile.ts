@@ -5,7 +5,8 @@
 // version and is migrated rather than dropped. It holds
 //
 //   settings, seen, setup   as version 1 had them: the switches, the hints
-//                           put away, the hull and league last chosen;
+//                           and coach marks put away, the hull and league
+//                           last chosen;
 //   renown                  everything the pass has been paid, ever;
 //   look                    the paint, trim, finish, pattern, badge, plate,
 //                           number and title chosen (`cosmetics.ts`);
@@ -67,8 +68,12 @@ import { CONTRACT } from './numbers';
 import { passOf, rewardsBetween, type PassState } from './pass';
 import { renownOf, type Renown } from './renown';
 
-/** 2: the pass — renown, a look, records, contracts, the seasons paid. 1 was settings, hints and the setup. */
-export const PROFILE_VERSION = 2;
+/**
+ * 3: the first season's coach marks, which a profile from before them that has
+ * flown a season has already been through. 2 was the pass — renown, a look,
+ * records, contracts, the seasons paid. 1 was settings, hints and the setup.
+ */
+export const PROFILE_VERSION = 3;
 
 /** The leagues there are, in the order they are offered: gentlest first. */
 export const LEAGUE_IDS = Object.keys(LEAGUES) as readonly League[];
@@ -107,10 +112,20 @@ export interface Settings {
   readonly rate: Rate;
   readonly camera: View;
   readonly quality: QualityChoice;
+  /** Whether Race asks first when there are credits unspent and the shop has not been looked at since the last race. */
+  readonly nudge: boolean;
 }
 
-/** The things that are said once and then never again. */
-export type Hint = 'howto' | 'install';
+/**
+ * The first season's coach marks, in the order they come: the Shop button, a
+ * Buy, the set step on a card, Race, and the Renown a round's sheet says it
+ * paid. Each is said once, beside the thing it is about, and never again.
+ */
+export const COACH = ['shop', 'buy', 'step', 'race', 'renown'] as const;
+export type Coach = (typeof COACH)[number];
+
+/** The things that are said once and then never again: the garage's two lines, and the coach marks. */
+export type Hint = 'howto' | 'install' | Coach;
 
 // ---------------------------------------------------------------------------
 // Records
@@ -340,7 +355,7 @@ export const SEASONS_MOST = 1_000_000_000;
 export const isSeasonId = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= SEASONS_MOST;
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, rate: 1, camera: 'pack', quality: 'auto' };
+export const DEFAULT_SETTINGS: Settings = { sound: true, rate: 1, camera: 'pack', quality: 'auto', nudge: true };
 
 export const defaultProfile = (): Profile => ({
   v: PROFILE_VERSION,
@@ -595,7 +610,7 @@ export function withSwap(profile: Profile, slot: number, upcoming: SeasonSummary
 // Reading a stored profile
 // ---------------------------------------------------------------------------
 
-const HINTS: readonly Hint[] = ['howto', 'install'];
+const HINTS: readonly Hint[] = ['howto', 'install', ...COACH];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const oneOf = <T>(allowed: readonly T[], value: unknown, fallback: T): T =>
@@ -717,7 +732,11 @@ function receiptFrom(value: unknown): Receipt | undefined {
  *
  * A version 1 profile had settings, hints and a setup, and keeps all three;
  * everything the pass added starts from nothing. There is no step to run for
- * that: every field is read the same way whatever version wrote it.
+ * that: every field is read the same way whatever version wrote it. The one
+ * step there is: a profile written before version 3 that has flown a season
+ * has the first season's coach marks put away — they are for somebody new,
+ * and that player is not. (A profile of version 3 that has had them asked for
+ * again keeps them unseen, which is why it takes a version to tell.)
  */
 export function migrateProfile(stored: unknown): Profile {
   if (!isRecord(stored)) return defaultProfile();
@@ -739,6 +758,8 @@ export function migrateProfile(stored: unknown): Profile {
     .filter(isSeasonId)
     .slice(-PAID_KEPT);
   const last = receiptFrom(stored['last']);
+  const written = typeof stored['v'] === 'number' ? stored['v'] : 0;
+  const coached = written < 3 && records.seasons > 0;
   return {
     v: PROFILE_VERSION,
     settings: {
@@ -746,8 +767,10 @@ export function migrateProfile(stored: unknown): Profile {
       rate: oneOf(RATES, settings['rate'], DEFAULT_SETTINGS.rate),
       camera: oneOf(VIEWS, settings['camera'], DEFAULT_SETTINGS.camera),
       quality: oneOf(QUALITIES, settings['quality'], DEFAULT_SETTINGS.quality),
+      nudge: typeof settings['nudge'] === 'boolean' ? settings['nudge'] : DEFAULT_SETTINGS.nudge,
     },
-    seen: HINTS.filter((hint) => seen.includes(hint)),
+    // Somebody who had flown a season before there were coach marks is not taught the first one now.
+    seen: HINTS.filter((hint) => seen.includes(hint) || (coached && (COACH as readonly string[]).includes(hint))),
     setup: choiceFrom(setup['hull'], setup['league']),
     renown,
     look: cleanLook(stored['look'], unlocksFor(renown, titles)),
@@ -771,6 +794,23 @@ export const hasSeen = (profile: Profile, hint: Hint): boolean => profile.seen.i
 
 export const withSeen = (profile: Profile, hint: Hint): Profile =>
   hasSeen(profile, hint) ? profile : { ...profile, seen: [...profile.seen, hint] };
+
+/** The first season's teaching, to be said again: the coach marks and the garage's how-to line. */
+export const TAUGHT: readonly Hint[] = ['howto', ...COACH];
+export const withTipsAgain = (profile: Profile): Profile =>
+  profile.seen.some((hint) => TAUGHT.includes(hint)) ? { ...profile, seen: profile.seen.filter((hint) => !TAUGHT.includes(hint)) } : profile;
+
+/**
+ * Everything kept about the player thrown away but their settings: Renown and
+ * the pass, what is worn, the records and titles, the contracts, the count of
+ * seasons, and every hint put away but the one about this browser. The season
+ * being played is the shell's to let go (`app/store.ts` keeps it apart).
+ */
+export const resetProfile = (profile: Profile): Profile => ({
+  ...defaultProfile(),
+  settings: profile.settings,
+  seen: profile.seen.filter((hint) => hint === 'install'),
+});
 
 /** Remember what was chosen for a season. The same profile back when it is what was chosen last time. */
 export const withSetup = (profile: Profile, choice: SeasonChoice): Profile =>

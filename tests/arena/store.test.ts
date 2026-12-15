@@ -362,7 +362,7 @@ describe('the profile', () => {
     expect(migrated).toEqual({
       ...defaultProfile(),
       v: PROFILE_VERSION,
-      settings: { sound: false, rate: 1, camera: 'pack', quality: 'high' },
+      settings: { sound: false, rate: 1, camera: 'pack', quality: 'high', nudge: true },
       seen: ['howto'],
       setup: DEFAULT_CHOICE,
     });

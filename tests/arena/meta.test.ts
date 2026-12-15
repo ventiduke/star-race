@@ -49,6 +49,7 @@ import { CONTRACT, PASS, RENOWN } from '../../src/arena/meta/numbers';
 import { PASS_TOTAL, nextReward, passOf, renownFor, rewardsBetween, tierCost } from '../../src/arena/meta/pass';
 import {
   ALL_OPEN,
+  COACH,
   PAID_KEPT,
   PROFILE_VERSION,
   TYCOON_CREDITS,
@@ -65,6 +66,7 @@ import {
   migrateProfile,
   newRecords,
   recordSeason,
+  resetProfile,
   titlesEarned,
   unlocksFor,
   unlocksOf,
@@ -73,6 +75,7 @@ import {
   withSettings,
   withSetup,
   withSwap,
+  withTipsAgain,
   type Profile,
 } from '../../src/arena/meta/profile';
 import { earnedSoFar, leagueTimes, renownGain, renownOf } from '../../src/arena/meta/renown';
@@ -1012,11 +1015,45 @@ describe('a stored profile', () => {
     const now = migrateProfile(v1);
     expect(now).toEqual({
       ...defaultProfile(),
-      settings: { sound: false, rate: 4, camera: 'chase', quality: 'low' },
+      // Asking before a race with credits unspent came after version 1: it starts on.
+      settings: { sound: false, rate: 4, camera: 'chase', quality: 'low', nudge: true },
       seen: ['howto', 'install'],
       setup: { hull: 'anvil', league: 'works' },
     });
     expect(now.v).toBe(PROFILE_VERSION);
+  });
+
+  it('puts the coach marks away for somebody who flew a season before there were any, and not for anybody else', () => {
+    const flown = { v: 2, seen: ['howto'], records: { seasons: 4 } };
+    expect(migrateProfile(flown).seen).toEqual(['howto', ...COACH]);
+    // Nobody new is spared them, and a profile of today that asked for them again keeps asking.
+    expect(migrateProfile({ v: 2, seen: [], records: { seasons: 0 } }).seen).toEqual([]);
+    expect(migrateProfile({ v: PROFILE_VERSION, seen: ['install'], records: { seasons: 4 } }).seen).toEqual(['install']);
+    // And a profile read twice is the same profile: the step is taken once.
+    const once = migrateProfile(flown);
+    expect(migrateProfile(withTipsAgain(once)).seen).toEqual([]);
+  });
+
+  it('says the first season’s teaching again when asked, and keeps everything else', () => {
+    let profile = defaultProfile();
+    for (const hint of ['install', 'howto', ...COACH] as const) profile = withSeen(profile, hint);
+    const again = withTipsAgain(profile);
+    expect(again.seen).toEqual(['install']);
+    expect(withTipsAgain(again)).toBe(again);
+  });
+
+  it('is reset to nothing but its settings, and the hint about the browser', () => {
+    let profile = withSeen(withSeen(withSettings(defaultProfile(), { sound: false, nudge: false, rate: 4 }), 'install'), 'shop');
+    for (let i = 0; i < 3; i += 1) {
+      const begun = beginSeason(profile);
+      profile = applySeason(begun.profile, sweep({ league: 'works', hull: 'anvil' }), begun.id).profile;
+    }
+    profile = withLook(profile, { paint: 'bronze' });
+    expect(profile.renown).toBeGreaterThan(0);
+    const reset = resetProfile(profile);
+    expect(reset).toEqual({ ...defaultProfile(), settings: profile.settings, seen: ['install'] });
+    // A season's number starts again from one: the seasons paid went with everything else.
+    expect(beginSeason(reset).id).toBe(1);
   });
 
   it('keeps everything a profile of today holds', () => {

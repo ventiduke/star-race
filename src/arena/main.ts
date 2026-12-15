@@ -34,7 +34,6 @@ import {
   withSetup,
   withSwap,
   contractsNow,
-  type Hint,
   type SeasonChoice,
   type View,
 } from './app/profile';
@@ -434,7 +433,7 @@ let camera: View = store.profile.settings.camera;
 
 /** Things said once, in the garage's strip, and put away with a tap. */
 let lostNotice = found.lost;
-const HINT_TEXT: Record<Hint, string> = {
+const HINT_TEXT: Record<'howto' | 'install', string> = {
   howto: `Tap anything to see what it is. Tap a part, then where it should go. ${RULE_LINE}`,
   install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
 };
