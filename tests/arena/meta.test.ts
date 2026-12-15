@@ -43,7 +43,7 @@ import {
   type Look,
 } from '../../src/arena/meta/cosmetics';
 import { PASS, RENOWN } from '../../src/arena/meta/numbers';
-import { PASS_TOTAL, passOf, renownFor, rewardsBetween, tierCost } from '../../src/arena/meta/pass';
+import { PASS_TOTAL, nextReward, passOf, renownFor, rewardsBetween, tierCost } from '../../src/arena/meta/pass';
 import {
   ALL_OPEN,
   PAID_KEPT,
@@ -52,6 +52,8 @@ import {
   applySeason,
   beginSeason,
   cleanLook,
+  contractsFinishedBy,
+  contractsNow,
   defaultProfile,
   favouriteFaction,
   isPaid,
@@ -198,6 +200,9 @@ describe('the pass', () => {
     expect(rewardsBetween(215, 215)).toEqual([]);
     expect(rewardsBetween(0, PASS_TOTAL * 3)).toEqual(PASS_TIERS);
     expect(rewardsBetween(PASS_TOTAL, PASS_TOTAL + 5000)).toEqual([]);
+    expect(nextReward(0)).toEqual(PASS_TIERS[0]);
+    expect(nextReward(renownFor(29))).toEqual(PASS_TIERS[29]);
+    expect(nextReward(PASS_TOTAL)).toBeUndefined();
     // Walking it in any steps gives what walking it in one does.
     const rng = makeRng(5);
     let at = 0;
@@ -840,6 +845,22 @@ describe('the profile', () => {
     expect(withSwap(swapped, 1)).toBe(swapped);
     const begun = beginSeason(swapped);
     expect(applySeason(begun.profile, summary({ races: 1, places: [9] }), begun.id).profile.contracts.swapped).toBe(false);
+  });
+
+  it('lists the three contracts with how far the season has got, and says which a round finished', () => {
+    const profile = defaultProfile();
+    expect(contractsNow(profile).map((row) => [row.contract.id, row.slot, row.progress.have, row.progress.done])).toEqual(STARTERS.map((id, slot) => [id, slot, 0, false]));
+    for (const row of contractsNow(profile)) expect(row.progress.need).toBeGreaterThan(0);
+    const before = summary({ races: 7, places: [5, 5, 5, 5, 5, 5, 5], soloTopFive: 1, modsRaced: 8 });
+    const after = summary({ races: 8, places: [5, 5, 5, 5, 5, 5, 5, 5], soloTopFive: 1, modsRaced: 8, cutsSurvived: 1 });
+    expect(contractsNow(profile, before).map((row) => [row.contract.id, row.progress.have, row.progress.need, row.progress.done])).toEqual([
+      ['first-cut', 0, 1, false],
+      ['solo-five', 1, 2, false],
+      ['full-ship', 8, 8, true],
+    ]);
+    // The race the cut fell on finished one; the one that was already done is not said again.
+    expect(contractsFinishedBy(profile, before, after).map((contract) => contract.id)).toEqual(['first-cut']);
+    expect(contractsFinishedBy(profile, after, after)).toEqual([]);
   });
 
   it('counts a title when the records earn it, and only then', () => {

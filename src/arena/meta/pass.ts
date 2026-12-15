@@ -47,3 +47,6 @@ export function rewardsBetween(before: number, after: number): readonly Reward[]
   const to = passOf(after).tier;
   return PASS_TIERS.filter((reward) => reward.tier > from && reward.tier <= to);
 }
+
+/** The next thing the pass gives, or undefined when every tier has been reached. */
+export const nextReward = (renown: number): Reward | undefined => PASS_TIERS[passOf(renown).tier];

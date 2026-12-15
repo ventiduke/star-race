@@ -34,7 +34,19 @@ import type { League } from '../sim/brain';
 import { DEFAULT_HULL, HULL_IDS, type HullId } from '../sim/hulls';
 import type { SeasonSummary } from '../sim/summary';
 import { DEFAULT_LEAGUE, FIRST_LEAGUE, LEAGUES, ROUNDS, STAGE_RACES } from '../sim/tuning';
-import { contractOf, contractsFrom, finishedBy, NEW_CONTRACTS, replaceDone, swapContract, winRun, type Contract, type ContractState } from './contracts';
+import {
+  contractOf,
+  contractsFrom,
+  finishedBy,
+  NEW_CONTRACTS,
+  progressOf,
+  replaceDone,
+  swapContract,
+  winRun,
+  type Contract,
+  type ContractState,
+  type Progress,
+} from './contracts';
 import {
   DEFAULT_LOOK,
   LOOK_KINDS,
@@ -484,6 +496,27 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
   };
   return appliedFrom(next, receipt, true);
 }
+
+/**
+ * The three contracts, each with how far the season being played has got with
+ * it: what a pass sheet lists. With no season, how far nothing has got.
+ */
+export function contractsNow(profile: Profile, summary?: SeasonSummary): readonly { readonly contract: Contract; readonly progress: Progress; readonly slot: number }[] {
+  return profile.contracts.active.flatMap((id, slot) => {
+    const contract = contractOf(id);
+    if (contract === undefined) return [];
+    const [, need] = summary === undefined ? [0, 1] : contract.measure(summary);
+    return [{ contract, slot, progress: summary === undefined ? { have: 0, need, done: false } : progressOf(contract, summary) }];
+  });
+}
+
+/**
+ * The contracts a round finished: done by the season after it and not by the
+ * season before. What a results sheet says beside its "+N Renown" — they are
+ * paid when the season is.
+ */
+export const contractsFinishedBy = (profile: Profile, before: SeasonSummary, after: SeasonSummary): readonly Contract[] =>
+  finishedBy(profile.contracts, after).filter((contract) => !progressOf(contract, before).done);
 
 /** Use this season's free swap on the contract in a place. The same profile back if it has been used. */
 export function withSwap(profile: Profile, slot: number): Profile {
