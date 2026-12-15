@@ -574,6 +574,8 @@ for (const phone of PHONES) {
         ['shipfull', 'shop-shipfull', 'bench wait wait bench bench'],
         ['full', 'shop-benchfull', 'star none none none none'],
         ['wordy', 'shop-wordy', 'star ship wait ship ship'],
+        ['vault', 'shop-vault', 'ship ship ship ship ship'],
+        ['tempo', 'shop-tempo', 'ship ship ship ship ship'],
         ['sold', 'shop-empty', ''],
       ]) {
         const page = await open(save);

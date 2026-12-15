@@ -130,6 +130,22 @@ const shops: Record<string, Season> = {
     loose: ['reactive-armor', ...spares('race-uplink', KIT - 1)],
     shop: ['race-uplink', 'evasion-plotter', 'reactive-armor', 'prospector', 'debris-scanner'],
   })),
+  /** The two newest factions at their wordiest: a Vault six one card away, and Tempo's first part. */
+  vault: hand(newSeason(7), () => ({
+    credits: 30,
+    slots: 9,
+    benchSlots: BENCH_MOST,
+    parts: [mod('governor'), mod('keel', 2), mod('strongbox'), mod('ledger'), mod('tollgate')],
+    shop: ['bounty-hook', 'flywheel', 'trim-vanes', 'crash-cage', 'shock-lance'],
+  })),
+  /** A Tempo four one card away on every Tempo card, and Vault's first two. */
+  tempo: hand(newSeason(7), () => ({
+    credits: 30,
+    slots: 9,
+    benchSlots: BENCH_MOST,
+    parts: [mod('flywheel'), mod('trim-vanes', 2), mod('crash-cage'), mod('keel')],
+    shop: ['pace-clock', 'racing-line', 'shock-lance', 'strongbox', 'tollgate'],
+  })),
   /** Everything bought. */
   sold: hand(newSeason(7), () => ({ credits: 2, parts: [mod('ion-thruster'), mod('winglets')], shop: [null, null, null, null, null] })),
 };
