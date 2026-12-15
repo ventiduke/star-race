@@ -61,8 +61,12 @@ export default tseslint.config(
     // src/sim is PURE. It may import only from within src/sim. Anything that
     // reaches out to render/, ui/, main.ts, the DOM, timers, Date or
     // Math.random is a lint error, not a review comment.
+    //
+    // src/arena/meta — the pass, the profile, the catalogue of looks — is
+    // inside the same boundary: it reads the simulation's record of a season
+    // and nothing else, so that all of it runs under Node in a test.
     // ---------------------------------------------------------------------
-    files: ['src/sim/**/*.ts', 'src/arena/sim/**/*.ts'],
+    files: ['src/sim/**/*.ts', 'src/arena/sim/**/*.ts', 'src/arena/meta/**/*.ts'],
     languageOptions: {
       // Only ES globals are declared here; browser globals are undefined, so
       // `no-undef` also fires if anything slips past the restricted list.
@@ -75,7 +79,7 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['**/render', '**/render/**', '**/render3d', '**/render3d/**', '**/ui', '**/ui/**', '**/main'],
+              group: ['**/render', '**/render/**', '**/render3d', '**/render3d/**', '**/ui', '**/ui/**', '**/app', '**/app/**', '**/main'],
               message:
                 'src/sim is pure: it must not import from render/, ui/ or main.ts.',
             },

@@ -3,9 +3,10 @@
  * seasons from. See `overrides.ts` for why an override is a copy and not a
  * switch.
  *
- * The copy holds `src/sim`, `src/arena/sim` and `scripts/arena` — the sim, the
- * two classic files it borrows, and the tools' own per-season code — and
- * nothing else. It lives under the system's temporary directory and is
+ * The copy holds `src/sim`, `src/arena/sim`, `src/arena/meta` and
+ * `scripts/arena` — the sim, the two classic files it borrows, the pass that
+ * reads a season's summary, and the tools' own per-season code — and nothing
+ * else. It lives under the system's temporary directory and is
  * removed when the run is over; the repository is only ever read.
  */
 
@@ -19,7 +20,7 @@ import { NUMBER_FILES, patchAll, type Override } from './overrides';
 /** The root of the tree this file is in: the repository, or a mirror of it. */
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-const COPIED = ['src/sim', 'src/arena/sim', 'scripts/arena'] as const;
+const COPIED = ['src/sim', 'src/arena/sim', 'src/arena/meta', 'scripts/arena'] as const;
 
 export interface Mirror {
   /** Where the copy is. */

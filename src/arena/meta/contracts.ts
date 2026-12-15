@@ -1,0 +1,294 @@
+// Contracts: three things to go and do, each a plain question asked of one
+// season's summary.
+//
+// A contract is a predicate with a progress number: how much of it this
+// season has done, and how much it wants. Nothing is carried from one season
+// to the next — a contract that was not finished starts again — and nothing
+// expires: a contract stays until it is done or swapped. When a season is
+// paid, the contracts it finished pay and are replaced by the next from a
+// deck; one contract a season may be swapped for the next, free.
+//
+// **The deck.** Every contract once, shuffled by the repository's seeded
+// generator from the number of the deck, and dealt in order by a counter the
+// profile keeps: the same counter always deals the same contract, a contract
+// that is already active is passed over, and every contract comes round once
+// before any comes twice.
+//
+// **Only what a summary can honestly say.** Wrecking three rivals in one race,
+// gaining five places from the grid, winning from the back row and winning a
+// title without a reroll were all wanted and are not here: the season keeps
+// its wrecks as a total, and keeps neither a grid nor a count of rerolls. A
+// six-set is not here because the game has none.
+
+import { makeRng } from '../../sim/rng';
+import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
+import type { SeasonSummary } from '../sim/summary';
+import { CUT_AFTER, LEAGUES, MOST_SLOTS, ROUNDS, STAGE_END } from '../sim/tuning';
+
+export interface Progress {
+  /** How much of it the season has done: never more than `need`. */
+  readonly have: number;
+  readonly need: number;
+  readonly done: boolean;
+}
+
+export interface Contract {
+  readonly id: string;
+  readonly name: string;
+  /** What to do, in a line. */
+  readonly text: string;
+  /** What it pays, before the league multiplies it. */
+  readonly renown: number;
+  /** How far one season has got with it: what it has, and what is wanted. */
+  readonly measure: (summary: SeasonSummary) => readonly [have: number, need: number];
+}
+
+/** How many contracts are active at a time. */
+export const ACTIVE = 3;
+
+const yes = (held: boolean): readonly [number, number] => [held ? 1 : 0, 1];
+const most = (values: readonly number[]): number => values.reduce((a, b) => Math.max(a, b), 0);
+/** The longest run of wins in a row. */
+export const winRun = (places: readonly number[]): number => {
+  let best = 0;
+  let run = 0;
+  for (const place of places) {
+    run = place === 1 ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+};
+// What each pays is beside it, in three sizes: small for the ones a season
+// that goes well does without trying, large for the ones that have to be
+// built or raced for. See `PACING` below for what they were measured against.
+const SMALL = 40;
+const MIDDLE = 50;
+const LARGE = 60;
+
+const onHull = (hull: HullId): Contract => ({
+  id: `hull-${hull}`,
+  name: `${HULL_NAME[hull]} hours`,
+  text: `Fly the ${HULL_NAME[hull]} to the first cut`,
+  renown: SMALL,
+  measure: (s) => [s.hull === hull ? Math.min(s.races, CUT_AFTER[0]) : 0, CUT_AFTER[0]],
+});
+
+/**
+ * PACING, as measured 2026-12-15: 100 seasons a row, seeds 1000 on, a ladder
+ * script in the seat (`npm run arena:renown`). The share of seasons in which
+ * each contract would have been finished had it been active, for a casual
+ * buyer in Rookie, and for one of the field's own brains in Club and in Works
+ * — the two that finish in the top four about six seasons in ten:
+ *
+ *                   Rookie casual   Club rival   Works rival
+ *   first-cut            75%           84%          87%
+ *   solo-five            50%           79%          78%
+ *   full-ship            18%          100%         100%     (100% for anybody who buys experience)
+ *   dash-mod             76%           78%          80%
+ *   three-sets           47%           99%         100%
+ *   win                  65%           70%          73%
+ *   podiums              67%           81%          86%
+ *   distance             57%           62%          58%
+ *   top-half             62%           71%          70%
+ *   solo-win             35%           48%          51%
+ *   dash-all             56%           62%          56%     (flown by an autopilot: a hand may do worse)
+ *   three-star          100%           77%          78%
+ *   nine-slots            1%           93%          93%
+ *   four-set             24%           86%          73%
+ *   clean                53%           66%          60%
+ *   wrecker              67%           14%          21%
+ *   passes               81%           85%          92%
+ *   stars                76%           59%          61%
+ *   hat-trick            43%           36%          36%
+ *   back-to-back         38%           28%          26%
+ *   final-podium         51%           42%          37%
+ *   champion             24%           10%           8%
+ *   two-fours             0%           15%          10%
+ *   banker                0%            0%           0%     (nobody who spends has 30 at a cut: it has to be meant)
+ *   works-four            —             —           58%
+ *
+ * The dearest pays 60. Before the league, and before any contract, a season
+ * pays 330 on average to a player who is in the top four six seasons in ten
+ * (Club rival 330, Works rival 328; Rookie casual 315), so no contract is
+ * worth more than a fifth of one. Of a season that ends strictly mid-table,
+ * fourth to seventh, which pays 270 to 300, the dearest is a fifth and a
+ * shade over — and a sixth once that season's own two contracts are counted.
+ * The mean of the deck is 50.
+ *
+ * Wanted, and not here because a season does not finish them often enough to
+ * be worth a place: a whole season unwrecked (27% in Rookie, none in a
+ * hundred in Club or Works — it is a title instead).
+ */
+export const CONTRACTS: readonly Contract[] = [
+  { id: 'first-cut', name: 'Still here', text: 'Survive the first cut', renown: SMALL, measure: (s) => [Math.min(s.cutsSurvived, 1), 1] },
+  { id: 'solo-five', name: 'Clear road', text: 'Finish two solo runs in the first five', renown: SMALL, measure: (s) => [Math.min(s.soloTopFive, 2), 2] },
+  { id: 'full-ship', name: 'Full ship', text: 'Take eight mods to a grid', renown: SMALL, measure: (s) => [Math.min(s.modsRaced, 8), 8] },
+  { id: 'dash-mod', name: 'Finders keepers', text: 'Take a mod from a dash', renown: SMALL, measure: (s) => [Math.min(s.dashKinds.part, 1), 1] },
+  { id: 'three-sets', name: 'Three flags', text: 'Race three different sets in one season', renown: SMALL, measure: (s) => [Math.min(s.sets.length, 3), 3] },
+  { id: 'win', name: 'First past the line', text: 'Win a race', renown: MIDDLE, measure: (s) => [Math.min(s.wins, 1), 1] },
+  { id: 'podiums', name: 'On the steps', text: 'Finish three races in the first three', renown: MIDDLE, measure: (s) => [Math.min(s.podiums, 3), 3] },
+  {
+    id: 'distance',
+    name: 'The whole distance',
+    text: `Survive both cuts and fly all ${ROUNDS} races`,
+    renown: MIDDLE,
+    measure: (s) => [Math.min(s.races, ROUNDS), ROUNDS],
+  },
+  { id: 'top-half', name: 'Top half', text: 'Finish the season fifth or better', renown: MIDDLE, measure: (s) => yes(s.complete && s.races > 0 && s.rank <= 5) },
+  { id: 'solo-win', name: 'Alone and fastest', text: 'Win a solo run', renown: MIDDLE, measure: (s) => yes(s.soloPlaces.includes(1)) },
+  {
+    id: 'dash-all',
+    name: 'Every prize',
+    text: 'Reach a reward of your own in every dash',
+    renown: MIDDLE,
+    measure: (s) => [Math.min(s.dashRewards, STAGE_END.length), STAGE_END.length],
+  },
+  { id: 'three-star', name: 'Three stars', text: 'Race a three-star mod', renown: MIDDLE, measure: (s) => [Math.min(s.threeStarsRaced, 1), 1] },
+  { id: 'nine-slots', name: 'Nine slots', text: `End a season with ${MOST_SLOTS} slots`, renown: MIDDLE, measure: (s) => [Math.min(s.slots, MOST_SLOTS), MOST_SLOTS] },
+  { id: 'four-set', name: 'Four of a kind', text: 'Race a set of four', renown: MIDDLE, measure: (s) => [Math.min(most(s.sets.map((set) => set.level)), 2), 2] },
+  { id: 'clean', name: 'Clean hands', text: 'Six races without wrecking or being wrecked', renown: MIDDLE, measure: (s) => [Math.min(s.cleanRaces, 6), 6] },
+  { id: 'wrecker', name: 'Wrecking crew', text: 'Wreck four rivals in a season', renown: MIDDLE, measure: (s) => [Math.min(s.wrecksDealt, 4), 4] },
+  { id: 'passes', name: 'Coming through', text: 'Pass 80 ships in a season', renown: MIDDLE, measure: (s) => [Math.min(s.passes, 80), 80] },
+  { id: 'stars', name: 'Constellation', text: 'End a season holding 15 stars', renown: MIDDLE, measure: (s) => [Math.min(s.stars, 15), 15] },
+  { id: 'hat-trick', name: 'Hat-trick', text: 'Win three races in a season', renown: LARGE, measure: (s) => [Math.min(s.wins, 3), 3] },
+  { id: 'back-to-back', name: 'And again', text: 'Win two races running', renown: LARGE, measure: (s) => [Math.min(winRun(s.places), 2), 2] },
+  {
+    id: 'final-podium',
+    name: 'Last race, first three',
+    text: 'Finish the final race in the first three',
+    renown: LARGE,
+    measure: (s) => yes(s.races >= ROUNDS && (s.places[ROUNDS - 1] ?? 99) <= 3),
+  },
+  { id: 'champion', name: 'The title', text: 'Win the championship', renown: LARGE, measure: (s) => yes(s.champion) },
+  {
+    id: 'two-fours',
+    name: 'Two houses',
+    text: 'Race two different sets of four',
+    renown: LARGE,
+    measure: (s) => [Math.min(s.sets.filter((set) => set.level >= 2).length, 2), 2],
+  },
+  { id: 'banker', name: 'Money in the bank', text: 'Survive a cut holding 30 credits', renown: LARGE, measure: (s) => [Math.min(most(s.bankedAtCuts), 30), 30] },
+  {
+    id: 'works-four',
+    name: 'Works papers',
+    text: `Finish a ${LEAGUES.works.name} season in the top four`,
+    renown: LARGE,
+    measure: (s) => yes(s.league === 'works' && s.complete && s.races > 0 && s.rank <= 4),
+  },
+  ...HULL_IDS.map(onHull),
+];
+
+const BY_ID: ReadonlyMap<string, Contract> = new Map(CONTRACTS.map((contract) => [contract.id, contract]));
+
+export const contractOf = (id: string): Contract | undefined => BY_ID.get(id);
+
+/** How far a season has got with a contract. */
+export function progressOf(contract: Contract, summary: SeasonSummary): Progress {
+  const [got, need] = contract.measure(summary);
+  const have = Math.max(0, Math.min(got, need));
+  return { have, need, done: have >= need };
+}
+
+/**
+ * What a profile has to do before any deck is dealt: three a first season can
+ * reach, each pointing at a different part of the game — the cut, the solo
+ * run, and a ship with eight mods on it, which cannot be had without buying
+ * experience: the one button a new player is slowest to find.
+ */
+export const STARTERS: readonly string[] = ['first-cut', 'solo-five', 'full-ship'];
+
+/** Deck `k`: every contract once, in an order that is the same for everybody. */
+function deckOf(k: number): readonly string[] {
+  const rng = makeRng((0xc0417ac7 ^ Math.imul(k + 1, 0x9e3779b9)) >>> 0);
+  const deck = CONTRACTS.map((contract) => contract.id);
+  for (let i = deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng.unitInterval() * (i + 1));
+    [deck[i], deck[j]] = [deck[j] as string, deck[i] as string];
+  }
+  return deck;
+}
+
+/**
+ * The next contract from the deck: the one the counter deals, or the first
+ * after it that is not one of `avoid`. `counter` comes back moved past
+ * whatever was dealt.
+ */
+export function drawContract(counter: number, avoid: readonly string[]): { readonly id: string; readonly counter: number } {
+  const size = CONTRACTS.length;
+  let at = Number.isFinite(counter) ? Math.max(0, Math.floor(counter)) : 0;
+  // Two decks is enough to pass over anything that can be avoided and still find one.
+  for (let guard = 0; guard < size * 2; guard += 1) {
+    const id = deckOf(Math.floor(at / size))[at % size] as string;
+    at += 1;
+    if (!avoid.includes(id)) return { id, counter: at };
+  }
+  return { id: (CONTRACTS[0] as Contract).id, counter: at };
+}
+
+/** What is active, and where the deck stands. */
+export interface ContractState {
+  /** The contracts to do: `ACTIVE` of them, no two the same. */
+  readonly active: readonly string[];
+  /** How many have been dealt from the deck. */
+  readonly drawn: number;
+  /** Whether this season's free swap has been used. */
+  readonly swapped: boolean;
+}
+
+export const NEW_CONTRACTS: ContractState = { active: STARTERS, drawn: 0, swapped: false };
+
+/** A contract state out of anything: unknown and repeated contracts go, and the deck fills the places they leave. */
+export function contractsFrom(value: unknown): ContractState {
+  const raw = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+  if (raw === undefined) return NEW_CONTRACTS;
+  const list = Array.isArray(raw['active']) ? (raw['active'] as unknown[]) : [];
+  const active: string[] = [];
+  for (const id of list) {
+    if (typeof id === 'string' && BY_ID.has(id) && !active.includes(id) && active.length < ACTIVE) active.push(id);
+  }
+  const drawnRaw = raw['drawn'];
+  let drawn = typeof drawnRaw === 'number' && Number.isFinite(drawnRaw) ? Math.max(0, Math.floor(drawnRaw)) : 0;
+  while (active.length < ACTIVE) {
+    const next = drawContract(drawn, active);
+    active.push(next.id);
+    drawn = next.counter;
+  }
+  return { active, drawn, swapped: raw['swapped'] === true };
+}
+
+/** The contracts a season finished, of those that are active. */
+export const finishedBy = (state: ContractState, summary: SeasonSummary): readonly Contract[] =>
+  state.active.flatMap((id) => {
+    const contract = contractOf(id);
+    return contract !== undefined && progressOf(contract, summary).done ? [contract] : [];
+  });
+
+/**
+ * A season has been paid: every contract in `done` gives its place to the
+ * next from the deck — never one that is active, nor one that has just been
+ * finished — and the free swap comes back.
+ */
+export function replaceDone(state: ContractState, done: readonly string[]): { readonly state: ContractState; readonly replaced: readonly { readonly id: string; readonly by: string }[] } {
+  let drawn = state.drawn;
+  const active = [...state.active];
+  const replaced: { id: string; by: string }[] = [];
+  active.forEach((id, slot) => {
+    if (!done.includes(id)) return;
+    const next = drawContract(drawn, [...active, ...done]);
+    drawn = next.counter;
+    active[slot] = next.id;
+    replaced.push({ id, by: next.id });
+  });
+  return { state: { active, drawn, swapped: false }, replaced };
+}
+
+/**
+ * Swap the contract in a place for the next from the deck: once a season,
+ * free. The same state back if the swap has been used, or there is no such place.
+ */
+export function swapContract(state: ContractState, slot: number): ContractState {
+  if (state.swapped || !Number.isInteger(slot) || slot < 0 || slot >= state.active.length) return state;
+  const next = drawContract(state.drawn, state.active);
+  const active = state.active.map((id, i) => (i === slot ? next.id : id));
+  return { active, drawn: next.counter, swapped: true };
+}

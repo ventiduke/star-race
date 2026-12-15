@@ -231,7 +231,9 @@ describe('the profile', () => {
       seen: ['howto', 'howto', 'something-later'],
       pass: { tier: 4 },
     });
+    // Everything the pass keeps is there too, from nothing: `tests/arena/meta.test.ts` reads those fields.
     expect(migrated).toEqual({
+      ...defaultProfile(),
       v: PROFILE_VERSION,
       settings: { sound: false, rate: 1, camera: 'pack', quality: 'high' },
       seen: ['howto'],

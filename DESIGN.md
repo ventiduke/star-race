@@ -1139,7 +1139,7 @@ was simply given more could not be learned from.
 | Spends down before the end | no, and leaves 4 in its pocket | yes | yes |
 | Wants a navigator from | the second cut | race three | before race one |
 | Held to a share of its pace | **no** | no | no |
-| Renown multiplied by | 1 | 1.5 | 2 |
+| Renown multiplied by (see _The Pass_) | 1 | 1.4 | 1.7 |
 
 A Rookie rival buys from the first shop it sees, never looks again, hoards,
 and **never buys experience**: its ship grows as fast as racing grows it — a
@@ -1212,6 +1212,169 @@ first still holds and the second does not:
   end; not flown again). Not kept.
 
 What each league is like to play is under _What has been measured_.
+
+## The Pass
+
+What a player keeps from one season to the next. **None of it reaches a race**:
+the pass gives looks and records, never power, and a hull or a league is never
+locked. No timers, no expiry, nothing to buy, nothing lost by not playing. All
+of it is pure and lives in `src/arena/meta/`, under the simulation's lint
+boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
+else. *The screens that show it are not built yet: this is the rule they will
+show.*
+
+### Renown
+
+A season pays **Renown** for what was done in it (`renownOf`, numbers in
+`meta/numbers.ts`):
+
+| For | Renown |
+| --- | --- |
+| Each race, by place 1 to 10 | 18, 15, 13, 11, 9, 8, 7, 6, 5, 4 |
+| Each solo run, places 1 to 5 | 15, 12, 10, 8, 6 |
+| A reward reached in a dash (not a leftover) | 10 |
+| Each cut survived | 30 |
+| Final place in the championship, 1 to 10 | 120, 100, 85, 70, 55, 55, 55, 40, 40, 40 |
+| The first season flown on each hull | 100 |
+| A contract finished | 40, 50 or 60 |
+| The league | the whole sum × 1 (Rookie), × 1.4 (Club), × 1.7 (Works), rounded once |
+
+A season that is cut short has the rest run without the player and is paid its
+final place; one that is abandoned has no final place and is paid for
+everything else. A results sheet can show what a round added
+(`renownGain(before, after)`): those add up, exactly, to what the track paid
+(`earnedSoFar`), and the season's own sheet pays the rest — the final place,
+the hull, the contracts.
+
+### Tiers
+
+Thirty tiers; tier *n* costs `200 + 15·n` Renown, 12,975 in all (`passOf`).
+After the thirtieth the bar counts **laps of the pass**, 600 Renown each: a
+number and nothing else. Every tier gives one thing to wear (`PASS_TIERS`):
+
+| Tier | Gives | Tier | Gives | Tier | Gives |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Paint: Bronze | 11 | Paint: Mulberry | 21 | Badge: Comet |
+| 2 | Pattern: Split | 12 | Badge: Gate | 22 | Pattern: Band |
+| 3 | Badge: Spark | 13 | Pattern: Chevrons | 23 | Paint: Lagoon |
+| 4 | Trim: Ink | 14 | Paint: Indigo | 24 | Badge: Orbit |
+| 5 | Paint: Orchid | 15 | Badge: Pennant | 25 | Plate: Outline |
+| 6 | Badge: Delta | 16 | Trim: Gilt | 26 | Paint: Amethyst |
+| 7 | Finish: Matte | 17 | Paint: Coral | 27 | Badge: Corona |
+| 8 | Paint: Olive | 18 | Badge: Flight | 28 | Trim: Ember |
+| 9 | Badge: Rails | 19 | Finish: Gloss | 29 | Badge: Nova |
+| 10 | Plate: Block | 20 | Paint: Magenta | 30 | Finish: Polished metal |
+
+### What there is to wear
+
+| Kind | What it is | In all | Free from the start |
+| --- | --- | --- | --- |
+| Paint | the hull's main colour | 12 | Cobalt, Sky, Heather |
+| Trim | the second colour, laid on by the pattern | 5 | Ice, White |
+| Finish | how the paint takes the light | 4 | Satin |
+| Pattern | how the trim is laid on | 5 | Solid, Stripe |
+| Badge | the mark beside the number | 12, and none | Star, Chevron |
+| Plate | how the number is lettered | 3 | Slant |
+| Number | two digits, 00 to 99, never a rival's | — | all |
+| Title | a word under the player's name | 11 | Rookie |
+
+A fresh profile wears what the game wore before any of this: Cobalt with an
+Ice stripe, a Star, 07. **Every paint is a colour no rival flies**: at least
+0.14 from every rival's colour in OKLab (the two nearest rivals, red and
+orange, are 0.13 apart) and at least 0.12 from every other paint, with a
+contrast of 3.5 or more on the page; a test measures it against the livery
+table as it is. A badge is called an emblem in the code and by the renderer,
+and a *badge* on screen, because an emblem is already an augment.
+
+**Titles come from records, not tiers**: Club Racer (reach the final in Club
+or Works), Works Driver (top four in Works), Champion, Double Champion, Works
+Champion, Untouchable (a whole season, flown to the last race, never wrecked),
+Tycoon (end such a season with 60 credits), and one for a title on each hull —
+Needlepoint, Lamplighter, Ironsmith.
+
+### Contracts
+
+Three are active at a time (`meta/contracts.ts`). Each is a question asked of
+**one season's** summary, with a number for how far it has got: nothing is
+carried over, and nothing expires — a contract stays until it is done or
+swapped. When a season is paid, the contracts it finished pay and are replaced
+from a deck: every contract once, shuffled by the seeded generator, dealt by a
+counter in the profile, never one that is already active. **One contract a
+season may be swapped** for the next in the deck, free. A new profile starts
+on three a first season can reach: survive the first cut, finish two solo runs
+in the first five, take eight mods to a grid.
+
+Twenty-eight: survive the first cut · two solo runs in the first five · eight
+mods on a grid · a mod from a dash · three different sets · a season on each
+hull (three) — 40 each. Win a race · three podiums · all sixteen races · finish
+fifth or better · win a solo run · a reward in every dash · race a three-star
+mod · nine slots · a set of four · six races with no wreck either way · wreck
+four rivals · pass 80 ships · end holding 15 stars — 50 each. Three wins · two
+wins running · a podium in the final · the title · two sets of four · survive
+a cut holding 30 credits · top four in Works — 60 each.
+
+**Wanted and not there, because a season's record cannot say them**: wrecking
+three rivals in *one* race, gaining five places from the grid, winning from
+the back row (the ledger keeps totals and no grid), a title without a reroll
+(rerolls are not counted), a set of six (there is none). A whole season
+unwrecked was measured — 27% of a casual's Rookie seasons, none in a hundred
+in Club or Works — and is a title, not a contract.
+
+### The profile
+
+`star-race.profile.v1` holds, beside the settings: the Renown, the look
+chosen, the records (seasons, finals and titles by league and hull, best
+place, races, wins, podiums, the longest run of wins, wrecks, the quickest
+race of each stage, the faction whose set of four is raced most often,
+contracts done), the titles earned, the three contracts and where the deck
+stands, and which seasons have been paid. It is version 2; a version 1 profile
+keeps its settings, hints and setup, and gains the rest from nothing.
+
+**A season is paid once** (`applySeason(profile, summary, id)`). What
+identifies a season is not its seed — the same seed can be played twice — but
+a number taken from the profile when the season is started (`beginSeason`) and
+kept beside the season in the save. Handed a number that has been paid, the
+profile comes back untouched, with what that season paid if it was the last.
+
+### How fast it goes
+
+Measured 2026-12-15 with the ladder's scripted players in the seat, 100
+seasons a row, seeds 1000 on (`npm run arena:renown`). *Before* is what a
+season pays before the hull's first season and before any contract.
+
+| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 |
+| --- | --- | --- | --- | --- | --- |
+| Rookie | casual, rerolls | 57% | 315 | 414 | 32 |
+| Rookie | the old All-rounder | 97% | 512 | 611 | 22 |
+| Rookie | pace-per-credit searcher | 100% | 543 | 642 | 21 |
+| Club | casual, rerolls | 1% | 142 | 281 | 47 |
+| Club | the old All-rounder | 33% | 353 | 492 | 27 |
+| Club | a rival's brain | 62% | 463 | 602 | 22 |
+| Club | pace-per-credit searcher | 63% | 485 | 624 | 21 |
+| Works | a rival's brain | 58% | 558 | 727 | 18 |
+| Works | pace-per-credit searcher | 58% | 549 | 718 | 19 |
+
+- **A player in the top four most seasons, doing two contracts a season,
+  walks the pass in 18 to 22 seasons** in any league. Doing none, 20 to 28.
+- **A first season in Club that ends in the middle of the table (4th to 7th)
+  reaches tier 2 or 3**: all 114 such seasons of the three Club rows that have
+  them. **A first season in Rookie that ends there reaches tier 1 or 2**
+  (17 and 10 of the casual's 27): a first season is in Rookie, and the pass is
+  slower there than the target written for Club. One cut at race eight reaches
+  tier 1 or, for one in six of the casual's Rookie seasons, no tier at all.
+- **A strong player is paid about the same in every league** before contracts
+  (543 in Rookie, 485 in Club, 549 in Works for the searcher) and more in a
+  harder one with them. The spec's table (30 for a win, 200 for the title, × 1
+  / 1.5 / 2) paid a Rookie season won from the front 840 and walked the pass
+  in 13; the tables were flattened until it did not.
+- **No contract is worth more than a fifth of a season**: the dearest is 60,
+  against the 330 a season pays, before the league and before contracts, to a
+  player in the top four six seasons in ten. Against a season that ends
+  strictly fourth to seventh (270 to 300) it is a fifth and a shade over; a
+  sixth with that season's own two contracts counted.
+- The scripts do not chase contracts: left alone they finish one season in
+  nine, because the deck soon deals a hull they do not fly. Two a season is
+  what a player who reads them is assumed to do, not something measured.
 
 ## What the player sees
 
