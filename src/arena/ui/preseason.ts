@@ -26,7 +26,6 @@ import type { SeasonChoice } from '../app/profile';
 import {
   EMBLEM_BOX,
   KIND_NAME,
-  PASS_TIERS,
   idOf,
   itemOf,
   itemsOf,
@@ -40,7 +39,7 @@ import {
   type Reward,
 } from '../meta/cosmetics';
 import { PASS } from '../meta/numbers';
-import { tierCost, type PassState } from '../meta/pass';
+import type { PassState } from '../meta/pass';
 import type { Unlocks } from '../meta/profile';
 import { leagueTimes } from '../meta/renown';
 import { LEAGUE_IDS } from '../sim/brain';
@@ -48,7 +47,6 @@ import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
 import { RIVALS } from '../sim/season';
 import { HULL_TRAITS, LEAGUES } from '../sim/tuning';
 import { leagueFacts, leagueLine } from './setup';
-import type { SheetSpec } from './sheet';
 
 // ---------------------------------------------------------------------------
 // Pictures. Drawn here, like every other picture in the game: nothing is loaded.
@@ -143,9 +141,10 @@ const DECALS: Readonly<Record<HullId, { number: readonly [number, number, number
  * The player's ship as a drawing, from above: the hull that is chosen, in the
  * paint, with the trim laid on it by the pattern, the finish's light on it,
  * its badge and its number. What stands in the middle of the screen until the
- * 3D turntable has arrived — and for good, where there is no WebGL.
+ * 3D turntable has arrived — and for good, where there is no WebGL. `cut` is the id of
+ * its clip: one of its own for every drawing on a page that has more than one.
  */
-export function flatShip(hull: HullId, look: Look): string {
+export function flatShip(hull: HullId, look: Look, cut = `ps-cut-${hull}`): string {
   const livery = liveryOf(look);
   const shape = HULL_SHAPE[hull];
   const { number, badge } = DECALS[hull];
@@ -159,8 +158,8 @@ export function flatShip(hull: HullId, look: Look): string {
       ? ''
       : `<g transform="translate(${badge[0]} ${badge[1]}) scale(${(badge[2] / EMBLEM_BOX).toFixed(3)})" fill="${ink}"><path d="${livery.mark}"/></g>`;
   return `<svg class="ps-flat" viewBox="0 0 ${SHIP.w} ${SHIP.h}" role="img" aria-label="Your ship: ${HULL_NAME[hull]}, number ${look.number}">
-    <defs><clipPath id="ps-cut-${hull}"><path d="${shape}"/></clipPath></defs>
-    <g clip-path="url(#ps-cut-${hull})">
+    <defs><clipPath id="${cut}"><path d="${shape}"/></clipPath></defs>
+    <g clip-path="url(#${cut})">
       <rect width="${SHIP.w}" height="${SHIP.h}" fill="${cssOf(livery.primary)}"/>
       <g fill="${cssOf(livery.accent)}">${coatShapes(look.pattern, SHIP.w, SHIP.h, hull === 'anvil')}</g>
       <rect width="${SHIP.w}" height="${SHIP.h}" fill="url(#ps-sheen-${look.finish})"/>
@@ -568,39 +567,4 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
 /** The group a kind of thing is offered in. */
 export function tabOf(kind: Kind): LookTab {
   return kind === 'paint' ? 'paint' : kind === 'trim' ? 'trim' : kind === 'pattern' || kind === 'finish' ? 'coat' : kind === 'emblem' ? 'badge' : 'number';
-}
-
-// ---------------------------------------------------------------------------
-// The pass, until it has a sheet of its own
-// ---------------------------------------------------------------------------
-
-/**
- * What the pass chip opens **for now**: where the pass stands and the next few
- * things it gives, on the ordinary sheet. A stand-in — the pass has a sheet of
- * its own coming (the thirty tiers as a strip, the contracts), and that sheet
- * takes this one's place here and nowhere else.
- */
-export function passStubSheet(pass: PassState, unlocks: Unlocks): SheetSpec {
-  const coming = PASS_TIERS.filter((reward) => !unlocks.has(reward.id)).slice(0, 5);
-  const rows = coming
-    .map((reward) => {
-      const item = itemOf(reward.id);
-      if (item === undefined) return '';
-      const pip =
-        item.colour !== undefined
-          ? `<span class="pp-pip" style="background:${cssOf(item.colour)}"></span>`
-          : item.path !== undefined && item.path !== ''
-            ? badgeSvg(item.path, 'pp-pip')
-            : '<span class="pp-pip plain"></span>';
-      return `<li><i>Tier ${reward.tier}</i>${pip}<span>${esc(rewardName(item))}</span><em>${tierCost(reward.tier)} Renown</em></li>`;
-    })
-    .join('');
-  return {
-    kind: 'pass',
-    title: pass.full ? `Lap ${pass.laps + 1}` : `Tier ${pass.tier}`,
-    label: 'The pass',
-    detail: `${pass.into} of ${pass.need} Renown toward ${pass.full ? 'the next lap' : `tier ${pass.tier + 1}`}. Renown is earned by racing: a place in every race, every cut survived, where the season ends. Nothing on the pass changes a race.`,
-    body: coming.length === 0 ? '<p class="ps-passnone">Every tier has been reached.</p>' : `<ol class="ps-passlist">${rows}</ol>`,
-    actions: [{ act: 'close', label: 'Back' }],
-  };
 }

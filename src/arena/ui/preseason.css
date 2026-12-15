@@ -738,47 +738,6 @@ span.pp-pip {
   filter: brightness(1.12);
 }
 
-/* --- What the pass chip opens, until the pass has a sheet of its own ------- */
-
-.ps-passlist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s2);
-}
-.ps-passlist li {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 28px;
-  padding: var(--s1) var(--s3);
-  background: var(--plate);
-  font-size: var(--t-body);
-}
-.ps-passlist li i {
-  flex: none;
-  width: 54px;
-  font: 600 var(--t-label) / 1 var(--display);
-  font-style: normal;
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--amber);
-}
-.ps-passlist li em {
-  margin-left: auto;
-  font: 500 var(--t-label) / 1 var(--display);
-  font-style: normal;
-  letter-spacing: var(--ls-name);
-  text-transform: uppercase;
-  color: var(--dim);
-}
-.ps-passnone {
-  margin: 0;
-  font-size: var(--t-body);
-  color: var(--soft);
-}
-
 /* --- Sizes ---------------------------------------------------------------- */
 
 /* A panel with the height for three rows shows every paint and every badge at once, and nothing slides:

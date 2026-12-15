@@ -12,7 +12,7 @@ import {
   type Look,
 } from '../../src/arena/meta/cosmetics';
 import { passOf, renownFor } from '../../src/arena/meta/pass';
-import { defaultProfile, unlocksFor, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
+import { defaultProfile, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
 import { leagueTimes } from '../../src/arena/meta/renown';
 import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
@@ -24,7 +24,6 @@ import {
   LOOK_TABS,
   flatShip,
   mountPreseason,
-  passStubSheet,
   preseasonHtml,
   tabOf,
   takenNumbers,
@@ -418,25 +417,5 @@ describe('the ship as a drawing, until the turntable arrives', () => {
     expect(page(preseasonHtml(faceOf(profile, { staged: true }), { tab: 'paint' })).querySelector('.ps')?.classList.contains('staged')).toBe(true);
     // It is there either way: the screen is whole before the stage has been fetched.
     expect(page(preseasonHtml(faceOf(profile, { staged: true }), { tab: 'paint' })).querySelector('.ps-flat')).not.toBeNull();
-  });
-});
-
-describe('what the pass chip opens, until the pass has a sheet of its own', () => {
-  it('says where the pass stands and the next things it gives, with one way back', () => {
-    const profile = atTier(3);
-    const sheet = passStubSheet(passOf(profile.renown), unlocksOf(profile));
-    expect(sheet.title).toBe('Tier 3');
-    expect(sheet.detail).toMatch(/^0 of \d+ Renown toward tier 4\./);
-    const root = document.createElement('div');
-    root.innerHTML = sheetHtml(sheet);
-    const rows = [...root.querySelectorAll('.ps-passlist li')];
-    expect(rows.map((row) => row.querySelector('i')?.textContent)).toEqual(['Tier 4', 'Tier 5', 'Tier 6', 'Tier 7', 'Tier 8']);
-    expect(rows[0]?.textContent).toContain('Ink trim');
-    expect(root.querySelectorAll('[data-primary]')).toHaveLength(1);
-    expect(sheet.actions).toEqual([{ act: 'close', label: 'Back' }]);
-    // With every tier reached there is nothing left to list.
-    const full = passStubSheet(passOf(renownFor(30)), unlocksFor(renownFor(30), []));
-    expect(full.title).toBe('Lap 1');
-    expect(full.body).toContain('Every tier has been reached');
   });
 });

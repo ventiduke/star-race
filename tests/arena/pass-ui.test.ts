@@ -2,15 +2,16 @@
 // The pass on the sheets: what each round says it added, what the season's
 // own sheet says it paid, the pass sheet and the profile sheet.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOOK, itemOf } from '../../src/arena/meta/cosmetics';
+import { contractOf } from '../../src/arena/meta/contracts';
+import { DEFAULT_LOOK, itemOf, PASS_TIERS } from '../../src/arena/meta/cosmetics';
 import { renownFor } from '../../src/arena/meta/pass';
-import { applySeason, defaultProfile, type Profile } from '../../src/arena/meta/profile';
+import { applySeason, defaultProfile, withSwap, type Profile } from '../../src/arena/meta/profile';
 import { earnedSoFar } from '../../src/arena/meta/renown';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { chooseFor, dashDue, endStage, finishSeason, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
 import { summaryOf } from '../../src/arena/sim/summary';
 import { dashDoneSheet } from '../../src/arena/ui/dash';
-import { roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
+import { passSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
 import { resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { seasonSheet } from '../../src/arena/ui/summary';
@@ -157,5 +158,62 @@ describe("the season's own sheet", () => {
       expect(page.querySelector(`[data-k="${item.id}"]`)?.textContent).toBe('Worn');
       expect(page.querySelector('.pf.go')).toBeNull();
     }
+  });
+});
+
+describe('the pass sheet', () => {
+  const sheetFor = (profile: Profile, running = false) => {
+    const page = document.createElement('div');
+    const sheet = passSheet({ profile, hull: 'needle', league: 'club', progress: summaryOf(newSeason(1, { league: 'club' })), running });
+    page.innerHTML = sheetHtml(sheet);
+    return { sheet, page };
+  };
+
+  it('lays out all thirty tiers, those reached as yours and exactly one as next', () => {
+    for (const tier of [0, 1, 7, 29]) {
+      const { page, sheet } = sheetFor({ ...defaultProfile(), renown: renownFor(tier) + 5 });
+      const tiles = [...page.querySelectorAll('.pt-strip .pt')];
+      expect(tiles).toHaveLength(PASS_TIERS.length);
+      expect(page.querySelectorAll('.pt.claimed')).toHaveLength(tier);
+      const next = [...page.querySelectorAll('.pt.next')];
+      expect(next).toHaveLength(1);
+      expect(next[0]?.textContent).toContain(`Tier ${tier + 1}`);
+      // The strip opens on it.
+      expect(next[0]?.hasAttribute('data-into-view')).toBe(true);
+      expect(page.querySelectorAll('[data-into-view]')).toHaveLength(1);
+      expect(sheet.title).toBe(`Tier ${tier}`);
+      // Every tile has its reward's picture and name.
+      for (const [i, tile] of tiles.entries()) {
+        const item = itemOf(PASS_TIERS[i]?.id ?? '');
+        expect(tile.querySelector('.pr-pic')).not.toBeNull();
+        expect(tile.textContent).toContain(item?.name ?? '?');
+      }
+    }
+    // Walked to the end: every tier is yours, none is next, and the laps count on.
+    const { page, sheet } = sheetFor({ ...defaultProfile(), renown: renownFor(PASS_TIERS.length) + 700 });
+    expect(page.querySelectorAll('.pt.claimed')).toHaveLength(PASS_TIERS.length);
+    expect(page.querySelectorAll('.pt.next')).toHaveLength(0);
+    expect(sheet.title).toBe('Lap 2');
+  });
+
+  it('lists the three contracts with what each pays in this league, a swap on each until it is used, and says once that none of it is power', () => {
+    const profile = defaultProfile();
+    const { page } = sheetFor(profile);
+    const rows = [...page.querySelectorAll('.pc')];
+    expect(rows).toHaveLength(3);
+    for (const [i, row] of rows.entries()) {
+      const contract = contractOf(profile.contracts.active[i] ?? '');
+      expect(row.querySelector('.pc-pay b')?.textContent).toBe(String(Math.round((contract?.renown ?? 0) * 1.4)));
+      expect(row.querySelector('.pc-far em')?.textContent).toMatch(/^0 \/ \d+$/);
+      expect(row.querySelector('[data-do="swap"]')?.getAttribute('data-k')).toBe(String(i));
+    }
+    const said = textOf(page.innerHTML);
+    expect(said.match(/Nothing here is power, nothing has a timer, nothing is bought\./g)).toHaveLength(1);
+    // The swap used: another contract in its place, and no more swaps this season.
+    const swapped = withSwap(profile, 1);
+    expect(swapped.contracts.active[1]).not.toBe(profile.contracts.active[1]);
+    const after = sheetFor(swapped).page;
+    expect(after.querySelectorAll('[data-do="swap"]')).toHaveLength(0);
+    expect(textOf(after.innerHTML)).toContain('free swap is used');
   });
 });

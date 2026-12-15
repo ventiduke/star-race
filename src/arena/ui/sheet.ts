@@ -104,6 +104,15 @@ export function mountSheets(root: HTMLElement): Sheets {
       const kept = was?.scrollTop ?? 0;
       const slid = [...root.querySelectorAll<HTMLElement>('.sh-body [data-slide]')].map((el) => el.scrollLeft);
       root.innerHTML = sheetHtml(spec);
+      // Laid out before anything is measured or scrolled: a layer that is not shown has no sizes.
+      root.classList.add('on');
+      // Opened afresh, a strip that slides sideways starts with the thing it is about in its middle.
+      const into = was === null ? root.querySelector<HTMLElement>('[data-slide] [data-into-view]') : null;
+      const strip = into?.closest<HTMLElement>('[data-slide]');
+      if (into !== null && into !== undefined && strip !== null && strip !== undefined) {
+        // The strip is positioned, so a tile is measured from its left edge.
+        strip.scrollLeft = Math.max(0, into.offsetLeft - (strip.clientWidth - into.offsetWidth) / 2);
+      }
       if (was !== null) {
         const body = root.querySelector<HTMLElement>('.sh-body');
         if (body !== null) body.scrollTop = kept;
@@ -111,7 +120,6 @@ export function mountSheets(root: HTMLElement): Sheets {
           el.scrollLeft = slid[i] ?? el.scrollLeft;
         });
       }
-      root.classList.add('on');
       edges();
       // And once more when it has been laid out with its fonts.
       window.requestAnimationFrame(edges);

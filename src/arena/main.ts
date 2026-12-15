@@ -33,6 +33,7 @@ import {
   withSettings,
   STOCK_CHOICE,
   withSetup,
+  withSwap,
   type Hint,
   type SeasonChoice,
   type View,
@@ -85,14 +86,14 @@ import { idOf, itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
 import { endSeason, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor, setPlayerTitle } from './ui/looks';
-import { roundRenown, type RoundRenown } from './ui/pass';
+import { passSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, resultSheet } from './ui/results';
 import { seasonSheet } from './ui/summary';
 import { STRETCH_NAME } from './ui/route';
-import { mountPreseason, passStubSheet, type LookTab } from './ui/preseason';
+import { mountPreseason, type LookTab } from './ui/preseason';
 import { mountSheets } from './ui/sheet';
 
 /**
@@ -588,17 +589,36 @@ const pre = mountPreseason($('pre'), {
   onLook: (change) => wear(change),
   onRefused: () => say('no'),
   onStart: () => beginSeason(),
-  onPass: () => {
-    // The pass has a sheet of its own coming; until it does, this says where it stands.
-    sheets.open(passStubSheet(passFor(store.profile), unlocksOf(store.profile)), (act) => {
-      if (act === 'close') sheets.close();
-    });
-  },
+  onPass: () => openPass(),
   onTurn: (by) => {
     if (by === undefined) stage?.poseStudio();
     else stage?.turnStudio(by);
   },
 });
+
+/**
+ * The pass (`ui/pass.ts`): the thirty tiers, the three contracts and the free
+ * swap. From the screen a season starts from it is about the season to come —
+ * the hull and league picked, and contracts not yet begun; during a season,
+ * about the season being flown.
+ */
+function openPass(): void {
+  const between = mode === 'setup';
+  const hull = between ? choice.hull : (hullFrom(playerOf(season).garage.augments) ?? DEFAULT_HULL);
+  const league = between ? choice.league : season.league;
+  // Between seasons the contracts are measured against a season nothing has been flown in.
+  const progress = summaryOf(between ? newSeason(1, choice) : season);
+  sheets.open(passSheet({ profile: store.profile, hull, league, progress, running: !between }), (act, key) => {
+    if (act === 'swap') {
+      const was = store.profile;
+      store.update((profile) => withSwap(profile, Number(key)));
+      say(store.profile === was ? 'no' : 'pick');
+      openPass();
+    } else if (act === 'close') {
+      sheets.close();
+    }
+  });
+}
 
 /** The screen again, with what is chosen now: after every pick, and when the turntable arrives. */
 function showSetup(): void {
