@@ -1342,7 +1342,7 @@ A season pays **Renown** for what was done in it (`renownOf`, numbers in
 | Each cut survived | 40 |
 | Final place in the championship, 1 to 10 | 120, 100, 85, 70, 55, 55, 55, 40, 40, 40 |
 | The first season flown on each hull | 100 |
-| A contract finished | 40, 50 or 60 |
+| A contract finished | 40, 50 or 55 |
 | The league | the whole sum × 1 (Rookie), × 1.4 (Club), × 1.7 (Works), rounded once |
 
 A season that is cut short has the rest run without the player and is paid its
@@ -1480,9 +1480,11 @@ season and before any contract.
   harder one with them. The spec's table (30 for a win, 200 for the title, × 1
   / 1.5 / 2) paid a Rookie season won from the front 840 and walked the pass
   in 13; the tables were flattened until it did not.
-- **No contract is worth more than a fifth of a season**: the dearest is 60,
+- **No contract is worth more than a fifth of a season**: the dearest is 55,
   against the 318 a season pays the middle of the Club field before the
-  league and before contracts. Against a season that ends strictly fourth to
+  league and before contracts. It was 60 until there were six factions: with
+  36 parts that middle of the field holds fewer stars and fewer sets of four,
+  and the twelve seasons the test flies paid it 294. Against a season that ends strictly fourth to
   seventh, with its own two contracts, it is about a seventh.
 - **Why a race pays 19 to 5 and a cut 40**: when Club's rivals were given
   favourites the middle of the Club field fell from the top four in 62

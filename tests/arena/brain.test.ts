@@ -199,8 +199,10 @@ describe('a rival managing its ship', () => {
     const nine = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'debris-scanner', 'afterburner'];
     const garage = big({ parts: nine.map((id) => mod(id)), credits: 12, shop: ['winglets', null, null, null, null] });
     const brain = works('racer');
-    // Early on there are forty shops to come, and two more Winglets among them nearly for certain.
-    expect(waitingOf(brain.shop({ ...garage, shop: ['winglets', null, null, null, null] }, visit(4)), 'winglets')).toBeGreaterThan(0);
+    // Early on there are forty shops to come, and two more Winglets among them nearly for certain. With six
+    // factions a part is a third rarer in a shop than with four, and this ship starts the star up to visit 3
+    // (it was visit 4 and later with four factions).
+    expect(waitingOf(brain.shop({ ...garage, shop: ['winglets', null, null, null, null] }, visit(1)), 'winglets')).toBeGreaterThan(0);
     // Three visits from the end there are not: the spare would hold its place for nothing, and is left.
     const late = brain.shop(garage, visit(ROUNDS - 3));
     expect(builtOf(late, 'winglets')?.copies).toBe(COPIES_FOR[0]);

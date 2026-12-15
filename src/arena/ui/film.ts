@@ -96,6 +96,18 @@ export const PART_SHAPE: Readonly<Record<string, string>> = {
   'race-uplink': 'race-uplink',
   'evasion-plotter': 'evasion-plotter',
   prospector: 'prospector',
+  governor: 'governor',
+  keel: 'keel',
+  strongbox: 'strongbox',
+  'bounty-hook': 'bounty-hook',
+  ledger: 'ledger',
+  tollgate: 'tollgate',
+  flywheel: 'flywheel',
+  'trim-vanes': 'trim-vanes',
+  'crash-cage': 'crash-cage',
+  'shock-lance': 'shock-lance',
+  'pace-clock': 'pace-clock',
+  'racing-line': 'racing-line',
 };
 
 /** What each type glows in on the model: the colour the garage gives it (`--drive` and the rest, in tokens.css). */

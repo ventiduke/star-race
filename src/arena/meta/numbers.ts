@@ -43,8 +43,9 @@
  *     tier 3, none tier 4). **In Rookie, where a first season really is, it
  *     reaches tier 1 or 2** (3 and 10 of the casual's 13);
  *   - no contract is worth more than a fifth of a typical season: the dearest
- *     is 60, and the middle of the Club field is paid 318 before the league
- *     (a fifth is 64);
+ *     is 55 (60 until there were six factions, when the twelve seasons the
+ *     test flies paid 294), and the middle of the Club field is paid 318
+ *     before the league (a fifth is 64);
  *   - a strong player is not paid more for winning Rookie from the front than
  *     for holding their own in Works: 577, 600 and 594 for the searcher.
  *

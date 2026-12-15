@@ -18,7 +18,8 @@
 // gaining five places from the grid, winning from the back row and winning a
 // title without a reroll were all wanted and are not here: the season keeps
 // its wrecks as a total, and keeps neither a grid nor a count of rerolls. A
-// six-set is not here because the game has none.
+// six-set is not here: with 36 parts it is a commitment a season seldom
+// makes, and the scripts the deck is measured with never do.
 
 import { makeRng } from '../../sim/rng';
 import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
@@ -65,7 +66,7 @@ export const winRun = (places: readonly number[]): number => {
 // built or raced for. See `PACING` below for what they were measured against.
 const SMALL = 40;
 const MIDDLE = 50;
-const LARGE = 60;
+const LARGE = 55;
 
 /** The race the first cut comes after: a hull's hours are flown up to it. */
 const FIRST_CUT = CUT_AFTER[0] ?? ROUNDS;
@@ -113,12 +114,17 @@ const onHull = (hull: HullId): Contract => ({
  *   banker                 1%         0%         0%         0%     (nobody who spends has 30 at a cut: it has to be meant)
  *   works-four              —          —          —        57%
  *
- * The dearest pays 60. Before the league, and before any contract, a season
+ * The dearest pays 55. Before the league, and before any contract, a season
  * pays the middle of the Club field 318 on average (`numbers.ts`), so no
  * contract is worth more than a fifth of one; the Works rival is paid 354
  * and the Rookie casual 473. Of a season that ends strictly mid-table, fourth
  * to seventh, with its own two contracts counted, the dearest is about a
- * seventh. The mean of the deck is 49.6.
+ * seventh. The dearest paid 60 until there were six factions: the twelve Club
+ * seasons `pacing.test.ts` flies then paid 294 (a fifth of it 58.8), because
+ * with 36 parts a ship holds fewer stars and finishes fewer sets of four —
+ * the Club rival finishes four-set in 52 seasons of a hundred (77 before),
+ * two-fours in 1 (17), stars in 33 (52), hat-trick in 23 (28). The rest of
+ * this table is as measured with four factions.
  *
  * Wanted, and not here because a season does not finish them often enough to
  * be worth a place: a whole season unwrecked (27% in Rookie, none in a
