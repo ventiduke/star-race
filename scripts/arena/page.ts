@@ -175,8 +175,8 @@ ${tbl(
   ]),
 )}
 ${tbl(
-  ['Set', 'Flown at two', 'Place', 'Flown at four', 'Place', 'Two or more at the end', 'Four at the end'],
-  c.sets.map((s) => [esc(s.faction), pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.endTwo), pct(s.endFour)]),
+  ['Set', 'Flown at two', 'Place', 'Flown at four', 'Place', 'Flown at six', 'Place', 'Two or more at the end', 'Four or more at the end', 'Six at the end'],
+  c.sets.map((s) => [esc(s.faction), pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.six), num(s.sixPlace), pct(s.endTwo), pct(s.endFour), pct(s.endSix)]),
 )}`);
 
   return `<!doctype html>

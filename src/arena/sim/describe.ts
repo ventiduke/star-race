@@ -30,14 +30,18 @@ import {
   BOOST_SPEED,
   EMP_DRAIN,
   FACTION_SETS,
+  HOARD_MOST,
   HULL_TRAITS,
   MINE_TRIGGER,
   REPAIR_FROM,
   SALVAGE_PAY,
   SCOOP_REACH,
+  SET_ADDS,
   SET_SIZES,
   SIM_COST,
   SIM_RACES,
+  TEMPO_BUILD,
+  TEMPO_HIT_KEEP,
 } from './tuning';
 
 /** The mark for a credit, wherever money is written. */
@@ -123,6 +127,48 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   income: (v) => ({ long: `+${v} ${CREDIT} after every race` }),
   interest: (v) => ({ long: `interest can pay up to ${v} more a race` }),
   rerolls: (v) => ({ long: v === 1 ? 'the first reroll in every shop is free' : `the first ${v} rerolls in every shop are free` }),
+  // --- The six-piece rules ---
+  chain: (v) => ({ long: `while surging, abilities charge ${times(1 + v)} as fast`, short: `surging: charge ${times(1 + v)} as fast` }),
+  pierce: () => ({ long: 'your weapons go through shields to the hull', short: 'weapons go through shields' }),
+  ward: () => ({ long: 'while any shield is up, no hit reaches your hull', short: 'shield up: hull untouched' }),
+  slipstream: () => ({ long: 'towed through corners as well as on straights', short: 'tow holds through corners' }),
+  // --- Tempo ---
+  tempo: (v) => ({
+    long: `momentum: up to +${pct(v)}% top speed, built over ${TEMPO_BUILD}s of clean running; a wide or a wreck loses it, a hull hit halves it`,
+    short: `+${pct(v)}% speed at full momentum, built in ${TEMPO_BUILD}s`,
+  }),
+  build: (v) => ({ long: `momentum builds ${pct(v)}% faster`, short: `momentum builds ${pct(v)}% faster` }),
+  keep: (v) => ({
+    long: `keeps ${pct(v)}% of its momentum through a wide${v > TEMPO_HIT_KEEP ? ', and through a hull hit' : ''}`,
+    short: `keeps ${pct(v)}% momentum when wide`,
+  }),
+  launch: (v) => ({ long: `starts every race with ${pct(v)}% of its momentum built`, short: `starts with ${pct(v)}% momentum` }),
+  brace: (v) => ({
+    long: v === 1 ? 'the first wreck of a race costs no momentum' : `the first ${v} wrecks of a race cost no momentum`,
+    short: v === 1 ? 'first wreck keeps momentum' : `${v} wrecks keep momentum`,
+  }),
+  carry: () => ({ long: 'the momentum a race ends with starts the next', short: 'momentum carries to next race' }),
+  // --- Vault ---
+  reserve: (v) => ({ long: `+${pct(v)}% top speed on the last lap`, short: `+${pct(v)}% speed, last lap` }),
+  hoard: (v) => ({
+    long: `+${Math.round(v * 1000)}% top speed for every 10 ${CREDIT} you hold, in hand and in the vault (up to ${HOARD_MOST})`,
+    short: `+${Math.round(v * 1000)}% speed per 10 ${CREDIT} held, to ${HOARD_MOST}`,
+  }),
+  insure: (v) => ({ long: `+${v} ${CREDIT} for every wreck you suffer`, short: `+${v} ${CREDIT} per wreck suffered` }),
+  bounty: (v) => ({ long: `+${v} ${CREDIT} for every wreck you cause`, short: `+${v} ${CREDIT} per wreck caused` }),
+  climb: (v) => {
+    const every = Math.round(1 / v);
+    const per = every === 1 ? 'every place' : `every ${every} places`;
+    return { long: `+1 ${CREDIT} for ${per} gained from the grid`, short: `+1 ${CREDIT} per ${every === 1 ? 'place' : `${every} places`} gained` };
+  },
+  study: (v) => ({ long: `+${v} experience after every race`, short: `+${v} XP a race` }),
+  bank: (v, e) => ({
+    long: `${v} ${CREDIT} of every race's pay go into the vault, which pays back ×${e.bankBack ?? 1} at each stage end — not in the final stage, and not to a ship that is cut`,
+    short: `vault ${v} ${CREDIT} a race, ×${e.bankBack ?? 1} at stage end`,
+  }),
+  // Said with `bank`, which it is the other half of.
+  bankBack: () => ({ long: '' }),
+  uncapped: () => ({ long: 'interest has no cap', short: 'interest uncapped' }),
 };
 
 /** The order things are said in: the stats, then what makes a set itself, then the rest. */
@@ -137,6 +183,8 @@ export function describe(effect: Effect): Fact[] {
     const value = effect[key];
     if (value === undefined || value === false) continue;
     const said = PHRASE[key](typeof value === 'number' ? value : 1, effect);
+    // A field said with another says nothing of its own.
+    if (said.long === '') continue;
     facts.push({
       key,
       long: said.long,
@@ -188,6 +236,11 @@ const ABILITY: Record<
     short: (p, a) => `Mine: ${p} damage every ${a.charge}s`,
     when: `It drops a mine when somebody is within ${MINE_TRIGGER} behind.`,
   },
+  shock: {
+    long: (p, a) => `${p} damage every ${a.charge}s · reach ${a.range ?? 0}; the ship it hits runs wide at its next tight corner`,
+    short: (p, a) => `${p} dmg + forces a wide, every ${a.charge}s`,
+    when: 'It shocks the nearest ship ahead within reach.',
+  },
   emp: {
     long: (p, a) => `${p} damage to all nearby every ${a.charge}s · reach ${a.range ?? 0}`,
     short: (p, a) => `${p} damage to all within ${a.range ?? 0} every ${a.charge}s`,
@@ -233,23 +286,29 @@ export function partText(part: PartDef, star: 1 | 2 | 3): string {
 
 /**
  * What a faction's set gives at a level, from 1, as sentences. A level replaces
- * the one below it (`setEffect`): it does not add to it, and above the first it says so.
+ * the one below it (`setEffects`), or comes on top of it (`SET_ADDS`): above the
+ * first it says which.
  */
 export const setText = (faction: Faction, level: number): string => {
   const said = describeText(FACTION_SETS[faction][level - 1] ?? {});
   const below = SET_SIZES[level - 2];
-  return below === undefined ? said : `${said} In place of the ${below}-piece bonus.`;
+  if (below === undefined) return said;
+  return SET_ADDS[level - 1] === true ? `${said} On top of the ${below}-piece bonus.` : `${said} In place of the ${below}-piece bonus.`;
 };
 
 /**
  * What a faction's set gives at a level, from 1, for a shop card: every fact
- * of the long form, each in its short form, in one run. A card has three or
+ * of the long form, each in its short form, in one run — and for a level that
+ * comes on top of the one below, that first, as a size. A card has three or
  * four lines for it, under four others.
  */
-export const setShort = (faction: Faction, level: number): string =>
-  describe(FACTION_SETS[faction][level - 1] ?? {})
+export const setShort = (faction: Faction, level: number): string => {
+  const said = describe(FACTION_SETS[faction][level - 1] ?? {})
     .map((fact) => fact.short)
     .join(' · ');
+  const below = SET_SIZES[level - 2];
+  return SET_ADDS[level - 1] === true && below !== undefined ? `${below}-set + ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
+};
 
 /** Every level of a set: how many it takes, and what it gives, long and short. */
 export const setSteps = (faction: Faction): readonly { readonly size: number; readonly text: string; readonly short: string }[] =>

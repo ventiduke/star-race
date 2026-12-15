@@ -3,11 +3,19 @@
 // A part does one of three things — moves a stat, fires an ability, or bends a
 // rule. It has a type, which is what it does, and a faction, which is who
 // built it; the faction is the set (`FACTION_SETS` in tuning.ts). One part of
-// each type from each faction, so a set is always a mix of types.
+// each type from each faction — six types by six factions, thirty-six parts —
+// so a set is always a mix of types.
 //
 // What a part gives is an `Effect` at each star (effect.ts): the same fields a
 // set, an augment and a hull give in, so a part can give anything they can.
 // Its words are written from those numbers (describe.ts); a part carries none.
+//
+// Every faction has the same tier shape: three parts at tier one, two at tier
+// two and one at tier three, so no faction is dear to collect and every one
+// has a cheap part that adds pace. (Until 2026-12-15 Helix had no cheap pace
+// part and Forge was the dearest set to build: Gyro, Salvage Rig and
+// Prospector went down to tier one and Reactive Armor to tier two, their
+// numbers unchanged.)
 //
 // The sixth type is navigation. A ship with a navigation part fitted goes the
 // way its racer chooses at a fork, and its racer is shown what each road
@@ -17,9 +25,9 @@
 import type { ByStar, PartEffect } from './effect';
 
 export type PartClass = 'drive' | 'aero' | 'bulwark' | 'arms' | 'tech' | 'nav';
-export type Faction = 'helix' | 'forge' | 'aegis' | 'drift';
+export type Faction = 'helix' | 'forge' | 'aegis' | 'drift' | 'vault' | 'tempo';
 export type StatKey = 'speed' | 'accel' | 'grip' | 'hull' | 'shield' | 'reactor';
-export type AbilityId = 'boost' | 'repair' | 'laser' | 'missile' | 'mine' | 'emp';
+export type AbilityId = 'boost' | 'repair' | 'laser' | 'missile' | 'mine' | 'emp' | 'shock';
 
 export interface Ability {
   readonly id: AbilityId;
@@ -45,13 +53,15 @@ export interface PartDef {
 
 export const CLASSES: readonly PartClass[] = ['drive', 'aero', 'bulwark', 'arms', 'tech', 'nav'];
 
-export const FACTIONS: readonly Faction[] = ['helix', 'forge', 'aegis', 'drift'];
+export const FACTIONS: readonly Faction[] = ['helix', 'forge', 'aegis', 'drift', 'vault', 'tempo'];
 
 export const FACTION_NAME: Record<Faction, string> = {
   helix: 'Helix',
   forge: 'Forge',
   aegis: 'Aegis',
   drift: 'Drift',
+  vault: 'Vault',
+  tempo: 'Tempo',
 };
 
 /** What each faction's parts do together, in a few words. */
@@ -60,6 +70,8 @@ export const FACTION_ROLE: Record<Faction, string> = {
   forge: 'Hits that slow',
   aegis: 'Shields that pay',
   drift: 'Passing and the tow',
+  vault: 'Money held is power later',
+  tempo: 'Momentum from clean running',
 };
 
 export const CLASS_NAME: Record<PartClass, string> = {
@@ -135,6 +147,24 @@ export const PARTS: readonly PartDef[] = [
     tier: 3,
     gives: { speed: [22, 40, 72], accel: [16, 28, 50] },
   },
+  {
+    // Vault: patience. A little slow for its price, and the last lap is when it pays.
+    id: 'governor',
+    name: 'Governor',
+    cls: 'drive',
+    faction: 'vault',
+    tier: 1,
+    gives: { speed: [10, 19, 34], reserve: [0.04, 0.06, 0.1] },
+  },
+  {
+    // Tempo: pace that is built, not fitted.
+    id: 'flywheel',
+    name: 'Flywheel',
+    cls: 'drive',
+    faction: 'tempo',
+    tier: 1,
+    gives: { speed: [6, 11, 20], tempo: [0.04, 0.07, 0.12] },
+  },
   // --- Aero ----------------------------------------------------------------
   {
     id: 'winglets',
@@ -157,7 +187,7 @@ export const PARTS: readonly PartDef[] = [
     name: 'Gyro',
     cls: 'aero',
     faction: 'helix',
-    tier: 2,
+    tier: 1,
     gives: { grip: [6, 12, 24], steady: [0.5, 0.25, 0] },
   },
   {
@@ -167,6 +197,23 @@ export const PARTS: readonly PartDef[] = [
     faction: 'drift',
     tier: 3,
     gives: { grip: [20, 36, 66], speed: [8, 14, 26] },
+  },
+  {
+    // Money held is weight in the right place.
+    id: 'keel',
+    name: 'Keel',
+    cls: 'aero',
+    faction: 'vault',
+    tier: 1,
+    gives: { grip: [10, 18, 34], hoard: [0.001, 0.002, 0.003] },
+  },
+  {
+    id: 'trim-vanes',
+    name: 'Trim Vanes',
+    cls: 'aero',
+    faction: 'tempo',
+    tier: 1,
+    gives: { grip: [8, 15, 28], keep: [0.4, 0.6, 0.8] },
   },
   // --- Bulwark -------------------------------------------------------------
   {
@@ -199,8 +246,25 @@ export const PARTS: readonly PartDef[] = [
     name: 'Reactive Armor',
     cls: 'bulwark',
     faction: 'forge',
-    tier: 3,
+    tier: 2,
     gives: { hull: [60, 110, 200], reflect: [0.4, 0.6, 0.9] },
+  },
+  {
+    // Insured: a wreck still costs the race, and pays for the next one.
+    id: 'strongbox',
+    name: 'Strongbox',
+    cls: 'bulwark',
+    faction: 'vault',
+    tier: 1,
+    gives: { hull: [40, 72, 130], insure: [2, 3, 4] },
+  },
+  {
+    id: 'crash-cage',
+    name: 'Crash Cage',
+    cls: 'bulwark',
+    faction: 'tempo',
+    tier: 2,
+    gives: { hull: [30, 55, 100], brace: [1, 2, 3] },
   },
   // --- Arms ----------------------------------------------------------------
   {
@@ -239,6 +303,26 @@ export const PARTS: readonly PartDef[] = [
     gives: {},
     ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 100 },
   },
+  {
+    // A light gun that is paid for what it finishes.
+    id: 'bounty-hook',
+    name: 'Bounty Hook',
+    cls: 'arms',
+    faction: 'vault',
+    tier: 2,
+    gives: { bounty: [2, 3, 4] },
+    ability: { id: 'laser', charge: 3, power: [12, 22, 38], range: 100 },
+  },
+  {
+    // Hardly hurts. It breaks a run: the ship it lands on runs wide at its next tight corner.
+    id: 'shock-lance',
+    name: 'Shock Lance',
+    cls: 'arms',
+    faction: 'tempo',
+    tier: 2,
+    gives: {},
+    ability: { id: 'shock', charge: 7, power: [10, 18, 32], range: 90 },
+  },
   // --- Tech ----------------------------------------------------------------
   {
     id: 'capacitor',
@@ -269,8 +353,24 @@ export const PARTS: readonly PartDef[] = [
     name: 'Salvage Rig',
     cls: 'tech',
     faction: 'forge',
-    tier: 2,
+    tier: 1,
     gives: { salvage: [1, 2, 3] },
+  },
+  {
+    id: 'ledger',
+    name: 'Ledger',
+    cls: 'tech',
+    faction: 'vault',
+    tier: 2,
+    gives: { reactor: [10, 18, 32], study: [1, 2, 3] },
+  },
+  {
+    id: 'pace-clock',
+    name: 'Pace Clock',
+    cls: 'tech',
+    faction: 'tempo',
+    tier: 1,
+    gives: { accel: [8, 14, 26], launch: [0.5, 0.75, 1] },
   },
   // --- Nav -----------------------------------------------------------------
   // Every one of these lets its racer choose a road at each fork and measures
@@ -305,8 +405,25 @@ export const PARTS: readonly PartDef[] = [
     name: 'Prospector',
     cls: 'nav',
     faction: 'forge',
-    tier: 2,
+    tier: 1,
     gives: { keen: [1.5, 1.75, 2] },
+  },
+  {
+    // Paid for the places it makes up from where it started.
+    id: 'tollgate',
+    name: 'Tollgate',
+    cls: 'nav',
+    faction: 'vault',
+    tier: 3,
+    gives: { speed: [8, 14, 26], climb: [1 / 3, 1 / 2, 1] },
+  },
+  {
+    id: 'racing-line',
+    name: 'Racing Line',
+    cls: 'nav',
+    faction: 'tempo',
+    tier: 3,
+    gives: { speed: [8, 14, 26], build: [0.5, 0.8, 1.2] },
   },
 ];
 

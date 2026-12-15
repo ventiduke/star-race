@@ -173,6 +173,8 @@ const TONE = {
   mine: 0xff4a9a,
   emp: 0xbfefff,
   fire: 0xfff0c0,
+  tempo: 0xffffff,
+  vault: 0xf5c542,
   debris: 0xff965a,
 } as const;
 
@@ -331,6 +333,9 @@ class Actor {
       marks.ground(this.ground, reach * 1.7, TONE.sling, 0.8, HAIR);
       marks.ground(this.ground, reach * (1.7 + beat * 0.7), TONE.sling, 0.7 * (1 - beat), HAIR);
     }
+    // Full momentum: a solid white band close in. Money: a gold ring of long dashes, slowly turning.
+    if (has(now, STATUS.tempo)) marks.ground(this.ground, reach * 1.25, TONE.tempo, 0.75, { inner: 0.9, outer: 0.99 });
+    if (has(now, STATUS.vault)) marks.ground(this.ground, reach * 1.62, TONE.vault, 0.7, { inner: 0.9, outer: 0.98, dashes: 6, spin: 0.25 });
     if (has(now, STATUS.slowed)) marks.ground(this.ground, reach * 1.45, TONE.bad, 1.0, { inner: 0.8, outer: 0.98, dashes: 4, spin: -0.2 });
     if (has(now, STATUS.safe) && !down) marks.ground(this.ground, reach * 1.9, TONE.safe, 0.5, { inner: 0.93, outer: 0.99, dashes: 22, spin: 0.12 });
     if (down) {

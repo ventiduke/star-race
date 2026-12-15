@@ -172,7 +172,8 @@ describe('a garage, whatever is pressed', () => {
     const starsIn = (g: Garage): number => [...g.parts, ...g.bench].reduce((sum, mod) => sum + starsOf(mod.copies), 0);
     for (let seed = 1; seed <= WALKS; seed += 1) {
       walk(seed, (garage, _before, _free, step) => {
-        if (step % 3 !== 0) return;
+        // Every other step: with thirty-six parts a star is rarer than it was with twenty-four, and every way has to be met.
+        if (step % 2 !== 0) return;
         garage.shop.forEach((id, offer) => {
           if (id === null) return;
           const lands = landsOn(garage, id);

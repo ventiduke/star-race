@@ -274,7 +274,10 @@ describe('the balance tools: the ladder’s scripted players', () => {
   it('seat a casual who reads the cards: of two things it would buy as soon, the one that says Speed, Accel or Grip', () => {
     // What a card says: a stat chip of the three that are pace, and nothing cleverer than that.
     expect(PART_LIST.filter((part) => saysPace(part.id)).map((part) => part.id).sort()).toEqual(
-      ['afterburner', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'ion-thruster', 'torque-coil', 'tow-scoop', 'winglets'],
+      [
+        'afterburner', 'air-brake', 'flywheel', 'fusion-drive', 'governor', 'ground-effect', 'gyro', 'ion-thruster', 'keel',
+        'pace-clock', 'racing-line', 'tollgate', 'torque-coil', 'tow-scoop', 'trim-vanes', 'winglets',
+      ],
     );
     const cheap = costOf('capacitor');
     expect([costOf('ion-thruster'), costOf('debris-scanner'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);

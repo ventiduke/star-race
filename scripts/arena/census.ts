@@ -55,7 +55,7 @@ type EconSums = {
   three: number;
 };
 type PartSums = { carried: number; carried3: number; place: number; end: number; end3: number; champion: number };
-type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number };
+type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; six: number; sixPlace: number; endTwo: number; endFour: number; endSix: number };
 type AugmentSums = { taken: number; rank: number; champion: number };
 type HealthSums = { races: number; winnerTime: number; spread: number; dashTakes: number; dashLeft: number; shipRaces: number };
 type CensusSums = {
@@ -128,7 +128,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
   const parts: Record<string, PartSums> = {};
   for (const part of PARTS) parts[part.id] = { carried: 0, carried3: 0, place: 0, end: 0, end3: 0, champion: 0 };
   const sets: Record<string, SetSums> = {};
-  for (const faction of FACTIONS) sets[faction] = { two: 0, twoPlace: 0, four: 0, fourPlace: 0, endTwo: 0, endFour: 0 };
+  for (const faction of FACTIONS) sets[faction] = { two: 0, twoPlace: 0, four: 0, fourPlace: 0, six: 0, sixPlace: 0, endTwo: 0, endFour: 0, endSix: 0 };
   const augments: Record<string, AugmentSums> = {};
   for (const augment of AUGMENTS) augments[augment.id] = { taken: 0, rank: 0, champion: 0 };
   const health: HealthSums = { races: 0, winnerTime: 0, spread: 0, dashTakes: 0, dashLeft: 0, shipRaces: 0 };
@@ -232,6 +232,9 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         } else if (league.level === 2) {
           tally.four += 1;
           tally.fourPlace += at;
+        } else if (league.level >= 3) {
+          tally.six += 1;
+          tally.sixPlace += at;
         }
       }
     });
@@ -267,6 +270,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       const tally = sets[league.key] as SetSums;
       tally.endTwo += league.level >= 1 ? 1 : 0;
       tally.endFour += league.level >= 2 ? 1 : 0;
+      tally.endSix += league.level >= 3 ? 1 : 0;
     }
     for (const id of r.garage.augments) {
       const tally = augments[id];
@@ -342,7 +346,7 @@ export interface CensusSummary {
     end: number; end3: number; champion: number;
   }[];
   readonly sets: readonly {
-    faction: string; two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number;
+    faction: string; two: number; twoPlace: number; four: number; fourPlace: number; six: number; sixPlace: number; endTwo: number; endFour: number; endSix: number;
   }[];
   readonly augments: readonly { id: string; name: string; kind: string; taken: number; rank: number; champion: number }[];
   readonly health: {
@@ -449,7 +453,8 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       const s = total.sets[faction] as SetSums;
       return {
         faction, two: s.two / shipRaces, twoPlace: div(s.twoPlace, s.two), four: s.four / shipRaces,
-        fourPlace: div(s.fourPlace, s.four), endTwo: s.endTwo / (seasons * FIELD), endFour: s.endFour / (seasons * FIELD),
+        fourPlace: div(s.fourPlace, s.four), six: s.six / shipRaces, sixPlace: div(s.sixPlace, s.six),
+        endTwo: s.endTwo / (seasons * FIELD), endFour: s.endFour / (seasons * FIELD), endSix: s.endSix / (seasons * FIELD),
       };
     }),
     augments: AUGMENTS.map((augment) => {

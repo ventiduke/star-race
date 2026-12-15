@@ -38,6 +38,10 @@ export const FACTION_ICON: Record<Faction, string> = {
   forge: solid('<path d="M12 3l10 18H2z"/>'),
   aegis: solid('<circle cx="12" cy="12" r="9.5"/>'),
   drift: solid('<path d="M12 2l10 10-10 10L2 12z"/>'),
+  // An ingot: wide and flat, nothing like the triangle stood on its point.
+  vault: solid('<path d="M2 19l4.5-11h11L22 19z"/>'),
+  // A crescent: a turn taken at speed.
+  tempo: solid('<path d="M14 2.5a9.5 9.5 0 1 0 7.5 15.2A7.6 7.6 0 0 1 14 2.5z"/>'),
 };
 
 export const STAT_ICON: Record<StatKey, string> = {

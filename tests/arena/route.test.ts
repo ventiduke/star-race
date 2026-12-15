@@ -451,9 +451,9 @@ describe('a plan, read as a lap', () => {
 describe('navigation is a part', () => {
   const NAV = PARTS.filter((part) => part.cls === 'nav');
 
-  it('comes in four, one from each faction, and each does one thing more', () => {
-    expect(NAV.map((part) => part.id).sort()).toEqual(['debris-scanner', 'evasion-plotter', 'prospector', 'race-uplink']);
-    expect(new Set(NAV.map((part) => part.faction)).size).toBe(4);
+  it('comes in six, one from each faction, and each does one thing more', () => {
+    expect(NAV.map((part) => part.id).sort()).toEqual(['debris-scanner', 'evasion-plotter', 'prospector', 'race-uplink', 'racing-line', 'tollgate']);
+    expect(new Set(NAV.map((part) => part.faction)).size).toBe(6);
     const of = (id: string, copies = 1) => statsOf([{ id, copies }]);
     for (const part of NAV) expect(of(part.id).nav).toBe(1);
     expect(statsOf([]).nav).toBe(0);

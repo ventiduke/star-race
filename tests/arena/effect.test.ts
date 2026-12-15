@@ -35,6 +35,11 @@ function shows(key: EffectKey, value: number | boolean, text: string): boolean {
   if (key === 'stall' && value === 0.5) ways.push('half');
   if (key === 'regen' && value === 2) ways.push('twice');
   if (key === 'rerolls' && value === 1) ways.push('first reroll ');
+  // A hoard is a share for every credit, said for every ten; a climb, a credit for every so many places; a chain, how fast.
+  if (key === 'hoard') ways.push(`${Math.round(value * 1000)}% top speed for every 10`, `${Math.round(value * 1000)}% speed per 10`);
+  if (key === 'climb') ways.push(value === 1 ? 'every place' : `every ${Math.round(1 / value)} places`, value === 1 ? 'per place' : `per ${Math.round(1 / value)} places`);
+  if (key === 'chain' && value === 1) ways.push('twice');
+  if (key === 'brace' && value === 1) ways.push('first wreck');
   return ways.some((way) => way !== '' && text.toLowerCase().includes(way));
 }
 

@@ -198,7 +198,9 @@ describe('the garage, drawn', () => {
 
   it('shows what was bought arriving: said where the card was, and lit on the slot it took when the shop is put away', () => {
     // The purchase is made by hand — the rule that decides where a copy lands is the sim's, and not this screen's.
-    const before = having(season, { credits: 20, slots: 3, parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: [] });
+    // One mod aboard that is not the offer bought, so the offer fits as a new mod.
+    const held = ['gyro', 'winglets'].find((id) => id !== playerOf(season).garage.shop[1]) as string;
+    const before = having(season, { credits: 20, slots: 3, parts: [{ id: held, copies: COPIES_FOR[0] }], bench: [], loose: [] });
     const offer = playerOf(before).garage.shop[1] as string;
     const sold = playerOf(before).garage.shop.map((id, i) => (i === 1 ? null : id));
     const page = stand();

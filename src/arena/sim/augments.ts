@@ -65,6 +65,8 @@ export const AUGMENTS: readonly AugmentDef[] = [
   emblem('forge'),
   emblem('aegis'),
   emblem('drift'),
+  emblem('vault'),
+  emblem('tempo'),
 ];
 
 /**

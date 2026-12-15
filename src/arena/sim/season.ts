@@ -26,9 +26,9 @@ import { makeRng } from '../../sim/rng';
 import { augmentById, dealAugments } from './augments';
 import type { Style } from './bots';
 import { brainOf, handicapOf, STOCK_LEAGUE, type Brain, type League, type Visit } from './brain';
-import { setsOf, starsOf } from './build';
+import { effectOf, setsOf, starsOf, statsOf } from './build';
 import { DEFAULT_HULL, type HullId } from './hulls';
-import { FACTIONS, type Faction } from './parts';
+import { FACTIONS, partById, type Faction } from './parts';
 import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
   applyGrant,
@@ -371,7 +371,24 @@ export function entrantOf(season: Season, racer: Racer, layout: Layout, brains: 
     augments: garage.augments,
     plan: racer.style === undefined ? garage.plan : (rivalPlan(season, racer, layout, brains) ?? []),
     ...(held === undefined ? {} : { handicap: held }),
+    ...carried(garage),
   };
+}
+
+/** What a racer takes into a race from the garage beyond its ship: the money it holds (a hoard is paid on it), and any momentum carried. */
+function carried(garage: Garage): Pick<Entrant, 'purse' | 'momentum'> {
+  return {
+    purse: garage.credits + (garage.vault ?? 0),
+    ...(garage.momentum === undefined ? {} : { momentum: garage.momentum }),
+  };
+}
+
+/** Experience a racer's mods hand over after every race (a Ledger), by name. */
+function studied(garage: Garage): GrantLine[] {
+  return garage.parts.flatMap((owned) => {
+    const xp = effectOf(owned).study;
+    return xp === undefined ? [] : [{ gives: 'xp', from: 'race', label: partById(owned.id).name, amount: xp } as const];
+  });
 }
 
 /**
@@ -611,6 +628,7 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
       parts: racer.garage.parts,
       augments: racer.garage.augments,
       ...(held === undefined ? {} : { handicap: held }),
+      purse: racer.garage.credits + (racer.garage.vault ?? 0),
     };
   });
   const seed = raceSeed(season.seed, 500 + season.solos);
@@ -779,16 +797,34 @@ export function playRound(
   const weight = weightOf(season.round);
   const payouts: Payout[] = [];
   const scored: number[] = [];
+  // Where the race stands in the season, for the vault: a stage ending with it, and a stage end still to come.
+  const stageEnds = STAGE_END.includes(season.round + 1);
+  const banking = STAGE_END.some((end) => end >= season.round + 1);
   const racers = season.racers.map((racer) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
-    const place = race.reports[ship]?.place ?? entrants.length;
-    const payout = payoutFor(racer.garage, place, race.reports[ship]?.salvaged ?? 0);
+    const report = race.reports[ship];
+    const place = report?.place ?? entrants.length;
+    const facts = {
+      wrecks: report?.wrecks ?? 0,
+      caused: report?.wrecksCaused ?? 0,
+      gained: Math.max(0, grid.indexOf(ship) + 1 - place),
+      stageEnds,
+      banking,
+    };
+    const payout = payoutFor(racer.garage, place, report?.salvaged ?? 0, facts);
     const points = (POINTS[place - 1] ?? 0) * weight;
     payouts[ship] = payout;
     scored[ship] = points;
-    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, race.reports[ship]) };
-    return give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp]);
+    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, report) };
+    const paid = give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp, ...studied(racer.garage)]);
+    // A Tempo six: the momentum it ended on is where the next race starts. Anyone else carries none.
+    const keeps = statsOf(racer.garage.parts, racer.garage.augments).carry;
+    if (keeps) return { ...paid, garage: { ...paid.garage, momentum: report?.momentum ?? 0 } };
+    if (paid.garage.momentum === undefined) return paid;
+    const rest: { -readonly [K in keyof Garage]?: Garage[K] } = { ...paid.garage };
+    delete rest.momentum;
+    return { ...paid, garage: rest as Garage };
   });
 
   const round = season.round + 1;

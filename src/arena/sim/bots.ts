@@ -1,4 +1,5 @@
 // The rivals: nine racers who shop by the same rules the player does.
+// (Twelve styles: the Vault and Tempo works are there for a seat to be given, and for the pool to come.)
 //
 // Each has a style — a type it leans toward, or a faction it builds, and a way
 // with money — because a field of identical shoppers is a field with nothing
@@ -44,7 +45,9 @@ export type Style =
   | 'helix'
   | 'forge'
   | 'aegis'
-  | 'drift';
+  | 'drift'
+  | 'vault'
+  | 'tempo';
 
 export interface StyleDef {
   readonly label: string;
@@ -85,6 +88,8 @@ const WHO: Record<Style, Pick<StyleDef, 'label' | 'loves' | 'house'>> = {
   forge: { label: 'Forge works', house: 'forge' },
   aegis: { label: 'Aegis works', house: 'aegis' },
   drift: { label: 'Drift works', house: 'drift' },
+  vault: { label: 'Vault works', house: 'vault' },
+  tempo: { label: 'Tempo works', house: 'tempo' },
 };
 
 const WEIGHED: Record<Style, { lean: Record<PartClass, number>; rerolls: number; greed: number }> = W.styles;

@@ -248,13 +248,30 @@ export const MINE_TRIGGER = 160;
 /** An EMP knocks this much charge out of every ability it catches. */
 export const EMP_DRAIN = 0.6;
 
+/**
+ * Momentum (Tempo): how many seconds of clean running build it from nothing to
+ * full. A lap is about fourteen seconds, so a Tempo ship left alone is at full
+ * pace by the second lap. A wide empties it, a wreck empties it, and a hit that
+ * reaches the hull halves it — less of each with a part that keeps some.
+ */
+export const TEMPO_BUILD = 12;
+/** What a hit that reaches the hull leaves of a ship's momentum, at least. */
+export const TEMPO_HIT_KEEP = 0.5;
+/** Momentum counts as full from here: what the film flags, and the debrief counts. */
+export const TEMPO_FULL = 0.98;
+/**
+ * The Vault's hoard: credits held, in hand and in the vault, are pace — but
+ * no more than this many are counted.
+ */
+export const HOARD_MOST = 40;
+
 // ---------------------------------------------------------------------------
 // THE FACTIONS: the sets
 //
 // Every part has a type, which says what it does — a drive, a wing, armour, a
 // weapon, a gadget, a navigator — and a faction, which says who built it. Six
-// types by four factions is twenty-four: one part in every square. **A set is a faction**:
-// two of one, and four of one. Because a faction makes exactly one part of
+// types by six factions is thirty-six: one part in every square. **A set is a faction**:
+// two of one, four of one, and six — every part a faction makes. Because a faction makes exactly one part of
 // each type, a set is never four of the same thing — it is an engine and a
 // wing and a gun that were built to work together, and its bonus is a rule
 // that ties them: a laser becomes a reason to want a thruster.
@@ -267,12 +284,19 @@ export const EMP_DRAIN = 0.6;
 // ---------------------------------------------------------------------------
 
 /**
- * How many of a faction aboard reach each level of its set: two, then four. A
+ * How many of a faction aboard reach each level of its set: two, four, six. A
  * set has as many levels as this has sizes, and every faction's table below
- * one entry for each; a higher level replaces the one below it, it does not
- * stack on it.
+ * one entry for each; a higher level replaces the one below it, unless
+ * `SET_ADDS` says it comes on top of it.
  */
-export const SET_SIZES = [2, 4] as const;
+export const SET_SIZES = [2, 4, 6] as const;
+/**
+ * Whether each level adds to the one below it rather than replacing it. The
+ * four replaces the two — it is the two made bigger. The six is not a bigger
+ * four: it is a rule a whole ship is built round, and it comes on top of the
+ * four (`setEffects` in build.ts). So its card line is the rule and nothing else.
+ */
+export const SET_ADDS = [false, false, true] as const;
 
 /**
  * What each level of each set gives, as an `Effect` (effect.ts). The words on
@@ -283,18 +307,44 @@ export const FACTION_SETS = {
   helix: [
     { surge: 0.1, surgeTime: 2, reactor: 15 },
     { surge: 0.2, surgeTime: 2.5, hasten: 0.25, reactor: 30, primed: true },
+    // Chain: a surge charges what fires next, which surges again.
+    { chain: 1 },
   ],
   forge: [
     { scorch: 0.25, scorchTime: 1.5, damage: 0.2 },
     { scorch: 0.4, scorchTime: 2.5, damage: 0.45, range: 0.3 },
+    // Breach: its weapons go through shields. Aegis's answer is Forge's problem.
+    { pierce: true },
   ],
   aegis: [
     { shield: 25, regen: 2, shieldPace: 0.03 },
     { shield: 60, regen: 2, shieldPace: 0.08 },
+    // Ward: a shield that is up stops a hit whole. Only a breach, or a shield shot to nothing first, reaches the hull.
+    { ward: true },
   ],
   drift: [
     { sling: 0.12, slingTime: 2, scoop: 0.5 },
     { sling: 0.24, slingTime: 3, scoop: 1 },
+    // Slipstream: the tow holds through the corners, so a Drift ship lives in the pack.
+    { slipstream: true },
+  ],
+  // Vault: money held is power later. Some of every race's pay is locked in the
+  // vault and comes back with more at the stage's end — if the ship is still in
+  // the season when it does: the vault is a bet on surviving the cut. What is
+  // held, in hand and in the vault, is also pace.
+  vault: [
+    { bank: 2, bankBack: 1.5, hoard: 0.001 },
+    { bank: 3, bankBack: 2, hoard: 0.002 },
+    // Uncapped: interest has no ceiling. A Vault six stops buying and races on its money.
+    { uncapped: true },
+  ],
+  // Tempo: momentum, built by running clean and lost by not. The fastest ship
+  // left alone, and an ordinary one harassed.
+  tempo: [
+    { tempo: 0.05 },
+    { tempo: 0.1, build: 0.5 },
+    // Carry: the momentum a race ends with is where the next race starts.
+    { carry: true },
   ],
 } as const satisfies Record<Faction, readonly Effect[]>;
 
@@ -730,6 +780,10 @@ export const RIVAL_WEIGHTS = {
     forge: { lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1, nav: 1 }, rerolls: 2, greed: 1 },
     aegis: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
     drift: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
+    // Since 2026-12-15: the two who build the new factions. Vault keeps money
+    // and wants it to work; Tempo wants pace and the armour to keep it.
+    vault: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1, tech: 1.2, nav: 1 }, rerolls: 1, greed: 1.5 },
+    tempo: { lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 1.1, nav: 1 }, rerolls: 2, greed: 0.7 },
   },
   /**
    * Everybody banks a little early — a racer who never does is simply poorer
@@ -838,15 +892,17 @@ export const RIVAL_WORTH = {
     'evasion-plotter': [0.15, 0.45, 0.75],
   } as Readonly<Record<string, readonly [number, number, number]>>,
   /**
-   * A set at its two levels, to a ship that can use it: a Helix set does
+   * A set at its three levels, to a ship that can use it: a Helix set does
    * nothing for a ship with no ability, and a Forge set gains its ship no
    * time whatever it is armed with.
    */
   sets: {
-    helix: [0.05, 0.17],
-    forge: [0, 0],
-    aegis: [0.87, 1.66],
-    drift: [0.57, 0.91],
+    helix: [0.05, 0.17, 0.25],
+    forge: [0, 0, 0],
+    aegis: [0.87, 1.66, 2],
+    drift: [0.57, 0.91, 1.1],
+    vault: [0.3, 0.6, 0.8],
+    tempo: [0.5, 0.9, 1.2],
   },
   /** An augment that changes the ship. */
   augments: {
@@ -998,7 +1054,7 @@ export const ECONOMIES: Record<Economy, { keep: number; from: number; until: num
  * perfect driver would carry into a bend; `DASH_RIVAL` is the ordinary one).
  */
 export const RIVAL_MINDS: Record<
-  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift',
+  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift' | 'vault' | 'tempo',
   { signature: readonly string[]; economy: Economy; greed: number; nerve: number; brakes: number }
 > = {
   racer: { signature: ['ion-thruster', 'torque-coil', 'fusion-drive'], economy: 'spender', greed: 0.5, nerve: 0.25, brakes: 0.97 },
@@ -1011,6 +1067,8 @@ export const RIVAL_MINDS: Record<
   forge: { signature: ['air-brake', 'missile-rack', 'fusion-drive'], economy: 'spender', greed: 1, nerve: 0.22, brakes: 0.95 },
   aegis: { signature: ['shield-cell', 'ion-thruster', 'emp'], economy: 'saver', greed: 1, nerve: 0.08, brakes: 0.93 },
   drift: { signature: ['torque-coil', 'debris-scanner', 'tow-scoop'], economy: 'roller', greed: 1, nerve: 0.2, brakes: 0.96 },
+  vault: { signature: ['keel', 'strongbox', 'governor'], economy: 'saver', greed: 1.5, nerve: 0.1, brakes: 0.94 },
+  tempo: { signature: ['flywheel', 'trim-vanes', 'crash-cage'], economy: 'spender', greed: 0.7, nerve: 0.15, brakes: 0.96 },
 };
 
 // ---------------------------------------------------------------------------

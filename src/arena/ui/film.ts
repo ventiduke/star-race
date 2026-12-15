@@ -46,6 +46,8 @@ const DRAWN: readonly (readonly [number, number])[] = [
   [FLAG.storm, STATUS.storm],
   [FLAG.dock, STATUS.dock],
   [FLAG.debris, STATUS.debris],
+  [FLAG.tempo, STATUS.tempo],
+  [FLAG.vault, STATUS.vault],
 ];
 
 /** A frame's flags as the stage's status bits. */
@@ -171,21 +173,22 @@ export function reelOf(race: Race, layout: Layout): Reel {
     if (event.kind === 'hit' && event.what !== 'debris') mark(event.ship, event.tick);
     if (event.kind === 'wreck') mark(event.ship, event.tick);
     // What landed, what left, and what it was: each is drawn where it happened.
-    if (event.kind === 'hit') burst(event.ship, event.tick, event.what === 'reflect' ? 'laser' : event.what);
+    // A shock is a laser's flash: what makes it a shock is the wide it sends the ship into, which the film shows as a wide.
+    if (event.kind === 'hit') burst(event.ship, event.tick, event.what === 'reflect' || event.what === 'shock' ? 'laser' : event.what);
     if (event.kind === 'wreck') burst(event.ship, event.tick, 'wreck');
     if (event.kind === 'restart') burst(event.ship, event.tick, 'restart');
     if (event.kind === 'fire') {
       // An EMP reaches as far along the road as the part says it does.
       const reach = race.stats[event.ship]?.abilities.find((a) => a.ability.id === 'emp')?.ability.range;
-      burst(event.ship, event.tick, `fire-${event.what}`, event.what === 'emp' ? reach : undefined);
+      burst(event.ship, event.tick, event.what === 'shock' ? 'fire-laser' : `fire-${event.what}`, event.what === 'emp' ? reach : undefined);
     }
-    if (event.kind === 'fire' && event.other >= 0 && (event.what === 'laser' || event.what === 'missile')) {
-      const shown = event.what === 'laser' ? LASER_SHOWN : MISSILE_SHOWN;
+    if (event.kind === 'fire' && event.other >= 0 && (event.what === 'laser' || event.what === 'missile' || event.what === 'shock')) {
+      const shown = event.what === 'missile' ? MISSILE_SHOWN : LASER_SHOWN;
       shots[event.ship]?.push({
         tick: event.tick,
         until: event.tick + shown,
         target: event.other,
-        kind: event.what,
+        kind: event.what === 'shock' ? 'laser' : event.what,
       });
     }
   }

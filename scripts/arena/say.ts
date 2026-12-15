@@ -77,8 +77,8 @@ export function sayCensus(c: CensusSummary): string {
   out.push('\nsets: ship-races flown with each, where those ships finished, and ships holding it at the end');
   out.push(
     table(
-      ['faction', 'two-set', 'place', 'four-set', 'place', 'two+ at end', 'four at end'],
-      c.sets.map((s) => [s.faction, pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.endTwo), pct(s.endFour)]),
+      ['faction', 'two-set', 'place', 'four-set', 'place', 'six-set', 'place', 'two+ at end', 'four+ at end', 'six at end'],
+      c.sets.map((s) => [s.faction, pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.six), num(s.sixPlace), pct(s.endTwo), pct(s.endFour), pct(s.endSix)]),
     ),
   );
 

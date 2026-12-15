@@ -376,6 +376,8 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         if ((mine.flags & FLAG.surge) !== 0) states.push('<span class="good">SURGE</span>');
         if ((mine.flags & FLAG.sling) !== 0) states.push('<span class="good">SLING</span>');
         if ((mine.flags & FLAG.slowed) !== 0) states.push('<span class="bad">SLOWED</span>');
+        if ((mine.flags & FLAG.tempo) !== 0) states.push('<span class="good">MOMENTUM</span>');
+        if ((mine.flags & FLAG.vault) !== 0) states.push('<span class="good">VAULT</span>');
         if ((mine.flags & FLAG.wide) !== 0) states.push('<span class="warn">WIDE</span>');
         if ((mine.flags & FLAG.debris) !== 0) states.push('<span class="warn">DEBRIS</span>');
         if ((mine.flags & FLAG.storm) !== 0) states.push('<span class="storm">CHARGING</span>');

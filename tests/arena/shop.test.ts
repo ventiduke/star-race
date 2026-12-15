@@ -4,7 +4,7 @@ import { describe as said, partText, setShort, setText } from '../../src/arena/s
 import { starsOf } from '../../src/arena/sim/build';
 import { costOf, garageStats, landsOn, newGarage, waitingOf, whyNot, type Garage } from '../../src/arena/sim/garage';
 import { CLASS_NAME, FACTION_NAME, PARTS, partById, type Faction } from '../../src/arena/sim/parts';
-import { COPIES_FOR, FACTION_SETS, KIT, SET_SIZES, SHOP_SIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, FACTION_SETS, KIT, SET_ADDS, SET_SIZES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { cardFactsOf, factsOf, RULE_LINE, wordOf } from '../../src/arena/ui/partText';
 import { arrivalOf, arrivalText, outcomeOf, refusalOf, SET_RULE, shopHtml, spareComponent, stepOf, wayOut } from '../../src/arena/ui/shop';
 
@@ -296,11 +296,17 @@ describe("the step of a set, on the card", () => {
     for (const faction of FACTIONS) {
       FACTION_SETS[faction].forEach((effect, k) => {
         const facts = said(effect);
-        // The card's line is the short forms of exactly the facts of the sentences, in their order.
-        expect(setShort(faction, k + 1)).toBe(facts.map((fact) => fact.short).join(' · '));
-        // One sentence a fact — and above the first level, one more: that it is in place of the level below, not on top of it.
+        // The card's line is the short forms of exactly the facts of the sentences, in their order — after the
+        // level below, by its size, for a level that comes on top of it.
+        const run = facts.map((fact) => fact.short).join(' · ');
+        const adds = SET_ADDS[k] === true;
+        expect(setShort(faction, k + 1).toLowerCase()).toBe(adds ? `${SET_SIZES[k - 1]}-set + ${run}`.toLowerCase() : run.toLowerCase());
+        // One sentence a fact — and above the first level, one more: whether it is in place of the level below or on top of it.
         expect(setText(faction, k + 1).split('. ').length, `${faction} ${k + 1}`).toBe(facts.length + (k > 0 ? 1 : 0));
-        if (k > 0) expect(setText(faction, k + 1)).toMatch(new RegExp(`In place of the ${SET_SIZES[k - 1]}-piece bonus\\.$`));
+        if (k > 0) {
+          const how = adds ? 'On top of' : 'In place of';
+          expect(setText(faction, k + 1)).toMatch(new RegExp(`${how} the ${SET_SIZES[k - 1]}-piece bonus\\.$`));
+        }
         for (const fact of facts) {
           const where = `${faction} ${k + 1} ${fact.key}: "${fact.short}" / "${fact.long}"`;
           expect(numbers(fact.short), where).toEqual(numbers(fact.long));
@@ -331,11 +337,13 @@ describe("the step of a set, on the card", () => {
   });
 
   it('is on the card of a mod of a set that has every step, saying what it has', () => {
-    // Four Forge mods aboard and no slot free: its last step is had, and another Forge part says so rather than nothing.
-    const forge = { slots: 4, parts: [mod('air-brake'), mod('fusion-drive'), mod('missile-rack'), mod('reactive-armor')] };
+    // Every Forge mod aboard: its last step is had, and a spare for one of them says so rather than nothing.
+    const all = PARTS.filter((part) => part.faction === 'forge').map((part) => mod(part.id));
+    const forge = { slots: all.length, parts: all };
     const g = garage({ ...forge, shop: ['salvage-rig', 'jammer', 'gyro', 'winglets', 'emp'] });
     const { card } = drawn(g);
-    expect(text(card(0).querySelector('.c-tie'))).toBe(`Forge ${SET_SIZES[1]}/${SET_SIZES[1]}`);
+    const top = SET_SIZES[SET_SIZES.length - 1];
+    expect(text(card(0).querySelector('.c-tie'))).toBe(`Forge ${top}/${top}`);
     expect(card(0).querySelector('.c-set')?.classList.contains('have')).toBe(true);
     expect(text(card(0).querySelector('.c-step'))).toBe(setShort('forge', SET_SIZES.length));
   });

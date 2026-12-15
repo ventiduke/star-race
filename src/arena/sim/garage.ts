@@ -79,6 +79,13 @@ export interface Garage {
   readonly plan: readonly number[];
   /** How many simulations it has paid for this season: what makes the next one different dice. */
   readonly sims: number;
+  /**
+   * Credits locked in the vault (a Vault set): not to be spent, paid back with
+   * more when the stage ends. Absent is none.
+   */
+  readonly vault?: number;
+  /** The momentum, 0 to 1, a Tempo six carries into the next race. Absent is none. */
+  readonly momentum?: number;
 }
 
 /** The ship this garage adds up to: its parts, and its racer's augments. */
@@ -513,6 +520,8 @@ export function applyGrant(garage: Garage, grant: Grant): { garage: Garage; poin
       case 'credits':
         now = { ...now, credits: now.credits + line.amount };
         earned += line.amount;
+        // The vault's own lines: what goes in is held there, and when it opens it is emptied.
+        if (line.from === 'vault') now = { ...now, vault: line.amount < 0 ? (now.vault ?? 0) - line.amount : 0 };
         break;
       case 'points':
         points += line.amount;
@@ -539,11 +548,11 @@ export function applyGrant(garage: Garage, grant: Grant): { garage: Garage; poin
 }
 
 /** The interest the bank will pay on what is held right now. `more` raises the cap. */
-export const interestOn = (credits: number, more = 0): number =>
-  Math.min(INTEREST_MOST + more, Math.floor(Math.max(0, credits) / INTEREST_PER));
+export const interestOn = (credits: number, more = 0, uncapped = false): number =>
+  Math.min(uncapped ? Infinity : INTEREST_MOST + more, Math.floor(Math.max(0, credits) / INTEREST_PER));
 
 /** What a line of a payout is for. `prize` is a solo run's, which pays by place and nothing else. */
-export type PayKind = 'race' | 'place' | 'interest' | 'salvage' | 'augment' | 'road' | 'prize';
+export type PayKind = 'race' | 'place' | 'interest' | 'salvage' | 'augment' | 'road' | 'prize' | 'insure' | 'bounty' | 'climb' | 'vault';
 
 /** One thing that paid, and what it paid: a line of the results sheet. */
 export interface PayLine {
@@ -565,6 +574,8 @@ export interface Payout {
   readonly salvage: number;
   /** Picked up on the road during the race. */
   readonly road: number;
+  /** Into the vault (less than nothing) and out of it when it opens: what the vault did to this race's pay. */
+  readonly vault: number;
   readonly total: number;
   /**
    * The same money, itemised: one line for each thing that paid, named for
@@ -583,8 +594,9 @@ export function payoutOf(lines: readonly PayLine[]): Payout {
     base: of('race'),
     place: of('place', 'prize'),
     interest: of('interest'),
-    salvage: of('salvage', 'augment'),
+    salvage: of('salvage', 'augment', 'insure', 'bounty', 'climb'),
     road: of('road'),
+    vault: of('vault'),
     total: paid.reduce((sum, line) => sum + line.amount, 0),
     lines: paid,
   };
@@ -594,20 +606,48 @@ export function payoutOf(lines: readonly PayLine[]): Payout {
 export const NO_PAYOUT: Payout = payoutOf([]);
 
 /**
- * What a race pays a racer who finished in `place` (from 1) holding this
- * garage. `road` is what it picked up on the way round.
+ * What a championship race was, for what pays by it: wrecks suffered and
+ * caused, places made up from the grid, and where the race stands in the
+ * season — whether a stage ends with it, and whether a stage end is still to
+ * come at all (the vault takes nothing in the final stage).
  */
-export function payoutFor(garage: Garage, place: number, road = 0): Payout {
+export interface RaceFacts {
+  readonly wrecks: number;
+  readonly caused: number;
+  readonly gained: number;
+  readonly stageEnds: boolean;
+  readonly banking: boolean;
+}
+
+/**
+ * What a race pays a racer who finished in `place` (from 1) holding this
+ * garage. `road` is what it picked up on the way round; `facts`, for a
+ * championship race, what pays by what happened in it and the vault.
+ */
+export function payoutFor(garage: Garage, place: number, road = 0, facts?: RaceFacts): Payout {
   const perks = perksOf(garage.augments);
+  const stats = garageStats(garage);
   const lines: PayLine[] = [
     { kind: 'race', label: 'race', amount: BASE_INCOME },
     { kind: 'place', label: 'place', amount: PLACE_INCOME[place - 1] ?? 0 },
-    { kind: 'interest', label: 'interest', amount: interestOn(garage.credits, perks.interest) },
+    { kind: 'interest', label: 'interest', amount: interestOn(garage.credits, perks.interest, stats.uncapped) },
   ];
   // Each part that pays, and each augment that does, by its own name: a Sponsor is not salvage.
   for (const owned of garage.parts) {
-    const salvage = effectOf(owned).salvage;
-    if (salvage !== undefined) lines.push({ kind: 'salvage', label: partById(owned.id).name, amount: salvage });
+    const gives = effectOf(owned);
+    const label = partById(owned.id).name;
+    if (gives.salvage !== undefined) lines.push({ kind: 'salvage', label, amount: gives.salvage });
+    if (facts === undefined) continue;
+    if (gives.insure !== undefined) lines.push({ kind: 'insure', label, amount: gives.insure * facts.wrecks });
+    if (gives.bounty !== undefined) lines.push({ kind: 'bounty', label, amount: gives.bounty * facts.caused });
+    if (gives.climb !== undefined) lines.push({ kind: 'climb', label, amount: Math.floor(gives.climb * facts.gained + 1e-9) });
+  }
+  // The vault: some of this race's pay locked away, and all of it back with more when the stage ends.
+  if (facts !== undefined) {
+    const into = facts.banking ? stats.bank : 0;
+    if (into > 0) lines.push({ kind: 'vault', label: 'into the vault', amount: -into });
+    const held = (garage.vault ?? 0) + into;
+    if (facts.stageEnds && held > 0) lines.push({ kind: 'vault', label: 'the vault opens', amount: Math.floor(held * stats.bankBack) });
   }
   for (const id of garage.augments) {
     const augment = augmentById(id);
