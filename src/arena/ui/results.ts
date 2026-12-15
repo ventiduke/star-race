@@ -8,13 +8,14 @@
 // Every function here describes a sheet (`sheet.ts`) and draws nothing itself.
 
 import { cssOf, lookOf } from '../../render3d/livery';
-import { badgeOf } from './looks';
+import { badgeOf, titleOf } from './looks';
 import { augmentById } from '../sim/augments';
 import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
 import { PACING_LAPS, ROUNDS, SOLO_PRIZE } from '../sim/tuning';
 import { CREDIT } from './icons';
+import { contractsDoneHtml, renownAside, type RoundRenown } from './pass';
 import { colourOf, shortName } from './route';
 import type { SheetSpec } from './sheet';
 
@@ -48,8 +49,12 @@ export function shipNote(after: Season): { tone: 'note'; title: string; detail: 
   };
 }
 
-/** What a race said, as a sheet. */
-export function resultSheet(result: RoundResult): SheetSpec {
+/**
+ * What a race said, as a sheet. `renown` is what the round did for the pass —
+ * "+N Renown" in the header, and any contract it finished — when the shell has
+ * a profile to read it against.
+ */
+export function resultSheet(result: RoundResult, renown?: RoundRenown): SheetSpec {
   const { race, entrants } = result;
   const me = Math.max(0, entrants.findIndex((entrant) => entrant.id === 'player'));
   const names = entrants.map((entrant) => (entrant.id === 'player' ? 'you' : entrant.name));
@@ -91,7 +96,7 @@ export function resultSheet(result: RoundResult): SheetSpec {
       const cut = result.cuts.includes(entrant.id) ? ' <u class="res-cut">cut</u>' : '';
       const prize = result.payouts[ship]?.total ?? 0;
       return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${report.place}</i><span>${badgeOf(entrant.id)}${ship === me ? 'You' : entrant.name}${cut}${wayOf(ship)}</span>
+        <i>${report.place}</i><span>${badgeOf(entrant.id)}${ship === me ? `You${titleOf(entrant.id)}` : entrant.name}${cut}${wayOf(ship)}</span>
         <em>${time}</em><b>${solo ? (prize > 0 ? `${CREDIT}${prize}` : '') : pacing ? '' : `+${result.scored[ship] ?? 0}`}</b>
       </li>`;
     })
@@ -141,12 +146,15 @@ export function resultSheet(result: RoundResult): SheetSpec {
               : `${line.amount} ${line.label}`,
           );
   // Nothing paid is said as nothing paid, and why — not as a bar reading "+0".
-  const aside =
+  const credits =
     pay === undefined
       ? ''
       : pay.total > 0
         ? `<b>+${CREDIT} ${pay.total}</b><span>${paid.join(' · ')}</span>`
         : `<b class="none">${CREDIT} 0</b><span>${solo ? `only the fastest ${SOLO_PRIZE.length} are paid` : 'nothing paid'}</span>`;
+  // And what it did for the pass, on a line of its own under the credits.
+  const aside = credits + renownAside(renown, pacing);
+  const contracts = contractsDoneHtml(renown);
 
   const label = solo
     ? `Solo run ${result.solo} · alone, against the clock · no points`
@@ -165,6 +173,7 @@ export function resultSheet(result: RoundResult): SheetSpec {
     body: `<div class="res-cols">
         <ol class="res-order">${order}</ol>
         <div class="res-why">
+          ${contracts}
           ${anyOut ? `<div class="res-myway">Your way round: ${myWay}<em>the marks by each name are the outings they took</em></div>` : ''}
           ${findings === '' ? '' : `<h3>${pacing ? 'Your lap' : solo ? 'Your run' : 'Your race'}</h3>${findings}`}
           ${parts === '' ? '' : `<h3>Your abilities</h3>${parts}`}

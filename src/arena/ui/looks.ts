@@ -30,3 +30,17 @@ export function badgeOf(id: string): string {
   const mark = lookOf(id).mark ?? '';
   return mark === '' ? '' : `<svg class="bdg" viewBox="0 0 24 24" aria-hidden="true"><path d="${mark}"/></svg>`;
 }
+
+/** The title the player wears (`profile.look.title`), by its name: set by the shell with the rest of the look. */
+let playerTitle = '';
+export function setPlayerTitle(name: string): void {
+  playerTitle = name;
+}
+
+/**
+ * A racer's title, as a small line under their name on a sheet: the player's,
+ * and nobody else's — rivals have none. Nothing where none is worn.
+ */
+export function titleOf(id: string): string {
+  return id !== 'player' || playerTitle === '' ? '' : `<small class="ttl">${playerTitle.replace(/</g, '&lt;')}</small>`;
+}

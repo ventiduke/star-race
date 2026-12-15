@@ -80,10 +80,12 @@ import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
-import { liveryOf, type Look } from './meta/cosmetics';
+import { idOf, itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
 import { endSeason, type SeasonEnd } from './app/seasonEnd';
-import { badgeOf, lookFor } from './ui/looks';
+import { badgeOf, lookFor, setPlayerTitle } from './ui/looks';
+import { roundRenown, type RoundRenown } from './ui/pass';
+import { summaryOf } from './sim/summary';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
@@ -261,7 +263,11 @@ let paint: Partial<Omit<ShipLook, 'chassis'>> | undefined;
  */
 function dress(of: Season): void {
   setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint ?? liveryOf(store.profile.look)));
+  setPlayerTitle(itemOf(idOf('title', store.profile.look.title))?.name ?? '');
 }
+
+/** What a round did for the pass: the season before it and after it, read against the profile's contracts. */
+const renownOfRound = (before: Season, after: Season): RoundRenown => roundRenown(store.profile, summaryOf(before), summaryOf(after));
 
 /**
  * The number of the season being played (the profile's `beginSeason`): what the pass pays
@@ -512,7 +518,8 @@ function showResults(result: RoundResult): void {
   // The finish is drawn behind the sheet once, and kept: nobody can see it move.
   behind = 3;
   sound.scene('results');
-  sheets.open(resultSheet(result), (act) => {
+  // The season the race was run from is the one still held: `pending.season` is the one after it.
+  sheets.open(resultSheet(result, renownOfRound(season, result.season)), (act) => {
     if (pending === undefined) return;
     if (act === 'replay') {
       sheets.close();
@@ -880,7 +887,7 @@ function showDashDone(takes: readonly DashTake[], end: StageEnd): void {
   dashEnded = end;
   mode = 'dashdone';
   sound.scene('results');
-  sheets.open(dashDoneSheet(season, end.season, takes), (act) => {
+  sheets.open(dashDoneSheet(season, end.season, takes, renownOfRound(season, end.season)), (act) => {
     if (act !== 'dashdone' || dashEnded === undefined) return;
     const next = dashEnded.season;
     dashEnded = undefined;

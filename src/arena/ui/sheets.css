@@ -97,6 +97,27 @@
   line-height: 1.2;
   color: var(--soft);
 }
+/* What a round added to the pass: Renown is gold, wherever it is said. */
+.sh-aside .rn {
+  margin-top: var(--s1);
+  font: 700 var(--t-label) / 1.2 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.sh-aside .rn.none {
+  color: var(--dim);
+}
+/* The title the player wears, after their name in a list of racers. */
+.ttl {
+  margin-left: var(--s2);
+  font: 600 var(--t-micro) var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
 
 /* --- The band: the one thing that must not be missed ---------------------- */
 
@@ -289,6 +310,13 @@
 }
 .res-find.f-note {
   border-left-color: var(--amber);
+}
+/* A contract a round finished: the pass's colour. */
+.res-find.f-pass {
+  border-left-color: var(--gold);
+}
+.res-find.f-pass b {
+  color: var(--gold);
 }
 .res-find b {
   display: block;
