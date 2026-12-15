@@ -210,6 +210,9 @@
   height: 11px;
   fill: var(--ink);
 }
+span.pp-pip {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
 .pp-pip.plain {
   border: 1px solid var(--dim);
 }
@@ -533,6 +536,8 @@
 .sw .chip {
   position: absolute;
   inset: 3px;
+  /* A dark colour (Ink) is still a square on the dark plate. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 .sw .ps-coat {
   width: 36px;
@@ -564,7 +569,16 @@
 .sw.locked .ps-coat,
 .sw.locked .ps-badge,
 .sw.locked .num {
-  opacity: 0.5;
+  opacity: 0.6;
+}
+/* What is not owned is still seen whole: the picture stands above the band its tier is written on. */
+.sw.locked .ps-coat,
+.sw.locked .ps-badge {
+  transform: translateY(-5px);
+}
+.sw.locked .num {
+  font-size: 19px;
+  transform: translateY(-7px);
 }
 /* A colour that is not owned is still shown as the colour it is. */
 .sw.locked .chip {
