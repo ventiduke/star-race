@@ -15,7 +15,7 @@ import {
   withSettings,
   withSetup,
 } from '../../src/arena/app/profile';
-import { momentOf, runRound } from '../../src/arena/app/run';
+import { momentOf, reachedOf, runRound } from '../../src/arena/app/run';
 import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend } from '../../src/arena/app/store';
 import { endSeason, numberSeason } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
@@ -401,5 +401,27 @@ describe('the profile', () => {
   it('reads a profile that will not parse as a new one, and does not throw', () => {
     const backend = memory({ [PROFILE_KEY]: '{"v":1,"settings":' });
     expect(createStore(backend).profile).toEqual(defaultProfile());
+  });
+});
+
+describe('what is kept when storage says no', () => {
+  it('keeps every change this visit made when no write is taken', () => {
+    const backend = memory({ [PROFILE_KEY]: JSON.stringify(defaultProfile()) });
+    const store = createStore({ ...backend, setItem: () => { throw new Error('quota'); } });
+    store.update((profile) => withSettings(profile, { sound: false }));
+    store.update((profile) => withSetup(profile, { hull: 'anvil', league: 'works' }));
+    // Before: the second change read the stored profile back as somebody else's, and the first was lost.
+    expect(store.profile.settings.sound).toBe(false);
+    expect(store.profile.setup).toEqual({ hull: 'anvil', league: 'works' });
+  });
+});
+
+describe('a season given up', () => {
+  it('is paid as far as it got: a race whose results are up has been flown', () => {
+    const season = newSeason(5);
+    const flown = runRound(season).season;
+    expect(reachedOf({ season, stand: { kind: 'results' } })).toEqual(flown);
+    expect(reachedOf({ season })).toBe(season);
+    expect(flown).not.toEqual(season);
   });
 });

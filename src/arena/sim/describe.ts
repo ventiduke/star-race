@@ -25,7 +25,9 @@ import {
   type StatKey,
 } from './parts';
 import {
+  BOOST_ACCEL,
   BOOST_CLEAR,
+  BOOST_SPEED,
   EMP_DRAIN,
   FACTION_SETS,
   HULL_TRAITS,
@@ -99,7 +101,8 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   hasten: (v) => ({ long: `abilities charge ${pct(v)}% faster`, short: `charge ${pct(v)}% faster` }),
   primed: () => ({ long: 'abilities start the race charged', short: 'start charged' }),
   brake: (v) => ({ long: `brakes ${pct(v)}% harder` }),
-  steady: (v) => ({ long: v === 0 ? 'never runs wide' : `runs wide ${pct(1 - v)}% less` }),
+  // An augment's line has only its name before it, so a rule that is the ship's own says whose it is.
+  steady: (v) => ({ long: v === 0 ? 'your ship never runs wide' : `runs wide ${pct(1 - v)}% less` }),
   scoop: (v) => ({ long: `tow ${pct(v)}% stronger, reaching ${pct(v * SCOOP_REACH)}% further`, short: `tow +${pct(v)}%, reach +${pct(v * SCOOP_REACH)}%` }),
   reflect: (v) => ({ long: `throws back ${pct(v)}% of weapon damage` }),
   jam: (v) => ({ long: `${pct(v)}% of shots at it miss` }),
@@ -109,8 +112,8 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
     long: `outings give ×${v} — repairs, charge, the sling — and salvage pays ${salvageTimes(v)}`,
     short: `outings give ×${v} · salvage pays ${salvageTimes(v)}`,
   }),
-  debris: (v) => ({ long: v === 0 ? 'debris fields do nothing to it' : `debris does ${pct(v)}% of its damage` }),
-  stall: (v) => ({ long: v === 0.5 ? 'wrecks last half as long' : `wrecks last ${pct(v)}% as long` }),
+  debris: (v) => ({ long: v === 0 ? 'debris fields do nothing to your ship' : `debris does ${pct(v)}% of its damage to your ship` }),
+  stall: (v) => ({ long: v === 0.5 ? 'your wrecks last half as long' : `your wrecks last ${pct(v)}% as long` }),
   scout: () => ({
     long: `the Route screen shows where every rival is going, and can simulate the race: ${SIM_RACES} runs for ${CREDIT} ${SIM_COST}`,
     // What a simulation costs is on the button that runs one, and in the long form: a card has two lines for this.
@@ -161,8 +164,8 @@ const ABILITY: Record<
   { readonly long: (p: number, a: Ability) => string; readonly short: (p: number, a: Ability) => string; readonly when: string }
 > = {
   boost: {
-    long: (p, a) => `${p}s burn every ${a.charge}s`,
-    short: (p, a) => `Burns ${p}s every ${a.charge}s`,
+    long: (p, a) => `${p}s burn of +${pct(BOOST_SPEED)}% top speed and +${pct(BOOST_ACCEL)}% acceleration every ${a.charge}s`,
+    short: (p, a) => `Burns +${pct(BOOST_SPEED)}% speed ${p}s every ${a.charge}s`,
     when: `It burns on a straight it can take at ${pct(BOOST_CLEAR)}% of its top speed.`,
   },
   repair: {
@@ -228,9 +231,15 @@ export function partText(part: PartDef, star: 1 | 2 | 3): string {
 
 // --- Sets, augments and hulls ---------------------------------------------------
 
-/** What a faction's set gives at a level, from 1, as sentences. */
-export const setText = (faction: Faction, level: number): string =>
-  describeText(FACTION_SETS[faction][level - 1] ?? {});
+/**
+ * What a faction's set gives at a level, from 1, as sentences. A level replaces
+ * the one below it (`setEffect`): it does not add to it, and above the first it says so.
+ */
+export const setText = (faction: Faction, level: number): string => {
+  const said = describeText(FACTION_SETS[faction][level - 1] ?? {});
+  const below = SET_SIZES[level - 2];
+  return below === undefined ? said : `${said} In place of the ${below}-piece bonus.`;
+};
 
 /**
  * What a faction's set gives at a level, from 1, for a shop card: every fact

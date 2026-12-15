@@ -175,8 +175,9 @@ runs with the same `--from` and `--seasons` are about the same seasons.
   season against the same season.
   The season's schedule is one table, `STAGES`, and `ROUNDS`, `CUT_AFTER`,
   `CUT_COUNT`, `FORKS_BY_STAGE` and the rest are worked out from it: override
-  the table (`--set STAGES.1.cut=2`), because a derived name set on its own
-  changes nothing that is flown.
+  the table (`--set STAGES.1.cut=2`): a name worked out from it is refused,
+  because set on its own it would change nothing that is flown, or (`ROUNDS`)
+  end a season the table has not ended.
 - **The baseline.** `balance/baseline.json` is what `arena:report` last
   measured, and `public/design/balance.html` is the same as tables (served at
   `/star-race/design/balance.html`). A change meant to move the balance fails

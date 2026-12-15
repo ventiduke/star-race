@@ -1589,7 +1589,11 @@ in the same row on all five so the eye can run across:
   while shielded_. The count is taken with this mod aboard when buying it puts
   it aboard. The step is the one the count is heading for; when buying this
   card completes it, the block is lit green and says _set bonus_; of a set
-  with every step, it is the last, which the ship has. The words are the set's
+  with every step, it is the last, which the ship has (and a count past the
+  set's size is the count alone: _Helix 5_, not _5/4_). A step's words are
+  the step's whole bonus, not what it adds to the one below: it takes that
+  one's place, which the strip says and the set's sentences say (_In place
+  of the 2-piece bonus_). The words are the set's
   own numbers in their short form (`setShort`, describe.ts): every effect of
   the sentence, every number, fewer words. The owner had to tap each card to
   read its set (2026-12-15: _"Not seeing all the info on the cards made it
@@ -1604,7 +1608,8 @@ in the same row on all five so the eye can run across:
   what the button does.) **One tap buys** — no card
   has to be chosen first, and there is no second tap. When it cannot be
   bought the button is the reason — _Need ◈ 2 more_, still with what it would
-  do under it, or _Has every star_ — and
+  do under it, or _Has every star_, which is said first: no money buys a
+  fourth star — and
   **when the bench is full the button is the way out**: _Fit Gyro_, where a
   mod is standing on the bench with a slot free for it — the mod the spare is
   for as much as any other — which costs nothing;
@@ -1625,7 +1630,8 @@ the garage says how many offers are left and turns amber when the shop is new.
 Under the cards, where the phone is tall enough to spare two lines, is a
 strip: the rule of the shop in words — and how a set is counted, which the
 _2/4_ on a card does not say: each of its faction's mods on the ship once,
-whatever its stars, and nothing on the bench — until a card is touched, and
+whatever its stars, an emblem as one more, and nothing on the bench; and that
+a step replaces the one before it — until a card is touched, and
 then that card's sentences: the part in full, at the card's star, with when
 what it fires fires, and every step of its faction's set in full. It is a
 bonus and is simply not there on a phone 320 px tall; no card needs it.

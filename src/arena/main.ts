@@ -37,7 +37,7 @@ import {
   type SeasonChoice,
   type View,
 } from './app/profile';
-import { momentOf, runRound } from './app/run';
+import { momentOf, reachedOf, runRound } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
@@ -402,7 +402,7 @@ let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFr
  */
 const asking = resumed === undefined && wanted === undefined;
 // A season asked for by its seed, with another one in the middle of being played: that one is given up, and paid for what was done in it.
-if (resumed === undefined && found.run?.id !== undefined) paySeason(found.run.season, found.run.id);
+if (resumed === undefined && found.run?.id !== undefined) paySeason(reachedOf(found.run), found.run.id);
 let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
 if (resumed !== undefined) {
   // Picked up: under its own number, or — saved before seasons had numbers — under one given now.
@@ -673,6 +673,14 @@ function wear(change: Partial<Look>): void {
  */
 function askSetup(): void {
   mode = 'setup';
+  // An address that named a season has had it: a reload from here is to come back to the season begun next, not to
+  // give that one up for the named one again.
+  const url = new URL(window.location.href);
+  const named = ['seed', 'hull', 'league'].filter((key) => url.searchParams.has(key));
+  if (named.length > 0) {
+    for (const key of named) url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, '', url);
+  }
   hud.stop();
   setScreen('garage');
   garage.clear();

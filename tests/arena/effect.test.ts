@@ -148,7 +148,7 @@ group('describe', () => {
     expect(describeText({ speed: 18 })).toBe('+18 Speed.');
     expect(describeText({ speed: 19 })).toBe('+19 Speed.');
     expect(describeText({ steady: 0.5 })).toBe('Runs wide 50% less.');
-    expect(describeText({ steady: 0 })).toBe('Never runs wide.');
+    expect(describeText({ steady: 0 })).toBe('Your ship never runs wide.');
   });
 });
 
@@ -161,5 +161,16 @@ group('sets', () => {
     });
     expect(setLevel(SET_SIZES[SET_SIZES.length - 1] as number).toNext).toBe(0);
     expect(setsOf([]).leagues.map((set) => set.key)).toEqual([...FACTIONS]);
+  });
+});
+
+group('money is paid where it is itemised', () => {
+  it('salvage comes only from parts, and income, interest and free rerolls only from augments', () => {
+    const has = (effect: Effect, keys: readonly EffectKey[]): EffectKey[] => keys.filter((key) => effect[key] !== undefined);
+    const fromAugments: EffectKey[] = ['income', 'interest', 'rerolls'];
+    for (const faction of FACTIONS) for (const level of FACTION_SETS[faction]) expect(has(level, ['salvage', ...fromAugments]), faction).toEqual([]);
+    for (const hull of HULL_IDS) expect(has(HULL_TRAITS[hull].gives, ['salvage', ...fromAugments]), hull).toEqual([]);
+    for (const part of PARTS) expect(has(part.gives as Effect, fromAugments), part.id).toEqual([]);
+    for (const augment of AUGMENTS) expect(has((augment.gives ?? {}) as Effect, ['salvage']), augment.id).toEqual([]);
   });
 });

@@ -139,6 +139,13 @@ describe('the balance tools: changing a number without editing a file', () => {
     expect(part?.was).toBe('1');
   });
 
+  it("refuses a name worked out from the season's table, and takes the table", () => {
+    for (const path of ['ROUNDS', 'CUT_COUNT', 'CUT_AFTER', 'FORKS_BY_STAGE', 'GROW_STAGES', 'SOLO_AFTER', 'FINAL_WEIGHT', 'STAGE_RACES']) {
+      expect(() => patchSource(TUNING, { path, value: 2 }), path).toThrow(/worked out from STAGES/);
+    }
+    expect(patchSource(TUNING, { path: 'STAGES.1.cut', value: 2 })?.was).toBe('3');
+  });
+
   it('refuses a name that is not there, a path that leads nowhere, and a value of the wrong shape', () => {
     expect(patchSource(TUNING, { path: 'NOT_A_NUMBER', value: 1 })).toBeUndefined();
     const sources = { 'tuning.ts': TUNING, 'parts.ts': PARTS };

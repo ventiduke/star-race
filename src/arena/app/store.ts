@@ -167,11 +167,14 @@ export function createStore(backend: Backend | undefined): Store {
       return null;
     }
   };
-  const write = (key: string, value: string): void => {
+  /** Whether it was written. */
+  const write = (key: string, value: string): boolean => {
     try {
       backend?.setItem(key, value);
+      return backend !== undefined;
     } catch {
       // Full, or forbidden: it is simply not remembered.
+      return false;
     }
   };
   const drop = (key: string): void => {
@@ -193,6 +196,8 @@ export function createStore(backend: Backend | undefined): Store {
   // The profile is read once and held: every later change goes through `update`, which reads it again first
   // if something else has written it since — the game open twice, in a tab and from the Home Screen, must not
   // give two seasons one number (the second would never be paid) or write one visit's Renown over the other's.
+  // The season being played is still one key: if both visits play one, the one that saves last keeps its run, and
+  // the other's season is paid only if it is flown to its end in that visit.
   let profile = defaultProfile();
   const kept = read(PROFILE_KEY);
   /** The text of the profile as this visit last read or wrote it. */
@@ -204,8 +209,8 @@ export function createStore(backend: Backend | undefined): Store {
     const sound = read(OLD_SOUND);
     if (sound !== null) {
       profile = withSettings(profile, { sound: sound !== '0' });
-      known = JSON.stringify(profile);
-      write(PROFILE_KEY, known);
+      const text = JSON.stringify(profile);
+      if (write(PROFILE_KEY, text)) known = text;
     }
   }
   drop(OLD_SOUND);
@@ -259,8 +264,10 @@ export function createStore(backend: Backend | undefined): Store {
       const next = change(profile);
       if (next !== profile) {
         profile = next;
-        known = JSON.stringify(profile);
-        write(PROFILE_KEY, known);
+        // What is stored is what this visit knows only if it was stored: a write refused leaves the stored text as it
+        // was, and reading that back as somebody else's would throw away what this visit has just done.
+        const text = JSON.stringify(profile);
+        if (write(PROFILE_KEY, text)) known = text;
       }
       return profile;
     },

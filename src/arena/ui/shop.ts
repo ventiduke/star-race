@@ -63,8 +63,9 @@ export function refusalOf(garage: Garage, offer: number): Refusal | undefined {
   if (said === undefined) return undefined;
   const id = garage.shop[offer];
   if (id === null || id === undefined) return { kind: 'sold' };
-  if (costOf(id) > garage.credits) return { kind: 'credits', short: costOf(id) - garage.credits };
+  // In `whyNot`'s order: a mod with every star is said to have them, whatever the money — more of it would not buy one.
   if ((builtOf(garage, id)?.copies ?? 0) >= (COPIES_FOR[MOST_STARS - 1] as number)) return { kind: 'maxed' };
+  if (costOf(id) > garage.credits) return { kind: 'credits', short: costOf(id) - garage.credits };
   if (landsOn(garage, id) === undefined) return { kind: 'room' };
   return { kind: 'other', text: said };
 }
@@ -269,7 +270,7 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
   const tie =
     set === undefined || step === undefined
       ? ''
-      : `<b class="c-tie"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} ${set.count}/${step.size}</b>${
+      : `<b class="c-tie"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} ${set.count > step.size ? set.count : `${set.count}/${step.size}`}</b>${
           lifts ? ' <em>set bonus</em>' : ''
         } <span class="c-step">${step.text}</span>`;
 
@@ -334,7 +335,8 @@ function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined
  * How a set is counted, which the "2/4" on every card does not say: a mod a
  * part, on the ship — whatever its stars, and nothing on the bench (`tally`).
  */
-export const SET_RULE = "A set counts each of its faction's mods on the ship once, whatever its stars; the bench counts for nothing.";
+export const SET_RULE =
+  "A set counts its faction's mods on the ship once each, whatever their stars, and an emblem as one; the bench counts for nothing. A step replaces the one before it.";
 
 /** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */
 export interface ShopView {

@@ -7,7 +7,11 @@
 // best, a switch stays on, and a strength travels with its duration — and
 // `foldEffects` is the only place that rule is applied. So a part may give what
 // a set gives and an augment may give what a part gives: there is no wall
-// between them but the data. `describe.ts` writes every card, chip and set line
+// between them but the data — except money. What pays credits is paid where
+// it is itemised: `salvage` from parts (`statsOf`), `income`, `interest` and
+// `rerolls` from augments (`perksOf`, `payoutFor`). A set or a hull that gave
+// one would be described and never paid; `tests/arena/effect.test.ts` holds
+// the tables to that. `describe.ts` writes every card, chip and set line
 // from the same fields, so the words cannot say something the numbers do not.
 //
 // The names are the ship's: `ShipStats` (build.ts) reads them straight off.

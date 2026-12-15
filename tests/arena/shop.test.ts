@@ -298,7 +298,9 @@ describe("the step of a set, on the card", () => {
         const facts = said(effect);
         // The card's line is the short forms of exactly the facts of the sentences, in their order.
         expect(setShort(faction, k + 1)).toBe(facts.map((fact) => fact.short).join(' · '));
-        expect(setText(faction, k + 1).split('. ').length, `${faction} ${k + 1}`).toBe(facts.length);
+        // One sentence a fact — and above the first level, one more: that it is in place of the level below, not on top of it.
+        expect(setText(faction, k + 1).split('. ').length, `${faction} ${k + 1}`).toBe(facts.length + (k > 0 ? 1 : 0));
+        if (k > 0) expect(setText(faction, k + 1)).toMatch(new RegExp(`In place of the ${SET_SIZES[k - 1]}-piece bonus\\.$`));
         for (const fact of facts) {
           const where = `${faction} ${k + 1} ${fact.key}: "${fact.short}" / "${fact.long}"`;
           expect(numbers(fact.short), where).toEqual(numbers(fact.long));
@@ -364,5 +366,14 @@ describe('where a purchase went, read off the garage before and after', () => {
   it('is nothing when nothing came of it', () => {
     expect(arrivalOf(before, before, 'jammer')).toBeUndefined();
     expect(arrivalOf(before, { ...before, credits: before.credits + 3 }, 'gyro')).toBeUndefined();
+  });
+});
+
+describe('a card that cannot be bought says the first reason', () => {
+  it('a mod with every star says so, whatever the money', () => {
+    const g = garage({ credits: 0, parts: [mod('fusion-drive', 3)], shop: ['fusion-drive', null, null, null, null] });
+    expect(whyNot(g, 0)).toMatch(/three stars/);
+    expect(refusalOf(g, 0)).toEqual({ kind: 'maxed' });
+    expect(drawn(g).card(0).textContent).not.toMatch(/Need/);
   });
 });
