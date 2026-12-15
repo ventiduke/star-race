@@ -53,19 +53,26 @@ src/arena/     THE GAME.
   app/         What the shell stands on, none of it a screen. store.ts is the ONLY
                code that touches localStorage: the season (`star-race.run`, with a
                version inside and where the season stands) and the profile
-               (`star-race.profile.v1`, migrated, never dropped). profile.ts and
-               run.ts are pure; stageLoader.ts fetches the 3D stage when there is a
+               (`star-race.profile.v1`, migrated, never dropped: settings, hints
+               seen, and `setup`, the hull and the league last chosen for a
+               season). profile.ts and
+               run.ts are pure, and so are venue.ts, which names where each stage
+               of a season is flown, and roadside.ts, which says where each stretch
+               is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is a
                race to watch and not before (stageKit.ts is the only file that
                names three.js); device.ts is full screen, the
                home screen and the wake lock.
-  ui/          The one-screen garage, shop.ts (five tiles and a panel), the route
-               screen, the race HUD, sheet.ts (the one thing laid over the game:
-               results.ts and dash.ts describe their sheets as data), dash.ts (the
+  ui/          The one-screen garage, shop.ts (five whole cards side by side, a Buy
+               button on each: nothing about an offer is said only in a panel),
+               the route screen, the race HUD, sheet.ts (the one thing laid over
+               the game: results.ts, dash.ts and setup.ts describe their sheets as
+               data — setup.ts is the sheet a season starts from: three hulls,
+               three leagues, Start, every word of it the sim's), dash.ts (the
                dash, drawn flat on a canvas of its own), and audio.ts: every sound,
                synthesised, no files. tokens.css holds every size, gap and colour;
                sheets.css and shop.css are written on it, arena.css is the rest.
-  main.ts      Garage → race → results, and a cursor through a film. Imports
-               nothing from three.
+  main.ts      New-season sheet → garage → race → results, and a cursor through a
+               film. Imports nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
                no imports from render/ or ui/.
@@ -180,7 +187,11 @@ into `src/sim/track.ts`. `design/track-model.md` is the model it is built on.
 software GL (`--use-angle=swiftshader --enable-unsafe-swiftshader`), slowly but
 correctly. `window.__arena` is there for a script: `state()`, `seek(share)`,
 `hold(bool)`, `camera('pack' | 'chase')`, and `ticksOf(kind)` with
-`seekTick(tick)` to go and look at a particular wreck or shot; `sound()` says
+`seekTick(tick)` to go and look at a particular wreck or shot, and
+`ticksNear(kind)` for when the player's ship comes up to a well, a storm or a
+dock; `venue(name)` stages every race from then on at one of the four places a
+season is flown (`app/venue.ts`), to look at any sky under any race, and
+`state().venue` says where the race on the stage is; `sound()` says
 whether sound is on and how loud it is this instant, which is as near as a
 script gets to hearing it; `dash()` says what the player's ship is doing in a
 dash, `aim(reward)` and `go()` choose a reward and start it, and `press(left,
@@ -188,16 +199,32 @@ right)` and `release()` hold its two buttons for a script; `open(season)` puts a
 whole season in place, which is how a script reaches a particular screen;
 `sound().heard` is the last few sounds a tap made; `state()` also says whether
 the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
-being kept `awake`. `?seed=7` starts a known season, or picks it up where it was left. The classic page has `window.__race` with `state()`,
+being kept `awake`. A season starts from a sheet, and `state().mode` is
+`'setup'` while it is up: `setup()` puts it up as "New season" does,
+`choose({ hull, league })` picks either or both by id, and `start(seed?)` is
+its Start button — with a seed, a known season; `state().hull` and `.league`
+are what the season being played was started with, and `.choice` what the
+sheet has picked (it opens on the profile's `setup`, and on Rookie the first
+time). `state()` has the player's `credits` and fitted `parts` and no more of
+the garage: the bench and the spares are read from the run the page keeps
+(`localStorage['star-race.run']`). `?seed=7` starts a known season with no
+sheet, on the stock hull and league whoever opens it
+(`?seed=7&hull=anvil&league=works` names them), or picks it up where it was
+left. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
 
 **Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
-garage, the shop, the route sheet, a race, its results, the dash's result, the
+new-season sheet (and starts a season from it), the garage, the shop in every
+state a card can be in — fits now, to the bench, a spare, the spare that adds
+a star, no room and its way out, every star, cannot be afforded, all sold —
+and one purchase from the card to the slot it took, the route sheet, a race,
+its results, the dash's result, the
 augment choice and the end of a season at 844x390, 667x375 and 740x320 — and at
 844x390 with a notch and a home bar emulated — from seasons it makes itself
-(`scripts/arena-ui-saves.ts`), and fails on four things: a button that moves
+(`scripts/arena-ui-saves.ts`; each shop scene is held to the cards its save is
+there to show), and fails on four things: a button that moves
 the game on not wholly on the screen; anything tappable under 44 px; text bigger
 than the box that cuts it; words or a button under the notch or the home bar.
 What may break a rule is the short `ALLOW` list at the top of the script, each
@@ -206,13 +233,17 @@ at them. It wants a dev server on port 5191 (`npm run dev -- --port 5191
 --strictPort`) and Playwright, which the repository does not depend on — a
 global install is found by itself — so it is not part of `npm test`; run it
 after any change to `src/arena/ui`. It takes about six minutes on an idle
-machine, and waits up to ninety seconds for the stage on a busy one. It also
-fails if a tap it makes finds nothing to tap, and if the game's own type did
+machine, and waits up to ninety seconds for the stage on a busy one: there, run
+it a phone at a time (`--only 667x375`) or a scene at a time (`--scenes
+shops,dash`). It also fails if a tap it makes finds nothing to tap. And it
+stops at once, measuring nothing (exit 2), if the game's own type did
 not load — which is what happens in a git worktree whose `node_modules` is a
 link: Vite will not serve the font files from outside the project, the page
-falls back to Arial with nothing said, and every box is measured wrong. There,
+falls back to Arial with nothing said, and every box is measured wrong (the
+same is true of anything looked at by eye on that server). There,
 start the server with a small config that sets `server.fs.allow` to the
-worktree and the real `node_modules`, or check a `vite preview` of a build.
+worktree and the real `node_modules`, or check a `vite preview` of a build;
+`--any-face` measures in the fallback face all the same.
 `node scripts/arena-icons.mjs` renders `public/icons` again from the mark.
 
 Before reporting a task done: `npm run typecheck && npm run lint && npm test`.

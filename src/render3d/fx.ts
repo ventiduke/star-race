@@ -443,8 +443,81 @@ export class Streaks {
   }
 }
 
-/** Something on the road: a mine that pulses, or a hole with a disc round it. */
-export function fixtureMesh(kind: 'mine' | 'black-hole', own: boolean): THREE.Group {
+/**
+ * What is pulling at a gravity well, made to be looked down on from the height
+ * a whole circuit is seen from: a hole, a bright edge to it, and a disc of
+ * arms winding in, in the colour the well's sign is written in. The arms are
+ * the point — a plain ring turning looks like a ring standing still.
+ */
+function wellMesh(tint: number): THREE.Group {
+  const group = new THREE.Group();
+  const colour = new THREE.Color(tint);
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 14), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  // A ring whose outer edge is wound on round the inner one, lit at the inside and dark at the outside.
+  // It starts a little out from the hole: looked down on at a slant, a disc that
+  // touched it would cross the near half of it, and the hole would not be black.
+  const [inner, outer, wound, arms, steps] = [4.4, 11, 1.5, 3, 72];
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2;
+    const arm = (0.5 + 0.5 * Math.sin(angle * arms)) ** 2;
+    positions.push(Math.cos(angle) * inner, Math.sin(angle) * inner, 0);
+    positions.push(Math.cos(angle - wound) * outer, Math.sin(angle - wound) * outer, 0);
+    // A little over its own colour along an arm and no more: light enough to
+    // be seen over a lit planet, not so much that the glow pass fills the hole.
+    const lit = 0.3 + 0.9 * arm;
+    colours.push(colour.r * lit, colour.g * lit, colour.b * lit, 0, 0, 0);
+    if (i > 0) {
+      const a = (i - 1) * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setIndex(indices);
+  const disc = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  disc.rotation.x = -Math.PI / 2 + 0.12;
+  disc.name = 'spin';
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(3.45, 0.22, 8, 40),
+    // No brighter than white: an edge that glows fills the hole it is the edge of.
+    new THREE.MeshBasicMaterial({ color: colour.clone().lerp(new THREE.Color(0xffffff), 0.55) }),
+  );
+  rim.name = 'face';
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: puffTexture(),
+      color: tint,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  glow.scale.setScalar(30);
+  group.add(glow, disc, hole, rim);
+  return group;
+}
+
+/**
+ * Something on the road or beside it: a mine that pulses, the classic game's
+ * hole with a disc round it, or what stands at a gravity well (`tint` is its
+ * colour).
+ */
+export function fixtureMesh(kind: 'mine' | 'black-hole' | 'well', own: boolean, tint = 0xb07cff): THREE.Group {
+  if (kind === 'well') return wellMesh(tint);
   const group = new THREE.Group();
   if (kind === 'mine') {
     const colour = own ? INK.cyan : 0xff4a5a;

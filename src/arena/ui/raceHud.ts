@@ -67,7 +67,8 @@ export interface HudHooks {
 }
 
 export interface RaceHud {
-  start(ships: readonly HudShip[]): void;
+  /** `place` is where the race is flown, said under READY while the lights count: nothing, and nothing is said. */
+  start(ships: readonly HudShip[], place?: string): void;
   update(frame: HudFrame): void;
   /** Something happened; `names` are ship names for the ticker. */
   event(event: RaceEvent): void;
@@ -111,6 +112,7 @@ const gapText = (gap: number, place: number): string =>
 
 export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
   let ships: readonly HudShip[] = [];
+  let place = '';
   let me = 0;
   let rows: HTMLElement[] = [];
   let tags: HTMLElement[] = [];
@@ -214,8 +216,9 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
   };
 
   return {
-    start(next) {
+    start(next, where = '') {
       ships = next;
+      place = where;
       me = Math.max(0, ships.findIndex((ship) => ship.isPlayer));
       cache.clear();
       last = undefined;
@@ -411,6 +414,12 @@ export function mountRaceHud(root: HTMLElement, hooks: HudHooks): RaceHud {
         const big = q('.r-big');
         big.textContent = frame.phase === 'hold' ? 'READY' : frame.phase === 'racing' ? 'GO' : '';
         big.className = `r-big ${frame.phase}`;
+        // Where this is, while the camera goes round it: each stage of a season is flown somewhere else.
+        if (frame.phase === 'hold' && place !== '') {
+          const where = document.createElement('span');
+          where.textContent = place;
+          big.append(where);
+        }
         // Said in the gap between the running order and the buttons, where there is one beside the other.
         const view = root.getBoundingClientRect();
         const tower = q('.r-tower').getBoundingClientRect();

@@ -107,9 +107,9 @@ export type WayOut =
 
 export function wayOut(garage: Garage, wanted: string): WayOut | undefined {
   if (garage.parts.length < garage.slots) {
-    const index = garage.bench.findIndex((owned) => owned.id !== wanted);
-    const owned = garage.bench[index];
-    if (owned !== undefined) return { kind: 'fit', index, id: owned.id };
+    // Any of them: the mod the spare is for as well, which is a star better wherever it stands.
+    const owned = garage.bench[0];
+    if (owned !== undefined) return { kind: 'fit', index: 0, id: owned.id };
   }
   const spare = spareComponent(garage, wanted);
   return spare === undefined ? undefined : { kind: 'sell', ...spare };
@@ -236,8 +236,9 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
   const waiting = waitingOf(garage, id);
   const cost = costOf(id);
 
-  // What it does. Of a mod the racer has, the card is a step toward its next star: that is the star shown.
-  const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">${starred(star)}</em>`);
+  // What it does. Of a mod the racer has, the card is a step toward its next star: those are the numbers shown, and
+  // they are said to be that star's — "at ★★" — or they read as what one more copy does today, which is nothing.
+  const facts = factsHtml(part, star, held === undefined ? '' : `<em class="c-at">At ${starred(star)}</em>`);
 
   // Its faction, and where the set stands — with this aboard, when buying it puts it aboard.
   const tie =
@@ -266,7 +267,8 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
         ? '<button class="c-buy no" disabled>Bench is full</button>'
         : way.kind === 'fit'
           ? `<button class="c-buy way" data-do="fit" data-i="${way.index}">Fit ${partById(way.id).name}<em>makes room</em></button>`
-          : `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}">Sell ${partById(way.id).name}<b>+${CREDIT} ${costOf(way.id)}</b><em>makes room</em></button>`;
+          : // A spare, and said to be one: "Sell Ion Thruster" on a card, with an Ion Thruster on the ship, reads as selling the mod.
+            `<button class="c-buy way" data-do="sell" data-k="loose" data-i="${way.index}" aria-label="Sell a spare ${partById(way.id).name} for ${costOf(way.id)} credits: makes room">Sell spare<b>+${CREDIT} ${costOf(way.id)}</b><em>${partById(way.id).name}<br>makes room</em></button>`;
   } else {
     const why = no.kind === 'credits' ? `Need ${CREDIT} ${no.short} more` : no.kind === 'maxed' ? 'Has every star' : no.kind === 'other' ? no.text : 'Sold';
     foot = `<button class="c-buy no" disabled>${why}</button>`;

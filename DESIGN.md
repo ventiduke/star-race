@@ -1225,7 +1225,9 @@ choice.
   for — _1 of 3 → ★★_ — with a pip for each; then the empty places — **five
   from the start** — one more drawn dashed with its price (or lit, with a
   level waiting), and whatever it could still grow to. Beside the bench's
-  name is its rule: _3 spares add a star_. And the three things there are to
+  name is its rule: _3 spares add a star_. A spare's count, the rule and the
+  price of a place are words to be read, and are 11 px on every phone, the
+  smallest type there is. And the three things there are to
   do: Shop, Route and Race. The Route button says which outings the ship is taking, or
   the race after which the first of them opens.
 - Under the ship, **a strip that explains** whatever was last tapped, with the
@@ -1263,8 +1265,9 @@ in the same row on all five so the eye can run across:
   line for anything else — an ability with what it does and how often (_28
   damage to all within 100 every 9s_), a passive with its number (_35% of
   shots at it miss_), and of every navigation part, _Choose your road_. Of a
-  mod the racer already has, the numbers are the next star's, and the star is
-  marked in front of them;
+  mod the racer already has, the numbers are the next star's, and are said to
+  be: _At ★★ +28 Speed_. (A bare _★★_ in front of them, over _On ship ★_ and
+  _Spare 2 of 3_, read as what one more copy does today — which is nothing.)
 - **its faction and where that set stands** — _Aegis 1/2_ — counted with this
   mod aboard when buying it puts it aboard, and marked _set bonus_, in green,
   when that takes the set up a step;
@@ -1276,10 +1279,13 @@ in the same row on all five so the eye can run across:
   has to be chosen first, and there is no second tap. When it cannot be
   bought the button is the reason — _Need ◈ 2 more_, _Has every star_ — and
   **when the bench is full the button is the way out**: _Fit Gyro_, where a
-  mod is standing on the bench with a slot free for it, which costs nothing;
-  otherwise _Sell Shield Cell +◈ 1_, the spare it costs least to let go (one
-  with no more like it on offer, then one that stands alone, then the
-  cheaper; never a spare of the part being bought).
+  mod is standing on the bench with a slot free for it — the mod the spare is
+  for as much as any other — which costs nothing;
+  otherwise _Sell spare +◈ 2 · Shield Cell_, the spare it costs least to let
+  go (one with no more like it on offer, then one that stands alone, then the
+  cheaper; never a spare of the part being bought). It says _spare_ because
+  the mod of that name is on the ship: _Sell Ion Thruster_ on a card read as
+  selling the mod.
 
 Where a card was bought its place says **where the purchase went** — _Ion
 Thruster is now ★★_, _Capacitor: fitted to your ship_ — and when the shop is
@@ -1299,7 +1305,10 @@ make a star, how long the bench is — never a figure written on the screen. A
 card's facts are cut where they would run into the line below, and the screen
 check (`scripts/arena-ui-check.mjs`) fails if any card is cut: the wordiest
 shop there can be — every navigation part, a name on two lines, a Race Uplink
-a star short of three — has 14 px to spare at 667×375 and 38 at 740×320.
+a star short of three, whose _At ★★★_ takes a line of its own — has 18 px to
+spare at 667×375, 10 at 740×320 and 26 at 844×390 under a notch (measured
+2026-12-14 in the game's own type; on a phone 380 px tall or less the sheet
+gives its margins to the cards, without which 667×375 had 2).
 
 (Two arrangements came before. Five cards of prose: across a phone each was
 124 px wide, cut its own sentences and printed the price over the name. Then
@@ -1309,7 +1318,11 @@ could not be shopped from.)
 A mod on the ship carries a pip along its foot for each spare of it that is
 waiting. Tapping a waiting spare says what it is a spare of, the star the kit
 is for and what that star does, that it does nothing while it waits and holds
-a bench place, and offers to sell it for what it cost.
+a bench place, and offers to sell it for what it cost. Tapping a mod that has
+spares waiting says how many, and **its Sell button is the whole sale**: the
+price is the mod's and every spare's together, and under it _and its spare_ or
+_and 2 spares_ — they are spares of it and go when it does, which a button
+that showed the mod's own price did not say.
 
 **The route is a button too, and opens the same way.** The circuit from above
 in the middle, drawn from the same geometry the race is flown on, and **each
@@ -1397,6 +1410,18 @@ circuit. It comes in closer than it did — to three-tenths of all the way out,
 where it used to stop at half — because the circuit with its arms is twice as
 wide as it was and half of it is no longer a close view of anything.
 
+**Two moments are not looked at the way the player chose, whichever that
+was.** While the lights count, the camera goes round the whole circuit from
+outside it — the place, the ring, the field on the grid as a knot of colour —
+and comes to the chosen view on GO. And the finish is seen from beside the
+line: from 2.2 seconds of film before the winner crosses to 0.9 after, a
+camera standing just past the line on a long lens watches that ship come
+through, and then the same again for the player's own ship if it was not the
+winner. The button still says what was chosen, and the film goes back to it.
+(`FINISH_BEFORE`, `FINISH_AFTER` in `main.ts`; the stage's `orbit` and `tv`
+cameras, with `focus` and `tvAt`.) Whether "every ship is always in the
+picture" should hold all race is still the owner's: see Open calls.
+
 **Behind the circuit is where it is.** The owner asked for a real space
 backdrop round the track, where there was black and a few stars. From above,
 what is behind the road is what is below it: Tessaly itself, cloud and ocean,
@@ -1405,10 +1430,87 @@ a road made of light still reads across it; beyond the edge, the galaxy edge
 on — a band of dust and far stars right round the sky — and a small moon.
 From the Follow camera the same planet is the horizon under the ship.
 
+**Each stage of a season is somewhere else.** The ring is the same ring; what
+is under it changes when the stage does, and the light on the ships with it:
+
+| Races | Where | What is under the road |
+| --- | --- | --- |
+| the pacing laps, 1–4 | Tessaly Ring | Tessaly: ocean and cloud, blue |
+| 5–8 | Halo Deep | a ringed giant, tan, its rings across a corner of the frame |
+| 9–12 | Cinder Reach | a molten moon: black, cracked with orange |
+| 13–16 | Umbra Gate | an ice giant with the line between its day and its night under the circuit, and a hole in the sky |
+
+The place is said under READY, while the camera goes round it. Every one is
+written for a camera that looks down, and turned down until the road is the
+brightest thing in the picture: the molten moon's cracks are a quarter of
+their heat, the giant's rings six-tenths of their light, and the hole in
+Umbra's sky a fifth of its own, because at full heat the cracks were
+brighter than the road and the hole's disc was a white bar. None of them has loose rock drifting by the circuit — beside a
+road, rock means a debris field. From the Follow camera the places differ
+less than they do from above: the planet is under the road, so what changes
+is the horizon and the light. The solo strip is none of the four and has a
+sky of its own, where it had black. (`VENUES` and `venueOf(round)` in
+`app/venue.ts` name them; the skies are in `render3d/sky.ts`;
+`tests/arena/venue.test.ts` holds the one list to the other, and the change
+of place to the end of a stage.)
+
 Every road the circuit has this stage is drawn, and the ones the player's
 ship is flying run with light. Each debris field, storm, well, dock and
-stretch of salvage has its name over it. The stage is rebuilt when the
-circuit is dealt again: three times a season.
+stretch of salvage has its name beside it — beside the road, not on it, so no
+ship is ever under a label; never under the running order, the buttons or the
+panel; and where two would overlap, one is left out. **A lane is the colour
+of what it pays:** a pit lane is green and a salvage lane is amber, on the
+road and in the lights along it, where both were the same green. **A gravity
+well can be seen:** the stretch is the colour of its sign where it was a dark
+tint on a black sky, its lines slide across the road toward the inside of the
+bend, and beside it stands what is pulling: a hole with a bright edge and arms
+of light winding into it, drawn big enough to be a thing from the height the
+circuit is watched from. It stands on the inside of the bend, just off the
+edge of the road, unless another road is there — the other arm of a fork
+often is — and then on the outside: never on a road. Its name is across the
+road from it (`wellOffset`, `WELL_CLEAR` and `WELL_ROOM` in
+`app/roadside.ts`, held by `tests/arena/roadside.test.ts` over forty seasons'
+circuits and strips; `WELL_SCALE` in `main.ts`; `wellMesh` in
+`render3d/fx.ts`). The stage is rebuilt
+when the circuit is dealt again: three times a season.
+
+**A ship says who it is and what it carries.** The hull is the one the player
+chose — the Needle is the winged one, the Lantern the sphere in its ring, the
+Anvil the twin hull — and every rival's is the one the simulation gives it.
+Its upper surfaces are painted in the team's colour and its belly is left
+bare; a second colour goes over the first in one of five patterns (solid,
+stripe, split, chevron, band), and each rival flies one. It grows as slots
+are added, at the same counts the garage's diagram does: four, five, six and
+eight. **Every part is a shape of its own, lit in its type's colour** — the
+colour the garage gives that type — so what is fitted can be read off the
+model: a ring of small nozzles is an Ion Thruster and a long pipe with petals
+an Afterburner; tip fins are Winglets and split flaps an Air Brake; a long
+barrel is a Pulse Laser and a drum at the tail a Mine Layer; a dish, a whip,
+a dome and a probe are the four navigators. Two stars and three are a size
+bigger and a pip of the same light. A part with no shape yet — one a later
+faction brings — is drawn as its type's plain one, in the right colour and
+the right place. A look can also carry a finish and a mark beside the number;
+nothing chooses either yet. Which of this a pattern, a mark or a part shows
+from the height the race is watched from is limited: colour and silhouette
+carry; the rest is for the finish, the Follow camera and the turntable.
+
+**What happens is drawn where it happens**, as well as said. A wrecked ship is
+a flash, a ring going out along the road, pieces thrown off it, and then a
+dark hull with its lamps out, smoking, until it restarts — where it was a
+white puff and an undamaged model. A laser is a red bar and a missile an
+amber head with a tail, both as big as the ships are drawn; each leaves with a
+flash at the muzzle and lands with a ring. A mine going off is its own ring
+snapping shut; an EMP is a pulse going out along the road as far as the part
+reaches. And a ship stands on a ring that says what it is in: green dashes
+going round for a surge, a cyan ring that pulses for a slingshot, a broken red
+one for being slowed, a fine white one for the moment after a wreck when
+nothing can touch it. In a storm it crackles, in a dock mending rises off it.
+
+**High and low quality are one picture at two prices.** Low has no glow pass
+and draws at a lower resolution; it has the same colours, the same planet and
+the same road, and its edges are smoothed. What glows is what gives off
+light: a white hull in the sun no longer does. Behind a results sheet the
+stage draws nothing at all.
 
 **From behind the ship, what is said is said at the side.** The owner's note
 on the Follow camera: _notifications come up centred and block the ship; they
@@ -1416,8 +1518,12 @@ should be smaller and off to the side._ From above, a word appears at the
 ship it happened to; from behind, the middle of the screen *is* the player's
 ship, so the same words — the damage numbers, BOOST, WIDE, WRECKED, who passed
 whom, the lap time — go into a small feed down the right, under the buttons,
-four lines at most. Other ships' numbers still ride on them, smaller, and
-READY and GO are half the size and above the horizon.
+four lines at most. Other ships' numbers still ride on them, smaller. The
+ship itself is clear of the panel along the bottom: the picture is slid up by
+half of what the panel covers.
+
+**READY and GO are said at the top**, in the gap between the running order
+and the buttons, and not across the grid.
 
 **It makes a sound.** The owner asked for basic ambience music, click and tap
 indicators, and some sound effects. All of it is synthesised in the page, as
@@ -1444,7 +1550,10 @@ touched, so there is none before the first tap.
 
 Every
 ship carries a tag: its place, in its colour, and a bar for hull with a line
-for shield. The running order is a strip that reshuffles when somebody is
+for shield — riding above the ship on a short lead, not on it, and from above
+the ship stands on a ring of its team's colour (the player's has a second,
+white). A tag never sits on the running order, the buttons or the panel. The
+running order is a strip that reshuffles when somebody is
 passed. The player's own hull, shield and abilities are along the bottom. A
 word appears at a ship when something happens to it — a damage number, BOOST,
 WIDE, WRECKED — and a line of text says the big things: who wrecked whom, who
@@ -2087,6 +2196,17 @@ of the time, and so does the leader at the first cut.
     everything" allows. The table is under _The money_.
 43. **A person who is cut does not fly the dash that follows that race.**
     The season ends on the results sheet.
+44. **Must every ship always be in the picture?** That rule is what puts the
+   camera at the whole circuit for half a race: one wrecked or slow ship
+   pulls it out for everybody, and at that distance a ship is a mark. Three
+   ways out, none taken: leave a wrecked ship out of what is framed and mark
+   it with an arrow at the edge; frame the leading group and inset the rest;
+   or keep the rule and draw ships bigger at the far end (`SCALE_LEAST`, 2 to
+   3). What was done instead needs no rule changed: the finish is watched
+   from beside the line, and a tag no longer sits on its ship.
+45. **Should the finish cut and the turn round the circuit on READY be
+   switchable?** They happen in both views. A player who wants one fixed
+   picture all race has no way to ask for it.
 
 ## Later
 

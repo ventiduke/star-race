@@ -196,12 +196,14 @@
   overflow: hidden;
   padding-top: var(--s1);
 }
-/* The star these are the numbers of, on a card that is a step toward it. */
+/* The star these are the numbers of, on a card that is a step toward it: "at ★★". */
 .c-at {
   align-self: center;
+  font: 700 var(--t-micro) / 1.2 var(--display);
   font-style: normal;
-  font-size: var(--t-micro);
   letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--amber);
 }
 .c-chip {
@@ -229,6 +231,8 @@
   flex-basis: 100%;
   font: 500 var(--t-label) / 1.17 var(--body);
   color: var(--ink);
+  /* Two even lines, not one long and a word left over ("35% of shots at it / miss"). */
+  text-wrap: balance;
 }
 
 /* Its faction, and where that set stands. */
@@ -358,6 +362,8 @@
   font: 600 var(--t-micro) / 1.1 var(--display);
   font-style: normal;
   letter-spacing: var(--ls-label);
+  /* A name too long for the button breaks into two even lines. */
+  text-wrap: balance;
 }
 .c-buy:active {
   filter: brightness(1.15);
@@ -479,8 +485,9 @@
   }
 }
 
-/* A short phone: the sheet gives its own margins to the cards. */
-@media (max-height: 340px) {
+/* A short phone: the sheet gives its own margins to the cards. 375 px is short too: with the strip under them
+   and "At ★★★" on a line of its own, the fullest card there is had 2 px to spare. */
+@media (max-height: 380px) {
   .s-sheet {
     gap: var(--s2);
     padding: var(--s2) var(--s3);

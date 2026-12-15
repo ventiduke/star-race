@@ -2,7 +2,7 @@
 //
 //   npm run dev -- --port 5191 --strictPort        (in another shell)
 //   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
-//                                   [--only 844x390,667x375] [--legacy]
+//                                   [--only 844x390,667x375] [--scenes shops,dash] [--any-face] [--legacy]
 //
 // Drives the sheet a season starts from, the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
@@ -20,6 +20,13 @@
 // reason; nothing else is. It needs Playwright, which this repository does not
 // depend on (a global install is found by itself), so it is not part of
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
+//
+// `--only` is the phones to look at and `--scenes` the scenes (setup, fresh,
+// nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
+// how to run it on a slow machine. It stops at once, measuring nothing, when
+// the game's own type has not loaded — a box that fits a fallback face says
+// nothing about one that has to fit Barlow, and a dev server in a git worktree
+// whose node_modules is a link serves no fonts; `--any-face` measures anyway.
 //
 // `--legacy` opens the saves the way the game before the storage module read
 // them, which is how the "before" numbers of the change that added this script
@@ -45,6 +52,8 @@ const SHOTS = flag('shots', '');
 const JSON_OUT = flag('json', '');
 const LEGACY = args.includes('--legacy');
 const ONLY = flag('only', '');
+const SCENES = flag('scenes', '');
+const ANY_FACE = args.includes('--any-face');
 
 /** Playwright, wherever it is: beside the repository, or installed for the whole machine. */
 function findPlaywright() {
@@ -295,11 +304,17 @@ for (const phone of PHONES) {
     }, FACES);
     if (missing.length > 0 && !fontsSaid) {
       fontsSaid = true;
-      errors.push(
-        `the game's own type did not load (${missing.join('; ')}), so every screen was measured in a fallback face. ` +
-          'Where node_modules is a link to another folder, as in a git worktree, the dev server refuses to serve the fonts from it: ' +
-          'start it with a config whose server.fs.allow names the real folder, or point --url at `vite preview` of a build.',
-      );
+      const said =
+        `the game's own type did not load (${missing.join('; ')}), so every screen ${ANY_FACE ? 'was' : 'would be'} measured in a fallback face. ` +
+        'Where node_modules is a link to another folder, as in a git worktree, the dev server refuses to serve the fonts from it: ' +
+        'start it with a config whose server.fs.allow names the real folder, or point --url at `vite preview` of a build.';
+      if (!ANY_FACE) {
+        // Six minutes of numbers about the wrong face are worse than none: say so now, and stop.
+        console.log(`\nNOT RUN: ${said}\n(--any-face measures in whatever face there is.)`);
+        await browser.close();
+        process.exit(2);
+      }
+      errors.push(said);
     }
     await page.waitForTimeout(700);
     return page;
@@ -327,6 +342,25 @@ for (const phone of PHONES) {
       if (!LEGACY) errors.push(`${phone.name}: nothing to tap at ${selector}${nth > 0 ? ` (${nth})` : ''}`);
       return false;
     }
+  };
+  /**
+   * What each card in the open shop says buying it does, as the kind of thing it is: `ship` (fits now), `bench`
+   * (a new mod with no slot), `wait` (a spare), `star` (the spare that adds one), `none` (no room), `done` (every
+   * star). Held to what the scene was made to show.
+   */
+  const shows = async (page, state, want) => {
+    const said = await page.evaluate(() =>
+      [...document.querySelectorAll('#shop .s-card:not(.sold) .c-does')].map((el) => {
+        const text = (el.textContent ?? '').trim();
+        const tone = [...el.classList].find((c) => c.startsWith('t-')) ?? '';
+        if (/^Fits/.test(text)) return 'ship';
+        if (/bench$/.test(text)) return 'bench';
+        if (/^Spare \d+ of \d+$/.test(text)) return 'wait';
+        if (/^Adds/.test(text)) return 'star';
+        return tone === 't-done' ? 'done' : tone === 't-stop' ? 'none' : `"${text}"`;
+      }),
+    );
+    if (said.join(' ') !== want) errors.push(`${phone.name} ${state}: the cards say [${said.join(' ')}], and this scene is there to show [${want}]`);
   };
   const until = async (page, want, timeout = WAIT) => {
     await page.waitForFunction((m) => m.includes(window.__arena.state().mode), want, { timeout });
@@ -402,6 +436,7 @@ for (const phone of PHONES) {
       await snap(page, 'garage-rival');
       await tap(page, '[data-do=back]');
       await tap(page, '[data-do=openshop]');
+      await shows(page, 'shop', 'star wait done bench bench');
       await snap(page, 'shop');
       await tap(page, '.s-card .c-name', 1);
       await snap(page, 'shop-touched');
@@ -427,22 +462,27 @@ for (const phone of PHONES) {
       await page.close();
     },
     // The shop, once for each thing a card can say; and a purchase followed from the card to the slot it took.
+    // Each save is there to show particular cards (`arena-ui-saves.ts`): what the five say buying them does is
+    // read off the screen and held to that, so a save the rule has moved out from under fails here and is not
+    // measured as something it no longer is.
     async shops() {
-      for (const [save, state] of [
-        ['poor', 'shop-unaffordable'],
-        ['shipfull', 'shop-shipfull'],
-        ['full', 'shop-benchfull'],
-        ['wordy', 'shop-wordy'],
-        ['sold', 'shop-empty'],
+      for (const [save, state, says] of [
+        ['poor', 'shop-unaffordable', 'ship ship ship ship ship'],
+        ['shipfull', 'shop-shipfull', 'bench wait wait bench bench'],
+        ['full', 'shop-benchfull', 'star none none none none'],
+        ['wordy', 'shop-wordy', 'star ship wait ship ship'],
+        ['sold', 'shop-empty', ''],
       ]) {
         const page = await open(save);
         await tap(page, '[data-do=openshop]');
+        await shows(page, state, says);
         await snap(page, state);
         await page.close();
       }
       const page = await open('cards');
       await snap(page, 'garage-spares');
       await tap(page, '[data-do=openshop]');
+      await shows(page, 'shop-cards', 'star ship wait ship ship');
       await snap(page, 'shop-cards');
       // One tap buys: the card is gone, the money with it, and its place says where the purchase went.
       const before = await page.evaluate(() => window.__arena.state().credits);
@@ -507,8 +547,31 @@ for (const phone of PHONES) {
       await tap(page, '[data-do=continue]');
       await until(page, ['dash']);
       await snap(page, 'dash-brief');
-      await page.evaluate(() => window.__arena.go());
+      // Flown for a part, if one is on offer, braking where the road wants it: a part is the reward whose sheet has
+      // the most to say — where it went, by the rule of the day, or that it was paid out instead.
+      await page.evaluate(() => {
+        const part = window.__arena.dash().rewards.findIndex((reward) => reward.kind === 'part');
+        if (part >= 0) window.__arena.aim(part);
+        window.__arena.go();
+      });
+      for (let waited = 0; waited < WAIT; waited += 50) {
+        const flying = await page.evaluate(() => {
+          const mine = window.__arena.dash();
+          if (mine !== undefined && window.__arena.state().mode === 'dash') window.__arena.press(mine.brake, mine.brake);
+          return window.__arena.state().mode === 'dash';
+        });
+        if (!flying) break;
+        await page.waitForTimeout(50);
+      }
       await until(page, ['dashdone']);
+      // A part taken has to be said to have gone somewhere: onto the ship, the bench, into a star, or into credits.
+      const took = await page.evaluate(() => ({
+        title: (document.querySelector('#modal .sh-title')?.textContent ?? '').trim(),
+        said: (document.querySelector('#modal .sh-say')?.textContent ?? '').replace(/\s+/g, ' '),
+      }));
+      if (!/^[+—]/.test(took.title) && !/on your ship|on the bench|added a star|A spare for yours|paid out instead/.test(took.said)) {
+        errors.push(`${phone.name} dash: took "${took.title}" and the sheet does not say where it went`);
+      }
       await snap(page, 'dash-done');
       await tap(page, '[data-do=dashdone]');
       await page.waitForTimeout(500);
@@ -517,7 +580,10 @@ for (const phone of PHONES) {
     },
   };
 
+  const asked = SCENES === '' ? Object.keys(scenarios) : SCENES.split(',');
+  for (const name of asked.filter((scene) => scenarios[scene] === undefined)) errors.push(`no scene called ${name}: there are ${Object.keys(scenarios).join(', ')}`);
   for (const [name, run] of Object.entries(scenarios)) {
+    if (!asked.includes(name)) continue;
     try {
       await run();
     } catch (error) {

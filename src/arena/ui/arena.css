@@ -996,10 +996,12 @@ svg {
   text-transform: uppercase;
   color: var(--cyan);
 }
+/* The rule of the bench, where the bench is: a sentence, so never under the smallest type there is. Two lines
+   of it beside the heading in the 44 px a place is tall on the shortest phone. */
 .benchhead em {
-  font: 500 clamp(8px, 2.5vh, 10px) / 1.15 var(--display);
+  font: 500 var(--t-micro) / 1.15 var(--display);
   font-style: normal;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
   text-wrap: balance;
   color: var(--dim);
 }
@@ -1040,7 +1042,7 @@ svg {
   -webkit-box-orient: vertical;
 }
 .cell .stars {
-  font-size: 13cqh;
+  font-size: clamp(8px, 18cqh, 11px);
 }
 .cell .fac {
   position: absolute;
@@ -1061,14 +1063,15 @@ svg {
 .cell.loose .nm {
   opacity: 0.7;
 }
-/* How many of the kit there are, and the star they are for: on one line where the place is wide enough, on two where it is not. */
+/* How many of the kit there are, and the star they are for: on one line where the place is wide enough, on two
+   where it is not. It is the count the rule turns on, so it is never smaller than the smallest type there is. */
 .cell .wait {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 3px;
   max-width: 100%;
-  font: 600 clamp(8px, 15cqh, 11px) / 1.05 var(--display);
+  font: 600 var(--t-micro) / 1.05 var(--display);
   letter-spacing: 0.04em;
   color: var(--amber);
 }
@@ -1076,6 +1079,11 @@ svg {
 .cell .wait i {
   font: inherit;
   white-space: nowrap;
+}
+/* The stars are glyphs a whole em wide: on the narrowest place they are drawn as small as three of them and the arrow need. */
+.cell .wait i {
+  font-size: clamp(8px, 19cqw, 11px);
+  letter-spacing: 0;
 }
 /* What has just come from the shop, where it went: lit once as the shop is put
    away, and marked in a word for anybody who has asked for nothing to move. */
@@ -1507,6 +1515,20 @@ svg {
 .r-big.hold {
   opacity: 0.9;
   color: var(--amber);
+}
+/* Where the race is, under READY and out of its way: its own size whatever READY has been shrunk to. */
+.r-big span {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 var(--t-label) var(--display);
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 }
 .r-big.racing {
   color: var(--green);
@@ -2262,9 +2284,10 @@ svg {
 .cell.more span {
   font: 700 clamp(12px, 34cqh, 20px) / 0.9 var(--display);
 }
+/* A price, or "Level up": words to be read, on a place 44 px wide. */
 .cell.more b {
-  font: 700 clamp(8px, 19cqh, 12px) var(--display);
-  letter-spacing: 0.08em;
+  font: 700 var(--t-micro) var(--display);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
 }

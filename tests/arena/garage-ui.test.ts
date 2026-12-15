@@ -4,7 +4,7 @@ import { withPlayerGarage, newSeason, playerOf, type Season } from '../../src/ar
 import { LEAGUE_IDS } from '../../src/arena/app/profile';
 import type { Style } from '../../src/arena/sim/bots';
 import { personaOf } from '../../src/arena/sim/brain';
-import { costOf, type Garage } from '../../src/arena/sim/garage';
+import { costOf, sell as sellGarage, sellsFor, sellValue, type Garage } from '../../src/arena/sim/garage';
 import { hullFrom, HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import { partById } from '../../src/arena/sim/parts';
 import { BENCH_MOST, BENCH_START, COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
@@ -273,6 +273,37 @@ describe('the garage, drawn', () => {
     expect(strip).toContain('Gyro · spare');
     expect(strip).toContain(`${KIT} spares make the one on your ship ★★★`);
     expect(document.querySelector('.inspect [data-do="sell"]')?.textContent).toBe(`Sell+◈ ${costOf('gyro')}`);
+  });
+
+  it('says on the Sell button of a mod what the sale pays and that its spares go with it', () => {
+    const { garage, tap } = stand();
+    const held = having(season, { parts: [{ id: 'gyro', copies: COPIES_FOR[1] }, { id: 'winglets', copies: COPIES_FOR[0] }], bench: [], loose: ['gyro', 'gyro'] });
+    garage.render(held);
+    tap('#over .mod.part[data-i="0"]');
+    const sell = document.querySelector('.inspect [data-do="sell"]');
+    // What the sim pays for it: the mod, less the loss, and each spare for what it cost.
+    const owned = playerOf(held).garage.parts[0] as { id: string; copies: number };
+    const paid = sellGarage(playerOf(held).garage, 0).credits - playerOf(held).garage.credits;
+    expect(paid).toBe(sellsFor(playerOf(held).garage, owned));
+    expect(paid).toBeGreaterThan(sellValue(owned));
+    expect(sell?.textContent).toBe(`Sell+◈ ${paid}and 2 spares`);
+    expect(sell?.getAttribute('aria-label')).toBe(`Sell Gyro and 2 spares for ${paid} credits`);
+    // One with no spares is sold alone, and says nothing more.
+    tap('#over .mod.part[data-i="1"]');
+    const lone = playerOf(held).garage.parts[1] as { id: string; copies: number };
+    expect(document.querySelector('.inspect [data-do="sell"]')?.textContent).toBe(`Sell+◈ ${sellValue(lone)}`);
+    // With room on the bench it can be put down there; with none, the button says why it cannot.
+    expect(document.querySelector<HTMLButtonElement>('.inspect [data-do="stow"]')?.disabled).toBe(false);
+    expect(document.querySelector('.inspect [data-do="stow"]')?.textContent).toBe('To bench');
+    garage.render(having(held, { benchSlots: 2 }));
+    tap('#over .mod.part[data-i="1"]');
+    tap('#over .mod.part[data-i="1"]');
+    expect(document.querySelector<HTMLButtonElement>('.inspect [data-do="stow"]')?.disabled).toBe(true);
+    expect(document.querySelector('.inspect [data-do="stow"]')?.textContent).toBe('Bench is full');
+    // And one spare is "its spare".
+    garage.render(having(season, { parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: ['gyro'] }));
+    tap('#over .mod.part[data-i="0"]');
+    expect(document.querySelector('.inspect [data-do="sell"] small')?.textContent).toBe('and its spare');
   });
 
   it('says the next race in the bar in a class of its own', () => {

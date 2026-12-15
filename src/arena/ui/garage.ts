@@ -25,7 +25,7 @@ import {
   garageStats,
   benchPrice,
   waitingOf,
-  sellValue,
+  sellsFor,
   sureIncome,
   xpNeeded,
   type Garage,
@@ -168,8 +168,8 @@ const redealt = (season: Season, garage: Garage): boolean =>
 
 /**
  * What goes inside a module or a bench cell: the mod, its stars, its faction.
- * `waiting` is how many components like it are on the bench toward its next
- * star — a pip each, of three — and nothing at all for a ship that is not the
+ * `waiting` is how many spares of it are on the bench toward its next star —
+ * a pip each, of `KIT` — and nothing at all for a ship that is not the
  * player's, whose bench is nobody's business.
  */
 function partFace(owned: Owned, waiting?: number, news = ''): string {
@@ -741,16 +741,21 @@ export function mountGarage(
         ? 'As good as it gets.'
         : `${copiesToNext(owned.copies)} spares make it ${'★'.repeat(star + 1)}${waiting > 0 ? ` — ${waiting} of ${KIT} on the bench` : ''}: ${factsOf(part, (star + 1) as 2 | 3).join(' · ')}`;
     const room = garage.parts.length < garage.slots;
+    // Its spares are spares of it, and go when it does: the button says so, and its price is the price of all of them.
+    const gone = waiting === 0 ? '' : `and ${waiting === 1 ? 'its spare' : `${waiting} spares`}`;
     const move =
       where === 'ship'
-        ? `<button class="act quiet" data-do="stow" data-i="${index}" ${benchUsed(garage) >= garage.benchSlots ? 'disabled' : ''}>To bench</button>`
+        ? benchUsed(garage) >= garage.benchSlots
+          ? // Nowhere to put it down: the button says why it is dead, as Fit does.
+            `<button class="act quiet" data-do="stow" data-i="${index}" disabled><small>Bench is full</small></button>`
+          : `<button class="act quiet" data-do="stow" data-i="${index}">To bench</button>`
         : `<button class="act" data-do="fit" data-i="${index}" ${room ? '' : 'disabled'}>${room ? 'Fit' : '<small>Tap a slot to swap</small>'}</button>`;
     return `<div class="info" ${classStyle(part.cls)}>
         <b>${part.name} ${'★'.repeat(star)}</b><span class="cls">${tiesOf(part)}${where === 'bench' ? '<i class="off">on the bench — not racing</i>' : ''}</span>
         <p class="facts">${factsOf(part, star).join(' · ')}</p><p class="dim">${next}</p>
       </div>
       ${move}
-      <button class="act sell" data-do="sell" data-k="${where}" data-i="${index}">Sell<b>+${CREDIT} ${sellValue(owned)}</b></button>`;
+      <button class="act sell" data-do="sell" data-k="${where}" data-i="${index}" aria-label="Sell ${part.name}${gone === '' ? '' : ` ${gone}`} for ${sellsFor(garage, owned)} credits">Sell<b>+${CREDIT} ${sellsFor(garage, owned)}</b>${gone === '' ? '' : `<small>${gone}</small>`}</button>`;
   }
 
   function inspectHtml(now: Season, me: Racer): string {

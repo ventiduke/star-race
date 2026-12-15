@@ -16,10 +16,12 @@ import './ui/sheets.css';
 import './ui/shop.css';
 
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
-import type { Quality, ShipSpec, Stage } from '../render3d/stage';
+import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import { choiceFrom, hasSeen, RATES, VIEWS, withSeen, withSettings, STOCK_CHOICE, withSetup, type Hint, type SeasonChoice, type View } from './app/profile';
 import { momentOf, runRound } from './app/run';
+import { stretchesOf, wellOffset } from './app/roadside';
+import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
 import { browserBackend, createStore } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
@@ -80,6 +82,12 @@ const SCALE_LEAST = 2;
 const SCALE_SOLO = 1.5;
 /** From beside the track, on a long lens: a little over life size, so a ship fills what the lens frames. */
 const SCALE_TRACKSIDE = 1.4;
+/**
+ * What is pulling at a gravity well is drawn this many times the size it was
+ * made: it is looked at from the height the whole circuit is. Where it stands
+ * is `wellOffset` in `app/roadside.ts`.
+ */
+const WELL_SCALE = 3.4;
 /**
  * The finish is watched from beside the line: for this long before a ship
  * crosses it and this long after, in seconds of film. Once for whoever wins
@@ -142,36 +150,49 @@ type Label = { at: number; route: number; sector: number; text: string; kind: st
  * where its label goes: the middle of it, on the road it is on.
  */
 const labelsOf = (layout: Layout): Label[] =>
-  layout.track.sectors.flatMap((sector) =>
-    sector.routes.flatMap((route, index) => {
-      // A road in several pieces of the same thing is labelled once, in the middle of all of it.
-      const spans = new Map<string, { from: number; to: number; text: string }>();
-      for (const band of route.bands) {
-        const kind = stretchOf(band.properties);
-        if (kind === undefined) continue;
-        const text = STRETCH_NAME[kind].toUpperCase();
-        const span = spans.get(kind);
-        if (span === undefined) spans.set(kind, { from: band.start, to: band.end, text });
-        else spans.set(kind, { from: Math.min(span.from, band.start), to: Math.max(span.to, band.end), text });
-      }
-      return [...spans].map(([kind, span]) => ({
-        at: sector.start + ((span.from + span.to) / 2 / route.length) * (sector.end - sector.start),
-        route: index,
-        sector: sector.index,
-        text: span.text,
-        kind,
-      }));
-    }),
-  );
+  stretchesOf(layout).map((stretch) => ({
+    at: stretch.at,
+    route: stretch.route,
+    sector: stretch.sector,
+    text: STRETCH_NAME[stretch.kind].toUpperCase(),
+    kind: stretch.kind,
+  }));
 
 /** The circuit on the stage, and the labels that go with it. It changes after every cut. */
 let labels: Label[] = [];
+/** What stands beside the road: a hole at every gravity well, so a well is a thing and not a tint. */
+let wells: FixtureNow[] = [];
 let staged: Layout | undefined;
-function showCircuit(layout: Layout, solo = false): void {
+/** Half the width of the road on the stage: the strip is ten lanes wide, and what is beside it is beside all of them. */
+let roadEdge = ROAD_HALF_WIDTH;
+/** Where the circuit on the stage is, as the HUD says it: nothing for the strip, which is nowhere in particular. */
+let venue: string | undefined;
+/** A place asked for by a script, to look at any sky under any race (`__arena.venue`). */
+let venueAsked: string | undefined;
+function showCircuit(layout: Layout, round: number, solo = false): void {
   if (staged === layout) return;
   staged = layout;
   labels = labelsOf(layout);
+  // Each stage of a season is flown somewhere else. The strip has a sky of its own, under its own name.
+  venue = solo ? undefined : (venueAsked ?? venueOf(round));
+  const edge = solo ? (FIELD * SOLO_LANE) / 2 : ROAD_HALF_WIDTH;
+  roadEdge = edge;
+  wells = stretchesOf(layout)
+    .filter((stretch) => stretch.kind === 'well')
+    .map((well) => ({
+      kind: 'well' as const,
+      distance: well.at,
+      route: well.route,
+      offset: wellOffset(layout, well, edge),
+      mine: false,
+      scale: WELL_SCALE,
+      tint: SIGNS.well.colour,
+    }));
   stage?.setTrack(layout.track, {
+    ...(venue === undefined ? {} : { venue }),
+    // A well is not a dark stretch here: it is the colour of its sign, and it pulls.
+    tints: { shadow: SIGNS.well.colour },
+    pulls: (properties) => stretchOf(properties) === 'well',
     // The strip is a lane for every ship, side by side: wider than a road, and marked.
     halfWidth: solo ? (FIELD * SOLO_LANE) / 2 : ROAD_HALF_WIDTH,
     ...(solo ? { lanes: FIELD } : {}),
@@ -546,7 +567,7 @@ function specOf(id: string, parts: Parameters<typeof kitOf>[0], shield: number):
 
 /** Put a race on the stage: its circuit, its ships, and the film of it. Nothing moves yet. */
 function stageFilm(result: RoundResult): void {
-  showCircuit(result.layout, result.solo !== undefined);
+  showCircuit(result.layout, result.round, result.solo !== undefined);
   const race = result.race;
   reel = reelOf(race, result.layout);
   stage?.setField(
@@ -585,7 +606,7 @@ function beginFilm(result: RoundResult): void {
       abilities: (stats?.abilities ?? []).map((a) => ({ name: a.part.name, cls: a.part.cls })),
     };
   });
-  hud.start(ships);
+  hud.start(ships, venue);
 }
 
 /** Watch a race that has been run, as soon as there is a stage to watch it on. */
@@ -815,7 +836,9 @@ function placeLabels(
   const placed: { x: number; y: number; half: number }[] = [];
   return labels
     .map((label) => {
-      const spot = on.screenAt(label.at, ROAD_HALF_WIDTH + 9, 2, label.route);
+      // A well's name is across the road from what is pulling at it.
+      const hole = label.kind === 'well' ? wells.find((well) => well.distance === label.at && well.route === label.route) : undefined;
+      const spot = on.screenAt(label.at, (roadEdge + 9) * (hole === undefined ? 1 : -Math.sign(hole.offset)), 2, label.route);
       // About what its lettering takes: the stylesheet's ten pixels, spaced, and its padding.
       const half = label.text.length * 4.3 + 8;
       return { label, spot, half, off: Math.abs(spot.x - width / 2) };
@@ -870,7 +893,7 @@ function frame(now: number): void {
     const ships = shipsAt(reel, cursor);
     stage?.frame({
       ships,
-      fixtures: minesAt(reel, cursor, me),
+      fixtures: [...wells, ...minesAt(reel, cursor, me)],
       // Every road on this circuit is drawn; the ones the player is flying run with light.
       sight: { planned: race.plans[me] ?? pending.layout.track.sectors.map(() => 0), nav: 3 },
       filmSeconds: paused ? 0 : elapsed * rate,
@@ -938,7 +961,7 @@ function frame(now: number): void {
     behind -= 1;
     stage.frame({
       ships: shipsAt(reel, reel.race.ticks - 1),
-      fixtures: [],
+      fixtures: wells,
       sight: { planned: pending.layout.track.sectors.map(() => 0), nav: 3 },
       filmSeconds: 0,
       seconds: elapsed,
@@ -1059,6 +1082,8 @@ window.__arena = {
     plan: playerOf(season).garage.plan,
     flown: reel?.race.plans,
     quality: stage?.currentQuality,
+    /** Where the circuit on the stage is, once a race has been staged; nothing on the strip. */
+    venue,
     /** What the last frame cost the stage: draw calls and triangles, the whole frame. */
     draw: stage?.stats(),
     camera,
@@ -1103,6 +1128,28 @@ window.__arena = {
     (reel?.race.events ?? [])
       .filter((event) => event.kind === kind && (what === undefined || ('what' in event && event.what === what)))
       .map((event) => event.tick),
+  /**
+   * The ticks at which the player's ship is `before` short of a stretch of a
+   * kind — a well, a storm, a dock — once each time it comes round: to go and
+   * look at one from behind the ship, whichever road it is on.
+   */
+  ticksNear: (kind: string, before = 80) => {
+    const found: number[] = [];
+    if (reel === undefined) return found;
+    const { race, length } = reel;
+    const mine = Math.max(0, pending?.entrants.findIndex((entrant) => entrant.id === 'player') ?? 0);
+    for (const label of labels.filter((one) => one.kind === kind)) {
+      let was = false;
+      race.frames.forEach((frames, tick) => {
+        const d = frames[mine]?.d ?? -1;
+        const short = (((label.at - d) % length) + length) % length;
+        const near = d >= 0 && short <= before && short > before - 30;
+        if (near && !was) found.push(tick);
+        was = near;
+      });
+    }
+    return found.sort((a, b) => a - b);
+  },
   seekTick: (tick: number) => {
     if (reel !== undefined) cursor = Math.max(0, Math.min(reel.race.ticks - 2, tick));
     stage?.jump();
@@ -1116,6 +1163,11 @@ window.__arena = {
   },
   camera: (next: View) => {
     camera = next;
+  },
+  /** Stage every race from now on at one place, whatever its stage: to look at any sky under any race. Nothing, to stop. */
+  venue: (name?: string) => {
+    venueAsked = name;
+    staged = undefined;
   },
   /** The dash, for a script: what the player's ship is doing, a way to choose a reward and start, and a way to hold its two buttons down. */
   dash: () => {

@@ -39,6 +39,9 @@ const SIGN_OPACITY = 0.9;
 /** How many of its own widths away a sign is fully there; under half that it is gone. */
 const SIGN_FADE = 2.6;
 
+/** How many times its colour a lane light gives off: over 1, so it glows where there is a glow pass. */
+const MOTE_GLOW = 2.2;
+
 /** How big a gate is: comfortably wider than the corridor a ship can be thrown across. */
 const GATE_RADIUS = 30;
 
@@ -82,6 +85,23 @@ export interface RoadOptions {
   readonly gates?: readonly number[];
   /** What a gate other than the line's is called. `SECTOR n`, if not said. */
   readonly gateText?: (sector: number) => string | undefined;
+  /**
+   * Where this circuit is: the name of a sky in `sky.ts`. The track's own
+   * name, if not said — which is right for a game with a track for every
+   * place, and wrong for one that flies the same ring in four of them.
+   */
+  readonly venue?: string;
+  /**
+   * The colour a kind of space tints its road, where that is not the classic
+   * game's: `shadow` there is a dark stretch, and meant to be hard to see.
+   */
+  readonly tints?: Readonly<Record<string, number>>;
+  /**
+   * Whether something beside a stretch is pulling at it. One that is, is
+   * drawn with its lines sliding across the road toward the inside of the
+   * bend it is on, which is where that thing stands.
+   */
+  readonly pulls?: (properties: Properties) => boolean;
 }
 
 export interface RouteSight {
@@ -98,14 +118,17 @@ const ENV_TINT: Record<string, THREE.Color> = {
 
 const RIBBON_VERTEX = /* glsl */ `
   attribute vec3 aTint;
+  attribute vec3 aPay;
   attribute float aMark;
   varying vec2 vUv;
   varying vec3 vTint;
+  varying vec3 vPay;
   varying float vMark;
   varying float vDist;
   void main() {
     vUv = uv;
     vTint = aTint;
+    vPay = aPay;
     vMark = aMark;
     vec4 world = modelMatrix * vec4(position, 1.0);
     vDist = distance(world.xyz, cameraPosition);
@@ -119,8 +142,10 @@ const RIBBON_FRAGMENT = /* glsl */ `
   uniform float uFlow;
   uniform float uCorridor;
   uniform float uLanes;
+  uniform float uPaid;
   varying vec2 vUv;
   varying vec3 vTint;
+  varying vec3 vPay;
   varying float vMark;
   varying float vDist;
 
@@ -164,10 +189,19 @@ const RIBBON_FRAGMENT = /* glsl */ `
         float hatch = step(0.5, fract((vUv.y + vUv.x * 9.0) / 5.0));
         body += hatch * 0.035 * smoothstep(0.6, 0.9, ax);
         colour = mix(colour, vec3(1.0, 0.42, 0.16), 0.55);
-      } else if (vMark > 1.5) {
+      } else if (vMark > 1.5 && vMark < 2.5) {
+        // In the colour of what it pays, and more of it, where a ruleset has
+        // lanes that pay different things: a dock and a salvage lane are not the same lane.
         float glint = 0.5 + 0.5 * sin(vUv.y * 0.9 + uTime * 3.0);
         rail *= 0.7 + 0.6 * glint;
-        colour = mix(colour, vec3(0.43, 0.91, 0.66), 0.6);
+        body += 0.012 * uPaid;
+        colour = mix(colour, vPay, 0.6 + 0.15 * uPaid);
+      } else if (vMark > 2.5) {
+        // Something beside the road is pulling: its lines slide across, toward it.
+        float toward = vMark > 3.5 ? -1.0 : 1.0;
+        float slide = line(fract(vUv.x * toward * 2.5 - uTime * 0.45) - 0.5, 0.07);
+        body += slide * 0.05 * (1.0 - ax * ax) + 0.01;
+        rail *= 0.8 + 0.4 * sin(uTime * 2.0 + vUv.y * 0.2);
       }
 
       alpha = body + rail * 0.62 * tick + centre * 0.4 + lanes + rung + flow;
@@ -215,10 +249,18 @@ export class Course {
   private readonly glow: number;
 
   private readonly wording: (properties: Properties) => { text: string; colour: number } | undefined;
+  /**
+   * Whether the signs are a ruleset's own. One that has them has lanes that
+   * pay different things, each drawn in its sign's colour; the classic game
+   * has one kind of pocket, and it is the green it always was.
+   */
+  private readonly ownSigns: boolean;
   private readonly debrisSpread: number;
   private readonly lanes: number;
   private readonly gated: readonly number[] | undefined;
   private readonly gateText: ((sector: number) => string | undefined) | undefined;
+  private readonly tints: Readonly<Record<string, number>>;
+  private readonly pulls: ((properties: Properties) => boolean) | undefined;
 
   constructor(
     readonly track: Track,
@@ -229,10 +271,13 @@ export class Course {
     options: RoadOptions = {},
   ) {
     this.wording = options.signs ?? Course.wordsFor;
+    this.ownSigns = options.signs !== undefined;
     this.debrisSpread = options.debrisSpread ?? 46;
     this.lanes = options.lanes ?? 0;
     this.gated = options.gates;
     this.gateText = options.gateText;
+    this.tints = options.tints ?? {};
+    this.pulls = options.pulls;
     this.halfWidth = options.halfWidth ?? PATH_HALF_WIDTH;
     this.corridor = options.corridor ?? true;
     this.glow = options.glow ?? 1;
@@ -259,16 +304,21 @@ export class Course {
   // Where things are
   // -------------------------------------------------------------------------
 
-  /** Raw lean for a bend: tighter leans further, and never past the limit. */
-  private static leanFor(radius: number, turn: number): number {
-    if (radius <= 0 || turn === 0) return 0;
+  /**
+   * Raw lean for a bend: tighter leans further, and never past the limit. A
+   * road wider than the bend is tight does not lean at all: its inside edge
+   * is already at the middle of the bend, and leaning a plank that wide
+   * stands one side of it on end.
+   */
+  private leanFor(radius: number, turn: number): number {
+    if (radius <= 0 || turn === 0 || this.halfWidth > radius * 0.9) return 0;
     return turn * Math.min(BANK_MOST, BANK_GAIN / radius);
   }
 
   /** The golden path's lean, smoothed right round the lap so no seam shows. */
   private bankOfMain(): number[] {
     const samples = this.track.samples;
-    const raw = samples.map((s) => Course.leanFor(s.radius, s.turn));
+    const raw = samples.map((s) => this.leanFor(s.radius, s.turn));
     const count = raw.length;
     return raw.map((_, i) => {
       let sum = 0;
@@ -301,7 +351,7 @@ export class Course {
         this.mainBankAt(sector.start + (route.length <= 0 ? 0 : (along / route.length) * span)),
       );
     }
-    const raw = route.samples.map((s) => Course.leanFor(s.radius, s.turn));
+    const raw = route.samples.map((s) => this.leanFor(s.radius, s.turn));
     const smooth = raw.map((_, i) => {
       let sum = 0;
       let n = 0;
@@ -381,6 +431,7 @@ export class Course {
         uFlow: { value: 0 },
         uCorridor: { value: 0 },
         uLanes: { value: this.lanes },
+        uPaid: { value: this.ownSigns ? 1 : 0 },
       },
       transparent: true,
       depthWrite: false,
@@ -397,9 +448,24 @@ export class Course {
       const positions: number[] = [];
       const uvs: number[] = [];
       const tints: number[] = [];
+      const pays: number[] = [];
       const marks: number[] = [];
       const indices: number[] = [];
       const bank = this.banks.get(`${sector.index}:${index}`) ?? [];
+      // The last place each edge was let go forward to. Round a bend tighter
+      // than the road is wide, the inside edge of a road drawn by stepping
+      // sideways from its middle runs backwards and the ribbon folds through
+      // itself; held where it was until the road has come round, it is a fan.
+      const kept: (THREE.Vector3 | undefined)[] = [undefined, undefined];
+      const paid = new THREE.Color();
+      // Which way a stretch that is pulled is pulled: toward the inside of the
+      // bend it is on, added up along it. 3 is to the left and 4 to the right.
+      let turned = 0;
+      route.samples.forEach((sample, i) => {
+        const properties = bandIn(route.bands, route.cum[i] as number)?.properties;
+        if (properties !== undefined && this.pulls?.(properties) === true) turned += sample.turn;
+      });
+      const pulled = turned < 0 ? 4 : 3;
       route.samples.forEach((sample, i) => {
         const along = route.cum[i] as number;
         const height = heightOn(this.relief, sector.index, index, along);
@@ -407,20 +473,31 @@ export class Course {
         const left = leftOf(sample.heading);
         const centre = toWorld(sample.pos.x, sample.pos.y, height);
         const properties = bandIn(route.bands, along)?.properties;
-        const tint = ENV_TINT[properties?.environment ?? 'open'] ?? ENV_TINT.open;
+        const environment = properties?.environment ?? 'open';
+        const said = this.tints[environment];
+        const tint = said !== undefined ? new THREE.Color(said) : (ENV_TINT[environment] ?? ENV_TINT.open);
+        const paying = (properties?.pocket ?? 0) > 0;
         const mark =
-          (properties?.hazard ?? 0) > 0 ? 1 : (properties?.pocket ?? 0) > 0 ? 2 : 0;
-        for (const side of [1, -1]) {
+          (properties?.hazard ?? 0) > 0 ? 1 : paying ? 2 : properties !== undefined && this.pulls?.(properties) === true ? pulled : 0;
+        // What it pays is said in the colour its sign is written in.
+        if (this.ownSigns && paying && properties !== undefined) paid.setHex(this.wording(properties)?.colour ?? INK.green);
+        else paid.setRGB(0.43, 0.91, 0.66);
+        const forward = new THREE.Vector3(Math.cos(sample.heading), 0, -Math.sin(sample.heading));
+        [1, -1].forEach((side, which) => {
           const out = side * halfWidth;
-          const p = centre
+          let p = centre
             .clone()
             .addScaledVector(left, out * Math.cos(lean))
             .add(new THREE.Vector3(0, -out * Math.sin(lean), 0));
+          const last = kept[which];
+          if (last !== undefined && p.clone().sub(last).dot(forward) < 0) p = new THREE.Vector3(last.x, p.y, last.z);
+          kept[which] = p;
           positions.push(p.x, p.y, p.z);
           uvs.push(side, along);
           tints.push((tint as THREE.Color).r, (tint as THREE.Color).g, (tint as THREE.Color).b);
+          pays.push(paid.r, paid.g, paid.b);
           marks.push(mark);
-        }
+        });
         if (i > 0) {
           const a = (i - 1) * 2;
           indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -430,6 +507,7 @@ export class Course {
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geometry.setAttribute('aTint', new THREE.Float32BufferAttribute(tints, 3));
+      geometry.setAttribute('aPay', new THREE.Float32BufferAttribute(pays, 3));
       geometry.setAttribute('aMark', new THREE.Float32BufferAttribute(marks, 1));
       geometry.setIndex(indices);
       this.disposables.push(geometry);
@@ -590,6 +668,7 @@ export class Course {
 
     const rocks: THREE.Matrix4[] = [];
     const motes: THREE.Matrix4[] = [];
+    const moteColours: number[] = [];
 
     this.track.sectors.forEach((sector) => {
       sector.routes.forEach((route, index) => {
@@ -656,6 +735,7 @@ export class Course {
                     new THREE.Vector3(0.5, 0.8, 0.5),
                   ),
                 );
+                moteColours.push(this.ownSigns ? (words?.colour ?? INK.green) : INK.green);
               }
             }
           }
@@ -679,13 +759,14 @@ export class Course {
     }
     if (motes.length > 0) {
       const geometry = new THREE.OctahedronGeometry(1, 0);
-      const material = new THREE.MeshStandardMaterial({
-        color: 0x000000,
-        emissive: INK.green,
-        emissiveIntensity: 2.2,
-      });
+      // Unlit, each in the colour of the lane it marks, and bright enough to glow.
+      const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const mesh = new THREE.InstancedMesh(geometry, material, motes.length);
-      motes.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      const colour = new THREE.Color();
+      motes.forEach((matrix, i) => {
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, colour.setHex(moteColours[i] ?? INK.green).multiplyScalar(MOTE_GLOW));
+      });
       mesh.frustumCulled = false;
       this.disposables.push(geometry, material);
       this.group.add(mesh);
