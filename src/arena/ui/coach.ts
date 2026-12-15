@@ -22,7 +22,8 @@ export const COACH_TEXT: Readonly<Record<Coach, string>> = {
   shop: `Parts are bought here: ${wordOf(SHOP_SIZE)} on offer, new after every race.`,
   buy: `One copy of a part is a ★ mod and fits at once. ${capital(wordOf(KIT))} more copies add a star.`,
   step: `${capital(wordOf(SET_SIZES[0]))} mods of one faction make a set. This counts yours, and says what the set gives.`,
-  race: 'Your ship races itself. Race when it is ready: the shop is new after every race.',
+  // The button it points at says Pacing lap the first time it is said, and Race or Solo run after: the mark names none of them.
+  race: 'Your ship races itself. Send it out when it is ready: the shop is new after every race.',
   renown: 'Renown goes to the pass when the season ends. Its tiers give things to wear, never speed.',
 };
 

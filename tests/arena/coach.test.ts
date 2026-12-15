@@ -49,6 +49,8 @@ describe('the coach marks', () => {
   it('say the rules’ own numbers', () => {
     expect(COACH_TEXT.shop).toContain(['five'][SHOP_SIZE - 5] ?? String(SHOP_SIZE));
     expect(COACH_TEXT.buy.toLowerCase()).toContain(['', '', '', 'three'][KIT] ?? String(KIT));
+    // Found in review: the mark said "Race when it is ready" beside a button that says Pacing lap the first time.
+    expect(COACH_TEXT.race).not.toMatch(/\bRace\b/);
     for (const mark of COACH) expect(COACH_TEXT[mark].split(/[.!?](?:\s|$)/).filter((s) => s.trim() !== '').length).toBeLessThanOrEqual(2);
   });
 
