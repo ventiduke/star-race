@@ -4,6 +4,9 @@
 
 import type { Faction, PartClass, StatKey } from '../sim/parts';
 
+/** The mark for a credit: the sim's, so that what it writes about money and what the page draws are one mark. */
+export { CREDIT } from '../sim/describe';
+
 const svg = (body: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
@@ -49,4 +52,3 @@ export const STAT_ICON: Record<StatKey, string> = {
 export const stars = (n: number): string =>
   `<span class="stars">${'★'.repeat(n)}<s>${'★'.repeat(3 - n)}</s></span>`;
 
-export const CREDIT = '◈';

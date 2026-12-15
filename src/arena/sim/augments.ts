@@ -7,7 +7,7 @@
 // the rule that stops applying to one ship.
 
 import type { Rng } from '../../sim/rng';
-import type { Bonus } from './build';
+import { foldEffects, type Effect } from './effect';
 import { HULL_IDS, traitOf } from './hulls';
 import { FACTION_NAME, type Faction } from './parts';
 import { HULL_TRAITS } from './tuning';
@@ -15,55 +15,51 @@ import { HULL_TRAITS } from './tuning';
 /** `hull` is the rule a racer's hull carries: held from before the first race, and never dealt. */
 export type AugmentKind = 'ship' | 'money' | 'rule' | 'emblem' | 'hull';
 
+/**
+ * An augment: what it gives for the rest of the season, as an `Effect` in the
+ * same terms a part or a set gives in, and what it hands over once. Its words
+ * are written from these (describe.ts).
+ */
 export interface AugmentDef {
   readonly id: string;
   readonly name: string;
   readonly kind: AugmentKind;
-  /** One line: what it does. */
-  readonly blurb: string;
-  /** What it adds to the ship, in the same terms a set does. */
-  readonly bonus?: Bonus;
+  /** What it gives from the moment it is taken: the ship's numbers, and the money ones. */
+  readonly gives?: Effect;
   /** Counts as one more part of a faction, toward its set. */
   readonly emblem?: Faction;
-  /** Credits after every race. */
-  readonly income?: number;
   /** Credits the moment it is taken. */
   readonly credits?: number;
   /** A slot the moment it is taken. */
   readonly slot?: boolean;
-  /** Raises the most interest a race can pay. */
-  readonly interest?: number;
-  /** Free rerolls in every shop. */
-  readonly rerolls?: number;
 }
 
 const emblem = (key: Faction): AugmentDef => ({
   id: `emblem-${key}`,
   name: `${FACTION_NAME[key]} Emblem`,
   kind: 'emblem',
-  blurb: `Counts as one more ${FACTION_NAME[key]} part toward its set.`,
   emblem: key,
 });
 
 export const AUGMENTS: readonly AugmentDef[] = [
   // --- The ship --------------------------------------------------------------
-  { id: 'overtuned', name: 'Overtuned', kind: 'ship', blurb: '+18 Speed.', bonus: { speed: 18 } },
-  { id: 'launch-control', name: 'Launch Control', kind: 'ship', blurb: '+22 Accel.', bonus: { accel: 22 } },
-  { id: 'downforce', name: 'Downforce', kind: 'ship', blurb: '+18 Grip.', bonus: { grip: 18 } },
-  { id: 'reinforced', name: 'Reinforced', kind: 'ship', blurb: '+70 Hull.', bonus: { hull: 70 } },
-  { id: 'deflectors', name: 'Deflectors', kind: 'ship', blurb: '+50 Shield.', bonus: { shield: 50 } },
-  { id: 'overclock', name: 'Overclock', kind: 'ship', blurb: '+35 Reactor.', bonus: { reactor: 35 } },
+  { id: 'overtuned', name: 'Overtuned', kind: 'ship', gives: { speed: 18 } },
+  { id: 'launch-control', name: 'Launch Control', kind: 'ship', gives: { accel: 22 } },
+  { id: 'downforce', name: 'Downforce', kind: 'ship', gives: { grip: 18 } },
+  { id: 'reinforced', name: 'Reinforced', kind: 'ship', gives: { hull: 70 } },
+  { id: 'deflectors', name: 'Deflectors', kind: 'ship', gives: { shield: 50 } },
+  { id: 'overclock', name: 'Overclock', kind: 'ship', gives: { reactor: 35 } },
   // --- The money -------------------------------------------------------------
-  { id: 'sponsor', name: 'Sponsor', kind: 'money', blurb: '+2 credits after every race.', income: 2 },
-  { id: 'windfall', name: 'Windfall', kind: 'money', blurb: '+10 credits, now.', credits: 10 },
-  { id: 'extra-bay', name: 'Extra Bay', kind: 'money', blurb: 'One more slot, now, for nothing.', slot: true },
-  { id: 'banker', name: 'Banker', kind: 'money', blurb: 'Interest can pay up to 3 more a race.', interest: 3 },
-  { id: 'dealer', name: 'Dealer', kind: 'money', blurb: 'The first reroll in every shop is free.', rerolls: 1 },
+  { id: 'sponsor', name: 'Sponsor', kind: 'money', gives: { income: 2 } },
+  { id: 'windfall', name: 'Windfall', kind: 'money', credits: 10 },
+  { id: 'extra-bay', name: 'Extra Bay', kind: 'money', slot: true },
+  { id: 'banker', name: 'Banker', kind: 'money', gives: { interest: 3 } },
+  { id: 'dealer', name: 'Dealer', kind: 'money', gives: { rerolls: 1 } },
   // --- The rules -------------------------------------------------------------
-  { id: 'clean-air', name: 'Clean Air', kind: 'rule', blurb: 'The debris field does nothing to you.', bonus: { debris: 0 } },
-  { id: 'second-wind', name: 'Second Wind', kind: 'rule', blurb: 'Your wrecks last half as long.', bonus: { stall: 0.5 } },
-  { id: 'steady-hands', name: 'Steady Hands', kind: 'rule', blurb: 'You never run wide.', bonus: { steady: 0 } },
-  { id: 'slipstreamer', name: 'Slipstreamer', kind: 'rule', blurb: 'Your tow is twice as strong.', bonus: { tow: 1 } },
+  { id: 'clean-air', name: 'Clean Air', kind: 'rule', gives: { debris: 0 } },
+  { id: 'second-wind', name: 'Second Wind', kind: 'rule', gives: { stall: 0.5 } },
+  { id: 'steady-hands', name: 'Steady Hands', kind: 'rule', gives: { steady: 0 } },
+  { id: 'slipstreamer', name: 'Slipstreamer', kind: 'rule', gives: { scoop: 1 } },
   // --- Emblems ---------------------------------------------------------------
   emblem('helix'),
   emblem('forge'),
@@ -76,8 +72,8 @@ export const AUGMENTS: readonly AugmentDef[] = [
  * Never dealt: `AUGMENTS` is what an offer is drawn from, and these are not in it.
  */
 export const HULL_AUGMENTS: readonly AugmentDef[] = HULL_IDS.map((hull) => {
-  const { name, text, ...bonus } = HULL_TRAITS[hull];
-  return { id: traitOf(hull), name, kind: 'hull', blurb: text, bonus };
+  const { name, gives } = HULL_TRAITS[hull];
+  return { id: traitOf(hull), name, kind: 'hull', gives };
 });
 
 const BY_ID = new Map([...AUGMENTS, ...HULL_AUGMENTS].map((augment) => [augment.id, augment]));
@@ -110,20 +106,17 @@ export function dealAugments(
   return offer;
 }
 
-/** What a list of augments adds up to off the track: the money ones. */
+/** What a list of augments adds up to off the track: the money ones, folded by the same rule as everything else. */
 export function perksOf(augments: readonly string[]): {
   income: number;
   interest: number;
   rerolls: number;
 } {
-  let income = 0;
-  let interest = 0;
-  let rerolls = 0;
-  for (const id of augments) {
-    const augment = augmentById(id);
-    income += augment.income ?? 0;
-    interest += augment.interest ?? 0;
-    rerolls += augment.rerolls ?? 0;
-  }
+  const { income, interest, rerolls } = foldEffects(
+    augments.flatMap((id) => {
+      const gives = augmentById(id).gives;
+      return gives === undefined ? [] : [gives];
+    }),
+  );
   return { income, interest, rerolls };
 }

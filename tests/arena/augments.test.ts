@@ -4,6 +4,7 @@ import { AUGMENTS, augmentById, dealAugments, perksOf } from '../../src/arena/si
 import { pickAugment, STYLES, type Style } from '../../src/arena/sim/bots';
 import { statsOf } from '../../src/arena/sim/build';
 import { ARENA } from '../../src/arena/sim/circuit';
+import { augmentText } from '../../src/arena/sim/describe';
 import { FACTIONS } from '../../src/arena/sim/parts';
 import {
   garageStats,
@@ -47,15 +48,12 @@ describe('the catalogue', () => {
   it('gives every augment a name, a line, and something it actually does', () => {
     expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(AUGMENTS.length);
     for (const augment of AUGMENTS) {
-      expect(augment.blurb.length).toBeGreaterThan(5);
+      expect(augmentText(augment).length).toBeGreaterThan(5);
       const does =
-        augment.bonus !== undefined ||
+        (augment.gives !== undefined && Object.keys(augment.gives).length > 0) ||
         augment.emblem !== undefined ||
-        augment.income !== undefined ||
         augment.credits !== undefined ||
-        augment.slot === true ||
-        augment.interest !== undefined ||
-        augment.rerolls !== undefined;
+        augment.slot === true;
       expect(does).toBe(true);
     }
   });
@@ -215,11 +213,11 @@ describe('augments in a season', () => {
     if (season.offer === undefined) return;
     const before = garageStats(playerOf(season).garage);
     // Whatever is offered, a stat augment is the easy one to see: take one if there is one.
-    const pick = season.offer.find((id) => augmentById(id).bonus?.speed !== undefined) ?? season.offer[0];
+    const pick = season.offer.find((id) => augmentById(id).gives?.speed !== undefined) ?? season.offer[0];
     season = chooseAugment(season, pick as string);
     const after = garageStats(playerOf(season).garage);
     expect(playerOf(season).garage.augments).toContain(pick);
-    if (augmentById(pick as string).bonus?.speed !== undefined) {
+    if (augmentById(pick as string).gives?.speed !== undefined) {
       expect(after.speed).toBeGreaterThan(before.speed);
     }
     const result = playRound(season, ARENA);

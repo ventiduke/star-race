@@ -610,14 +610,14 @@ a canvas of its own (`ui/dash.ts`); the 3D stage is not used.
 ## The hull
 
 **Chosen once, before the season, and kept**: what the ship is before a single
-part is fitted. Three, and each is one line of rule in the same terms a set's
-bonus is (`HULL_TRAITS` in `tuning.ts`):
+part is fitted. Three, and each is one line of rule, an `Effect` like a set's
+(`HULL_TRAITS` in `tuning.ts`; its words are written from it):
 
 | Hull | Its rule | What it does |
 | --- | --- | --- |
-| **Needle** | Slipstream | The tow pulls it half again as hard. |
-| **Lantern** | Shielded | Starts with a 25 Shield that grows back. |
-| **Anvil** | Plated | +40 Hull before a single part is fitted. |
+| **Needle** | Slipstream | Tow 50% stronger, reaching 25% further. |
+| **Lantern** | Shielded | +25 Shield. |
+| **Anvil** | Plated | +40 Hull. |
 
 A hull changes play, so **none is ever locked**: all three are there from the
 first launch. (Paint, finish and number are looks, never reach the simulation,
@@ -707,6 +707,18 @@ every square. The sixth type is navigation, and it is under _The route_.
 | **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    |
 | **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     |
 | **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner |
+
+**Everything that gives speaks one language.** A part at each of its stars,
+each level of a set, every augment and every hull gives an `Effect`
+(`sim/effect.ts`): a handful of named fields, each of which says once, in
+`COMBINE`, how it meets the same field from elsewhere — stats and the tow add,
+a multiplier multiplies, a chance takes the best, a switch stays on, and a
+strength (surge, scorch, sling) travels with its own duration. `statsOf` folds
+everything aboard by that one table: parts slot by slot, then sets, then
+augments. Nothing that gives carries a sentence: every card, chip, set line,
+augment and hull is written from its numbers by `sim/describe.ts`, so the
+words cannot disagree with them, and a set may have as many levels as
+`SET_SIZES` has sizes.
 
 **A set is a faction, and only a faction.** Two of one pay, and four of one
 pay more; a set counts each part once whatever its stars, and the four-piece
@@ -1347,7 +1359,8 @@ the garage says how many offers are left and turns amber when the shop is new.
 
 Under the cards, where the phone is tall enough to spare two lines, is a
 strip: the rule of the shop in words until a card is touched, and then that
-card's sentences — its blurb, and the whole text of its faction's set. It is
+card's sentences — the part in full, at the card's star, with when what it
+fires fires, and the whole text of its faction's set. It is
 a bonus and is simply not there on a phone 320 px tall; no card needs it.
 
 The numbers on the cards are the sim's — which spare of how many, how many

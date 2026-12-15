@@ -19,7 +19,7 @@
 
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
-import { starsOf, statsOf, type Owned, type ShipStats } from './build';
+import { effectOf, statsOf, type Owned, type ShipStats } from './build';
 import { traitOf, type HullId } from './hulls';
 import { partById, partsOfTier, type PartDef } from './parts';
 import {
@@ -500,7 +500,7 @@ export function takeAugment(garage: Garage, id: string): Garage {
     augments: [...garage.augments, id],
     credits: garage.credits + (augment.credits ?? 0),
     slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
-    freeRolls: garage.freeRolls + (augment.rerolls ?? 0),
+    freeRolls: garage.freeRolls + (augment.gives?.rerolls ?? 0),
   });
 }
 
@@ -572,13 +572,13 @@ export function payoutFor(garage: Garage, place: number, road = 0): Payout {
   ];
   // Each part that pays, and each augment that does, by its own name: a Sponsor is not salvage.
   for (const owned of garage.parts) {
-    const part = partById(owned.id);
-    if (part.passive?.id !== 'salvage') continue;
-    lines.push({ kind: 'salvage', label: part.name, amount: part.passive.value[starsOf(owned.copies) - 1] as number });
+    const salvage = effectOf(owned).salvage;
+    if (salvage !== undefined) lines.push({ kind: 'salvage', label: partById(owned.id).name, amount: salvage });
   }
   for (const id of garage.augments) {
     const augment = augmentById(id);
-    if (augment.income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: augment.income });
+    const income = augment.gives?.income;
+    if (income !== undefined) lines.push({ kind: 'augment', label: augment.name, amount: income });
   }
   lines.push({ kind: 'road', label: 'off the road', amount: road });
   return payoutOf(lines);

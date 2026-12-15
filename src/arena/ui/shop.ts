@@ -17,7 +17,7 @@
 //
 // Nothing is said only somewhere else. Under the cards, where the phone is
 // tall enough to spare the room, a strip gives the sentences a card has no
-// room for — the blurb and the whole text of the set — for the card last
+// room for — the part in full sentences and the whole text of the set — for the card last
 // touched. It is a bonus: every card can be chosen without it.
 
 import { starsOf, statsOf, type ShipStats } from '../sim/build';
@@ -32,8 +32,9 @@ import {
   xpNeeded,
   type Garage,
 } from '../sim/garage';
+import { partText, setSteps } from '../sim/describe';
 import { CLASS_NAME, FACTION_NAME, partById, STAT_NAME, type PartDef } from '../sim/parts';
-import { COPIES_FOR, FACTION_SETS, KIT, SET_SIZES, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
+import { COPIES_FOR, KIT, SET_SIZES, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON } from './icons';
 import { cardFactsOf, classStyle, RULE_LINE, wordOf } from './partText';
 
@@ -294,12 +295,13 @@ function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined
   if (id === null || id === undefined) {
     return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. Touch a card for its set.</p>`;
   }
-  const part = partById(id);
+  const { part, star } = prospectOf(garage, stats, id);
   const level = stats.leagues.find((league) => league.key === part.faction)?.level ?? 0;
-  const steps = FACTION_SETS[part.faction]
-    .map((bonus, k) => `<span class="${level > k ? 'got' : ''}"><i>${SET_SIZES[k]}</i> ${bonus.text}</span>`)
+  const steps = setSteps(part.faction)
+    .map((step, k) => `<span class="${level > k ? 'got' : ''}"><i>${step.size}</i> ${step.text}</span>`)
     .join('');
-  return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${part.blurb} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
+  // The card's star, said in full: what the card had room only to list, and when what it fires fires.
+  return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${partText(part, star)} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
 }
 
 /** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */

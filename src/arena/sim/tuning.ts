@@ -4,6 +4,9 @@
 // Rates are written per second and distances in track units, because that is
 // how a person reads them. The tick loop converts with DT.
 
+import type { Effect } from './effect';
+import type { Faction } from './parts';
+
 export const TICK_HZ = 60;
 export const DT = 1 / TICK_HZ;
 
@@ -270,59 +273,52 @@ export const EMP_DRAIN = 0.6;
 // without — weapon damage, reactor — went to the faction it belongs with.
 // ---------------------------------------------------------------------------
 
+/**
+ * How many of a faction aboard reach each level of its set: two, then four. A
+ * set has as many levels as this has sizes, and every faction's table below
+ * one entry for each; a higher level replaces the one below it, it does not
+ * stack on it.
+ */
 export const SET_SIZES = [2, 4] as const;
 
+/**
+ * What each level of each set gives, as an `Effect` (effect.ts). The words on
+ * every set line are written from these numbers (describe.ts): there are none
+ * here to fall out of step with them.
+ */
 export const FACTION_SETS = {
   helix: [
-    { surge: 0.1, surgeTime: 2, reactor: 15, text: 'Firing any ability: +10% top speed for 2s. +15 Reactor' },
-    {
-      surge: 0.2,
-      surgeTime: 2.5,
-      hasten: 0.25,
-      reactor: 30,
-      primed: true,
-      text: 'Surge is +20% for 2.5s. +30 Reactor, abilities charge 25% faster and start charged',
-    },
+    { surge: 0.1, surgeTime: 2, reactor: 15 },
+    { surge: 0.2, surgeTime: 2.5, hasten: 0.25, reactor: 30, primed: true },
   ],
   forge: [
-    {
-      scorch: 0.25,
-      scorchTime: 1.5,
-      damage: 0.2,
-      text: 'Your weapon hits slow the target 25% for 1.5s, and hit 20% harder',
-    },
-    {
-      scorch: 0.4,
-      scorchTime: 2.5,
-      damage: 0.45,
-      range: 0.3,
-      text: 'Hits slow 40% for 2.5s. Weapons hit 45% harder and reach 30% further',
-    },
+    { scorch: 0.25, scorchTime: 1.5, damage: 0.2 },
+    { scorch: 0.4, scorchTime: 2.5, damage: 0.45, range: 0.3 },
   ],
   aegis: [
-    { shield: 25, regen: 2, shieldPace: 0.03, text: '+25 Shield that grows back twice as fast, and +3% pace while any shield is up' },
-    { shield: 60, regen: 2, shieldPace: 0.08, text: '+60 Shield that still grows back twice as fast, and +8% pace while any shield is up' },
+    { shield: 25, regen: 2, shieldPace: 0.03 },
+    { shield: 60, regen: 2, shieldPace: 0.08 },
   ],
   drift: [
-    { sling: 0.12, slingTime: 2, tow: 0.5, text: 'Passing a ship: +12% top speed for 2s. Tow 50% stronger' },
-    { sling: 0.24, slingTime: 3, tow: 1, text: 'Slingshot is +24% for 3s, and the tow is twice as strong' },
+    { sling: 0.12, slingTime: 2, scoop: 0.5 },
+    { sling: 0.24, slingTime: 3, scoop: 1 },
   ],
-} as const;
+} as const satisfies Record<Faction, readonly Effect[]>;
 
 // ---------------------------------------------------------------------------
 // THE HULLS
 //
 // Chosen before a season and kept for all of it: what the ship is before a
-// single part is fitted. Three, one line each, and each one a bonus in the
-// same terms a set's is. Every rival flies one too — three of each
-// (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+// single part is fitted. Three, each with a name for its rule and the rule as
+// an `Effect`, in the same terms a set's is. Every rival flies one too — three
+// of each (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
 // ---------------------------------------------------------------------------
 
 export const HULL_TRAITS = {
-  needle: { name: 'Slipstream', tow: 0.5, text: 'The tow pulls it half again as hard.' },
-  lantern: { name: 'Shielded', shield: 25, text: 'Starts with a 25 Shield that grows back.' },
-  anvil: { name: 'Plated', hull: 40, text: '+40 Hull before a single part is fitted.' },
-} as const;
+  needle: { name: 'Slipstream', gives: { scoop: 0.5 } },
+  lantern: { name: 'Shielded', gives: { shield: 25 } },
+  anvil: { name: 'Plated', gives: { hull: 40 } },
+} as const satisfies Record<string, { readonly name: string; readonly gives: Effect }>;
 
 // ---------------------------------------------------------------------------
 // THE ECONOMY

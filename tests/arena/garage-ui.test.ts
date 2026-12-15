@@ -7,7 +7,8 @@ import { personaOf } from '../../src/arena/sim/brain';
 import { costOf, sell as sellGarage, sellsFor, sellValue, type Garage } from '../../src/arena/sim/garage';
 import { hullFrom, HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import { partById } from '../../src/arena/sim/parts';
-import { BENCH_MOST, BENCH_START, COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
+import { hullText } from '../../src/arena/sim/describe';
+import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { mountGarage, type GarageFace, type GarageHooks } from '../../src/arena/ui/garage';
 import { leagueLine } from '../../src/arena/ui/setup';
 import { mountSheets } from '../../src/arena/ui/sheet';
@@ -128,7 +129,7 @@ describe('the garage, drawn', () => {
     tap('[data-do="hull"]');
     const strip = document.querySelector('.inspect')?.textContent ?? '';
     expect(strip).toContain('Anvil hull');
-    expect(strip).toContain(HULL_TRAITS.anvil.text);
+    expect(strip).toContain(hullText('anvil'));
     expect(strip).toContain(`${LEAGUES.works.name} league`);
     expect(strip).toContain(leagueLine('works'));
     tap('[data-do="hull"]');
@@ -146,7 +147,7 @@ describe('the garage, drawn', () => {
       const strip = document.querySelector('.inspect')?.textContent ?? '';
       expect(strip).toContain(rival.name);
       expect(strip).toContain(`${HULL_NAME[hull as HullId]} hull`);
-      expect(strip).toContain(HULL_TRAITS[hull as HullId].text);
+      expect(strip).toContain(hullText(hull as HullId));
       for (const part of persona.signature) expect(strip, rival.name).toContain(part);
       expect(strip).toContain(persona.money);
       expect(strip.includes('Will race you for a dash reward')).toBe(persona.bold);

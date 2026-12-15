@@ -8,13 +8,14 @@
 // it is handed the same choice and reports the same three things — a hull
 // picked, a league picked, Start.
 //
-// Every word on it is the sim's: a hull's rule is `HULL_TRAITS`, and a league's
+// Every word on it is the sim's: a hull's rule is written from `HULL_TRAITS` (`hullText`), and a league's
 // line is made from the numbers in `LEAGUES` that it is — how the rivals shop —
 // so a league that is retuned says so here without anybody rewriting it. A
 // league that also holds the rivals' pace back has to say that, and does.
 
 import type { SeasonChoice } from '../app/profile';
 import { handicapOf, LEAGUE_IDS, type League } from '../sim/brain';
+import { hullText } from '../sim/describe';
 import { HULL_IDS, HULL_NAME } from '../sim/hulls';
 import { HULL_TRAITS, LEAGUES } from '../sim/tuning';
 import { CREDIT } from './icons';
@@ -62,7 +63,7 @@ export const handicapLine = (league: League): string => handicapText(handicapOf(
 export function setupSheet(choice: SeasonChoice): SheetSpec {
   const hulls = HULL_IDS.map(
     (hull) => `<button class="su-pick ${hull === choice.hull ? 'on' : ''}" data-do="pickhull" data-k="${hull}" aria-pressed="${hull === choice.hull}">
-        <b>${HULL_NAME[hull]}</b><i>${HULL_TRAITS[hull].name}</i><em>${HULL_TRAITS[hull].text}</em>
+        <b>${HULL_NAME[hull]}</b><i>${HULL_TRAITS[hull].name}</i><em>${hullText(hull)}</em>
       </button>`,
   ).join('');
   const leagues = LEAGUE_IDS.map((league) => {

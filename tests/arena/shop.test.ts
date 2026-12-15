@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { partText } from '../../src/arena/sim/describe';
 import { starsOf } from '../../src/arena/sim/build';
 import { costOf, garageStats, landsOn, newGarage, waitingOf, whyNot, type Garage } from '../../src/arena/sim/garage';
 import { CLASS_NAME, FACTION_NAME, PARTS, partById } from '../../src/arena/sim/parts';
@@ -125,7 +126,7 @@ describe('the shop: five cards with everything on them', () => {
     // What it does is said at the star the spares are for — and said to be that star's, not what this copy does today.
     expect(text(card(0).querySelector('.c-at'))).toBe('At ★★');
     expect(text(card(0).querySelector('.c-facts'))).toMatch(/^At ★★/);
-    expect(text(card(0).querySelector('.c-facts'))).toContain(`+${partById('jammer').stats?.reactor?.[1]}`);
+    expect(text(card(0).querySelector('.c-facts'))).toContain(`+${partById('jammer').gives.reactor?.[1]}`);
     expect(card(0).classList.contains('owned')).toBe(true);
   });
 
@@ -260,7 +261,7 @@ describe('the shop: five cards with everything on them', () => {
     expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(RULE_LINE);
     const touched = drawn(g, { touched: 0 });
     const strip = text(touched.root.querySelector('.s-strip'));
-    expect(strip).toContain(partById('jammer').blurb);
+    expect(strip).toContain(partText(partById('jammer'), 1));
     expect(strip).toContain('Aegis set');
     expect(touched.card(0).classList.contains('touched')).toBe(true);
     // The rule is said with the sim's number in it, in words.

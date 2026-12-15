@@ -138,10 +138,10 @@ const novice: Policy = {
 const PACE_STATS = ['speed', 'accel', 'grip'] as const;
 
 /** Whether a part's card shows Speed, Accel or Grip: all the judgement a casual has. */
-export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).stats?.[stat] !== undefined);
+export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).gives[stat] !== undefined);
 
 /** And an augment's. */
-const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).bonus?.[stat] !== undefined);
+const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).gives?.[stat] !== undefined);
 
 /**
  * How far that preference goes: it settles between two things the casual would buy as soon — two new
@@ -401,10 +401,10 @@ const searcher: Policy = {
       const augment = augmentById(id);
       let score = now - lapOf(layout, g.parts, [...g.augments, id]);
       if (augment.slot === true) score += 0.3;
-      if (augment.income !== undefined) score += 0.02 * augment.income * (ROUNDS - round);
+      if (augment.gives?.income !== undefined) score += 0.02 * augment.gives.income * (ROUNDS - round);
       if (augment.credits !== undefined) score += 0.02 * augment.credits;
-      if (augment.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
-      if (augment.bonus?.tow !== undefined) score += 0.15;
+      if (augment.gives?.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
+      if (augment.gives?.scoop !== undefined) score += 0.15;
       if (score > most) {
         most = score;
         best = id;

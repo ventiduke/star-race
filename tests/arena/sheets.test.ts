@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { hullText } from '../../src/arena/sim/describe';
 import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
@@ -17,7 +18,7 @@ import {
   type RoundResult,
   type Season,
 } from '../../src/arena/sim/season';
-import { COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
 import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
 import { handicapLine, handicapText, leagueLine, setupSheet } from '../../src/arena/ui/setup';
@@ -202,7 +203,7 @@ describe('the sheet a season starts from', () => {
     for (const hull of hulls) {
       const id = hull.dataset['k'] as HullId;
       expect(hull.querySelector('b')?.textContent).toBe(HULL_NAME[id]);
-      expect(hull.querySelector('em')?.textContent).toBe(HULL_TRAITS[id].text);
+      expect(hull.querySelector('em')?.textContent).toBe(hullText(id));
       expect(hull.getAttribute('aria-pressed')).toBe(String(id === 'lantern'));
     }
     const leagues = [...root.querySelectorAll<HTMLElement>('[data-do="pickleague"]')];

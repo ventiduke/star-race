@@ -22,7 +22,7 @@
  *   SOLO_PRIZE=[0,0,0,0,0]
  *   SHOP_ODDS.3=[0.8,0.2,0]
  *   RIVAL_WEIGHTS.styles.racer.rerolls=3
- *   PARTS.ion-thruster.stats.speed=[16,26,40]
+ *   PARTS.ion-thruster.gives.speed=[16,26,40]
  */
 
 import ts from 'typescript';

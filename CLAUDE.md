@@ -138,7 +138,7 @@ runs with the same `--from` and `--seasons` are about the same seasons.
   on four, measured on a machine busy with other work.
 - **Changing a number for a run.** `--set WIDE_CHANCE=0.1`,
   `--set RIVAL_WEIGHTS.styles.racer.rerolls=3`,
-  `--set PARTS.ion-thruster.stats.speed=[16,26,40]`: any `export const` of
+  `--set PARTS.ion-thruster.gives.speed=[16,26,40]`: any `export const` of
   `tuning.ts`, `parts.ts` or `augments.ts`, with dots to reach into a table.
   Nothing in the repository is edited and the sim's constants stay constants:
   the override is made in the *text* of a temporary copy of the sim, and the

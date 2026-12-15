@@ -77,7 +77,7 @@ describe('what the debrief says', () => {
       const wide = debriefOf(race, 0, ['a']).findings.find((finding) => /ran wide/i.test(finding.title));
       if (wide === undefined) continue;
       seen += 1;
-      expect(wide.detail).not.toMatch(/a gyro halves/i);
+      expect(wide.detail).not.toMatch(/a gyro at ★/i);
       expect(wide.detail).toMatch(/gyro/i);
     }
     expect(seen).toBeGreaterThan(0);
@@ -85,7 +85,7 @@ describe('what the debrief says', () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const race = runRace(ARENA, [ship('a')], seed, { film: false });
       const wide = debriefOf(race, 0, ['a']).findings.find((finding) => /ran wide/i.test(finding.title));
-      if (wide !== undefined) expect(wide.detail).toMatch(/a gyro halves/i);
+      if (wide !== undefined) expect(wide.detail).toBe('A Gyro at ★: runs wide 50% less.');
     }
   });
 });

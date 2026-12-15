@@ -9,6 +9,7 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import { augmentById } from '../sim/augments';
+import { augmentText } from '../sim/describe';
 import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
 import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
@@ -215,7 +216,7 @@ export function augmentSheet(offer: readonly string[]): SheetSpec {
     .map((id) => {
       const augment = augmentById(id);
       return `<button class="res-aug ${augment.kind}" data-do="augment" data-k="${id}" data-primary>
-        <span>${AUGMENT_KIND[augment.kind] ?? ''}</span><b>✦ ${augment.name}</b><em>${augment.blurb}</em>
+        <span>${AUGMENT_KIND[augment.kind] ?? ''}</span><b>✦ ${augment.name}</b><em>${augmentText(augment)}</em>
       </button>`;
     })
     .join('');

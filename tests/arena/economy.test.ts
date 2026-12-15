@@ -36,7 +36,8 @@ import {
   xpNeeded,
   type Garage,
 } from '../../src/arena/sim/garage';
-import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
+import { partText } from '../../src/arena/sim/describe';
+import { CLASSES, FACTIONS, PARTS, partById, type StatKey } from '../../src/arena/sim/parts';
 import {
   FIELD,
   BASE_HULL,
@@ -68,6 +69,7 @@ import {
  * thing costs, what it gives back, and every reason a purchase can be refused.
  */
 
+const STAT_KEYS: readonly StatKey[] = ['speed', 'accel', 'grip', 'hull', 'shield', 'reactor'];
 const rich = (garage: Garage, credits = 99): Garage => ({ ...garage, credits });
 const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, shop: ids });
 /** A mod at one, two or three stars: one copy, and `KIT` spares for each star after. */
@@ -78,8 +80,8 @@ describe('the catalogue', () => {
     const byClass = new Map<string, number>();
     for (const part of PARTS) {
       byClass.set(part.cls, (byClass.get(part.cls) ?? 0) + 1);
-      expect(part.blurb.length).toBeGreaterThan(5);
-      expect(part.stats !== undefined || part.ability !== undefined || part.passive !== undefined).toBe(true);
+      expect(partText(part, 1).length).toBeGreaterThan(5);
+      expect(Object.keys(part.gives).length > 0 || part.ability !== undefined).toBe(true);
     }
     expect([...byClass.values()]).toEqual([4, 4, 4, 4, 4, 4]);
     expect(new Set(PARTS.map((part) => part.id)).size).toBe(PARTS.length);
@@ -87,7 +89,7 @@ describe('the catalogue', () => {
 
   it('never makes a part worse at more stars', () => {
     for (const part of PARTS) {
-      for (const values of Object.values(part.stats ?? {})) {
+      for (const values of STAT_KEYS.map((key) => part.gives[key]).filter((v) => v !== undefined)) {
         expect(values[1]).toBeGreaterThan(values[0]);
         expect(values[2]).toBeGreaterThan(values[1]);
       }
@@ -119,15 +121,15 @@ describe('stars and sets', () => {
       mod('ion-thruster', 2),
       mod('hull-plating'),
     ]);
-    expect(stats.speed).toBe(partById('ion-thruster').stats?.speed?.[1]);
-    expect(stats.hull).toBe(BASE_HULL + (partById('hull-plating').stats?.hull?.[0] ?? 0));
+    expect(stats.speed).toBe(partById('ion-thruster').gives.speed?.[1]);
+    expect(stats.hull).toBe(BASE_HULL + (partById('hull-plating').gives.hull?.[0] ?? 0));
   });
 
   it('pays nothing for four of a type: a set is a faction, and a faction is one of each', () => {
     // Four drives used to be a set. They are four parts, and what they add up to is the four parts.
     const drives = ['ion-thruster', 'torque-coil', 'afterburner', 'fusion-drive'];
     const four = statsOf(drives.map((id) => ({ id, copies: 1 })));
-    const raw = drives.reduce((sum, id) => sum + (partById(id).stats?.speed?.[0] ?? 0), 0);
+    const raw = drives.reduce((sum, id) => sum + (partById(id).gives.speed?.[0] ?? 0), 0);
     expect(four.speed).toBe(raw);
     expect(four.types.drive).toBe(4);
     // One from each of four factions: no faction has two.
