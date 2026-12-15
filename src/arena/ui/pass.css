@@ -376,8 +376,15 @@
 
 /* --- Contracts --------------------------------------------------------------- */
 
-.pp-cols {
-  margin-top: var(--s3);
+/* In its column the strip runs to the column's edges, not the sheet's. */
+.pp-cols .pt-strip {
+  margin: 0;
+  padding-left: 0;
+  padding-right: 0;
+  scroll-padding: 0;
+}
+.pp-how p.pp-promise {
+  margin-top: var(--s2);
 }
 .sh-pass .sh-body h3 i,
 .sh-profile .sh-body h3 i {

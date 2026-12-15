@@ -191,6 +191,8 @@ export function passSheet(face: PassFace): SheetSpec {
   const pass = passOf(profile.renown);
   const times = leagueTimes(face.league);
   const leagueName = LEAGUES[face.league].name;
+  const reward = PASS_TIERS[pass.tier];
+  const next = reward === undefined || pass.full ? undefined : itemOf(reward.id);
   const swapLine = profile.contracts.swapped
     ? `This season's free swap is used. It comes back when the season ends.`
     : `One contract may be swapped for the next, free, once a season${face.running ? '' : ': a swap now counts for the season you start'}.`;
@@ -200,9 +202,12 @@ export function passSheet(face: PassFace): SheetSpec {
     label: `The pass · ${PASS.tiers} tiers`,
     detail: pass.full
       ? `Every tier is yours. ${pass.into} of ${pass.need} Renown into lap ${pass.laps + 1}.`
-      : `${pass.into} of ${pass.need} Renown to tier ${pass.tier + 1}.`,
+      : `${pass.into} of ${pass.need} Renown to tier ${pass.tier + 1}${next === undefined ? '' : `: ${esc(rewardName(next))}`}.`,
     aside: `<b class="rn-b">${profile.renown.toLocaleString('en-GB')} Renown</b><span>earned in all</span>`,
-    body: `${SHEENS}${tierStrip(face, pass)}
+    // Side by side, so both are seen at once on a phone 320 px tall: the contracts — what this season can do
+    // something about — and the tiers, sliding sideways in a column of their own. With the strip across the top
+    // the contracts were all out of sight below it there.
+    body: `${SHEENS}
       <div class="res-cols pp-cols">
         <div>
           <h3>Contracts <i>paid when the season ends, in ${leagueName}${times === 1 ? '' : ` ×${times}`}</i></h3>
@@ -210,9 +215,10 @@ export function passSheet(face: PassFace): SheetSpec {
           <p class="pp-say">${swapLine}</p>
         </div>
         <div class="pp-how">
-          <h3>How it is walked</h3>
-          <p>Renown comes from racing: a place in every race, each cut survived, solo runs, rewards reached in a dash, where the season ends, a first season on a hull, and contracts. ${leagueName} pays ×${times}.</p>
+          <h3>The ${PASS.tiers} tiers <i>slide for more</i></h3>
+          ${tierStrip(face, pass)}
           <p class="pp-promise">Nothing here is power, nothing has a timer, nothing is bought. Every tier is a look: it changes no race.</p>
+          <p>Renown comes from racing: a place in every race, each cut survived, solo runs, rewards reached in a dash, where the season ends, a first season on a hull, and contracts. ${leagueName} pays ×${times}.</p>
         </div>
       </div>`,
     actions: [
