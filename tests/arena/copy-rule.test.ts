@@ -716,9 +716,10 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // slot free: a rival never has one (none in a hundred prizes), so "onto the ship" is seen only there. Which
     // seasons those are moves when the rivals are retuned — it was 16838 until Club's rivals had favourites, then
     // 80190 and 96028 until there were six factions — and the closing lines of this test say so when it does.
-    // With six, a person shopping as a racer lasts the season in one of the first thirteen (16838, no part won
-    // with a slot free) and wins one with a slot free in a season they last in one of the first sixty (349436).
-    for (const [seed, person] of [[16838, true], [349436, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // With six, and the rivals valuing the six-piece sets, a person shopping as a racer lasts the season in none of
+    // the first thirteen and wins a part with a slot free in a season they last in none of the first sixty: the
+    // first two that do both are seasons 69 and 72 (547411, 571168).
+    for (const [seed, person] of [[547411, true], [571168, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);

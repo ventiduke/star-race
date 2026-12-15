@@ -72,7 +72,8 @@ describe('phaseOf', () => {
     // Every phase there is appears in it.
     expect(new Set(want)).toEqual(new Set<Phase>(['pacing', 'race', 'solo', 'dash', 'augment', 'over']));
     let finished = 0;
-    for (const seed of [7, 21, 1000, 8919, 16838]) {
+    // 3 and 8 are seasons a person shopping as a racer lasts with six factions; the others now see a cut.
+    for (const seed of [7, 21, 1000, 8919, 16838, 3, 8]) {
       const { phases, season } = walk(seed);
       const me = playerOf(season);
       if (me.out) {
