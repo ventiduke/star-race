@@ -20,6 +20,10 @@ export type Pattern = (typeof PATTERNS)[number];
 export const EMBLEMS = ['none', 'star', 'bolt', 'ring', 'chevron', 'diamond', 'wing', 'hex', 'cross', 'crescent', 'arrow', 'crown'] as const;
 export type Emblem = (typeof EMBLEMS)[number];
 
+/** How a number is lettered on a hull: slanted and heavy, upright, or its outline alone. */
+export const PLATES = ['slant', 'block', 'outline'] as const;
+export type Plate = (typeof PLATES)[number];
+
 export interface ShipLook {
   readonly chassis: Chassis;
   readonly primary: number;
@@ -34,6 +38,13 @@ export interface ShipLook {
   readonly pattern?: Pattern;
   /** The mark beside the number. None, if not said. */
   readonly emblem?: Emblem;
+  /**
+   * A mark of the wearer's own, in place of `emblem`: SVG path data in a box 24
+   * square, filled. Empty, or not said, and `emblem` is what is worn.
+   */
+  readonly mark?: string;
+  /** How the number is lettered. Slanted, if not said. */
+  readonly plate?: Plate;
 }
 
 const LOOKS: Record<string, ShipLook> = {
@@ -201,6 +212,8 @@ export function lookKey(look: ShipLook): string {
     look.emblem ?? 'none',
     look.number,
     look.team,
+    look.mark ?? '',
+    look.plate ?? 'slant',
   ].join('|');
 }
 

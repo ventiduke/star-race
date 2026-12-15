@@ -1145,9 +1145,10 @@ export function buildShip(look: ShipLook, build: readonly KitItem[], slots: numb
 
   // Livery: a number, a mark and a name where a camera behind or above can
   // read them — all of it one sheet and one mesh.
-  const sheet = liverySheet(look.number, look.team, look.emblem ?? 'none');
+  const own = look.mark ?? '';
+  const sheet = liverySheet(look.number, look.team, look.emblem ?? 'none', own, look.plate ?? 'slant');
   const plates: THREE.BufferGeometry[] = [];
-  const marked = look.emblem !== undefined && look.emblem !== 'none';
+  const marked = own !== '' || (look.emblem !== undefined && look.emblem !== 'none');
   const flat: V3 = [-Math.PI / 2, 0, -Math.PI / 2];
   if (look.chassis === 'apex') {
     plates.push(sheetPlate(SHEET.number, 0.95, 0.5, [-1.2, 0.105, 1.6], [-Math.PI / 2, 0, Math.PI / 2 - 0.75]));
