@@ -8,7 +8,8 @@
 // locked, the drawing that stands in for the turntable, and a profile part-way
 // along the pass), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
-// augment choice, the pass and the profile, and the end of a season (as champion,
+// augment choice, the pass and the profile (from the screen a season starts from, and the
+// contracts and the pass from the garage during a season), and the end of a season (as champion,
 // cut, and in the middle; a reward worn from it; a reload on it) under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
@@ -485,6 +486,12 @@ for (const phone of PHONES) {
       await tap(page, '#modal [data-do=profile]');
       await snap(page, 'pre-profile');
       await tap(page, '#modal [data-do=close]');
+      // The records are one tap from the screen itself: the plate under the ship, which wears the title.
+      await tap(page, '#pre [data-do=profile]');
+      const plate = await page.evaluate(() => document.querySelector('#modal .sh-profile') !== null);
+      if (!plate) errors.push(`${phone.name} looks: the plate under the ship did not open the records`);
+      await snap(page, 'pre-profile-plate');
+      await tap(page, '#modal [data-do=close]');
       // The look goes with the ship: the garage, the order in a race, and what the race said.
       await tap(page, '[data-do=start]');
       await until(page, ['garage']);
@@ -506,6 +513,21 @@ for (const phone of PHONES) {
     async fresh() {
       const page = await open('fresh');
       await snap(page, 'garage-empty');
+      // The season's contracts, from the garage: on the button with the hull and the league, listed in the strip, and the
+      // pass from there — which, during a season, offers no swap.
+      await tap(page, '[data-do=hull]');
+      const listed = await page.evaluate(() => document.querySelectorAll('.inspect .gp-list li').length);
+      if (listed !== 3) errors.push(`${phone.name} fresh: the garage's strip lists ${listed} contracts, not 3`);
+      await snap(page, 'garage-contracts');
+      await tap(page, '.inspect [data-do=pass]');
+      const pass = await page.evaluate(() => ({
+        rows: document.querySelectorAll('#modal .pc').length,
+        swaps: document.querySelectorAll('#modal [data-do=swap]').length,
+      }));
+      if (pass.rows !== 3 || pass.swaps !== 0) errors.push(`${phone.name} fresh: the pass in a season shows ${pass.rows} contracts and ${pass.swaps} swaps (wanted 3 and none)`);
+      await snap(page, 'garage-pass');
+      await tap(page, '#modal [data-do=close]');
+      await tap(page, '[data-do=hull]');
       await tap(page, '[data-do=bank]');
       await snap(page, 'garage-bank');
       await tap(page, '[data-do=openshop]');
@@ -556,6 +578,9 @@ for (const phone of PHONES) {
       await snap(page, 'race');
       await page.evaluate(() => window.__arena.hold(false));
       await skip(page);
+      // Every round's sheet says the three contracts, with how far each has got.
+      const line = await page.evaluate(() => document.querySelectorAll('#modal .res-pacts span').length);
+      if (line !== 3) errors.push(`${phone.name} nine: the results sheet says ${line} contracts, not 3`);
       await snap(page, 'results-race');
       await page.close();
     },

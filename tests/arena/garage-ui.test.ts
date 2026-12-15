@@ -10,6 +10,8 @@ import { partById } from '../../src/arena/sim/parts';
 import { hullText } from '../../src/arena/sim/describe';
 import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { mountGarage, type GarageFace, type GarageHooks } from '../../src/arena/ui/garage';
+import { contractsNow, defaultProfile } from '../../src/arena/meta/profile';
+import { summaryOf } from '../../src/arena/sim/summary';
 import { leagueLine } from '../../src/arena/ui/setup';
 import { mountSheets } from '../../src/arena/ui/sheet';
 
@@ -135,6 +137,29 @@ describe('the garage, drawn', () => {
     expect(strip).toContain(leagueLine('works'));
     tap('[data-do="hull"]');
     expect(document.querySelector('.inspect')).toBeNull();
+  });
+
+  it('carries the season’s contracts on the same button: how many are done, a bar each, the three in the strip, and the pass', () => {
+    const profile = defaultProfile();
+    const progress = { ...summaryOf(season), races: 3, places: [2, 2, 2], soloTopFive: 2, modsRaced: 4 };
+    const { garage, calls, tap } = stand({ canFull: true, contracts: contractsNow(profile, progress) });
+    garage.render(season);
+    expect(document.querySelector('.hullbtn .hb-pacts em')?.textContent).toBe('Contracts 1/3');
+    expect(document.querySelector('.hullbtn')?.getAttribute('aria-label')).toContain('contracts 1 of 3 done');
+    const bars = [...document.querySelectorAll<HTMLElement>('.hullbtn .hb-bars u')].map((bar) => bar.style.getPropertyValue('--fill'));
+    expect(bars).toEqual(['0%', '100%', '50%']);
+    tap('[data-do="hull"]');
+    const rows = [...document.querySelectorAll('.inspect .gp-list li')];
+    expect(rows).toHaveLength(3);
+    expect(rows[1]?.classList.contains('done')).toBe(true);
+    // The hull and the league are still said, under the contracts.
+    expect(document.querySelector('.inspect')?.textContent).toContain('Needle hull');
+    tap('.inspect [data-do="pass"]');
+    expect(calls).toContain('pass()');
+    // Where there is no profile to read them from, the button and the strip are as they were.
+    const bare = stand();
+    bare.garage.render(season);
+    expect(document.querySelector('.hb-pacts')).toBeNull();
   });
 
   it('says of a rival the hull it flies and who it is: the parts it is known by and its way with money', () => {

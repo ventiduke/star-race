@@ -151,7 +151,6 @@ type Pick =
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augments' }
-  | { readonly kind: 'contracts' }
   | { readonly kind: 'hull' }
   | { readonly kind: 'racer'; readonly id: string }
   | { readonly kind: 'bank' }
@@ -538,9 +537,6 @@ export function mountGarage(
       case 'augments':
         look({ kind: 'augments' });
         break;
-      case 'contracts':
-        look({ kind: 'contracts' });
-        break;
       case 'pass':
         hooks.onPass();
         break;
@@ -845,14 +841,21 @@ export function mountGarage(
       case 'hull': {
         const hull = hullFrom(garage.augments);
         const held = handicapLine(now.league);
+        // The season: its three contracts first — what can still be changed — and then the hull and the league it was started on.
+        const contracts = hooks.face().contracts ?? [];
+        if (contracts.length > 0) {
+          return contractsStrip(
+            contracts,
+            now.league,
+            `<p class="dim"><b class="inl">${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b> ${hull === undefined ? '' : hullText(hull)} <b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p>`,
+          );
+        }
         return `<div class="info"><b>${hull === undefined ? 'Your ship' : `${HULL_NAME[hull]} hull`}</b><span class="cls">${
           hull === undefined ? '' : `${HULL_TRAITS[hull].name} · `
         }chosen for the season</span>
           ${hull === undefined ? '' : `<p>${hullText(hull)}</p>`}
           <p class="dim"><b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p></div>`;
       }
-      case 'contracts':
-        return contractsStrip(hooks.face().contracts ?? [], now.league);
       case 'augments': {
         const lines = chosen(garage.augments)
           .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augmentText(augment)}</span>`)
@@ -926,8 +929,21 @@ export function mountGarage(
     const held = chosen(shown.garage.augments).length;
     // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
     const hull = hullFrom(shown.garage.augments);
+    // The season's contracts ride on the same button, under the hull and the league that are the rest of what the season
+    // is: how many are done, and a bar for how far each has got. The strip says what they are. The garage's top bar has
+    // no room for a chip at 667 px, and the corners beside the nose are full when the strip is open on a short phone.
+    const rows = mine ? (hooks.face().contracts ?? []) : [];
+    const doneCount = rows.filter((row) => row.progress.done).length;
+    const pacts =
+      rows.length === 0
+        ? ''
+        : `<span class="hb-pacts"><em>Contracts ${doneCount}/${rows.length}</em><span class="hb-bars">${rows
+            .map((row) => `<u class="${row.progress.done ? 'done' : ''}" style="--fill:${((row.progress.have / Math.max(1, row.progress.need)) * 100).toFixed(0)}%"></u>`)
+            .join('')}</span></span>`;
     const title = mine
-      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league${
+          rows.length === 0 ? '' : `, contracts ${doneCount} of ${rows.length} done`
+        }. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i>${pacts}</button>`
       : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0
@@ -935,18 +951,6 @@ export function mountGarage(
         : mine
           ? `<button class="aug ${pick?.kind === 'augments' ? 'picked' : ''}" data-do="augments" aria-label="Your augments: ${held}">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></button>`
           : `<span class="aug">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></span>`;
-    // The season's contracts, as one button: three bars, each how far one has got, and how many are done. What they
-    // are is said in the strip. Beside the augments, in the corner the tail of the drawing never reaches.
-    const rows = mine ? (hooks.face().contracts ?? []) : [];
-    const doneCount = rows.filter((row) => row.progress.done).length;
-    const pacts =
-      rows.length === 0
-        ? ''
-        : `<button class="pacts ${pick?.kind === 'contracts' ? 'picked' : ''}" data-do="contracts" aria-label="Contracts: ${doneCount} of ${rows.length} done. What they are">
-          <b>Contracts</b><span class="pips">${rows
-            .map((row) => `<u class="${row.progress.done ? 'done' : ''}" style="--fill:${((row.progress.have / Math.max(1, row.progress.need)) * 100).toFixed(0)}%"></u>`)
-            .join('')}<em>${doneCount}/${rows.length}</em></span>
-        </button>`;
     const diagram = shipHtml(
       shown.garage.parts,
       shown.garage.slots,
@@ -976,8 +980,8 @@ export function mountGarage(
           ${title}
           <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
           ${mine ? xpHtml(garage) : ''}
+          ${augments}
         </div>
-        ${pacts === '' && augments === '' ? '' : `<div class="shipfoot">${pacts}${augments}</div>`}
       </div>
       ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);

@@ -234,9 +234,9 @@ function asideLine(face: PassFace): string {
 /**
  * The three contracts as the garage's strip says them: each with what it
  * wants, how far it has got, and how long it has left. `league` is the
- * season's, for what each pays.
+ * season's, for what each pays; `after` is said under them.
  */
-export function contractsStrip(rows: readonly ContractNow[], league: League): string {
+export function contractsStrip(rows: readonly ContractNow[], league: League, after = ''): string {
   const items = rows
     .map((row) => {
       const { contract, progress } = row;
@@ -248,7 +248,7 @@ export function contractsStrip(rows: readonly ContractNow[], league: League): st
     })
     .join('');
   return `<div class="info"><b>Contracts</b><span class="cls">This season's three · paid in Renown when it ends</span>
-    <ul class="gp-list">${items}</ul></div>
+    <ul class="gp-list">${items}</ul>${after}</div>
     <button class="act quiet" data-do="pass">The pass</button>`;
 }
 
