@@ -804,9 +804,12 @@ span.pp-pip {
     display: block;
   }
 }
-/* A short screen gives the heading over the looks to the looks themselves: the tabs say what they are. */
+/* A short screen gives the heading over the looks to the looks themselves: the tabs say what they are. And
+   the heading over the hulls to the hulls: each card names its hull and its rule, and the rule wants the
+   height of two lines. */
 @media (max-height: 359px) {
-  .ps-look > h3 {
+  .ps-look > h3,
+  .ps-hulls > h3 {
     display: none;
   }
 }
@@ -834,6 +837,16 @@ span.pp-pip {
   }
   .ps-league {
     padding: var(--s2) 6px;
+  }
+  /* The length takes less of the bar: its words a label's size, so each league keeps its multiplier in sight. */
+  .ps-foot {
+    gap: var(--s2);
+  }
+  .ps-len {
+    width: 50px;
+  }
+  .ps-len b {
+    font-size: var(--t-label);
   }
 }
 

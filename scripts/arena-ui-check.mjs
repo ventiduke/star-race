@@ -395,6 +395,9 @@ for (const phone of PHONES) {
       await until(page, ['setup']);
       await staged(page);
       await snap(page, 'new-season');
+      // The season's nine rivals of the twelve, three on each hull.
+      const grid = await page.evaluate(() => [...document.querySelectorAll('#pre .ps-gg')].map((group) => group.querySelectorAll('i').length));
+      if (grid.join(' ') !== '3 3 3') errors.push(`${phone.name} setup: the grid shows [${grid.join(' ')}] rivals a hull, not three on each of three`);
       // The ship is a drawing until the turntable has been fetched, and for good where there is no WebGL:
       // the screen is measured that way too, by taking the turntable off it for a moment.
       const drawn = (on) =>
@@ -423,14 +426,22 @@ for (const phone of PHONES) {
       await snap(page, 'new-season-locked');
       await tap(page, '[data-do=pickhull]', 2);
       await tap(page, '[data-do=pickleague]', 2);
+      // A sprint, and the pass while it is picked: its contracts are measured against a sprint.
+      await tap(page, '[data-do=picklength][data-k=sprint]');
+      await tap(page, '[data-do=pass]');
+      await snap(page, 'new-season-sprint-pass');
+      await tap(page, '#modal [data-do=close]');
       await tap(page, '[data-do=look][data-k="paint:sky"]');
       await snap(page, 'new-season-picked');
       await tap(page, '[data-do=start]');
       await until(page, ['garage']);
       const begun = await page.evaluate(() => {
         const state = window.__arena.state();
-        return { hull: state.hull, league: state.league, choice: state.choice, paint: state.look.paint, pre: document.querySelector('#pre.on') !== null };
+        return { hull: state.hull, league: state.league, length: state.length, choice: state.choice, paint: state.look.paint, pre: document.querySelector('#pre.on') !== null };
       });
+      if (begun.length !== 'sprint' || begun.choice.length !== 'sprint') {
+        errors.push(`${phone.name} setup: a sprint was picked and the season began as ${begun.length} (the screen had ${begun.choice.length})`);
+      }
       if (begun.hull !== begun.choice.hull || begun.league !== begun.choice.league) {
         errors.push(`${phone.name} setup: started ${begun.hull}/${begun.league}, not the ${begun.choice.hull}/${begun.choice.league} that was picked`);
       }
