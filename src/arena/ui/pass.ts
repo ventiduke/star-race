@@ -11,14 +11,15 @@
 // draws nothing itself; the shell (`main.ts`) hands in the profile.
 
 import type { Contract } from '../meta/contracts';
-import { itemOf, PASS_TIERS, type Item, type Look } from '../meta/cosmetics';
+import { idOf, itemOf, PASS_TIERS, TITLES, type Item, type Look } from '../meta/cosmetics';
 import { PASS } from '../meta/numbers';
 import { passOf, renownFor, type PassState } from '../meta/pass';
-import { contractsFinishedBy, contractsNow, type Profile } from '../meta/profile';
+import { contractsFinishedBy, contractsNow, favouriteFaction, type Profile } from '../meta/profile';
 import { leagueTimes, renownGain } from '../meta/renown';
 import type { SeasonSummary } from '../sim/summary';
 import type { League } from '../sim/brain';
-import type { HullId } from '../sim/hulls';
+import { HULL_NAME, type HullId } from '../sim/hulls';
+import { FACTION_NAME } from '../sim/parts';
 import { LEAGUES } from '../sim/tuning';
 import { badgeSvg, flatShip, rewardName, SHEENS } from './preseason';
 import type { SheetSpec } from './sheet';
@@ -211,6 +212,87 @@ export function passSheet(face: PassFace): SheetSpec {
           <p class="pp-promise">Nothing here is power, nothing has a timer, nothing is bought. Every tier is a look: it changes no race.</p>
         </div>
       </div>`,
-    actions: [{ act: 'close', label: 'Back' }],
+    actions: [
+      { act: 'profile', label: 'Records', quiet: true },
+      { act: 'close', label: 'Back' },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The profile sheet
+// ---------------------------------------------------------------------------
+
+const ORD = (n: number): string =>
+  `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
+
+/** A row of records: what it counts, and the number — or a dash where there is none yet. */
+const row = (label: string, value: string | number, sub = ''): string =>
+  `<li><span>${esc(label)}${sub === '' ? '' : ` <i>${esc(sub)}</i>`}</span><b>${typeof value === 'number' ? value.toLocaleString('en-GB') : esc(value)}</b></li>`;
+
+/** Everything the profile keeps about what has been done, and the titles to choose from. */
+export function profileSheet(profile: Profile): SheetSpec {
+  const r = profile.records;
+  const pass = passOf(profile.renown);
+  const perLeague = (table: Readonly<Record<League, number>>): string =>
+    (Object.keys(LEAGUES) as League[]).map((league) => `${LEAGUES[league].name} ${table[league] ?? 0}`).join(' · ');
+  const perHull = (table: Readonly<Record<HullId, number>>): string =>
+    (Object.keys(HULL_NAME) as HullId[]).map((hull) => `${HULL_NAME[hull]} ${table[hull] ?? 0}`).join(' · ');
+  const favourite = favouriteFaction(r);
+  const fastest = r.fastest.map((time, stage) => (time > 0 ? `${stage + 1}: ${time.toFixed(1)}s` : '')).filter((text) => text !== '');
+  const records = [
+    row('Seasons', r.seasons, `${r.finished} to the last race`),
+    row('Titles', r.titles),
+    row('Titles by league', perLeague(r.titlesIn)),
+    row('Titles by hull', perHull(r.titlesOn)),
+    row('Best finish', r.bestRank > 0 ? ORD(r.bestRank) : '—'),
+    row('Most points in a season', r.mostPoints),
+    row('Races', r.races),
+    row('Wins', r.wins),
+    row('Podiums', r.podiums),
+    row('Most wins in a row', r.winRun),
+    row('Ships passed', r.passes),
+    row('Wrecks dealt', r.wrecksDealt, `taken ${r.wrecksTaken}`),
+    row('Clean races', r.cleanRaces, 'nobody wrecked, either way'),
+    row('Seasons unwrecked', r.cleanSeasons),
+    row('Solo runs won', r.soloWins),
+    row('Dash rewards reached', r.dashRewards),
+    row('Contracts done', r.contracts),
+    row('Most banked at a season’s end', r.richest),
+    row('Seasons by hull', perHull(r.flownOn)),
+    row('Favourite set', favourite === undefined ? '—' : (FACTION_NAME as Record<string, string>)[favourite] ?? favourite),
+    row('Fastest race, by stage', fastest.length === 0 ? '—' : fastest.join(' · ')),
+    row('Laps of the pass', pass.laps, pass.full ? 'every tier walked' : `tier ${pass.tier} of ${PASS.tiers}`),
+  ].join('');
+
+  const owned = new Set<string>(['rookie', ...profile.titles]);
+  const titles = TITLES.map((title) => {
+    const has = owned.has(title.key);
+    const worn = profile.look.title === title.key;
+    const id = idOf('title', title.key);
+    return `<div class="pf-title${has ? '' : ' locked'}${worn ? ' worn' : ''}">
+      <span><b>${esc(title.name)}</b><i>${has ? (title.how === '' ? 'Everybody starts with it' : esc(title.how)) : `${LOCK}${esc(title.how)}`}</i></span>
+      ${
+        has
+          ? `<button class="pr-wear" data-do="wearit" data-k="${id}"${worn ? ' aria-pressed="true"' : ''} aria-label="${worn ? 'Worn' : 'Wear'}: ${esc(title.name)}">${worn ? 'Worn' : 'Wear'}</button>`
+          : ''
+      }
+    </div>`;
+  }).join('');
+  const worn = TITLES.find((title) => title.key === profile.look.title)?.name ?? 'Rookie';
+  return {
+    kind: 'profile',
+    title: worn,
+    label: 'Your records · the title you wear',
+    detail: `${r.seasons === 1 ? '1 season' : `${r.seasons} seasons`} · ${r.titles === 1 ? '1 title' : `${r.titles} titles`} · ${owned.size} of ${TITLES.length} titles earned`,
+    aside: `<b class="rn-b">${pass.full ? `Lap ${pass.laps + 1}` : `Tier ${pass.tier}`}</b><span>${profile.renown.toLocaleString('en-GB')} Renown</span>`,
+    body: `<div class="res-cols pf-cols">
+        <div><h3>Records</h3><ul class="pf-recs">${records}</ul></div>
+        <div><h3>Titles <i>worn after your name on every sheet</i></h3><div class="pf-titles">${titles}</div></div>
+      </div>`,
+    actions: [
+      { act: 'pass', label: 'The pass', quiet: true },
+      { act: 'close', label: 'Back' },
+    ],
   };
 }

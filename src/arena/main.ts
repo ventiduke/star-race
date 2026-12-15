@@ -86,7 +86,7 @@ import { idOf, itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
 import { endSeason, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor, setPlayerTitle } from './ui/looks';
-import { passSheet, roundRenown, type RoundRenown } from './ui/pass';
+import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
@@ -573,7 +573,13 @@ function putOn(id: string): boolean {
   const item = itemOf(id);
   if (item === undefined) return false;
   store.update((profile) => withLook(profile, { [item.kind]: item.key }));
-  dress(season);
+  // On the screen a season starts from, the ship on the stand is the hull picked there, not the last season's.
+  if (mode === 'setup') {
+    setPlayerTitle(itemOf(idOf('title', store.profile.look.title))?.name ?? '');
+    showSetup();
+  } else {
+    dress(season);
+  }
   return (store.profile.look as unknown as Record<string, string>)[item.kind] === item.key;
 }
 
@@ -613,6 +619,22 @@ function openPass(): void {
       const was = store.profile;
       store.update((profile) => withSwap(profile, Number(key)));
       say(store.profile === was ? 'no' : 'pick');
+      openPass();
+    } else if (act === 'profile') {
+      openProfile();
+    } else if (act === 'close') {
+      sheets.close();
+    }
+  });
+}
+
+/** The profile (`ui/pass.ts`): records, and the titles to choose which to wear. Reached from the pass, and back to it. */
+function openProfile(): void {
+  sheets.open(profileSheet(store.profile), (act, key) => {
+    if (act === 'wearit') {
+      say(putOn(key) ? 'pick' : 'no');
+      openProfile();
+    } else if (act === 'pass') {
       openPass();
     } else if (act === 'close') {
       sheets.close();

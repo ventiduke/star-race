@@ -3,15 +3,15 @@
 // own sheet says it paid, the pass sheet and the profile sheet.
 import { describe, expect, it } from 'vitest';
 import { contractOf } from '../../src/arena/meta/contracts';
-import { DEFAULT_LOOK, itemOf, PASS_TIERS } from '../../src/arena/meta/cosmetics';
+import { DEFAULT_LOOK, itemOf, PASS_TIERS, TITLES } from '../../src/arena/meta/cosmetics';
 import { renownFor } from '../../src/arena/meta/pass';
-import { applySeason, defaultProfile, withSwap, type Profile } from '../../src/arena/meta/profile';
+import { applySeason, defaultProfile, withLook, withSwap, type Profile } from '../../src/arena/meta/profile';
 import { earnedSoFar } from '../../src/arena/meta/renown';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { chooseFor, dashDue, endStage, finishSeason, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
 import { summaryOf } from '../../src/arena/sim/summary';
 import { dashDoneSheet } from '../../src/arena/ui/dash';
-import { passSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
+import { passSheet, profileSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
 import { resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { seasonSheet } from '../../src/arena/ui/summary';
@@ -215,5 +215,57 @@ describe('the pass sheet', () => {
     const after = sheetFor(swapped).page;
     expect(after.querySelectorAll('[data-do="swap"]')).toHaveLength(0);
     expect(textOf(after.innerHTML)).toContain('free swap is used');
+  });
+});
+
+describe('the profile sheet', () => {
+  it('keeps the records, and offers only the titles earned to wear: a locked one cannot be worn', () => {
+    const profile = defaultProfile();
+    const page = document.createElement('div');
+    page.innerHTML = sheetHtml(profileSheet(profile));
+    const rows = [...page.querySelectorAll('.pf-title')];
+    expect(rows).toHaveLength(TITLES.length);
+    // Rookie is everybody's and is worn; every other title is locked, says how it is earned, and has no button.
+    expect(page.querySelectorAll('[data-do="wearit"]')).toHaveLength(1);
+    expect(page.querySelector('[data-do="wearit"]')?.getAttribute('data-k')).toBe('title:rookie');
+    expect(page.querySelector('.pf-title.worn')?.textContent).toContain('Rookie');
+    for (const title of TITLES.filter((one) => one.key !== 'rookie')) {
+      const shown = rows.find((one) => one.querySelector('b')?.textContent === title.name);
+      expect(shown?.classList.contains('locked'), title.key).toBe(true);
+      expect(shown?.textContent).toContain(title.how);
+    }
+    // And the rule under it: a title not earned is not put on, whatever asks.
+    expect(withLook(profile, { title: 'champion' })).toBe(profile);
+    // Earned, it can be.
+    const champion: Profile = { ...profile, titles: ['champion'] };
+    page.innerHTML = sheetHtml(profileSheet(champion));
+    expect([...page.querySelectorAll('[data-do="wearit"]')].map((button) => button.getAttribute('data-k'))).toEqual(['title:rookie', 'title:champion']);
+    const wearing = withLook(champion, { title: 'champion' });
+    expect(wearing.look.title).toBe('champion');
+    page.innerHTML = sheetHtml(profileSheet(wearing));
+    expect(page.querySelector('.sh-title')?.textContent).toBe('Champion');
+    expect(page.querySelector('[data-k="title:champion"]')?.textContent).toBe('Worn');
+  });
+
+  it('says every record the profile keeps', () => {
+    const { season } = played(31, 'rookie');
+    const paid = applySeason(defaultProfile(), summaryOf(finishSeason(season, { film: false })), 1).profile;
+    const page = document.createElement('div');
+    page.innerHTML = sheetHtml(profileSheet(paid));
+    // Each record as "what it counts" and its number, as a row reads.
+    const said = [...page.querySelectorAll('.pf-recs li')].map((li) => [...li.children].map((part) => part.textContent?.trim()).join(' ')).join(' | ');
+    const r = paid.records;
+    for (const [label, value] of [
+      ['Races', r.races],
+      ['Wins', r.wins],
+      ['Podiums', r.podiums],
+      ['Ships passed', r.passes],
+      ['Contracts done', r.contracts],
+      ['Dash rewards reached', r.dashRewards],
+    ] as const) {
+      expect(said).toContain(`${label} ${value.toLocaleString('en-GB')}`);
+    }
+    expect(said).toContain(`Seasons ${r.finished} to the last race ${r.seasons}`);
+    expect(said).toContain('Laps of the pass');
   });
 });

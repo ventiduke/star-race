@@ -488,3 +488,77 @@
   background: var(--plate);
   color: var(--ink) !important;
 }
+
+/* --- The profile sheet ------------------------------------------------------ */
+
+.pf-recs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pf-recs li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--t-label);
+}
+.pf-recs li span {
+  color: var(--soft);
+}
+.pf-recs li i {
+  font-style: normal;
+  font-size: var(--t-micro);
+  color: var(--dim);
+}
+.pf-recs li b {
+  font: 700 var(--t-body) / 1.1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-align: right;
+}
+.pf-titles {
+  display: grid;
+  gap: var(--s1);
+}
+.pf-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--tap);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  background: var(--plate);
+  border-left: 3px solid var(--gold);
+}
+.pf-title span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pf-title b {
+  font: 700 var(--t-body) / 1.1 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.pf-title i {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-style: normal;
+  font-size: var(--t-micro);
+  color: var(--soft);
+}
+.pf-title.locked {
+  border-left-color: var(--rule);
+}
+.pf-title.locked b {
+  color: var(--dim);
+}
+.pf-title.worn .pr-wear {
+  background: var(--plate-2);
+  color: var(--gold);
+  border: 1px solid var(--gold);
+}
