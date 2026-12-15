@@ -5,7 +5,7 @@
 //
 // Between `<!-- table:NAME -->` and `<!-- /table:NAME -->` in DESIGN.md is a
 // table this script writes: the parts, the sets, the abilities, the augments,
-// the money, the shop's odds and the shape of a season, each from the same
+// the hulls, the money, the shop's odds and the shape of a season, each from the same
 // numbers the game is played by (`src/arena/sim`) and in the same words its
 // cards use (`describe.ts`). Nothing between the markers is edited by hand:
 // `tests/arena/design-tables.test.ts` fails when a committed block is not what
@@ -20,7 +20,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { AUGMENTS, HULL_AUGMENTS } from '../src/arena/sim/augments';
-import { abilityFact, abilityWhen, augmentText, partFacts, setShort } from '../src/arena/sim/describe';
+import { abilityFact, abilityWhen, augmentText, describeText, partFacts, setShort } from '../src/arena/sim/describe';
+import { HULL_IDS, HULL_NAME } from '../src/arena/sim/hulls';
 import { CLASSES, CLASS_NAME, FACTIONS, FACTION_NAME, FACTION_ROLE, PARTS, type PartDef } from '../src/arena/sim/parts';
 import {
   BASE_INCOME,
@@ -29,6 +30,8 @@ import {
   BENCH_START,
   COPIES_FOR,
   FACTION_SETS,
+  HIT_GAIN,
+  HULL_TRAITS,
   HIT_SLOW,
   HIT_SLOW_TIME,
   INTEREST_MOST,
@@ -108,7 +111,7 @@ function abilitiesTable(): string {
   return [
     table(['Part', 'Charges in', 'Fires when', 'Power ★ / ★★ / ★★★', 'At ★'], rows),
     '',
-    `Every weapon hit that gets past the shield to the hull also slows the ship it lands on by ${pct(HIT_SLOW)} for ${HIT_SLOW_TIME}s (a Forge set's scorch is the stronger of the two, and lands on a shield too).`,
+    `Every weapon hit that gets past the shield to the hull also slows the ship it lands on by ${pct(HIT_SLOW)} for ${HIT_SLOW_TIME}s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +${pct(HIT_GAIN)} top speed for as long.`,
   ].join('\n');
 }
 
@@ -120,6 +123,11 @@ function setsTable(): string {
     ...FACTION_SETS[faction].map((_, k) => setShort(faction, k + 1)),
   ]);
   return table(head, rows);
+}
+
+function hullsTable(): string {
+  const rows = HULL_IDS.map((hull) => [`**${HULL_NAME[hull]}**`, HULL_TRAITS[hull].name, describeText(HULL_TRAITS[hull].gives)]);
+  return table(['Hull', 'Its rule', 'What it does'], rows);
 }
 
 function augmentsTable(): string {
@@ -210,6 +218,7 @@ export function renderTables(): Readonly<Record<string, string>> {
     parts: partsTable(),
     abilities: abilitiesTable(),
     sets: setsTable(),
+    hulls: hullsTable(),
     augments: augmentsTable(),
     money: moneyTable(),
     'shop-odds': oddsTable(),

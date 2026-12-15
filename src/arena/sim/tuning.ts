@@ -380,12 +380,17 @@ export const FACTION_SETS = {
 // single part is fitted. Three, each with a name for its rule and the rule as
 // an `Effect`, in the same terms a set's is. Every rival flies one too — three
 // of each (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+//
+// Levelled again 2026-12-15, once a hit cost time and hull with it was worth
+// more: at tow ×1.5, +25 shield and +40 hull the same All-rounder finished
+// 5.88, 5.75 and 5.28 on average (Club, 200 seasons, seeds 1000 on); at ×1.8,
+// +35 and +32, 5.57, 5.72 and 5.70 (±0.2 each, and the seasons are the same).
 // ---------------------------------------------------------------------------
 
 export const HULL_TRAITS = {
-  needle: { name: 'Slipstream', gives: { scoop: 0.5 } },
-  lantern: { name: 'Shielded', gives: { shield: 25 } },
-  anvil: { name: 'Plated', gives: { hull: 40 } },
+  needle: { name: 'Slipstream', gives: { scoop: 0.8 } },
+  lantern: { name: 'Shielded', gives: { shield: 35 } },
+  anvil: { name: 'Plated', gives: { hull: 32 } },
 } as const satisfies Record<string, { readonly name: string; readonly gives: Effect }>;
 
 // ---------------------------------------------------------------------------

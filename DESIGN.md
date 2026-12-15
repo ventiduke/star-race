@@ -666,11 +666,13 @@ a canvas of its own (`ui/dash.ts`); the 3D stage is not used.
 part is fitted. Three, and each is one line of rule, an `Effect` like a set's
 (`HULL_TRAITS` in `tuning.ts`; its words are written from it):
 
+<!-- table:hulls -->
 | Hull | Its rule | What it does |
 | --- | --- | --- |
-| **Needle** | Slipstream | Tow 50% stronger, reaching 25% further. |
-| **Lantern** | Shielded | +25 Shield. |
-| **Anvil** | Plated | +40 Hull. |
+| **Needle** | Slipstream | Tow 80% stronger, reaching 40% further. |
+| **Lantern** | Shielded | +35 Shield. |
+| **Anvil** | Plated | +32 Hull. |
+<!-- /table:hulls -->
 
 A hull changes play, so **none is ever locked**: all three are there from the
 first launch. (Paint, finish and number are looks, never reach the simulation,
@@ -744,7 +746,7 @@ The charge is a bar; the player watches it fill.
 | **Bounty Hook** | 2.6s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.6s · reach 100 |
 | **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 18 / 32 / 56 | 18 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
 
-Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 15% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too).
+Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 15% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +20% top speed for as long.
 <!-- /table:abilities -->
 
 Weapons shoot **forwards**, mines catch what is **behind**. A gunship has to
@@ -782,24 +784,25 @@ not, and each of their parts does a job no part before them did:
   pay in a **vault** that pays it back with more when the stage ends — if the
   ship is still in the season then: the vault is a bet on surviving the cut,
   and it takes nothing in the final stage. And what a Vault ship holds, in
-  hand and in the vault, is pace: **+1% top speed for every 10 credits held
-  as the race starts** (up to 40 counted). Its parts are honest and a little
+  hand and in the vault, is pace: **+2% top speed for every 10 credits held
+  as the race starts** — +3% with four (up to 40 counted). Its parts are honest and a little
   slow for their price, and pay in other ways: the Governor's reserve is top
   speed **on the last lap**; the Keel makes money held into pace on its own;
   a Strongbox pays for every wreck the ship suffers, a Bounty Hook (a light
   laser) for every wreck it causes, a Tollgate for places made up from the
   grid; a Ledger hands over experience after every race.
-- **Tempo — momentum.** Clean running builds **momentum**, to full in 12
-  seconds — about a lap — and full momentum is top speed. **A wide or a wreck
-  empties it; a hit that reaches the hull halves it.** So a Tempo ship is the
+- **Tempo — momentum.** Clean running builds **momentum**, to full in 8
+  seconds — two thirds of a lap — and full momentum is top speed. **A wide or
+  a wreck empties it; a hit that reaches the hull takes 30% of it.** So a Tempo ship is the
   fastest on the circuit left alone and an ordinary one harassed — which gives
   weapons and Forge a ship worth shooting, and shields a reason to fly with
   it (a hit the shield soaks costs nothing). Its parts protect the run: the
   Flywheel is momentum of its own, Trim Vanes keep some through a wide, a
   Pace Clock starts the race with it built, a Crash Cage braces for the first
   wrecks of a race, a Racing Line builds it faster — and the **Shock Lance**,
-  a weapon that hardly hurts, **sends the ship it hits wide at its next tight
-  corner**: the one thing that breaks another Tempo ship's run.
+  a light weapon that also keeps some of its own ship's momentum through a
+  wide, **sends the ship it hits wide at its next tight corner**: the one
+  thing that breaks another Tempo ship's run.
 
 The film flags both (_MOMENTUM_ at full, _VAULT_ while money adds pace), the
 stage draws a ring for each under the ship, and the debrief says them: _Built
@@ -834,6 +837,25 @@ not necessarily super strict, but on average._ So it is gone. A type is what
 a part does, and it pays nothing for being repeated. What the type sets paid
 that a build could not do without went to the faction it belongs with:
 weapon damage and reach to Forge, reactor and a charged start to Helix.
+
+**Forge and Helix are for any ship** (2026-12-15). Until then a Forge set was
+weapon damage and a slow on a hit, and a Helix set a surge when an ability
+fired — nothing at all to a ship with no gun or no ability, and the rivals
+were told to count them as nothing there. So each set now has a second
+half that needs neither: **a Forge ship slows every ship it passes** (−15%
+for a second, the same as a hit), and **a Helix ship surges on its own after
+6 seconds without a surge**, as well as whenever it fires; Helix's levels
+charge abilities faster where they used to add Reactor. Measured
+(`arena:worth`, 30 seasons), Forge's four on a ship with no weapon went
+from nothing to about 0.4 of a place a race, and Helix's to about 0.2.
+
+**A hit is pace for the shooter.** A weapon hit that reaches the hull slows
+its target by 15% for a second — and gives the ship that landed it +20% top
+speed for as long. Slowing the ship ahead alone was measured to gain the
+shooter nothing (it lost the tow of the ship it slowed), and a weapon was
+worth a third of a pace part to its owner. With the gain, a Pulse Laser is
+worth about as much as an ordinary pace part per credit, and every weapon
+more than a quarter of the best part's worth (_What has been measured_).
 
 **A faction's bonus is a rule that ties different kinds of part together.**
 This is where one mod is a reason to want another:
@@ -1066,9 +1088,9 @@ racer, and it is where a build gets its odd corner.
 | **Drift Emblem** | emblem | Counts as one more Drift part toward its set. |
 | **Vault Emblem** | emblem | Counts as one more Vault part toward its set. |
 | **Tempo Emblem** | emblem | Counts as one more Tempo part toward its set. |
-| **Slipstream** | hull | Tow 50% stronger, reaching 25% further. |
-| **Shielded** | hull | +25 Shield. |
-| **Plated** | hull | +40 Hull. |
+| **Slipstream** | hull | Tow 80% stronger, reaching 40% further. |
+| **Shielded** | hull | +35 Shield. |
+| **Plated** | hull | +32 Hull. |
 <!-- /table:augments -->
 
 **Twenty-three, and six emblems** (fifteen until 2026-12-15). The eight that

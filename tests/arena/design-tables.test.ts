@@ -30,5 +30,6 @@ describe('DESIGN.md tables', () => {
     expect(fresh.parts).toContain('**Racing Line**');
     expect(fresh.sets?.split('\n')).toHaveLength(2 + 6);
     expect(fresh.augments).toContain('**Cadence**');
+    expect(fresh.hulls).toContain('**Anvil**');
   });
 });
