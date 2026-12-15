@@ -1697,6 +1697,17 @@ season and before any contract.
 | Works | a rival's brain | 57% | 601 | 769 | 17 |
 | Works | pace-per-credit searcher | 58% | 594 | 763 | 18 |
 
+**Measured again after the balance pass** (same seeds, 100 seasons a row;
+_seasons to tier 30_ with two contracts): Rookie — casual with rerolls, top
+four 87%, 23; a rival's brain 54%, 30; the searcher 100%, 20. Club — casual
+with rerolls 3%, 38; a rival's brain 48%, 22; the searcher 51%, 22. Works —
+casual with rerolls 3%, 35; a rival's brain 35%, 20; the searcher 31%, 21.
+A player in the top four about half the seasons or more walks the pass in
+20 to 23 in Club and Works and in Rookie for the scripts that are in it most
+seasons, so `meta/numbers.ts` was not touched; the casual buyer in Club,
+who is in the top four three seasons in a hundred now, takes 38 (see _The
+balance pass_ under _What has been measured_).
+
 - **A player in the top four most seasons, doing two contracts a season,
   walks the pass in 17 to 21 seasons** in any league; the middle of a Club
   field (a rival's brain, top four 45 seasons in a hundred) in 23. Doing
