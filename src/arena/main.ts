@@ -141,8 +141,13 @@ const store = createStore(browserBackend());
 
 const query = new URLSearchParams(window.location.search);
 const wantedQuality = query.get('q');
-/** How much the stage draws: what the address asks for, else what the player chose, else what the machine can do. */
-const quality: Quality | undefined =
+/**
+ * How much the stage draws: what the address asks for, else what the player
+ * chose, else what the machine can do. Read when the stage is built, which is
+ * the first race: a choice made in the settings before then is the one it
+ * starts on.
+ */
+const qualityNow = (): Quality | undefined =>
   wantedQuality === 'low' || wantedQuality === 'high'
     ? wantedQuality
     : store.profile.settings.quality === 'auto'
@@ -169,7 +174,7 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
 let stage: Stage | undefined;
 let stageAsked: Promise<void> | undefined;
 function wantStage(): Promise<void> {
-  stageAsked ??= loadStage(canvas, quality).then((loaded) => {
+  stageAsked ??= loadStage(canvas, qualityNow()).then((loaded) => {
     stage = loaded?.stage;
     // Where there is no 3D view the race is told by its HUD alone.
     app.classList.toggle('flat', stage === undefined);
@@ -717,8 +722,10 @@ function setting(key: string): void {
     if ((value === 'on') !== sound.on) flipSound();
   } else if (name === 'quality' && (value === 'auto' || value === 'low' || value === 'high')) {
     store.update((profile) => withSettings(profile, { quality: value }));
-    // Auto is the stage's own judgement, made as it starts: a choice of one is in force now.
-    if (value !== 'auto') stage?.setQuality(value);
+    // In force now, on a stage that has arrived (one that has not is built on it): Low or High is held, whatever
+    // the frame rate; Auto starts again from everything and gives less to draw if the phone cannot keep up.
+    if (value === 'auto') stage?.setQuality('high', false);
+    else stage?.setQuality(value, true);
   } else if (name === 'camera' && (value === 'pack' || value === 'chase')) {
     camera = value;
     store.update((profile) => withSettings(profile, { camera }));

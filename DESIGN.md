@@ -1884,8 +1884,10 @@ its choices with the one in force lit, and a line on what it does: sound,
 picture, camera (_Top down_ or _Follow_, as the race screen says them), film
 speed, _Ask before racing_, full screen where the browser has one, _Show
 again_ for the first-season tips, _Reset…_, and the classic game. A choice is
-in force at once — but _Auto_, which is the stage's own judgement as it
-starts, and takes effect the next time the game is opened. None changes a race.
+in force at once. The picture's _Low_ and _High_ are held whatever the frame
+rate; _Auto_ starts from everything and gives a phone that cannot keep up less
+to draw. A choice made before the first race is the one the stage is built on.
+None changes a race.
 
 **The codex is every word the game uses for its own things** (`ui/codex.ts`),
 in four groups — the ship, money, the season, the pass — a sentence or two
