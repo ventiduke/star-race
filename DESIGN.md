@@ -94,6 +94,15 @@ when things happen is worked out from it, and one function, `phaseOf`, says
 what the season is waiting on — over, an augment, the dash, a pacing lap, the
 solo run or a race — for `playRound`, the simulator and the page alike.
 
+<!-- table:season-full -->
+| Stage | Races | Forked sides | Ring grows | Solo run | Points | Purse | After its last race |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1–4 | 0 | yes | after race 2 | ×1 | — | the dash; an augment each, new forks |
+| 2 | 5–8 | 2 | yes | after race 6 | ×1 | — | the 3 with fewest points are cut; the dash; an augment each, new forks |
+| 3 | 9–12 | 3 | yes | after race 10 | ×1 | — | the 3 with fewest points are cut; the dash; an augment each, new forks |
+| 4 | 13–16 | 4 | no | after race 14 | last race ×2 | — | the season ends |
+<!-- /table:season-full -->
+
 **A season opens with three pacing laps.** Each is the player alone against
 two pace ships, for one lap of the circuit, and the pace ships are held to
 seven-tenths of what a bare hull can do: **the player wins every one**, with
@@ -158,6 +167,14 @@ stage and three in the last. **An augment is offered at the end of every
 stage but the last**, dash or none, as in a full season — two in a sprint.
 The venues are the first, the second and the last of a full season's four.
 
+<!-- table:season-sprint -->
+| Stage | Races | Forked sides | Ring grows | Solo run | Points | Purse | After its last race |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1–3 | 0 | yes | after race 2 | ×1 | ◈ 6 a race | the dash; an augment each, new forks |
+| 2 | 4–6 | 2 | yes | after race 5 | ×1 | ◈ 6 a race | the 3 with fewest points are cut; an augment each, new forks |
+| 3 | 7–9 | 4 | no | after race 8 | last race ×2 | ◈ 6 a race | the season ends |
+<!-- /table:season-sprint -->
+
 **A sprint pays a purse**: +6 credits after every race (`purse` in its rows),
 on the race sheet as _sprint purse_. Without it a ship came to the last race
 of a sprint on 10.1 stars and 0.02 three-star mods, against 15.4 and 2.1 at
@@ -173,7 +190,7 @@ races, everybody flies a straight strip of obstacles alone, against the
 clock, for money and no points. See _The solo run_.
 
 **At the end of every stage but the last there is the dash**, and where
-there is a cut it falls after it. One lap that the player flies by hand, for
+there is a cut it falls before it. One lap that the player flies by hand, for
 a prize, with the bottom of the table let go first. See _The dash_.
 
 A race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
@@ -715,14 +732,20 @@ somebody else. Nobody is ever out of a race.
 An ability **charges, then fires by itself the moment it has something to do**.
 The charge is a bar; the player watches it fill.
 
-| Ability      | Charges in | Fires when                         | Does                                              |
-| ------------ | ---------- | ---------------------------------- | ------------------------------------------------- |
-| Afterburner  | 8s         | on a straight with room to run     | +20% top speed, +60% acceleration for 1.2 / 1.8 / 2.8s |
-| Repair Drone | 6s         | the hull is down by half a repair  | restores 28 / 50 / 90 hull                        |
-| Pulse Laser  | 2.2s       | a ship is within 110 ahead         | 14 / 25 / 44 damage                               |
-| Missile Rack | 8s         | a ship is within 238 ahead         | 56 / 100 / 175 damage, half a second later        |
-| Mine Layer   | 6.5s       | a ship is within 160 behind        | drops a mine: 46 / 82 / 145 to the first ship over it |
-| EMP          | 9s         | a ship is within 100, either way   | 28 / 50 / 88 to all of them, shields gone, 60% of their charge gone |
+<!-- table:abilities -->
+| Part | Charges in | Fires when | Power ★ / ★★ / ★★★ | At ★ |
+| --- | --- | --- | --- | --- |
+| **Afterburner** | 8s | It burns on a straight it can take at 98% of its top speed | 1.2 / 1.8 / 2.8 | 1.2s burn of +20% top speed and +60% acceleration every 8s |
+| **Repair Drone** | 6s | It mends once the hull is down half what it mends | 28 / 50 / 90 | 28 hull every 6s |
+| **Pulse Laser** | 2.2s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.2s · reach 110 |
+| **Mine Layer** | 6s | It drops a mine when somebody is within 160 behind | 46 / 82 / 145 | 46 damage every 6s |
+| **Missile Rack** | 6.5s | It hits the nearest ship ahead within reach, down any road | 56 / 100 / 175 | 56 damage every 6.5s · reach 238 |
+| **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 28 / 50 / 88 | 28 damage to all nearby every 9s · reach 100 |
+| **Bounty Hook** | 2.6s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.6s · reach 100 |
+| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
+
+Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 15% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too).
+<!-- /table:abilities -->
 
 Weapons shoot **forwards**, mines catch what is **behind**. A gunship has to
 be near somebody to matter; a leader with mines punishes whoever is chasing.
@@ -815,25 +838,18 @@ weapon damage and reach to Forge, reactor and a charged start to Helix.
 **A faction's bonus is a rule that ties different kinds of part together.**
 This is where one mod is a reason to want another:
 
-| Faction   | Ties together        | Two of them                                                               | Four of them                                                                       |
-| --------- | -------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| **Helix** | abilities and speed  | firing _any_ ability: +10% top speed for 2s; +15 Reactor                  | the surge is +20% for 2.5s; +30 Reactor, abilities charge 25% faster and start charged |
-| **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s, and hit 20% harder         | 40% for 2.5s; weapons hit 45% harder and reach 30% further                          |
-| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield that still grows back twice as fast, and +8% pace while any shield is up |
-| **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger                   | the slingshot is +24% for 3s, and the tow is twice as strong                        |
-| **Vault** | money and patience   | 2 of every race's pay into the vault, ×1.5 back at the stage end; +1% top speed per 10 held | 3 a race into the vault, ×2 back; +2% top speed per 10 held          |
-| **Tempo** | momentum             | +5% top speed at full momentum                                            | +10% at full momentum, and it builds 50% faster                                    |
+<!-- table:sets -->
+| Faction | What it is about | 2 of them | 4 of them | 6 of them |
+| --- | --- | --- | --- | --- |
+| **Helix** | Abilities feed speed | Fired or 6s idle: +10% speed 2s · Charge 15% faster | Fired or 6s idle: +20% speed 2.5s · Charge 60% faster · Start charged | 4-set + surging: charge twice as fast |
+| **Forge** | Hits that slow | Hits slow 25% for 1.5s · +20% weapon damage · Ships passed: −15% 1s | Hits slow 40% for 2.5s · +55% weapon damage · Ships passed: −15% 1s | 4-set + weapons go through shields |
+| **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
+| **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
+| **Vault** | Money held is power later | +2% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +3% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
+| **Tempo** | Momentum from clean running | +8% speed at full momentum, built in 8s · Keeps 60% momentum when wide | +14% speed at full momentum, built in 8s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
+<!-- /table:sets -->
 
-**Six of them**, on top of the four — a rule, not a bigger number:
-
-| Faction   | Six of them                                                                                         |
-| --------- | --------------------------------------------------------------------------------------------------- |
-| **Helix** | **Chain**: while surging, abilities charge twice as fast — so what fires surges, and charges the next |
-| **Forge** | **Breach**: your weapons go through shields to the hull                                              |
-| **Aegis** | **Ward**: while any shield is up, no hit reaches the hull — what the shield cannot soak is lost        |
-| **Drift** | **Slipstream**: towed through the corners as well as on the straights                                |
-| **Vault** | **Uncapped**: interest has no cap — a Vault six stops buying and races on its money                  |
-| **Tempo** | **Carry**: the momentum a race ends with is where the next race starts                               |
+The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **Ward**, Drift's **Slipstream**, Vault's **Uncapped** and Tempo's **Carry**.
 
 Forge's six is the answer to Aegis's; a Shock Lance or a pack of guns is the
 answer to Tempo's.
@@ -967,44 +983,48 @@ no longer come is dropped.
 three. A star is roughly 1.8× the mod. The cost column below is one copy: a
 mod at two stars is four times it, and at three stars seven times.
 
-| Part            | Class   | Faction | Cost | One star                                        |
-| --------------- | ------- | ------- | ---- | ----------------------------------------------- |
-| Ion Thruster    | Drive   | Aegis   | 2    | +15 Speed                                       |
-| Torque Coil     | Drive   | Drift   | 2    | +15 Accel                                       |
-| Afterburner     | Drive   | Helix   | 3    | +6 Speed, the afterburner                       |
-| Fusion Drive    | Drive   | Forge   | 4    | +22 Speed, +16 Accel                            |
-| Governor        | Drive   | Vault   | 2    | +10 Speed, +4% top speed on the last lap        |
-| Flywheel        | Drive   | Tempo   | 2    | +6 Speed, +4% top speed at full momentum        |
-| Winglets        | Aero    | Aegis   | 2    | +13 Grip                                        |
-| Air Brake       | Aero    | Forge   | 2    | +6 Grip, brakes 45% harder                      |
-| Gyro            | Aero    | Helix   | 2    | +6 Grip, runs wide half as often (never at ★★★)  |
-| Ground Effect   | Aero    | Drift   | 4    | +20 Grip, +8 Speed                              |
-| Keel            | Aero    | Vault   | 2    | +10 Grip, +1% top speed per 10 credits held     |
-| Trim Vanes      | Aero    | Tempo   | 2    | +8 Grip, keeps 40% of its momentum through a wide |
-| Hull Plating    | Bulwark | Drift   | 2    | +55 Hull                                        |
-| Shield Cell     | Bulwark | Aegis   | 2    | +40 Shield                                      |
-| Repair Drone    | Bulwark | Helix   | 3    | +20 Hull, the repair                            |
-| Reactive Armor  | Bulwark | Forge   | 3    | +60 Hull, throws back 40% of weapon damage      |
-| Strongbox       | Bulwark | Vault   | 2    | +40 Hull, +2 credits for every wreck suffered   |
-| Crash Cage      | Bulwark | Tempo   | 3    | +30 Hull, the first wreck of a race keeps its momentum |
-| Pulse Laser     | Arms    | Helix   | 2    | the laser                                       |
-| Mine Layer      | Arms    | Drift   | 3    | the mines                                       |
-| Missile Rack    | Arms    | Forge   | 3    | the missiles                                    |
-| EMP             | Arms    | Aegis   | 4    | the EMP                                         |
-| Bounty Hook     | Arms    | Vault   | 3    | a light laser (12 every 3s, reach 100); +2 credits for every wreck caused |
-| Shock Lance     | Arms    | Tempo   | 3    | 10 damage every 7s, reach 90; the ship it hits runs wide at its next tight corner |
-| Capacitor       | Tech    | Helix   | 2    | +25 Reactor                                     |
-| Tow Scoop       | Tech    | Drift   | 3    | +8 Accel, tow twice as strong from further back |
-| Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
-| Salvage Rig     | Tech    | Forge   | 2    | +1 credit after every race; nothing on track    |
-| Ledger          | Tech    | Vault   | 3    | +10 Reactor, +1 experience after every race     |
-| Pace Clock      | Tech    | Tempo   | 2    | +8 Accel, starts every race with 50% of its momentum built |
-| Debris Scanner  | Nav     | Drift   | 2    | steers; threads 40% of debris fields untouched  |
-| Race Uplink     | Nav     | Helix   | 4    | steers; +20 Reactor, rivals' roads, the simulator |
-| Evasion Plotter | Nav     | Aegis   | 3    | steers; 18% of all enemy fire misses            |
-| Prospector      | Nav     | Forge   | 2    | steers; outings give ×1.5, salvage pays double  |
-| Tollgate        | Nav     | Vault   | 4    | steers; +8 Speed, +1 credit for every 3 places gained from the grid |
-| Racing Line     | Nav     | Tempo   | 4    | steers; +8 Speed, momentum builds 50% faster     |
+<!-- table:parts -->
+| Part | Type | Faction | Tier | A copy | ★ | ★★ | ★★★ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Ion Thruster** | Drive | Aegis | 1 | ◈ 2 | +15 Speed | +28 Speed | +50 Speed |
+| **Torque Coil** | Drive | Drift | 1 | ◈ 2 | +15 Accel | +28 Accel | +50 Accel |
+| **Afterburner** | Drive | Helix | 2 | ◈ 3 | +6 Speed · Burns +20% speed 1.2s every 8s | +11 Speed · Burns +20% speed 1.8s every 8s | +20 Speed · Burns +20% speed 2.8s every 8s |
+| **Fusion Drive** | Drive | Forge | 3 | ◈ 4 | +22 Speed · +16 Accel | +40 Speed · +28 Accel | +72 Speed · +50 Accel |
+| **Governor** | Drive | Vault | 1 | ◈ 2 | +10 Speed · +4% speed, last lap | +19 Speed · +6% speed, last lap | +34 Speed · +10% speed, last lap |
+| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed at full momentum, built in 8s | +22 Speed · +9% speed at full momentum, built in 8s | +40 Speed · +15% speed at full momentum, built in 8s |
+| **Winglets** | Aero | Aegis | 1 | ◈ 2 | +13 Grip | +24 Grip | +45 Grip |
+| **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 30% harder | +11 Grip · Brakes 55% harder | +20 Grip · Brakes 90% harder |
+| **Gyro** | Aero | Helix | 1 | ◈ 2 | +6 Grip · Runs wide 50% less | +12 Grip · Runs wide 75% less | +24 Grip · Your ship never runs wide |
+| **Ground Effect** | Aero | Drift | 3 | ◈ 4 | +8 Speed · +20 Grip | +14 Speed · +36 Grip | +26 Speed · +66 Grip |
+| **Keel** | Aero | Vault | 1 | ◈ 2 | +10 Grip · +1% speed per 10 ◈ held, to 40 | +18 Grip · +2% speed per 10 ◈ held, to 40 | +34 Grip · +3% speed per 10 ◈ held, to 40 |
+| **Trim Vanes** | Aero | Tempo | 1 | ◈ 2 | +11 Grip · Keeps 40% momentum when wide | +20 Grip · Keeps 60% momentum when wide | +37 Grip · Keeps 80% momentum when wide |
+| **Hull Plating** | Bulwark | Drift | 1 | ◈ 2 | +55 Hull | +100 Hull | +180 Hull |
+| **Shield Cell** | Bulwark | Aegis | 1 | ◈ 2 | +55 Shield | +100 Shield | +180 Shield |
+| **Repair Drone** | Bulwark | Helix | 2 | ◈ 3 | +20 Hull · Mends 28 hull every 6s | +36 Hull · Mends 50 hull every 6s | +66 Hull · Mends 90 hull every 6s |
+| **Reactive Armor** | Bulwark | Forge | 2 | ◈ 3 | +60 Hull · Throws back 40% of weapon damage | +110 Hull · Throws back 60% of weapon damage | +200 Hull · Throws back 90% of weapon damage |
+| **Strongbox** | Bulwark | Vault | 1 | ◈ 2 | +40 Hull · +2 ◈ per wreck suffered | +72 Hull · +3 ◈ per wreck suffered | +130 Hull · +4 ◈ per wreck suffered |
+| **Crash Cage** | Bulwark | Tempo | 2 | ◈ 3 | +50 Hull · First wreck keeps momentum | +90 Hull · 2 wrecks keep momentum | +160 Hull · 3 wrecks keep momentum |
+| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 14 damage every 2.2s · reach 110 | 25 damage every 2.2s · reach 110 | 44 damage every 2.2s · reach 110 |
+| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 46 damage every 6s | +14 Speed · Mine: 82 damage every 6s | +26 Speed · Mine: 145 damage every 6s |
+| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 56 damage every 6.5s · reach 238 | 100 damage every 6.5s · reach 238 | 175 damage every 6.5s · reach 238 |
+| **EMP** | Arms | Aegis | 3 | ◈ 4 | 28 damage to all within 100 every 9s | 50 damage to all within 100 every 9s | 88 damage to all within 100 every 9s |
+| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 14 damage every 2.6s · reach 100 · +2 ◈ per wreck caused | 25 damage every 2.6s · reach 100 · +3 ◈ per wreck caused | 44 damage every 2.6s · reach 100 · +4 ◈ per wreck caused |
+| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | +8 Accel · 14 dmg + forces a wide, every 5s | +14 Accel · 25 dmg + forces a wide, every 5s | +26 Accel · 44 dmg + forces a wide, every 5s |
+| **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
+| **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
+| **Jammer** | Tech | Aegis | 2 | ◈ 3 | +20 Shield · +12 Reactor · 35% of shots at it miss | +36 Shield · +22 Reactor · 50% of shots at it miss | +64 Shield · +40 Reactor · 70% of shots at it miss |
+| **Salvage Rig** | Tech | Forge | 1 | ◈ 2 | +8 Accel · +1 ◈ after every race | +14 Accel · +2 ◈ after every race | +26 Accel · +3 ◈ after every race |
+| **Ledger** | Tech | Vault | 2 | ◈ 3 | +8 Accel · +1 XP a race | +14 Accel · +2 XP a race | +26 Accel · +3 XP a race |
+| **Pace Clock** | Tech | Tempo | 1 | ◈ 2 | +8 Accel · Starts with 50% momentum | +14 Accel · Starts with 75% momentum | +26 Accel · Starts with 100% momentum |
+| **Debris Scanner** | Nav | Drift | 1 | ◈ 2 | +6 Grip · Threads 40% of debris fields | +11 Grip · Threads 60% of debris fields | +20 Grip · Threads 80% of debris fields |
+| **Race Uplink** | Nav | Helix | 3 | ◈ 4 | +18 Speed · +20 Reactor · Shows rivals' roads · simulates the race | +32 Speed · +36 Reactor · Shows rivals' roads · simulates the race | +58 Speed · +64 Reactor · Shows rivals' roads · simulates the race |
+| **Evasion Plotter** | Nav | Aegis | 2 | ◈ 3 | +30 Hull · 18% of all enemy fire misses | +55 Hull · 28% of all enemy fire misses | +100 Hull · 42% of all enemy fire misses |
+| **Prospector** | Nav | Forge | 1 | ◈ 2 | +30 Hull · Outings give ×1.5 · salvage pays double | +55 Hull · Outings give ×1.75 · salvage pays double | +100 Hull · Outings give ×2 · salvage pays double |
+| **Tollgate** | Nav | Vault | 3 | ◈ 4 | +20 Speed · +1 ◈ per 3 places gained | +36 Speed · +1 ◈ per 2 places gained | +64 Speed · +1 ◈ per place gained |
+| **Racing Line** | Nav | Tempo | 3 | ◈ 4 | +20 Speed · Momentum builds 50% faster | +36 Speed · Momentum builds 80% faster | +64 Speed · Momentum builds 120% faster |
+
+A navigation part (type Nav) also lets its racer choose the road at every fork. A star takes 3 more copies: ★ is 1, ★★ 4, ★★★ 7.
+<!-- /table:parts -->
 
 ## Augments
 
@@ -1014,13 +1034,42 @@ ends — after races four, eight and twelve — so at most three augments.
 A part is something bought and sold; an augment is something that happens to a
 racer, and it is where a build gets its odd corner.
 
-| Kind        | Augments                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| The ship    | Overtuned +18 Speed · Launch Control +12 Accel · Downforce +10 Grip · Reinforced +45 Hull · Deflectors +50 Shield · Overclock +35 Reactor |
-| The money   | Sponsor +2 credits a race · Windfall +10 now · Extra Bay a free slot now · Banker interest up to 3 more · Dealer the first reroll of every shop is free · Supply Line a free copy of the mod nearest its next star, now and at every stage end · Scholar +2 experience a race |
-| A rule bent | Clean Air the debris does nothing · Second Wind wrecks last 70% as long · Steady Hands never run wide · Slipstreamer tow twice as strong · Hot Restart a wreck restarts at full speed · Underdog +12% top speed in the back half of the field |
-| A build     | Keystone the set you hold most of counts two more · Reserves mods on the bench count toward their sets · Strongroom (Vault) a vault of your own: 2 credits of every race's pay in, ×2 back at each stage end · Cadence (Tempo) momentum up to +5%, and every race ends where the next begins |
-| An emblem   | one for each faction: counts as one more part of it, toward its set                            |
+<!-- table:augments -->
+| Augment | Kind | What it does |
+| --- | --- | --- |
+| **Overtuned** | ship | +18 Speed. |
+| **Launch Control** | ship | +12 Accel. |
+| **Downforce** | ship | +10 Grip. |
+| **Reinforced** | ship | +45 Hull. |
+| **Deflectors** | ship | +50 Shield. |
+| **Overclock** | ship | +35 Reactor. |
+| **Sponsor** | money | +2 ◈ after every race. |
+| **Windfall** | money | +10 ◈, now. |
+| **Extra Bay** | money | One more slot, now, for nothing. |
+| **Banker** | money | Interest can pay up to 3 more a race. |
+| **Dealer** | money | The first reroll in every shop is free. |
+| **Clean Air** | rule | Debris fields do nothing to your ship. |
+| **Second Wind** | rule | Your wrecks last 70% as long. |
+| **Steady Hands** | rule | Your ship never runs wide. |
+| **Slipstreamer** | rule | Tow 100% stronger, reaching 50% further. |
+| **Keystone** | build | Whichever set you hold most of counts 2 more parts. |
+| **Reserves** | build | Mods on the bench count toward their sets (their stats stay on the bench). |
+| **Hot Restart** | rule | After a wreck, your ship restarts at full speed. |
+| **Underdog** | rule | +12% top speed while in the back half of the field. |
+| **Supply Line** | money | A free copy of the mod nearest its next star, now and at every stage end. |
+| **Scholar** | money | +2 experience after every race. |
+| **Strongroom** | build | 2 ◈ of every race's pay go into the vault, which pays back ×2 at each stage end — not in the final stage, and not to a ship that is cut. |
+| **Cadence** | build | Momentum: up to +5% top speed, built over 8s of clean running; a wide or a wreck loses it, a hull hit halves it. The momentum a race ends with starts the next. |
+| **Helix Emblem** | emblem | Counts as one more Helix part toward its set. |
+| **Forge Emblem** | emblem | Counts as one more Forge part toward its set. |
+| **Aegis Emblem** | emblem | Counts as one more Aegis part toward its set. |
+| **Drift Emblem** | emblem | Counts as one more Drift part toward its set. |
+| **Vault Emblem** | emblem | Counts as one more Vault part toward its set. |
+| **Tempo Emblem** | emblem | Counts as one more Tempo part toward its set. |
+| **Slipstream** | hull | Tow 50% stronger, reaching 25% further. |
+| **Shielded** | hull | +25 Shield. |
+| **Plated** | hull | +40 Hull. |
+<!-- /table:augments -->
 
 **Twenty-three, and six emblems** (fifteen until 2026-12-15). The eight that
 came then are the ones a ship is built around or a season is played around:
@@ -1085,22 +1134,25 @@ grants, and all are handed over by one function (`applyGrant`), which is also
 what counts every credit a racer ends up with as earned — a copy of a part
 paid out for want of room included.
 
-| What                         | How much                                             |
-| ---------------------------- | ---------------------------------------------------- |
-| Start                        | 6 credits, 3 slots, 5 bench places                   |
-| One copy of a part           | 2, 3 or 4 by tier. One copy is the mod               |
-| A star                       | three spares: 6, 9 or 12. Two stars is 8, 12 or 16 in all; three is 14, 21 or 28 |
-| A reroll                     | 1. A fresh shop is free after every race.            |
-| Experience                   | 4 for 4 credits; 2 for nothing after every race      |
-| The sixth bench place        | 3 — or a level                                       |
-| Selling                      | a spare: what it cost. A mod: what its copies cost, less 1, and its spares with it |
-| Every race                   | 6                                                    |
-| Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
-| A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
-| A dash                       | one reward each: 2 to 8 credits, one copy of a part, 6 experience or 2 points |
-| A simulation                 | 1, with a Race Uplink fitted                         |
-| Interest                     | +1 for every 5 held when the race starts, up to +3 (no cap with a Vault six) |
-| The vault (a Vault set)      | 2 or 3 of every race's pay locked in, until the final stage; ×1.5 or ×2 back after the stage's last race, to a ship still in |
+<!-- table:money -->
+| What | How much |
+| --- | --- |
+| Credits to start a season | ◈ 6 |
+| Paid to everybody who starts a race | ◈ 6 |
+| On top, by place (1st, 2nd, …) | 2, 1, 1, 0, 0, 0, 0, 0, 0, 0 |
+| Interest | ◈ 1 for every 5 held as a race starts, up to 3 |
+| A copy of a part, by tier | tier 1: ◈ 2, tier 2: ◈ 3, tier 3: ◈ 4 |
+| A mod at ★★ / ★★★, in all | ◈ 8 / 14, ◈ 12 / 21, ◈ 16 / 28 |
+| A reroll of the shop | ◈ 1, 5 cards |
+| Selling a mod | what its copies cost, less 1; a spare sells for what it cost |
+| Experience | 2 a race; 4 for ◈ 4 |
+| Experience for each slot after the first three | 4, 6, 8, 10, 12, 14, 16 |
+| Slots | 3 to start, 9 at most |
+| The bench | 5 places to start, 6 at most; one more for ◈ 3 |
+| A solo run pays, by place | 5, 4, 3, 2, 1 |
+| A simulation (with a Race Uplink) | ◈ 1 |
+| Championship points, by place | 12, 10, 8, 7, 6, 5, 4, 3, 2, 1 |
+<!-- /table:money -->
 
 The shop shows five offers. A bigger ship sees better ones: **a ship of three
 slots is offered the first tier and nothing else**, so the six credits a
@@ -1109,6 +1161,18 @@ offers are second-tier and 8% third; with nine, 38% and 44%. Every tier is in
 the window of every ship of four slots or more, so **no spare waits for a
 copy the shop cannot deal** — but for a dearer copy won in a dash by a ship
 still at three slots, whose shop will not match it until the fourth.
+
+<!-- table:shop-odds -->
+| Slots | Tier 1 | Tier 2 | Tier 3 |
+| --- | --- | --- | --- |
+| 3 | 100% | 0% | 0% |
+| 4 | 58% | 34% | 8% |
+| 5 | 46% | 38% | 16% |
+| 6 | 36% | 40% | 24% |
+| 7 | 28% | 40% | 32% |
+| 8 | 22% | 40% | 38% |
+| 9 | 18% | 38% | 44% |
+<!-- /table:shop-odds -->
 
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
@@ -1351,19 +1415,22 @@ rivals shop — never what they are paid.** Every rival in every league has the
 player's income, the player's shop odds and the player's parts; a rival that
 was simply given more could not be learned from.
 
-| | Rookie | Club | Works |
+<!-- table:leagues -->
+|  | Rookie | Club | Works |
 | --- | --- | --- | --- |
-| Buys experience (`levels`) | **never** | yes, the moment its ship is full | yes |
-| Paid rerolls a visit, at most | 0 | 3 | 30 |
+| Buys experience (`levels`) | **never** | yes | yes |
+| Paid rerolls a visit, at most (`rerolls`) | 0 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
-| Sells and swaps | no | yes | yes |
-| Spends down before the end | no, and leaves 4 in its pocket | yes | yes |
-| Wants a navigator from | the second cut | race three | before race one |
-| Held to a share of its pace | **no** | no | no |
-| Renown multiplied by (see _The Pass_) | 1 | 1.4 | 1.7 |
+| Sells and swaps (`sells`) | no | yes | yes |
+| Spends down before the end (`spends`) | no | yes | yes |
+| Credits it never spends (`idle`) | 4 | 0 | 0 |
+| Wants a navigator from visit (`navFrom`, from 0) | 8 | 2 | 0 |
+| Held to a share of its pace (`pace`) | no | no | no |
+| Renown multiplied by (`renown`) | 1 | 1.4 | 1.7 |
+<!-- /table:leagues -->
 
 A Rookie rival buys from the first shop it sees, never looks again, hoards,
 and **never buys experience**: its ship grows as fast as racing grows it — a

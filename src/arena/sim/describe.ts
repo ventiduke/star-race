@@ -30,6 +30,8 @@ import {
   BOOST_SPEED,
   EMP_DRAIN,
   FACTION_SETS,
+  HIT_SLOW,
+  HIT_SLOW_TIME,
   HOARD_MOST,
   HULL_TRAITS,
   MINE_TRIGGER,
@@ -40,6 +42,7 @@ import {
   SET_SIZES,
   SIM_COST,
   SIM_RACES,
+  SPARK_EVERY,
   TEMPO_BUILD,
   TEMPO_HIT_KEEP,
 } from './tuning';
@@ -92,10 +95,17 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   hull: stat('hull'),
   shield: stat('shield'),
   reactor: stat('reactor'),
-  surge: (v, e) => ({
-    long: `firing any ability: +${pct(v)}% top speed for ${e.surgeTime ?? 0}s`,
-    short: `ability fired: +${pct(v)}% speed ${e.surgeTime ?? 0}s`,
-  }),
+  // A spark is said with the surge it brings: `fired or 6s idle`.
+  surge: (v, e) =>
+    e.spark === true
+      ? {
+          long: `firing any ability, or ${SPARK_EVERY}s without a surge: +${pct(v)}% top speed for ${e.surgeTime ?? 0}s`,
+          short: `fired or ${SPARK_EVERY}s idle: +${pct(v)}% speed ${e.surgeTime ?? 0}s`,
+        }
+      : {
+          long: `firing any ability: +${pct(v)}% top speed for ${e.surgeTime ?? 0}s`,
+          short: `ability fired: +${pct(v)}% speed ${e.surgeTime ?? 0}s`,
+        },
   scorch: (v, e) => ({ long: `weapon hits slow the target ${pct(v)}% for ${e.scorchTime ?? 0}s`, short: `hits slow ${pct(v)}% for ${e.scorchTime ?? 0}s` }),
   sling: (v, e) => ({ long: `passing a ship: +${pct(v)}% top speed for ${e.slingTime ?? 0}s`, short: `pass a ship: +${pct(v)}% speed ${e.slingTime ?? 0}s` }),
   regen: (v) => ({ long: `shields grow back ${times(v)} as fast`, short: `shield regen ×${v}` }),
@@ -172,6 +182,10 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   // --- Augments that are rules of the race ---
   relaunch: () => ({ long: 'after a wreck, your ship restarts at full speed', short: 'restarts from a wreck at full speed' }),
   chase: (v) => ({ long: `+${pct(v)}% top speed while in the back half of the field`, short: `+${pct(v)}% speed in the back half` }),
+  // --- A set that works for any ship ---
+  // Said with `surge`, which it is the other half of.
+  spark: () => ({ long: '' }),
+  ram: () => ({ long: `ships you pass are slowed ${pct(HIT_SLOW)}% for ${HIT_SLOW_TIME}s`, short: `ships passed: −${pct(HIT_SLOW)}% ${HIT_SLOW_TIME}s` }),
 };
 
 /** The order things are said in: the stats, then what makes a set itself, then the rest. */

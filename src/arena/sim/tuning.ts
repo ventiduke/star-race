@@ -247,6 +247,30 @@ export const MINE_LIFE = 30;
 export const MINE_TRIGGER = 160;
 /** An EMP knocks this much charge out of every ability it catches. */
 export const EMP_DRAIN = 0.6;
+/**
+ * A weapon hit that gets past the shield to the hull jolts the ship it lands on:
+ * this much off its top speed, for this many seconds. Every weapon, whoever
+ * built it; a Forge set's scorch is the same thing made stronger and longer,
+ * and lands even on a shield. Until 2026-12-15 a hit cost only hull, and a
+ * weapon was worth a third of a pace part a credit (`arena:worth`).
+ */
+export const HIT_SLOW = 0.15;
+export const HIT_SLOW_TIME = 1;
+/**
+ * And the shooter takes it: a hit that reaches the hull gives the ship that
+ * landed it this much top speed for as long. A gun that only slowed the ship
+ * ahead gained its shooter nothing on the road — measured, it cost it the tow
+ * of the ship it slowed — so a weapon was worth a place to whoever was behind
+ * the target and a third of a pace part to its owner; a hit that is pace for
+ * the shooter is a weapon worth its slot.
+ */
+export const HIT_GAIN = 0.2;
+/**
+ * Helix: a ship with a Helix set that has not surged for this many seconds
+ * surges anyway, so the set does something for a ship with no ability aboard;
+ * with abilities firing often it hardly ever comes into it.
+ */
+export const SPARK_EVERY = 6;
 
 /**
  * Momentum (Tempo): how many seconds of clean running build it from nothing to
@@ -254,7 +278,7 @@ export const EMP_DRAIN = 0.6;
  * pace by the second lap. A wide empties it, a wreck empties it, and a hit that
  * reaches the hull halves it — less of each with a part that keeps some.
  */
-export const TEMPO_BUILD = 12;
+export const TEMPO_BUILD = 8;
 /** What a hit that reaches the hull leaves of a ship's momentum, at least. */
 export const TEMPO_HIT_KEEP = 0.5;
 /** Momentum counts as full from here: what the film flags, and the debrief counts. */
@@ -305,14 +329,15 @@ export const SET_ADDS = [false, false, true] as const;
  */
 export const FACTION_SETS = {
   helix: [
-    { surge: 0.1, surgeTime: 2, reactor: 15 },
-    { surge: 0.2, surgeTime: 2.5, hasten: 0.25, reactor: 30, primed: true },
+    // Charge 15% / 60% faster: what +15 and +30 Reactor with 25% faster came to (1.3 × 1.25), said in one phrase.
+    { surge: 0.1, surgeTime: 2, hasten: 0.15, spark: true },
+    { surge: 0.2, surgeTime: 2.5, hasten: 0.6, primed: true, spark: true },
     // Chain: a surge charges what fires next, which surges again.
     { chain: 1 },
   ],
   forge: [
-    { scorch: 0.25, scorchTime: 1.5, damage: 0.2 },
-    { scorch: 0.4, scorchTime: 2.5, damage: 0.45, range: 0.3 },
+    { scorch: 0.25, scorchTime: 1.5, damage: 0.2, ram: true },
+    { scorch: 0.4, scorchTime: 2.5, damage: 0.55, ram: true },
     // Breach: its weapons go through shields. Aegis's answer is Forge's problem.
     { pierce: true },
   ],
@@ -333,16 +358,16 @@ export const FACTION_SETS = {
   // the season when it does: the vault is a bet on surviving the cut. What is
   // held, in hand and in the vault, is also pace.
   vault: [
-    { bank: 2, bankBack: 1.5, hoard: 0.001 },
-    { bank: 3, bankBack: 2, hoard: 0.002 },
+    { bank: 2, bankBack: 1.5, hoard: 0.002 },
+    { bank: 3, bankBack: 2, hoard: 0.003 },
     // Uncapped: interest has no ceiling. A Vault six stops buying and races on its money.
     { uncapped: true },
   ],
   // Tempo: momentum, built by running clean and lost by not. The fastest ship
   // left alone, and an ordinary one harassed.
   tempo: [
-    { tempo: 0.05 },
-    { tempo: 0.1, build: 0.5 },
+    { tempo: 0.08, keep: 0.6 },
+    { tempo: 0.14, keep: 0.8 },
     // Carry: the momentum a race ends with is where the next race starts.
     { carry: true },
   ],
@@ -973,7 +998,12 @@ export const RIVAL_WORTH = {
     'shield-cell': [0.3, 0.45, 0.6],
     'repair-drone': [0.5, 0.7, 0.9],
     'reactive-armor': [0.4, 0.45, 0.5],
-    emp: [0.1, 0.1, 0.1],
+    emp: [0.25, 0.35, 0.45],
+    'pulse-laser': [0.1, 0.15, 0.2],
+    'missile-rack': [0.06, 0.09, 0.12],
+    'mine-layer': [0.05, 0.07, 0.09],
+    'shock-lance': [0.05, 0.08, 0.1],
+    'bounty-hook': [0.05, 0.08, 0.1],
     capacitor: [0.04, 0.1, 0.16],
     'tow-scoop': [0.37, 0.6, 0.8],
     jammer: [0.4, 0.4, 0.4],
@@ -996,12 +1026,12 @@ export const RIVAL_WORTH = {
    * at what a one-star Pace Clock's launch is worth (0.44 s) over its four.
    */
   sets: {
-    helix: [0.05, 0.17, 0.58],
-    forge: [0, 0, 0],
-    aegis: [0.87, 1.66, 1.72],
+    helix: [0.15, 0.4, 1.03],
+    forge: [0.19, 0.46, 0.48],
+    aegis: [0.52, 0.87, 0.91],
     drift: [0.57, 0.91, 0.96],
-    vault: [0.03, 0.03, 0.03],
-    tempo: [0.04, 0.19, 0.63],
+    vault: [0.2, 0.55, 0.6],
+    tempo: [0.15, 0.3, 0.74],
   },
   /**
    * An augment that changes the ship. Four were cut on 2026-12-15 (+18 Grip
@@ -1117,7 +1147,7 @@ export const RIVAL_BRAIN = {
    */
   housePride: 0.4,
   /** A works team values its own set this much more than it is worth. */
-  houseSet: 1.4,
+  houseSet: 2.5,
   /**
    * What an augment's money is worth to a rival choosing one. Credits a race (`income`), a free reroll
    * a shop (`rerolls`) and a higher cap on interest (`interest`) pay once for every `perRace` races

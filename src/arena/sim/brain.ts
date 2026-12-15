@@ -179,11 +179,8 @@ function shipWorth(
     // And what it only believes: wrong by so many seconds a star, one way or the other — about anything but the parts it is known by.
     worth += fancy(part.id) * stars;
   }
-  const able = stats.abilities.length > 0;
-  const armed = stats.abilities.some((fitted) => WEAPONS.includes(fitted.ability.id));
   for (const set of stats.leagues) {
     if (set.level === 0) continue;
-    if ((set.key === 'forge' && !armed) || (set.key === 'helix' && !able)) continue;
     worth += (RW.sets[set.key][set.level - 1] as number) * spread * (set.key === mind.house ? RB.houseSet : 1);
   }
   return worth;

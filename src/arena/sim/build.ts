@@ -122,6 +122,10 @@ export interface ShipStats {
   readonly relaunch: boolean;
   /** Top speed, as a share, while running in the back half of the field (Underdog). */
   readonly chase: number;
+  /** Helix: surges anyway after `SPARK_EVERY` seconds without one. */
+  readonly spark: boolean;
+  /** Forge: a ship it passes is scorched. */
+  readonly ram: boolean;
   readonly abilities: readonly FittedAbility[];
   /** How many parts of each type are aboard. A type is what a part does; it pays nothing by itself. */
   readonly types: Readonly<Record<PartClass, number>>;
@@ -286,6 +290,8 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     uncapped: t.uncapped,
     relaunch: t.relaunch,
     chase: t.chase,
+    spark: t.spark,
+    ram: t.ram,
     abilities,
     types,
     leagues,

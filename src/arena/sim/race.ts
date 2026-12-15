@@ -45,6 +45,9 @@ import {
   DT,
   EMP_DRAIN,
   FILM_TAIL,
+  HIT_GAIN,
+  HIT_SLOW,
+  HIT_SLOW_TIME,
   HOARD_MOST,
   GRID_GAP,
   GRID_RUN,
@@ -71,6 +74,7 @@ import {
   SCOOP_REACH,
   SHIELD_REGEN,
   SHIELD_REST,
+  SPARK_EVERY,
   SPEED_PER_POINT,
   SPIN_EASE_TIME,
   START_HOLD,
@@ -357,7 +361,11 @@ interface Ship {
   recovering: boolean;
   boostUntil: number;
   surgeUntil: number;
+  /** The tick it last surged, or the race began: a Helix spark comes `SPARK_EVERY` seconds after. */
+  surgedAt: number;
   slingUntil: number;
+  /** A hit it landed on the hull: top speed until this tick. */
+  gainUntil: number;
   slowUntil: number;
   slowBy: number;
   /** Slung out of a gravity well until this tick, and whether it was in one last tick. */
@@ -413,6 +421,7 @@ interface Ship {
 }
 
 const WEAPONS: readonly Cause[] = ['laser', 'missile', 'mine', 'emp', 'shock'];
+const SPARK_TICKS = Math.round(SPARK_EVERY * TICK_HZ);
 
 // How quickly a ship eases across to where it is drawn, and a spin dies away: the same every tick.
 const LANE_EASE = 1 - Math.exp(-DT / LANE_EASE_TIME);
@@ -506,7 +515,9 @@ export function runRace(
       recovering: false,
       boostUntil: -1,
       surgeUntil: -1,
+      surgedAt: 0,
       slingUntil: -1,
+      gainUntil: -1,
       slowUntil: -1,
       slowBy: 0,
       whipUntil: -1,
@@ -616,6 +627,13 @@ export function runRace(
     if (was - ship.momentum >= 0.25) ship.momentumLost += 1;
   };
 
+  /** Slowed by `by` for `seconds`, unless it is already slowed more. */
+  const slow = (target: Ship, by: number, seconds: number): void => {
+    if (by <= 0) return;
+    target.slowBy = Math.max(tick < target.slowUntil ? target.slowBy : 0, by);
+    target.slowUntil = Math.max(target.slowUntil, tick + Math.round(seconds * TICK_HZ));
+  };
+
   const hurt = (target: Ship, amount: number, from: number, what: Cause, quiet = false): void => {
     if (amount <= 0 || !running(target) || tick < target.safeUntil) return;
     const sender = from >= 0 ? ships[from] : undefined;
@@ -635,10 +653,14 @@ export function runRace(
     if (sender !== undefined) sender.dealt += amount;
     if (!quiet) events.push({ tick, kind: 'hit', ship: target.index, other: from, what, amount });
 
-    // Forge: a weapon that lands also slows what it landed on.
-    if (sender !== undefined && WEAPONS.includes(what) && sender.stats.scorch > 0) {
-      target.slowBy = Math.max(tick < target.slowUntil ? target.slowBy : 0, sender.stats.scorch);
-      target.slowUntil = Math.max(target.slowUntil, tick + Math.round(sender.stats.scorchTime * TICK_HZ));
+    // A weapon hit that reaches the hull jolts the ship it lands on; Forge's scorch is that, stronger and
+    // longer, and lands on a shield too. The stronger of the two is what it gets.
+    if (sender !== undefined && weapon) {
+      const jolt = through > 0 ? HIT_SLOW : 0;
+      const scorched = sender.stats.scorch >= jolt;
+      slow(target, scorched ? sender.stats.scorch : jolt, scorched ? sender.stats.scorchTime : HIT_SLOW_TIME);
+      // And what it took is the shooter's.
+      if (through > 0) sender.gainUntil = Math.max(sender.gainUntil, tick + Math.round(HIT_SLOW_TIME * TICK_HZ));
     }
 
     // Thrown back, once: a reflection is never itself reflected.
@@ -843,7 +865,7 @@ export function runRace(
       let flags = 0;
       if (tick < ship.boostUntil) flags |= FLAG.boost;
       if (tick < ship.surgeUntil) flags |= FLAG.surge;
-      if (tick < ship.slingUntil || tick < ship.whipUntil || ship.inWell) flags |= FLAG.sling;
+      if (tick < ship.slingUntil || tick < ship.whipUntil || ship.inWell || tick < ship.gainUntil) flags |= FLAG.sling;
       if (tick < ship.slowUntil) flags |= FLAG.slowed;
       if (ship.wideIn >= 0) flags |= FLAG.wide;
       if (wrecked(ship)) flags |= FLAG.wrecked;
@@ -950,6 +972,7 @@ export function runRace(
       const clean = ship.shield > 0 ? ship.stats.shieldPace : 0;
       const surge = tick < ship.surgeUntil ? ship.stats.surge : 0;
       const sling = tick < ship.slingUntil ? ship.stats.sling : 0;
+      const gain = tick < ship.gainUntil ? HIT_GAIN : 0;
       const drag = tick < ship.slowUntil ? 1 - ship.slowBy : 1;
       // A gravity well pulls a ship through it faster than its engine could, and
       // slings it out the other side: the moment it leaves, the clock starts.
@@ -972,7 +995,7 @@ export function runRace(
       const chase = ship.stats.chase > 0 && (placeNow[ship.index] as number) >= n / 2 ? ship.stats.chase : 0;
       const top =
         ship.pace.top *
-        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean + whip + tempo + reserve + ship.hoarded + chase) *
+        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + gain + clean + whip + tempo + reserve + ship.hoarded + chase) *
         drag;
       const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean + whip);
       const open = Math.min(top, limit[i] as number);
@@ -1123,6 +1146,11 @@ export function runRace(
       // --- Abilities charge, and fire when there is something to do ---------
       for (const ship of ships) {
         if (!running(ship) || wrecked(ship)) continue;
+        // Helix: too long without a surge, and it surges anyway.
+        if (ship.stats.spark && ship.stats.surge > 0 && ship.d > 0 && tick - ship.surgedAt >= SPARK_TICKS) {
+          ship.surgeUntil = tick + Math.round(ship.stats.surgeTime * TICK_HZ);
+          ship.surgedAt = tick;
+        }
         const inStorm = lapOf(ship).storm[ship.at] === 1;
         const rate =
           (1 + REACTOR_PER_POINT * ship.stats.reactor) *
@@ -1141,6 +1169,7 @@ export function runRace(
             // Helix: anything firing is a surge of speed.
             if (ship.stats.surge > 0) {
               ship.surgeUntil = tick + Math.round(ship.stats.surgeTime * TICK_HZ);
+              ship.surgedAt = tick;
             }
           }
         }
@@ -1184,6 +1213,8 @@ export function runRace(
             a.passes += 1;
             // Drift: a pass slings the ship that made it.
             if (a.stats.sling > 0) a.slingUntil = tick + Math.round(a.stats.slingTime * TICK_HZ);
+            // Forge: and scorches the ship it was made on.
+            if (a.stats.ram && tick >= b.safeUntil) slow(b, HIT_SLOW, HIT_SLOW_TIME);
             b.passed += 1;
             events.push({ tick, kind: 'pass', ship: a.index, other: b.index });
           }

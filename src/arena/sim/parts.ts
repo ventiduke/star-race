@@ -163,7 +163,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'tempo',
     tier: 1,
-    gives: { speed: [6, 11, 20], tempo: [0.04, 0.07, 0.12] },
+    gives: { speed: [12, 22, 40], tempo: [0.05, 0.09, 0.15] },
   },
   // --- Aero ----------------------------------------------------------------
   {
@@ -180,7 +180,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'forge',
     tier: 1,
-    gives: { grip: [6, 11, 20], brake: [0.45, 0.8, 1.3] },
+    gives: { grip: [6, 11, 20], brake: [0.3, 0.55, 0.9] },
   },
   {
     id: 'gyro',
@@ -213,7 +213,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'tempo',
     tier: 1,
-    gives: { grip: [8, 15, 28], keep: [0.4, 0.6, 0.8] },
+    gives: { grip: [11, 20, 37], keep: [0.4, 0.6, 0.8] },
   },
   // --- Bulwark -------------------------------------------------------------
   {
@@ -230,7 +230,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'aegis',
     tier: 1,
-    gives: { shield: [40, 72, 130] },
+    gives: { shield: [55, 100, 180] },
   },
   {
     id: 'repair-drone',
@@ -264,7 +264,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'bulwark',
     faction: 'tempo',
     tier: 2,
-    gives: { hull: [30, 55, 100], brace: [1, 2, 3] },
+    gives: { hull: [50, 90, 160], brace: [1, 2, 3] },
   },
   // --- Arms ----------------------------------------------------------------
   {
@@ -282,8 +282,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'drift',
     tier: 2,
-    gives: {},
-    ability: { id: 'mine', charge: 6.5, power: [46, 82, 145] },
+    gives: { speed: [8, 14, 26] },
+    ability: { id: 'mine', charge: 6, power: [46, 82, 145] },
   },
   {
     id: 'missile-rack',
@@ -292,7 +292,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'forge',
     tier: 2,
     gives: {},
-    ability: { id: 'missile', charge: 8, power: [56, 100, 175], range: 238 },
+    ability: { id: 'missile', charge: 6.5, power: [56, 100, 175], range: 238 },
   },
   {
     id: 'emp',
@@ -311,7 +311,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'vault',
     tier: 2,
     gives: { bounty: [2, 3, 4] },
-    ability: { id: 'laser', charge: 3, power: [12, 22, 38], range: 100 },
+    ability: { id: 'laser', charge: 2.6, power: [14, 25, 44], range: 100 },
   },
   {
     // Hardly hurts. It breaks a run: the ship it lands on runs wide at its next tight corner.
@@ -320,8 +320,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'tempo',
     tier: 2,
-    gives: {},
-    ability: { id: 'shock', charge: 7, power: [10, 18, 32], range: 90 },
+    gives: { accel: [8, 14, 26] },
+    ability: { id: 'shock', charge: 5, power: [14, 25, 44], range: 90 },
   },
   // --- Tech ----------------------------------------------------------------
   {
@@ -330,7 +330,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'helix',
     tier: 1,
-    gives: { reactor: [25, 45, 80] },
+    gives: { reactor: [25, 45, 80], accel: [8, 14, 26] },
   },
   {
     id: 'tow-scoop',
@@ -346,7 +346,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'aegis',
     tier: 2,
-    gives: { reactor: [12, 22, 40], jam: [0.35, 0.5, 0.7] },
+    gives: { reactor: [12, 22, 40], shield: [20, 36, 64], jam: [0.35, 0.5, 0.7] },
   },
   {
     id: 'salvage-rig',
@@ -354,7 +354,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'forge',
     tier: 1,
-    gives: { salvage: [1, 2, 3] },
+    gives: { accel: [8, 14, 26], salvage: [1, 2, 3] },
   },
   {
     id: 'ledger',
@@ -362,7 +362,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'tech',
     faction: 'vault',
     tier: 2,
-    gives: { reactor: [10, 18, 32], study: [1, 2, 3] },
+    gives: { accel: [8, 14, 26], study: [1, 2, 3] },
   },
   {
     id: 'pace-clock',
@@ -381,7 +381,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'drift',
     tier: 1,
-    gives: { thread: [0.4, 0.6, 0.8] },
+    gives: { grip: [6, 11, 20], thread: [0.4, 0.6, 0.8] },
   },
   {
     id: 'race-uplink',
@@ -390,7 +390,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'helix',
     // The dear one: it is the only navigation that knows anything about anybody else.
     tier: 3,
-    gives: { reactor: [20, 36, 64], scout: [true, true, true] },
+    gives: { speed: [18, 32, 58], reactor: [20, 36, 64], scout: [true, true, true] },
   },
   {
     id: 'evasion-plotter',
@@ -398,7 +398,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'aegis',
     tier: 2,
-    gives: { dodge: [0.18, 0.28, 0.42] },
+    gives: { hull: [30, 55, 100], dodge: [0.18, 0.28, 0.42] },
   },
   {
     id: 'prospector',
@@ -406,7 +406,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'forge',
     tier: 1,
-    gives: { keen: [1.5, 1.75, 2] },
+    gives: { hull: [30, 55, 100], keen: [1.5, 1.75, 2] },
   },
   {
     // Paid for the places it makes up from where it started.
@@ -415,7 +415,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'vault',
     tier: 3,
-    gives: { speed: [8, 14, 26], climb: [1 / 3, 1 / 2, 1] },
+    gives: { speed: [20, 36, 64], climb: [1 / 3, 1 / 2, 1] },
   },
   {
     id: 'racing-line',
@@ -423,7 +423,7 @@ export const PARTS: readonly PartDef[] = [
     cls: 'nav',
     faction: 'tempo',
     tier: 3,
-    gives: { speed: [8, 14, 26], build: [0.5, 0.8, 1.2] },
+    gives: { speed: [20, 36, 64], build: [0.5, 0.8, 1.2] },
   },
 ];
 
