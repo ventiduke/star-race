@@ -895,14 +895,23 @@ export const RIVAL_WORTH = {
    * A set at its three levels, to a ship that can use it: a Helix set does
    * nothing for a ship with no ability, and a Forge set gains its ship no
    * time whatever it is armed with.
+   *
+   * The six, and both new houses, measured by `arena:worth` (30 seasons,
+   * seconds a race the step gains, emblems switched on in a full field): the
+   * six adds 0.41 s to Helix, 0.06 to Aegis, 0.05 to Drift and 0.03 to Forge
+   * (left at 0, as Forge's four is). Vault's two and four gain 0.03 and -0.03
+   * s: what they give is money, and a rival values money by its economy,
+   * not here. Tempo's two and four gain 0.04 and 0.15; its six carries the
+   * momentum into the next race, which one race cannot measure, and is put
+   * at what a one-star Pace Clock's launch is worth (0.44 s) over its four.
    */
   sets: {
-    helix: [0.05, 0.17, 0.25],
+    helix: [0.05, 0.17, 0.58],
     forge: [0, 0, 0],
-    aegis: [0.87, 1.66, 2],
-    drift: [0.57, 0.91, 1.1],
-    vault: [0.3, 0.6, 0.8],
-    tempo: [0.5, 0.9, 1.2],
+    aegis: [0.87, 1.66, 1.72],
+    drift: [0.57, 0.91, 0.96],
+    vault: [0.03, 0.03, 0.03],
+    tempo: [0.04, 0.19, 0.63],
   },
   /** An augment that changes the ship. */
   augments: {
