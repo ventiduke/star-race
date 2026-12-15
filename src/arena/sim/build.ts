@@ -110,19 +110,19 @@ export interface ShipStats {
 export function tally(
   parts: readonly Owned[],
   augments: readonly string[] = [],
-): { classes: Record<PartClass, number>; factions: Record<Faction, number> } {
-  const classes: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0, nav: 0 };
+): { types: Record<PartClass, number>; factions: Record<Faction, number> } {
+  const types: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0, nav: 0 };
   const factions: Record<Faction, number> = { helix: 0, forge: 0, aegis: 0, drift: 0 };
   for (const owned of parts) {
     const part = partById(owned.id);
-    classes[part.cls] += 1;
+    types[part.cls] += 1;
     factions[part.faction] += 1;
   }
   for (const id of augments) {
     const mark = augmentById(id).emblem;
     if (mark !== undefined) factions[mark] += 1;
   }
-  return { classes, factions };
+  return { types, factions };
 }
 
 /** How far a set of `count` parts stands: as many levels as `SET_SIZES` has, and what the next one wants. */
@@ -177,7 +177,7 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
   });
 
   const { leagues } = setsOf(parts, augments);
-  const types = tally(parts).classes;
+  const { types } = tally(parts);
   const t = foldEffects(effectsAboard(parts, augments, leagues));
 
   // Spelt out, field by field, so the ship is the same shape whatever gives what.

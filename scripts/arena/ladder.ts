@@ -70,7 +70,7 @@ import {
   type Garage,
 } from '../../src/arena/sim/garage';
 import { partById } from '../../src/arena/sim/parts';
-import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
+import { bestPlan, estimateLap, lapCostOf as lapCost } from '../../src/arena/sim/route';
 import {
   atRisk,
   chooseAugment,

@@ -48,7 +48,7 @@ import {
   type Garage,
 } from './garage';
 import { PARTS, partById, partsOfTier, type Faction } from './parts';
-import { bestPlan, costOf as lapCost, estimateLap } from './route';
+import { bestPlan, estimateLap, lapCostOf as lapCost } from './route';
 import {
   COPIES_FOR,
   DASH_RIVAL,
