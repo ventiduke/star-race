@@ -813,6 +813,32 @@ This is where one mod is a reason to want another:
 Forge's six is the answer to Aegis's; a Shock Lance or a pack of guns is the
 answer to Tempo's.
 
+**A six is not simply the best build** (measured 2026-12-15, `arena:worth`,
+60 seasons, the set bonus alone in places a race, ± one standard error):
+
+| Faction | to the two  | to the four | to the six  |
+| ------- | ----------- | ----------- | ----------- |
+| Helix   | 0.33 ±0.14  | 0.14 ±0.11  | 0.80 ±0.10  |
+| Forge   | 0.30 ±0.12  | 0.62 ±0.10  | 0.05 ±0.06  |
+| Aegis   | 0.72 ±0.17  | 0.48 ±0.07  | 0.08 ±0.02  |
+| Drift   | 0.65 ±0.14  | 0.52 ±0.07  | 0.05 ±0.03  |
+| Vault   | 0.02 ±0.02  | 0.02 ±0.02  | 0.00        |
+| Tempo   | 0.13 ±0.04  | 0.16 ±0.04  | 0.00        |
+
+Eight slots of sets, the best of each layout: a six and a two is at most 1.99
+(Helix six, Aegis two), four and four 2.37 (Aegis, Drift), four, two and two
+2.19 (Drift four, Aegis and Forge twos). Only Helix's six is worth more than
+its four was; Forge's, Aegis's and Drift's are situational — a shielded
+target, a hit taken with the shield up, a ship ahead in a corner — and a
+full field gives them little. Vault and Tempo measure their money and their
+carried momentum not at all: one race cannot see the next. Vault's sets are
+paid in credits, which this table does not count: by the rule of thumb that
++1 credit a race is worth about 0.46 of a place a race, the two (+1 a race
+net, a stage late) is about 0.46 and the four (+3) about 1.4 — if the ship
+survives to spend it. A bot that only holds Vault does not: in the seat, the
+Vault style finished 6.55 on average in a hundred seasons, last, with 22.9
+credits unspent at the end (the All-rounder: 5.98).
+
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
 a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
 defence — and in an Aegis ship it is what makes the ship quick.
