@@ -398,7 +398,11 @@ span.pp-pip {
   height: 15px;
   fill: var(--ink);
 }
+/* The hull, and its rule under it: stacked, so the plate fits the stand beside a notch. */
 .ps-plate span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font: 700 var(--t-title) / 1 var(--display);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;

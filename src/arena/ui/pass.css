@@ -515,6 +515,10 @@
 .gp-list li.last span {
   color: var(--amber);
 }
+/* "season 1 of 2" is one thing: it goes to the next line whole, never split. */
+.pc-when {
+  white-space: nowrap;
+}
 .pp-aside b {
   color: var(--ink);
   font-weight: 600;
@@ -599,6 +603,13 @@
 }
 .gp-list li.done em {
   color: var(--gold);
+}
+/* A phone 320 px tall: the three contracts are all seen and the ship keeps its size; the hull and the league under
+   them scroll, as the strip always does past its height, rather than squeeze the drawing above. */
+@media (max-height: 359px) {
+  .inspect.pacts {
+    max-height: 86px;
+  }
 }
 
 /* --- The profile sheet ------------------------------------------------------ */

@@ -983,7 +983,7 @@ export function mountGarage(
           ${augments}
         </div>
       </div>
-      ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
+      ${said === '' ? '' : `<div class="inspect${said.includes('class="gp-list"') ? ' pacts' : ''}">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);
     shop.classList.toggle('on', shopOpen);
     shop.innerHTML = shopOpen ? shopHtml(garage, stats, { touched, sold }) : '';

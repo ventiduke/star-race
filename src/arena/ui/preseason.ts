@@ -390,7 +390,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     </section>
     <div class="ps-stand" aria-label="Your ship. Drag to turn it">
       ${flatShip(choice.hull, look)}
-      <button class="ps-plate" data-do="profile" aria-label="Your records, and the title you wear: ${esc(titleName(look))}"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}</span><i>${HULL_TRAITS[choice.hull].name}</i><em>${esc(titleName(look))}<small>Records ›</small></em></button>
+      <button class="ps-plate" data-do="profile" aria-label="Your records, and the title you wear: ${esc(titleName(look))}"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}<i>${HULL_TRAITS[choice.hull].name}</i></span><em>${esc(titleName(look))}<small>Records ›</small></em></button>
     </div>
     <section class="ps-look" aria-label="Look">
       <h3>Look <i>changes nothing but looks</i></h3>

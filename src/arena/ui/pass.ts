@@ -247,7 +247,7 @@ export function contractsStrip(rows: readonly ContractNow[], league: League, aft
       </li>`;
     })
     .join('');
-  return `<div class="info"><b>Contracts</b><span class="cls">This season's three · paid in Renown when it ends</span>
+  return `<div class="info"><b>Contracts</b><span class="cls">Paid in Renown at season's end</span>
     <ul class="gp-list">${items}</ul>${after}</div>
     <button class="act quiet" data-do="pass">The pass</button>`;
 }

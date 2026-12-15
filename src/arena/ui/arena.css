@@ -609,6 +609,9 @@ svg {
    under three lines — a bar for how far each has got. It adds no height to the column. */
 .hullbtn {
   position: relative;
+  /* As wide as the column, or as its longest line where that is wider: it grows to the left, never past its frame. */
+  width: max-content;
+  min-width: 100%;
 }
 .hb-pacts {
   font: 700 var(--t-micro) / 1 var(--display);
