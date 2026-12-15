@@ -1398,9 +1398,11 @@ written on the screen. A card's facts are cut where they would run into the
 line below, and the screen check (`scripts/arena-ui-check.mjs`) fails if any
 card is cut: the wordiest shop there can be — every navigation part, a name on
 two lines, a Race Uplink a star short of three, whose _At ★★★_ takes a line of
-its own, and beside it Helix's second step, the longest a set has (four lines
-at 667) — has 20 px to spare at 667×375, 12 at 740×320 and 15 at 844×390
-under a notch (measured 2026-12-15 in the game's own type; it was 18, 10 and
+its own, and beside it a card that completes a step, whose _set bonus_ takes a
+line of its own on a card 125 px wide — has 7 px to spare at 667×375, 12 at
+740×320 and 15 at 844×390 under a notch (measured 2026-12-15 in the game's own
+type, and the same with Helix's second step, the longest a set has, as the
+step completed; it was 18, 10 and
 26 before the steps were on the cards, the outcome row having gone into the
 button; on a phone 380 px tall or less the sheet gives its margins to the
 cards).
