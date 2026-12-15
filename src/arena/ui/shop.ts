@@ -336,7 +336,7 @@ function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined
  * part, on the ship — whatever its stars, and nothing on the bench (`tally`).
  */
 export const SET_RULE =
-  "A set counts its faction's mods on the ship once each, whatever their stars, and an emblem as one; the bench counts for nothing. A step replaces the one before it.";
+  'A set counts each mod on the ship once, whatever its stars, and an emblem as one; never the bench. A step replaces the last.';
 
 /** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */
 export interface ShopView {
