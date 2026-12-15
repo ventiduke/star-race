@@ -221,24 +221,10 @@
   background: var(--ink);
   transform: translateX(-50%) rotate(45deg);
 }
-.coach[data-side='above'] /* Laid where its Got it stands over nothing else that can be tapped: at times that is its near end. */
-.coach[data-x='start'] {
-  padding: var(--s2) var(--s4) var(--s2) var(--s2);
-}
-.coach[data-x='start'] .coach-x {
-  order: -1;
-}
-.coach-arrow {
+.coach[data-side='above'] .coach-arrow {
   bottom: -6px;
 }
-.coach[data-side='below'] /* Laid where its Got it stands over nothing else that can be tapped: at times that is its near end. */
-.coach[data-x='start'] {
-  padding: var(--s2) var(--s4) var(--s2) var(--s2);
-}
-.coach[data-x='start'] .coach-x {
-  order: -1;
-}
-.coach-arrow {
+.coach[data-side='below'] .coach-arrow {
   top: -6px;
 }
 @keyframes coach-in {

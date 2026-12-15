@@ -221,16 +221,21 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
     }
     if (bubble === null) return;
     const r = anchor.getBoundingClientRect();
-    const w = bubble.offsetWidth;
-    const h = bubble.offsetHeight;
-    const x = bubble.querySelector<HTMLElement>('.coach-x')?.offsetWidth ?? 0;
-    const { left, top, side, x: end } = placeMark(r, { w, h, x }, glass(), SPOT[mark].side, (box) => coversTap(box, anchor));
-    bubble.style.left = `${left}px`;
-    bubble.style.top = `${top}px`;
-    bubble.dataset['side'] = side;
-    bubble.dataset['x'] = end;
-    // The arrow points at the middle of the thing, wherever the bubble had to stand to stay on the glass.
-    bubble.style.setProperty('--arrow', `${Math.round(Math.min(w - 16, Math.max(16, r.left + r.width / 2 - left)))}px`);
+    // Laid, and laid again if being laid changed its size (the button moved to the other end, the type arrived): it
+    // has to stand a gap from its thing, not where a bubble of another height would have.
+    for (let pass = 0; pass < 2; pass += 1) {
+      const w = bubble.offsetWidth;
+      const h = bubble.offsetHeight;
+      const x = bubble.querySelector<HTMLElement>('.coach-x')?.offsetWidth ?? 0;
+      const { left, top, side, x: end } = placeMark(r, { w, h, x }, glass(), SPOT[mark].side, (box) => coversTap(box, anchor));
+      bubble.style.left = `${left}px`;
+      bubble.style.top = `${top}px`;
+      bubble.dataset['side'] = side;
+      bubble.dataset['x'] = end;
+      // The arrow points at the middle of the thing, wherever the bubble had to stand to stay on the glass.
+      bubble.style.setProperty('--arrow', `${Math.round(Math.min(w - 16, Math.max(16, r.left + r.width / 2 - left)))}px`);
+      if (bubble.offsetWidth === w && bubble.offsetHeight === h) return;
+    }
   }
 
   function draw(): void {
@@ -274,6 +279,8 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
   watching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', refresh);
   document.addEventListener('scroll', refresh, { capture: true, passive: true });
+  // The type arriving changes the size of the bubble, and of what it points at, with nothing else drawn.
+  document.fonts?.addEventListener('loadingdone', refresh);
 
   return {
     refresh,
@@ -284,6 +291,7 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
       watching.disconnect();
       document.removeEventListener('click', tapped, { capture: true });
       window.removeEventListener('resize', refresh);
+      document.fonts?.removeEventListener('loadingdone', refresh);
       document.removeEventListener('scroll', refresh, { capture: true });
       layer.innerHTML = '';
     },
