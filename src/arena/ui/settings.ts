@@ -116,7 +116,9 @@ export function resetSheet(profile: Profile, season?: { readonly round: number; 
   const lost = [
     `<b>${plural(profile.renown, 'Renown', 'Renown')}</b>: tier ${pass.tier} of the pass${pass.tier === 0 ? '' : `, and the ${plural(pass.tier, 'thing')} it gave to wear`}`,
     `<b>${plural(profile.titles.length, 'title')}</b> earned, and the look you wear: back to the stock one`,
-    `<b>The records of ${plural(profile.records.seasons, 'season')}</b>: ${plural(profile.records.titles, 'championship')}, ${plural(profile.records.wins, 'race win')}, ${plural(profile.records.contracts, 'contract')} done`,
+    ...(profile.records.seasons === 0
+      ? []
+      : [`<b>The records of ${plural(profile.records.seasons, 'season')}</b>: ${plural(profile.records.titles, 'championship')}, ${plural(profile.records.wins, 'race win')}, ${plural(profile.records.contracts, 'contract')} done`]),
     `<b>Your three contracts</b>, and where the deck of them stands`,
     ...(season !== undefined && !season.over ? [`<b>The season being played</b>, at race ${Math.min(ROUNDS, season.round + 1)} of ${ROUNDS}: unpaid`] : []),
   ];

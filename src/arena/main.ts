@@ -539,6 +539,8 @@ const coach = mountCoach($('coach'), {
   seen: () => store.profile.seen,
   see: (mark: Coach) => {
     store.update((profile) => withSeen(profile, mark));
+    // The garage's how-to line waits on the marks: drawn again once the tap that put one away has done its work.
+    if (mode === 'garage') window.requestAnimationFrame(() => mode === 'garage' && garage.render(season));
   },
   screen: () =>
     mode === 'results'

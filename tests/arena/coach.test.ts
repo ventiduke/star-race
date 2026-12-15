@@ -72,6 +72,11 @@ describe('the coach marks', () => {
     expect(coach.showing).toBe('race');
     (layer.querySelector('[data-do=coach-x]') as HTMLElement).click();
     expect(seen).toEqual(['shop', 'race']);
+    // Let the layer settle before the page is taken away: a mark is drawn on the next frame.
+    await new Promise((done) => requestAnimationFrame(() => done(undefined)));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(coach.showing).toBeUndefined();
+    coach.stop();
   });
 });
 

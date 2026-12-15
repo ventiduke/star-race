@@ -100,6 +100,8 @@ export interface CoachLayer {
   refresh(): void;
   /** The mark on the screen now. */
   readonly showing: Coach | undefined;
+  /** Stop looking: for a page that is going away. */
+  stop(): void;
 }
 
 /** The marks, laid in `layer` — a box over the whole screen that nothing can be pressed on but a mark's own button. */
@@ -183,21 +185,19 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
   };
 
   // A tap that does a mark's thing, or leaves its screen, puts it away. Seen on the way down, before the tap redraws anything.
-  document.addEventListener(
-    'click',
-    (event) => {
-      const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-do]');
-      const act = hit?.dataset['do'];
-      if (act === undefined) return;
-      for (const mark of coachDoneBy(act, showing)) hooks.see(mark);
-      refresh();
-    },
-    { capture: true },
-  );
+  const tapped = (event: Event): void => {
+    const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-do]');
+    const act = hit?.dataset['do'];
+    if (act === undefined) return;
+    for (const mark of coachDoneBy(act, showing)) hooks.see(mark);
+    refresh();
+  };
+  document.addEventListener('click', tapped, { capture: true });
   // Anything drawn, resized or scrolled may have moved what a mark points at.
-  new MutationObserver((records) => {
+  const watching = new MutationObserver((records) => {
     if (records.some((record) => !layer.contains(record.target))) refresh();
-  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  watching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', refresh);
   document.addEventListener('scroll', refresh, { capture: true, passive: true });
 
@@ -205,6 +205,13 @@ export function mountCoach(layer: HTMLElement, hooks: CoachHooks): CoachLayer {
     refresh,
     get showing() {
       return showing;
+    },
+    stop() {
+      watching.disconnect();
+      document.removeEventListener('click', tapped, { capture: true });
+      window.removeEventListener('resize', refresh);
+      document.removeEventListener('scroll', refresh, { capture: true });
+      layer.innerHTML = '';
     },
   };
 }
