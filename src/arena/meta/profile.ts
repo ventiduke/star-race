@@ -802,15 +802,28 @@ export const withTipsAgain = (profile: Profile): Profile =>
 
 /**
  * Everything kept about the player thrown away but their settings: Renown and
- * the pass, what is worn, the records and titles, the contracts, the count of
- * seasons, and every hint put away but the one about this browser. The season
+ * the pass, what is worn, the records and titles, the contracts, and every
+ * hint put away but the one about this browser. The season
  * being played is the shell's to let go (`app/store.ts` keeps it apart).
+ *
+ * **The numbering is not reset.** A season begun before the reset may still be
+ * being played in another visit (the game open twice): started again from one,
+ * the first season after the reset that reached its number would be taken for
+ * that one, already paid, and never paid itself. So the count goes on, and the
+ * seasons begun before the reset are taken as paid — the reset said they would
+ * go unpaid. Nothing a player sees is a season's number.
  */
-export const resetProfile = (profile: Profile): Profile => ({
-  ...defaultProfile(),
-  settings: profile.settings,
-  seen: profile.seen.filter((hint) => hint === 'install'),
-});
+export function resetProfile(profile: Profile): Profile {
+  const begun = profile.counters.seasons;
+  const kept = Math.min(begun, PAID_KEPT);
+  return {
+    ...defaultProfile(),
+    settings: profile.settings,
+    seen: profile.seen.filter((hint) => hint === 'install'),
+    counters: { seasons: begun },
+    paid: Array.from({ length: kept }, (_, i) => begun - kept + 1 + i),
+  };
+}
 
 /** Remember what was chosen for a season. The same profile back when it is what was chosen last time. */
 export const withSetup = (profile: Profile, choice: SeasonChoice): Profile =>

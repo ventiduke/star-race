@@ -1051,9 +1051,17 @@ describe('a stored profile', () => {
     profile = withLook(profile, { paint: 'bronze' });
     expect(profile.renown).toBeGreaterThan(0);
     const reset = resetProfile(profile);
-    expect(reset).toEqual({ ...defaultProfile(), settings: profile.settings, seen: ['install'] });
-    // A season's number starts again from one: the seasons paid went with everything else.
-    expect(beginSeason(reset).id).toBe(1);
+    // Everything but the settings is the first time's — and the count of seasons begun, which numbers them and nothing else.
+    expect(reset).toEqual({ ...defaultProfile(), settings: profile.settings, seen: ['install'], counters: { seasons: 3 }, paid: [1, 2, 3] });
+    // Found in review: the count started again from one, and the first season after a reset took a number a season
+    // from before it may still hold in another visit — paid as that one, or never paid. It goes on instead.
+    expect(beginSeason(reset).id).toBe(4);
+    // A season begun before the reset is not paid into the profile after it: the reset said it would go unpaid.
+    const old = applySeason(reset, sweep({ league: 'works', hull: 'anvil' }), 3);
+    expect(old.paid).toBe(false);
+    expect(old.profile).toBe(reset);
+    // And it survives being stored and read back.
+    expect(migrateProfile(JSON.parse(JSON.stringify(reset)))).toEqual(reset);
   });
 
   it('keeps everything a profile of today holds', () => {

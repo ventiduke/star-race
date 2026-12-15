@@ -1414,7 +1414,11 @@ says what goes in numbers: the Renown and the tier, the things the tiers gave,
 the titles and the look worn, the records (when there are any), the three
 contracts, and the season being played, at its race, unpaid. The settings and
 the note about this browser's full screen stay. Then the game is as it was the
-first time: the screen a season starts from, on the stock hull in Rookie.
+first time: the screen a season starts from, on the stock hull in Rookie. One
+thing the player never sees goes on: the count that numbers seasons. A season
+begun before the reset may still be flown in another visit (the game open
+twice); it is taken as paid, so it is not paid into the new profile, and the
+first season after the reset never shares its number.
 
 **A season is paid once** (`applySeason(profile, summary, id)`). What
 identifies a season is not its seed — the same seed can be played twice — but

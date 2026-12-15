@@ -10,6 +10,7 @@ import {
   LEAGUE_IDS,
   migrateProfile,
   PROFILE_VERSION,
+  resetProfile,
   STOCK_CHOICE,
   withSeen,
   withSettings,
@@ -326,6 +327,30 @@ describe('the profile', () => {
     expect(both.settings.sound).toBe(false);
     expect(hasSeen(both, 'howto')).toBe(true);
     expect(both.renown).toBe(stored.renown);
+  });
+
+  it('pays the first season after a reset, while another visit flies on a season from before it', () => {
+    // Found in review: a reset started the count of seasons again from one. The game open twice — a season being flown
+    // at home, the profile reset in a tab — and the season at home was paid into the new profile under number 1; the
+    // tab's own first season after the reset was then number 1 too, taken as paid, and never paid.
+    const backend = memory();
+    const tab = createStore(backend);
+    const home = createStore(backend);
+    const before = numberSeason(home);
+    tab.clearRun();
+    tab.update(resetProfile);
+    let old = newSeason(1000, { style: 'racer', league: 'club' });
+    while (!old.over) old = playRound(old, undefined, false, { film: false }).season;
+    // The season from before the reset goes unpaid, as the reset said it would.
+    expect(endSeason(home, old, before).applied?.paid).toBe(false);
+    expect(createStore(backend).profile.renown).toBe(0);
+    const after = numberSeason(tab);
+    expect(after).not.toBe(before);
+    let next = newSeason(1001, { style: 'racer', league: 'rookie' });
+    while (!next.over) next = playRound(next, undefined, false, { film: false }).season;
+    const paid = endSeason(tab, next, after).applied;
+    expect(paid?.paid).toBe(true);
+    expect(createStore(backend).profile.renown).toBe(paid?.earned.total);
   });
 
   it('is never dropped by anything that happens to the season', () => {
