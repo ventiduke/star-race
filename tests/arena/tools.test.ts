@@ -4,16 +4,17 @@ import { describe, expect, it } from 'vitest';
 
 import { STYLES } from '../../src/arena/sim/bots';
 import { builtOf, costOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
+import { PARTS as PART_LIST } from '../../src/arena/sim/parts';
 import { newSeason } from '../../src/arena/sim/season';
 import { COPIES_FOR, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
 import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
 import { censusSeason, summariseCensus } from '../../scripts/arena/census';
-import { LADDER, ladderShop, type LadderRecord } from '../../scripts/arena/ladder';
+import { LADDER, ladderAugment, ladderShop, saysPace, type LadderRecord } from '../../scripts/arena/ladder';
 import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
 import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
 import { renderPage } from '../../scripts/arena/page';
 import { runSeasons } from '../../scripts/arena/pool';
-import { addInto, foldSums, inOrder, meanSe, paired, seedOf, share, sigmas, table, type Sums } from '../../scripts/arena/stats';
+import { addInto, foldSums, inOrder, meanSe, paired, seedOf, share, shareSigmas, sigmas, table, type Sums } from '../../scripts/arena/stats';
 
 const TUNING = readFileSync(join(ROOT, 'src/arena/sim/tuning.ts'), 'utf8');
 const PARTS = readFileSync(join(ROOT, 'src/arena/sim/parts.ts'), 'utf8');
@@ -262,6 +263,41 @@ describe('the balance tools: the ladder’s scripted players', () => {
     expect(rolled.rolls).toBeGreaterThan(nothing.rolls);
     expect([rolled.xp, rolled.level]).toEqual([nothing.xp, nothing.level]);
   });
+
+  it('seat a casual who reads the cards: of two things it would buy as soon, the one that says Speed, Accel or Grip', () => {
+    // What a card says: a stat chip of the three that are pace, and nothing cleverer than that.
+    expect(PART_LIST.filter((part) => saysPace(part.id)).map((part) => part.id).sort()).toEqual(
+      ['afterburner', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'ion-thruster', 'torque-coil', 'tow-scoop', 'winglets'],
+    );
+    const cheap = costOf('capacitor');
+    expect([costOf('ion-thruster'), costOf('debris-scanner'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);
+    for (const script of ['casual', 'casual-rerolls', 'regular'] as const) {
+      // One slot free and the money for one copy: the thruster, though it is the last card of the five.
+      const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+      expect(ladderShop(script, season, one).parts.map((part) => part.id), script).toEqual(['ion-thruster']);
+      // It is a preference between equals and not a refusal: with nothing of the kind in the window, the slot is filled.
+      const none = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', null, null, null] });
+      expect(ladderShop(script, season, none).parts.map((part) => part.id), script).toEqual(['capacitor']);
+      // The spare that adds a star still comes before anything new, whatever either card says.
+      const star = garage({ credits: cheap, slots: 2, parts: [mod('capacitor')], loose: ['capacitor', 'capacitor'], shop: ['ion-thruster', 'capacitor', null, null, null] });
+      expect(builtOf(ladderShop(script, season, star), 'capacitor')?.copies, script).toBe(COPIES_FOR[1]);
+      // And something new for a free slot still comes before a spare that only waits.
+      const fresh = garage({ credits: cheap, slots: 2, parts: [mod('winglets')], loose: ['winglets'], shop: ['winglets', 'capacitor', null, null, null] });
+      expect(ladderShop(script, season, fresh).parts.map((part) => part.id), script).toEqual(['winglets', 'capacitor']);
+      // Of two spares of the same standing, the one that is pace.
+      const flown = [mod('capacitor'), mod('winglets')];
+      const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['capacitor', 'winglets'], shop: ['capacitor', 'winglets', null, null, null] });
+      expect(waitingOf(ladderShop(script, season, spare), 'winglets'), script).toBe(2);
+      // An augment: the first that says one of the three, and the leftmost when none does.
+      expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'downforce']), script).toBe('downforce');
+      expect(ladderAugment(script, season, one, ['overclock', 'launch-control', 'overtuned']), script).toBe('launch-control');
+      expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'emblem-helix']), script).toBe('sponsor');
+    }
+    // The novice reads nothing: the leftmost it can pay for, of parts and of augments.
+    const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+    expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['capacitor']);
+    expect(ladderAugment('novice', season, one, ['sponsor', 'reinforced', 'downforce'])).toBe('sponsor');
+  });
 });
 
 describe('the balance tools: the baseline', () => {
@@ -304,5 +340,31 @@ describe('the balance tools: the baseline', () => {
       ),
     };
     expect(compare(baseline, { census: nudged }, 3).filter((row) => row.moved)).toEqual([]);
+  });
+
+  it('does not take a share that came out at none in a small run for a share that has moved', () => {
+    // 14 titles in 200 seasons, and none in the first 40 of them: it happens one time in twenty, and by its own
+    // error — nothing — the small run would be sure of it.
+    const was = share(14, 200);
+    const now = share(0, 40);
+    expect(now.se).toBe(0);
+    expect(sigmas(was, now)).toBeGreaterThan(3);
+    expect(shareSigmas(was, now)).toBeGreaterThan(1.5);
+    expect(shareSigmas(was, now)).toBeLessThan(2);
+    // A share that really has gone is still seen to have: half the titles, and then none of forty.
+    expect(shareSigmas(share(100, 200), now)).toBeGreaterThan(5);
+    // The same either way round, nothing apart from itself, and where both runs are large it agrees with the plain sum of errors.
+    expect(shareSigmas(now, was)).toBe(shareSigmas(was, now));
+    expect(shareSigmas(was, was)).toBe(0);
+    expect(shareSigmas(share(0, 40), share(0, 200))).toBe(0);
+    expect(shareSigmas(share(60, 200), share(80, 200))).toBeCloseTo(sigmas(share(60, 200), share(80, 200)), 1);
+    // And the check uses it: a style's titles gone to none in a fifth of the seasons is not a balance that moved.
+    const style = baseline.census.styles.find((s) => s.titles.mean > 0.03 && s.titles.mean < 0.1);
+    if (style === undefined) throw new Error('no style with a small share of titles');
+    const fewer = {
+      ...baseline.census,
+      styles: baseline.census.styles.map((s) => (s.id === style.id ? { ...s, titles: share(0, 40) } : s)),
+    };
+    expect(compare(baseline, { census: fewer }, 3).filter((row) => row.moved)).toEqual([]);
   });
 });

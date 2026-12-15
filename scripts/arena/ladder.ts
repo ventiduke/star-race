@@ -9,11 +9,15 @@
  * could not.
  *
  *   novice          buys the leftmost thing it can afford. Never rerolls.
- *   casual          has understood "a part fits, three spares add a star":
- *                   the spare that adds a star, then something new while it
- *                   has a slot for it, then a second spare, then a first
- *                   while two bench places are free. Never rerolls, never
- *                   buys experience.
+ *                   It reads nothing: the floor.
+ *   casual          has understood "a part fits, three spares add a star",
+ *                   and **reads the cards**: the spare that adds a star,
+ *                   then something new while it has a slot for it, then a
+ *                   second spare, then a first while two bench places are
+ *                   free — and of two things it would buy as soon, the one
+ *                   whose card says Speed, Accel or Grip (`saysPace`), as of
+ *                   the augments it is offered. Never rerolls, never buys
+ *                   experience.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
  *   regular         the same again, and has found the other button: with its
  *                   ship full it buys experience before it rerolls. Since
@@ -29,6 +33,18 @@
  *                   credit (`estimateLap`), rerolls while it has money, sells
  *                   and swaps. Never buys a weapon: nothing in a lap estimate
  *                   says to.
+ *
+ * **Why the casual reads the cards.** Until 2026-12-14 it took the leftmost of
+ * whatever its rule allowed, and so did the two scripts built on it: a
+ * Capacitor for a ship with no ability as soon as an Ion Thruster. Nobody
+ * shown five cards does that, and it was most of what the ladder measured:
+ * on the same 40 seasons (seeds 1000 on, against the Club rivals of that day)
+ * the `regular` went to race eight with as many slots, mods and stars as a
+ * rival and a ship 4.0 s slower over the three laps by the sim's own
+ * estimate; reading the parts' cards, 1.9 s. It reached race nine 16% of the
+ * time reading nothing, 40% reading the parts and 46% reading the augments
+ * too (100 seasons each, ±5). What it still does not do is what the searcher
+ * does: weigh a price, sell, swap, or look at the circuit.
  */
 
 import { augmentById } from '../../src/arena/sim/augments';
@@ -53,6 +69,7 @@ import {
   xpNeeded,
   type Garage,
 } from '../../src/arena/sim/garage';
+import { partById } from '../../src/arena/sim/parts';
 import { bestPlan, costOf as lapCost, estimateLap } from '../../src/arena/sim/route';
 import {
   atRisk,
@@ -75,7 +92,7 @@ export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
-  casual: 'Fits what is new, collects spares for stars (a third, a second, then a first), never rerolls',
+  casual: 'Fits what is new — what says Speed, Accel or Grip first — collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
   regular: 'The same again, and buys experience whenever its ship is full',
   stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
@@ -117,6 +134,22 @@ const novice: Policy = {
   planStyle: 'allrounder',
 };
 
+/** What a card says in so many words makes a ship quicker round a lap. */
+const PACE_STATS = ['speed', 'accel', 'grip'] as const;
+
+/** Whether a part's card shows Speed, Accel or Grip: all the judgement a casual has. */
+export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).stats?.[stat] !== undefined);
+
+/** And an augment's. */
+const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).bonus?.[stat] !== undefined);
+
+/**
+ * How far that preference goes: it settles between two things the casual would buy as soon — two new
+ * parts, two spares of the same standing — and never puts a new part ahead of the spare that adds a
+ * star, or a spare ahead of a new part. Less than one step of its ranks, and less again between spares.
+ */
+const PACE_FIRST = { fresh: 0.5, spare: 0.25 } as const;
+
 const casual = (rolls: number, levels = false): Policy => ({
   shop: (_season, garage, _round, seed) => {
     let g = settle(garage);
@@ -131,10 +164,12 @@ const casual = (rolls: number, levels = false): Policy => ({
         const owned = builtOf(g, id) !== undefined;
         if (no !== undefined && !(no === 'Bench is full' && owned && waiting > 0)) return;
         // The spare that adds a star; something new while there is a slot for it; a second spare; and
-        // the first spare of a star while there is room on the bench to collect it.
+        // the first spare of a star while there is room on the bench to collect it. Between two of a
+        // kind, the one whose card says it makes the ship quicker.
+        const pace = saysPace(id);
         const r = !owned
-          ? g.parts.length < g.slots ? 3 : 0
-          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 : benchUsed(g) + 2 <= g.benchSlots ? 1 : 0;
+          ? g.parts.length < g.slots ? 3 + (pace ? PACE_FIRST.fresh : 0) : 0
+          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 + (pace ? PACE_FIRST.spare : 0) : benchUsed(g) + 2 <= g.benchSlots ? 1 + (pace ? PACE_FIRST.spare : 0) : 0;
         if (r > rank) {
           rank = r;
           best = i;
@@ -164,7 +199,8 @@ const casual = (rolls: number, levels = false): Policy => ({
     }
     return g;
   },
-  augment: (_season, _garage, offer) => offer[0] as string,
+  // The first that says Speed, Accel or Grip; the leftmost, when none does.
+  augment: (_season, _garage, offer) => offer.find(augmentSaysPace) ?? (offer[0] as string),
   planStyle: 'allrounder',
 });
 
@@ -393,6 +429,11 @@ const POLICY: Record<Script, Policy> = {
 /** One visit to the shop as a script makes it: what a test holds a script's reading of the rules to. */
 export function ladderShop(script: Script, season: Season, garage: Garage): Garage {
   return POLICY[script].shop(season, garage, season.round, seatSeed(season.seed));
+}
+
+/** Which of an offer of augments a script takes. */
+export function ladderAugment(script: Script, season: Season, garage: Garage, offer: readonly string[]): string {
+  return POLICY[script].augment(season, garage, offer, season.round);
 }
 
 // --- A season in the seat -----------------------------------------------------

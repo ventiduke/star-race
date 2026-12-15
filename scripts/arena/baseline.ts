@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 
 import type { CensusSummary } from './census';
 import type { LadderRow } from './ladder';
-import { missing, sigmas, type Est } from './stats';
+import { missing, shareSigmas, sigmas, type Est } from './stats';
 import type { WorthSummary } from './worth';
 
 export const BASELINE_FILE = 'balance/baseline.json';
@@ -48,6 +48,12 @@ export interface Checked {
  * It is on the safe side: a fresh run over the first seasons of the
  * baseline's own is not independent of it, and the true error of the
  * difference is smaller than the one used here.
+ *
+ * A **share** — of titles, of the final four, of seasons cut — is held to the
+ * error of the two runs taken together (`shareSigmas`), because a small run's
+ * own error is nothing when the share came out at none: a style that takes 7%
+ * of 200 titles takes none of the first 40 one time in twenty, and that is
+ * not the balance moving.
  */
 export function compare(
   base: Pick<Baseline, 'census' | 'ladder'>,
@@ -55,30 +61,30 @@ export function compare(
   z: number,
 ): Checked[] {
   const rows: Checked[] = [];
-  const add = (what: string, was: Est | undefined, is: Est | undefined): void => {
+  const add = (what: string, was: Est | undefined, is: Est | undefined, share = false): void => {
     if (was === undefined || is === undefined || missing(was.mean) || missing(is.mean)) return;
-    const apart = sigmas(was, is);
+    const apart = share ? shareSigmas(was, is) : sigmas(was, is);
     rows.push({ what, base: was, now: is, sigmas: apart, moved: apart > z });
   };
   if (now.census !== undefined) {
     for (const style of base.census.styles) {
       const fresh = now.census.styles.find((s) => s.id === style.id);
-      add(`${style.label}: titles`, style.titles, fresh?.titles);
-      add(`${style.label}: final four`, style.finalFour, fresh?.finalFour);
+      add(`${style.label}: titles`, style.titles, fresh?.titles, true);
+      add(`${style.label}: final four`, style.finalFour, fresh?.finalFour, true);
       add(`${style.label}: average rank`, style.rank, fresh?.rank);
     }
     const was = base.census.health;
     const is = now.census.health;
-    add('the race-1 winner takes the title', was.firstWinnerTitle, is.firstWinnerTitle);
-    add('the leader after stage one takes the title', was.stageLeaderTitle, is.stageLeaderTitle);
+    add('the race-1 winner takes the title', was.firstWinnerTitle, is.firstWinnerTitle, true);
+    add('the leader after stage one takes the title', was.stageLeaderTitle, is.stageLeaderTitle, true);
     add('credits the final four end holding', was.unspent, is.unspent);
     add("the winner's race time, s", was.winnerTime, is.winnerTime);
     add('first to last, s', was.spread, is.spread);
   }
   for (const row of now.ladder ?? []) {
     const was = base.ladder.find((r) => r.script === row.script);
-    add(`in the seat, ${row.script}: final four`, was?.finalFour, row.finalFour);
-    add(`in the seat, ${row.script}: cut at the first cut`, was?.cut[0], row.cut[0]);
+    add(`in the seat, ${row.script}: final four`, was?.finalFour, row.finalFour, true);
+    add(`in the seat, ${row.script}: cut at the first cut`, was?.cut[0], row.cut[0], true);
     add(`in the seat, ${row.script}: average rank`, was?.rank, row.rank);
   }
   return rows;

@@ -584,15 +584,19 @@ fast ship. The one thing that can go wrong is being beaten to it.
 **The rivals steer and brake for themselves.** Each sets off for the reward
 worth most to it that no ship ahead of it in the queue wants — a rival that
 would be near the next cut counts a point at 5 where the rest count it at
-2.2, which puts the points ahead of everything but the dearest mod — and if
+2.2, which puts the two points (10) ahead of everything on the table: the
+most credits are 8 and the dearest copy, of a mod it has, 7.8. (While a part
+won was a mod of three the dearest one was worth more than the points, and
+that was meant — the cut is four races off. One copy is not, and nobody has
+decided that it should not be: `DASH_WORTH_AT_RISK` is the number.) And if
 a ship further up the road
 turns toward the one it is going for, it turns off for the best it can still
 be first to, if there is a fork left to turn at. So a rival rarely misses,
 and a person who snipes a rival's reward sends it somewhere else.
-A mod is worth a little more to a rival than what it would have cost, and
-more again when it is a star on a mod it already flies — but a mod it
-already has at three stars, or has nowhere to stand, would be paid out in
-credits, and is worth to it exactly the credits.
+A copy of a part is worth half as much again to a rival as it would have
+cost, and more again when it is a spare toward a star on a mod it already
+has — but a copy of a mod it has at three stars, or one it has nowhere to
+stand, would be paid out in credits, and is worth to it exactly the credits.
 
 **Then the rewards are given, and nobody is cut.** Points won here count
 toward the next cut, four races on; the one that was due fell before the
@@ -689,7 +693,7 @@ be near somebody to matter; a leader with mines punishes whoever is chasing.
 
 ## Parts: a type, a faction, stars and sets
 
-A ship is a row of **slots** — three to start, seven at most, the rest earned
+A ship is a row of **slots** — three to start, nine at most, the rest earned
 (see _Experience_) — and a part in each. Twenty-four parts. **Every part is two things**: a **type**, which says what
 it does and gives it its colour, and a **faction**, which says who built it
 and gives it its shape. Six types by four factions is twenty-four: one part in
@@ -772,7 +776,12 @@ the bench. So (`garage.ts`; `KIT = 3` is spares to a star):
 - **A spare with no room is refused** — unless it is the third.
 - **A mod with three stars is not dealt.** Another copy of it could not be
   bought, so the shop leaves it out of the window and deals from the rest of
-  its tier.
+  its tier. A copy still standing in a window dealt before the last star was
+  made is refused as _already at three stars_ — said before anything about
+  money, because it is the one refusal saving up would not change.
+- **A refusal for room is never for good.** Letting go of any one thing on
+  the bench — a spare, for what it cost, or a mod — is always enough to take
+  the copy that was refused.
 - **A spare sells for what it cost.** Waiting for a third that never comes
   loses nothing but the place it stood in. **A mod sells for what its copies
   cost, less 1** — and any spares of it that were waiting go with it, each
@@ -854,9 +863,9 @@ mod at two stars is four times it, and at three stars seven times.
 
 ## Augments
 
-**After each cut, everyone still in is offered three augments and takes one.**
-It is kept for the rest of the season. Three cuts — after races four, six and
-eight — so at most three augments.
+**At the end of each stage but the last, everyone still in is offered three
+augments and takes one.** It is kept for the rest of the season. Three stage
+ends — after races four, eight and twelve — so at most three augments.
 A part is something bought and sold; an augment is something that happens to a
 racer, and it is where a build gets its odd corner.
 
@@ -895,7 +904,10 @@ of its own that is never dealt: see _The hull_.
 The shop shows five offers. A bigger ship sees better ones: **a ship of three
 slots is offered the first tier and nothing else**, so the six credits a
 season starts with are three parts for three slots; with four slots 34% of
-offers are second-tier and 8% third; with nine, 38% and 44%.
+offers are second-tier and 8% third; with nine, 38% and 44%. Every tier is in
+the window of every ship of four slots or more, so **no spare waits for a
+copy the shop cannot deal** — but for a dearer copy won in a dash by a ship
+still at three slots, whose shop will not match it until the fourth.
 
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
@@ -1076,9 +1088,15 @@ itself is four things, all in `RIVAL_MINDS`:
   league that allows none): three-star cheap mods, early. A _leveller_, from the second stage, buys experience a mod before its
   ship is full: a bigger ship, sooner.
 - **A temperament, from its own dice.** Each season each rival likes each part
-  a little more or less than it should (`misjudge`), the same all season: one
-  year the Late braker is fond of a Gyro. A different field every season from
-  the same nine.
+  a little more or less than it should (`misjudge`), the same all season — and
+  that alone only changes what it buys first. In a league with a `fancy` (Club)
+  it also **believes** some parts are worth what they are not: for every part
+  but the three it is known by, so many seconds a race a star, one way or the
+  other, drawn from its own dice and kept all season. That goes into what the
+  ship is worth to it, so it buys the part, fits it, keeps it and stars it:
+  one year the Late braker is fond of a Capacitor and flies one, and thinks
+  little of a Gyro and passes it by. A different field every season from the
+  same nine, and something on a rival's ship a player can see is a mistake.
 - **Nerve.** In the dash a rival is let go in table order and goes for what is
   worth most to it that nobody ahead wants — unless it has the nerve: that
   often (the last column above), if the reward it wants most is one a slower
@@ -1114,6 +1132,7 @@ was simply given more could not be learned from.
 | Buys experience (`levels`) | **never** | yes, the moment its ship is full | yes |
 | Paid rerolls a visit, at most | 0 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
+| What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
 | Sells and swaps | no | yes | yes |
@@ -1122,46 +1141,75 @@ was simply given more could not be learned from.
 | Held to a share of its pace | **no** | no | no |
 | Renown multiplied by | 1 | 1.5 | 2 |
 
-A Rookie rival buys what it fancies, never looks again, hoards, and **never
-buys experience**: its ship grows as fast as racing grows it — a sixth slot by
-race eight, a seventh by the end. A Club rival is a character who shops
-properly, is sometimes wrong about a part, and believes everything it has
-been told about armour and gadgets. A Works rival is the same character with
-nothing wrong: it sees every shop it can pay for, misjudges nothing, and
-spends on guns what a Club rival spends on armour — which is what is hard on
-a player who builds for pace. **No league has a pace handicap**: the Rookie target was reached by
+A Rookie rival buys from the first shop it sees, never looks again, hoards,
+and **never buys experience**: its ship grows as fast as racing grows it — a
+sixth slot by race eight, a seventh by the end. A Club rival is a character
+who shops properly and **has favourites**: each season it believes a few
+parts are worth what they are not, flies them and keeps them, and it believes
+everything it has been told about armour and gadgets. A Works rival is the
+same character with nothing wrong: it sees every shop it can pay for, has no
+favourites, and spends on guns what a Club rival spends on armour — which is
+what is hard on a player who builds for pace. The sheet a season starts from
+says each of these in a line made from the numbers (`leagueLine` in
+`src/arena/ui/setup.ts`); Club's ends "and fly parts they overrate".
+**No league has a pace handicap**: the Rookie target was reached by
 shopping alone. The table has a place for one (`pace`, and `handicapOf` for
 the card to print) because the plan allowed it if shopping could not get
 there; it is 1 in all three, and a league that ever sets it below 1 must say
 so on its card.
 
-**What separates the leagues changed when one copy became a mod**, and three
-things about that were measured rather than assumed (each 100 seasons, seeds
-1000 to 784981, with `--set` on `arena:ladder` and `arena:sweep`):
+**What separates the leagues was measured, not assumed — twice.** The first
+answers (2026-12-14) were that experience was most of it and that believing
+the worth table was what separated Club from Works. Measured again on the
+code as it is (2026-12-15; seeds 1000 on, with `--set` on `arena:ladder`,
+`arena:census` and `arena:sweep`; 100 seasons where it does not say 200), the
+first still holds and the second does not:
 
-- **Experience is most of it.** A one-star mod in a new slot is the best
-  thing a credit buys, so whether a rival levels is the widest step there is:
-  against Rookie rivals that levelled like the others, the casual buyer who
-  rerolls reached race nine 22% of the time; against ones that never do, 75%.
-  *Levelling late* was tried for Club (holding eight credits before buying
-  experience) and thrown out: the field stops being level — four rivals took
-  nine titles in ten, average rank ran from 2.6 to 8.5, and the race-one
-  winner took the title 37% of the time — because a small ship has no room
-  for what a rival is known by *and* what makes it quick.
-- **Believing the worth table is what separates Club from Works.** The table
-  is what a lap estimate cannot see: armour, a tow, an afterburner, a set. A
-  Works field that believes all of it wins its own races 0.78 ±0.09 s sooner
-  than one that believes none — and is *easier* for a player who buys for
-  pace alone, because it has bought armour with what would have bought the
-  guns that slow that player down (half the wrecks). The pace-per-credit
-  searcher's titles against a field at 0.3 and at 0.6: 14% and 15%; at 1,
-  28%. Rerolls and misjudgement, by comparison, hardly move it (17% with
-  Rookie-sized misjudgement at 0.6). While three alike made a mod, believing
-  the table was simply the worse shopping — a bench with eight things started
-  and none finished — and Works was built on believing none of it.
-- **Banking for the interest is worth nothing to a rival.** Every Works rival
-  holding five or ten credits back until the cut or the end: the race is won
-  0.18 ±0.11 s and 0.03 ±0.10 s later. Not kept.
+- **Experience is most of Rookie.** A one-star mod in a new slot is the best
+  thing a credit buys, so whether a rival levels is the widest step there is.
+  Against Rookie rivals that levelled like the others, the casual buyer
+  reaches race nine 23% of the time and the one who also rerolls
+  58%; against ones that never do, 74% and 94%. (*Levelling late*
+  was tried for Club before that and thrown out: the field stopped being
+  level, because a small ship has no room for what a rival is known by *and*
+  what makes it quick.)
+- **Favourites are the step from Works to Club.** Give the Works rivals
+  Club's `fancy` and nothing else and the searcher takes 35% ±4.8 of
+  titles from them where it had 13% ±3.4. And it is what made Club a
+  middle league: before, a scripted regular was cut at race eight six times
+  in ten and the only things that helped it handed the season to the
+  searcher. Rookie's handicaps put into a Club without favourites one at a
+  time — the regular cut at race eight, the searcher's titles: as it was,
+  54% and 22%; never levelling, 22% and 79%; never selling or swapping, 32%
+  and 70%; never rerolling, 61% and 41%.
+
+  | Club's rivals (200 seasons each) | The casual who rerolls reaches race 9 | The regular does | The regular's titles | The searcher's titles | Wrecks a ship a race | Rivals' average rank, best to worst | Two signature mods by race 6 | Race-1 winner takes the title |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | no favourites (`fancy` 0) | 25% | 40% | 1% ±0.7 | 23% ±3.0 | 0.57 | 3.83 to 7.68 | 87% | 26% ±3.1 |
+  | `fancy` 0.5 | 45% | 56% | 2% ±0.9 | 38% ±3.4 | 0.65 | 4.09 to 6.50 | 82% | 27% ±3.1 |
+  | **`fancy` 0.7 — Club as it is** | 52% | 65% | 2% ±1.0 | 35% ±3.4 | 0.72 | 4.43 to 6.44 | 79% | 24% ±3.0 |
+  | 0.7, and believing 0.8 of the table | 46% | 62% | 3% ±1.1 | 37% ±3.4 | 0.79 | 4.31 to 6.21 | 79% | 20% ±2.8 |
+  | 0.7, and believing 0.5 of the table | 44% | 63% | 4% ±1.4 | 33% ±3.3 | 0.93 | 4.45 to 6.04 | 81% | 19% ±2.7 |
+
+  Up to a half, favourites make the field easier for everybody; past it, it
+  is the regular that moves and not the searcher. They also make the field
+  more level and the races rougher — a rival fond of a gun flies one.
+- **How much of the worth table a rival believes no longer decides who wins.**
+  From a Works field at 0.3, 0.6 and 1 the searcher takes 13% ±3.4,
+  14% ±3.5 and 15% ±3.6; from Club at 0.5, 0.8 and 1, the
+  last three rows above. (The day before, on the code as it then was, it took
+  28% from a Works field at 1 and 14% at 0.3, and Works was set to 0.3 for
+  it.) What it changes is the race: a Works field at 1 wins its races 0.43
+  ±0.09 s sooner than at 0.3, and at 0, 0.26 ±0.10 s later; and a ship is
+  wrecked 0.59 times a race at 1, 0.83 at 0.3 and 0.97 at 0, because a rival
+  that believes less of the table has bought less armour. Club believes all
+  of it and Works three tenths. Club was tried at 0.8 and put back: nothing
+  was gained that 200 seasons can tell from luck, and at 0.5, where the
+  ladder reads a little better, a ship is wrecked 0.93 times a race — more
+  than a Club race should have (0.4 to 0.8 is what it is held to).
+- **Banking for the interest was worth nothing to a rival** when it was tried
+  (2026-12-14: every Works rival holding credits back until the cut or the
+  end; not flown again). Not kept.
 
 What each league is like to play is under _What has been measured_.
 
@@ -1171,18 +1219,20 @@ What each league is like to play is under _What has been measured_.
 season_ when one has ended, the game asks the two things that are chosen once
 and kept: **the hull** — three, each with its name and its one rule, as
 `HULL_TRAITS` has it — and **the league** — three, each with one line made
-from the numbers that league is (_Rivals reroll up to 6 times a visit, swap
-weak mods out and spend it all_), so a league that is retuned says so without
+from the numbers that league is (Club's: _Rivals reroll up to 3 times a visit,
+swap weak mods out, spend it all and fly parts they overrate_), so a league
+that is retuned says so without
 anybody rewriting it. The sheet's header says what does not change between
 leagues: the pay and the parts. A league that also held the rivals' pace back
 would print that on its card, in amber; none does today. One button, _Start_,
 with what is about to be started written on it. What was chosen is remembered
 with the player's settings and is what the sheet opens on next time. **The
 first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the league the
-balance tools fly: measured on 200 seasons a script, a player who fits what is
-new, collects spares, rerolls and buys experience is cut at race eight in 88%
-of Club seasons and 17% of Rookie ones, and a first season has to be one that
-can be survived. An
+balance tools fly: a first season has to be one that somebody who has not
+found the reroll button can survive. Measured on 200 seasons a script, a
+player who fits what is new, pace first, collects spares and never rerolls or
+buys experience reaches race nine in 77% of Rookie seasons and
+15% of Club ones. Club is the second league. An
 address that names a seed (`?seed=7`) skips the sheet — a seed is one season,
 on the usual hull in the usual league, unless the address names those too
 (`&hull=anvil&league=works`). It is a plain sheet on purpose: the pre-season
@@ -1582,152 +1632,181 @@ in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
 `--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
 no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
-### As the game is now: hulls, the rivals' brains, three leagues (2026-12-14, the evening)
+### As the game is now: favourites in Club, three leagues, hulls (2026-12-15)
 
 Everything in this part is 200 seasons, seeds 1000 to 1,576,881, unless it
-says otherwise; ± is one standard error. `--league` and `--hull` are options
-of `arena:census` and `arena:ladder`. **The tables further down this section
-were measured with the rivals' earlier judgement** (weights and counts,
-`shopAs`) and before hulls; they are kept as the record of how the game got
-here, and where one of them disagrees with this part, this part is the game.
-The worth-of-a-part table just below was measured in that earlier field too
-and has not been flown again: it is what `RIVAL_WORTH` was written from.
+says otherwise; ± is one standard error; all of it was flown on the code as
+it is. `--league` and `--hull` are options of `arena:census` and
+`arena:ladder`, and the Club rows are `balance/baseline.json`. **The tables
+further down this section were measured with the rivals' earlier judgement**
+(weights and counts, `shopAs`), before hulls and before one copy was a mod;
+they are kept as the record of how the game got here, and where one of them
+disagrees with this part, this part is the game. The worth-of-a-part table
+just below was measured in that earlier field too: it is what `RIVAL_WORTH`
+was written from, and the page at `/star-race/design/balance.html` has it as
+it measures now.
 
 **The ladder: scripted players in the seat, in each league** (share of
-seasons; a fair share of titles is 10%, of the final four 40%).
+seasons; a fair share of titles is 10%, of the final four 40%). The three
+casual scripts are people who have understood one more thing each: that a
+part fits and three spares add a star; that there is a reroll button; that
+there is an experience button. They read the cards only as far as Speed,
+Accel and Grip.
 
-| In the seat | League | Titles | Final four | Reaches race 9 | Average rank |
-| --- | --- | --- | --- | --- | --- |
-| Buys the leftmost thing it can afford | Rookie | 0% | 0% | 1% | 9.79 |
-| Collects kits, never rerolls | Rookie | 0% | 1% | 10% | 9.13 |
-| **Collects kits and rerolls up to six times** | **Rookie** | 1% | 19% | **73% ±3.2** | 6.41 ±0.13 |
-| Pace-per-credit searcher | Rookie | 88% | 99% | 100% | 1.17 |
-| Collects kits and rerolls up to six times | Club | 0% | 1% | 6% | 9.53 |
-| Flat out as it shopped until this change | Club | 17% ±2.7 | 74% | 91% | 3.63 ±0.16 |
-| Flat out's brain of today, in the seat | Club | 23% ±3.0 | 73% | 96% | 3.34 ±0.15 |
-| Pace-per-credit searcher | Club | 21% ±2.9 | 76% | 91% | 3.36 ±0.17 |
-| Collects kits and rerolls up to six times | Works | 0% | 0% | 1% | 9.85 |
-| Flat out as it shopped until this change | Works | 12% ±2.3 | 55% | 85% | 4.67 ±0.17 |
-| Flat out's brain of today, in the seat | Works | 19% ±2.8 | 61% | 89% | 3.98 ±0.18 |
-| **Pace-per-credit searcher** | **Works** | **19% ±2.8** | 56% | 78% | 4.58 ±0.20 |
+| In the seat | League | Titles | Final four | Reaches race 9 | Average rank | Stars at the end |
+| --- | --- | --- | --- | --- | --- | --- |
+| Buys the leftmost thing it can afford | Rookie | 0% ±0.0 | 2% | 21% ±2.9 | 8.71 ±0.11 | 7.2 |
+| **Fits what is new, pace first, and collects spares; never rerolls, never levels** | **Rookie** | **12% ±2.3** | 45% | **77% ±3.0** | 5.17 ±0.20 | 11.5 |
+| **The same, and rerolls up to six times a visit** | **Rookie** | **63% ±3.4** | 86% | **94% ±1.7** | 2.18 ±0.15 | 20.1 |
+| The same again, and buys experience whenever its ship is full | Rookie | 70% ±3.3 | 94% | 100% ±0.5 | 1.72 ±0.10 | 18.3 |
+| Pace-per-credit searcher | Rookie | 100% ±0.5 | 100% | 100% ±0.0 | 1.00 ±0.01 | 16.2 |
+| Buys the leftmost thing it can afford | Club | 0% ±0.0 | 0% | 1% ±0.7 | 9.90 ±0.03 | 7.0 |
+| Fits what is new, pace first, and collects spares; never rerolls, never levels | Club | 0% ±0.0 | 1% | 15% ±2.5 | 9.09 ±0.10 | 9.5 |
+| **The same, and rerolls up to six times a visit** | **Club** | **6% ±1.6** | 24% | **52% ±3.5** | 6.93 ±0.21 | 16.0 |
+| **The same again, and buys experience whenever its ship is full** | **Club** | **2% ±1.0** | 25% | **65% ±3.4** | 6.44 ±0.17 | 13.6 |
+| Flat out as the rivals shopped until 2026-12-14 | Club | 13% ±2.3 | 53% | 83% ±2.7 | 4.63 ±0.19 | 14.9 |
+| Flat out's brain of today, in the seat | Club | 8% ±1.9 | 44% | 74% ±3.1 | 5.21 ±0.19 | 14.1 |
+| **Pace-per-credit searcher** | **Club** | **35% ±3.4** | 80% | **92% ±1.9** | 3.01 ±0.17 | 15.2 |
+| The same, and rerolls up to six times a visit | Works | 1% ±0.7 | 9% | 24% ±3.0 | 8.63 ±0.15 | 14.0 |
+| The same again, and buys experience whenever its ship is full | Works | 1% ±0.5 | 5% | 32% ±3.3 | 8.35 ±0.13 | 11.6 |
+| Flat out as the rivals shopped until 2026-12-14 | Works | 3% ±1.1 | 22% | 58% ±3.5 | 6.83 ±0.17 | 13.0 |
+| Flat out's brain of today, in the seat | Works | 9% ±2.0 | 52% | 85% ±2.6 | 4.62 ±0.17 | 14.6 |
+| **Pace-per-credit searcher** | **Works** | **14% ±2.4** | 59% | **82% ±2.7** | 4.58 ±0.19 | 13.9 |
 
-Against the rivals as they were (same seeds, hulls on): the casual buyer with
-rerolls reached race nine **8%** of the time, the old Flat out took 20% of
-titles from the seat, and the searcher **27% ±3.1** at an average rank of 3.68
-(33% in the audit, before its bug fixes). So: **in Rookie a casual buyer who
-collects kits and rerolls reaches race nine three times in four; Club is a
-fair fight for somebody who shops as well as the best rival used to; and in
-Works the searcher is one of the field** — 19%, which is under the 20% that
-was asked for by less than its own standard error. Rookie to Club is a long
-step: 73% to 6% for the same player. There is no league between them.
+**Read as three leagues.** _Rookie_ can be survived by somebody who never
+rerolls (77% reach race nine) and is won by anybody who does: the casual
+buyer with rerolls takes 63% of titles. That is gentler than a first league
+needs to be, and it was not changed: the bound asked of it is the other one.
+_Club_ is a middle: the same player reaches race nine 52% of the time, and
+65% with experience too — and still takes very few titles
+(2% ±1.0), because the rivals known by drives and wings are not
+wrong about those. Buying experience whenever the ship is full gets a script
+through the cut and costs it stars (13.6 at the end against 16.0), which is why
+the regular reaches race nine more often than the casual who rerolls and wins
+no more. The searcher takes 35% ±3.4: Club can be beaten by shopping for
+pace, three seasons in ten. _Works_ gives the searcher 14% ±2.4 — under the
+20% asked of it — and one of its own rivals' brains in the seat 9% ±2.0.
+Until 2026-12-15 Club was a wall for the same scripts (the casual with
+rerolls reached race nine 25% of the time, the regular 40%, and the searcher
+took 23% ±3.0); what changed it is under _The leagues_.
 
 **What each thing the brain does is worth**, by taking it away from the Works
 rivals: the searcher's titles and average rank against them, 100 seasons each
-(seeds 1000 to 784,981; ± about 4.5 points and 0.3 of a rank — the direction
-is what to read, and a paired `arena:sweep` is the tool for more).
+(seeds 1000 to 784,981; the direction is what to read, and a paired
+`arena:sweep` is the tool for more).
 
 | The Works rivals, but… | Searcher's titles | Its rank |
 | --- | --- | --- |
-| as they ship (200 seasons) | 19% | 4.58 |
-| they never sell or swap a mod | 28% | 4.14 |
-| they do not spend down | 22% | 4.31 |
-| six paid rerolls a visit, not thirty | 24% | 4.26 |
-| they chase everything in the worth table | 51% | 2.49 |
-| no signatures at all (`pride` 0) | 27% | 4.71 |
-| they want a navigator only from the second cut | 17% | 4.80 |
+| as they ship | 13% ±3.4 | 4.57 |
+| they never sell or swap a mod | 59% ±4.9 | 2.13 |
+| they do not spend down | 12% ±3.2 | 4.68 |
+| six paid rerolls a visit, not thirty | 13% ±3.4 | 4.58 |
+| they believe all of the worth table | 15% ±3.6 | 4.62 |
+| no signatures at all (`pride` 0) | 16% ±3.7 | 5.09 |
+| they want a navigator only from the second cut | 17% ±3.8 | 4.88 |
+| they have Club's favourites (`fancy` 0.7) | 35% ±4.8 | 2.98 |
 
-Selling, spending down and rerolling by need each make the field harder;
-focus makes it very much harder. Two things are kept that this table does not
-pay for. A signature costs the field nothing it can be seen to cost (and is
-who the rivals are). And **wanting a navigator early does not make a rival
-quicker** — if anything the reverse, inside the noise — it is kept because a
-rival that steers is one the route screen can show a player, and that is what
-the forks are for.
+**Selling and swapping is most of what a Works rival's judgement is worth,
+and being right about parts is the rest.** Spending down, thirty rerolls for
+six, how much of the table it believes, its signature and an early navigator
+each move the searcher by less than this table can see. The signature and the
+navigator are kept for what they are, not what they win: a signature is who a
+rival is, and a rival that steers is one the route screen can show a player.
 
 **The Club field** — the default — with the All-rounder's brain in the seat
 on the Needle.
 
-| Rival | Titles | Final four | Cut at 8 | Average rank | Wrecks a race | Two signature mods by race 6 | Mods by type at race 8: drive / aero / bulwark / arms / tech / nav |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Flat out | 26% ±3.1 | 75% | 4% | 3.22 | 0.37 | 97% | 2.6 / 2.2 / 0.9 / 0.1 / 0.1 / 0.9 |
-| Late braker | 21% ±2.9 | 67% | 11% | 3.76 | 0.31 | 97% | 2.2 / 2.5 / 0.7 / 0.1 / 0.1 / 0.8 |
-| (the seat: no signature) | 12% ±2.3 | 66% | 7% | 3.91 | 0.33 | — | 2.4 / 2.3 / 1.0 / 0.1 / 0.1 / 1.0 |
-| Forge works | 24% ±3.0 | 65% | 13% | 3.92 | 0.27 | 39% | 2.5 / 2.2 / 0.6 / 0.3 / 0.1 / 0.9 |
-| Drift works | 5% ±1.5 | 37% | 22% | 5.38 | 0.31 | 95% | 2.1 / 1.9 / 1.0 / 0.1 / 0.4 / 1.1 |
-| Aegis works | 6% ±1.7 | 32% | 33% | 5.87 | 0.16 | 94% | 2.0 / 2.1 / 1.2 / 0.2 / 0.2 / 0.8 |
-| Gunship | 5% ±1.5 | 25% | 39% | 6.29 | 0.17 | 16% | 2.1 / 2.0 / 0.5 / 1.3 / 0.1 / 0.7 |
-| Helix works | 2% ±0.9 | 16% | 54% | 7.22 | 0.26 | 34% | 2.1 / 2.1 / 0.6 / 1.0 / 0.5 / 0.6 |
-| Unbreakable | 1% ±0.5 | 10% | 56% | 7.54 | 0.08 | 91% | 1.9 / 1.9 / 2.1 / 0.1 / 0.1 / 0.5 |
-| Reactor build | 1% ±0.5 | 8% | 62% | 7.88 | 0.21 | 24% | 2.2 / 1.9 / 0.8 / 0.1 / 1.0 / 0.6 |
+| Rival | Titles | Final four | Cut at 8 | Average rank | Wrecks a race | Two signature mods by race 6 | Mods by type at race 8: drive / aero / bulwark / arms / tech / nav | Stars at the end |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Flat out | 16% ±2.6 | 52% | 15% | 4.43 | 0.96 | 98% | 3.1 / 1.9 / 1.2 / 0.6 / 0.8 / 1.1 | 14.8 |
+| Late braker | 18% ±2.7 | 55% | 21% | 4.45 | 0.83 | 98% | 2.1 / 3.0 / 1.2 / 0.6 / 0.7 / 1.1 | 14.9 |
+| Forge works | 23% ±3.0 | 57% | 24% | 4.46 | 0.70 | 74% | 2.3 / 2.3 / 1.1 / 0.9 / 1.0 / 1.1 | 14.6 |
+| Drift works | 5% ±1.5 | 41% | 24% | 5.42 | 0.99 | 96% | 2.5 / 2.0 / 1.2 / 0.5 / 1.1 / 1.3 | 14.0 |
+| (the seat: no signature) | 10% ±2.1 | 43% | 30% | 5.47 | 0.77 | — | 2.2 / 2.1 / 1.4 / 0.8 / 0.9 / 1.1 | 13.6 |
+| Gunship | 7% ±1.8 | 32% | 30% | 5.87 | 0.61 | 38% | 1.9 / 1.8 / 1.1 / 1.8 / 0.9 / 1.1 | 12.9 |
+| Helix works | 7% ±1.8 | 35% | 35% | 5.94 | 0.71 | 63% | 2.2 / 2.1 / 1.1 / 1.3 / 0.8 / 1.1 | 13.1 |
+| Aegis works | 5% ±1.5 | 29% | 34% | 6.13 | 0.67 | 93% | 2.3 / 1.9 / 1.6 / 0.9 / 0.8 / 1.1 | 13.3 |
+| Reactor build | 7% ±1.7 | 29% | 45% | 6.38 | 0.53 | 64% | 2.3 / 1.8 / 1.4 / 0.8 / 1.2 / 1.1 | 12.6 |
+| Unbreakable | 4% ±1.4 | 30% | 45% | 6.44 | 0.40 | 92% | 1.9 / 1.9 / 2.6 / 0.6 / 0.7 / 1.0 | 12.8 |
 
-**This is not a level field, and it is less level than it was**: average rank
-runs from 3.22 to 7.88 (a spread of 4.65; it was 4.12), and three rivals take
-seven titles in ten between them. The order is the order of what each is known
-by: drives and wings at the top, armour, guns and gadgets at the bottom,
-because those gain a ship no time (the worth table). A rival's brain cannot
-mend that; the parts can, and that is the next job (_Later_).
+**A more level field than it was, and still not level.** The rivals' average
+rank runs from 4.43 to 6.44 (without favourites, 3.83 to 7.68), and
+Forge works, Late braker and Flat out take 57% of titles between them. The
+order is still the order of what each is known by — drives and wings at the top,
+armour and gadgets at the bottom — because a favourite is never one of a
+rival's own three parts, so the rivals known by pace are the ones that stay
+right about pace. The seat is the one racer with no signature at all, so
+everything it flies can be a favourite: its average rank was 4.25 in a Club
+without them and is 5.47 now (13% of titles, and 10%). A person in the seat
+has no favourites they did not choose.
 
-**Money.** A rival goes to the grid of the last race holding **4.1** credits
-(Works 1.0; it was 13.6), and to every grid from race one to twelve holding
-between 1 and 1.5 (it was 2 to 7). The final four end the season holding 12.5
-(it was 23.7) — eight of which is the pay for the last race, which nobody can
-spend. A Rookie rival ends holding 78: it never looks again and has nothing to
-spend on.
+**The three leagues as fields** (the All-rounder's brain in the seat).
+_Signature_: of the grids of race six a rival was on, the share it was on with
+two or more of its three signature mods fitted, averaged over the nine.
+_Distance_: sort each rival's race-eight ship by type, and count the mods by
+which two rivals differ, averaged over every pair.
 
-**Identity**, two ways, because neither says it alone (`arena:census` prints
-both). _Signature_: of the grids of race six a rival was on, the share it was
-on with two or more of its three signature mods fitted, averaged over the
-nine. _Distance_: sort each rival's race-eight ship by type, and count the mods
-by which two rivals differ, averaged over every pair.
+| League | Race-1 winner takes the title | Stage-1 leader does | Titles, best to worst | Rivals' average rank, best to worst | Signature by race 6 | Distance between two rivals | Wrecks a ship a race | A race is won in | First to last | Mods / stars at race 8 | at race 16 | Steering at race 5 / 8 | The final four end holding |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rookie | 25% ±3.1 | 37% ±3.4 | 28% to 3% | 3.48 to 7.45 | 46% | 1.27 mods | 0.07 | 41.5 s | 3.2 s | 6.1 / 7.9 | 7.7 / 11.0 | 52% / 67% | 151.6 |
+| **Club** | 24% ±3.0 | 34% ±3.3 | 23% to 4% | 4.43 to 6.44 | 79% | 1.99 mods | 0.72 | 40.9 s | 4.8 s | 8.6 / 10.3 | 9.0 / 17.1 | 78% / 92% | 9.0 |
+| Works | 22% ±2.9 | 42% ±3.5 | 27% to 1% | 4.17 to 7.58 | 89% | 2.60 mods | 0.79 | 39.8 s | 4.4 s | 8.6 / 10.3 | 9.0 / 16.7 | 89% / 98% | 8.2 |
 
-| The rivals | Signature by race 6 | Distance between two rivals | Wrecks a ship a race | A dash leaves a ship with a leftover |
-| --- | --- | --- | --- | --- |
-| as they were (weights; same signature lists) | 45% | 2.11 mods | 0.53 | 0% |
-| Rookie (100 seasons) | 28% | 1.53 | 0.23 | 5% |
-| **Club** | **65%** | **1.97** | **0.25** | 6% |
-| Works (100 seasons) | 45% | 0.98 | 0.11 | 5% |
+**Read honestly.** _Club_ is where a rival is most like a field of
+characters with something to see: a signature four times in five, a ship
+wrecked 0.72 times a race. Of the nine, the ones whose signature is slowest to
+come are Gunship 38%, Helix works 63% and Reactor build 64%. _Works_ is the
+most itself (89%) and much less level than Club (its rivals' ranks run 4.17
+to 7.58).
+**_Rookie_ is not much of a race to watch**: its rivals never reroll, never
+sell and never buy experience, so they fill six slots from the shops they are
+dealt, buy little after that and bank the rest — a ship is wrecked 0.07
+times a race, a rival has its signature 46% of the time, and the final four
+end the season holding 152 credits. It does what was asked of it and
+nothing else.
 
-**Read honestly: a rival is more reliably itself than it was, and the field
-as a whole is not more varied — in Works it is much less.** The old rivals'
-leans spread their ships across the types whether or not it paid; the new ones
-buy what makes them quick and then what they are known by. Five of the nine
-have a signature that can be had by race six nine times in ten; the four whose
-signature needs a second- or third-tier part by then (Gunship, Helix works,
-Reactor build, Forge works) have it a quarter of the time. **And there are
-half as many wrecks**, because there are far fewer guns: 0.25 a ship a race
-in Club where it was 0.53. A race has less in it to watch. That is the price
-of rivals that are harder to beat while a gun is worth no time, and it is the
-strongest argument in this document for the weapon rebalance.
+**Money.** A Club rival goes to the grid of every race holding between
+1.0 and 2.8 credits, and a Works one between 1.0 and 1.6; the final
+four end the season holding 9.0 and 8.2 — eight of which is the pay for the
+last race, which nobody can spend. A Rookie rival goes to race eight holding
+58 and to race sixteen holding 140.
 
 **Steering.** With forks on the circuit, the share of rivals with a navigator
-fitted: at races five, six and eight, 45%, 56% and 73% in Club and **88%, 93%
-and 97% in Works** (it was 27%, 44%, 75%); 95% and over from race twelve in
-both.
+fitted at races five, six and eight: 78%, 86% and 92% in Club, 89%, 96% and
+98% in Works, 52%, 52% and 67% in Rookie.
 
-**The dash.** About one ship in twenty comes away with a leftover (it was
-none in 600 dashes): a rival with the nerve went for a reward a slower ship
-ahead of it wanted, and lost the race to it.
+**The dash.** About one ship in 17 comes away with a leftover
+(6% in Club): a rival with the nerve went for a reward a slower ship ahead
+of it wanted, and lost the race to it.
 
-**The hulls are level.** The same shopper (the All-rounder's brain) in the
+**The hulls are probably not level.** The same shopper (the All-rounder's brain) in the
 seat on each hull in turn, Club, 200 seasons each, the nine rivals on theirs:
 
-| Seat's hull | Titles | Final four | Average rank |
-| --- | --- | --- | --- |
-| Needle | 12% ±2.3 | 66% | 3.91 ±0.15 |
-| Lantern | 14% ±2.5 | 63% | 4.14 ±0.17 |
-| Anvil | 14% ±2.4 | 66% | 3.95 ±0.17 |
+| Seat's hull | Titles | Final four | Cut at 8 | Average rank | Wrecks a race |
+| --- | --- | --- | --- | --- | --- |
+| Needle | 10% ±2.1 | 43% | 30% | 5.47 ±0.20 | 0.77 |
+| Lantern | 9% ±2.0 | 36% | 37% | 5.92 ±0.21 | 0.70 |
+| Anvil | 13% ±2.3 | 47% | 27% | 5.20 ±0.21 | 0.61 |
 
-A spread of 0.23 of a rank, which is one standard error of the difference
-between two of these rows. (With the rivals as they were, the same three runs
-gave 5.21, 5.51 and 5.49.) The proposal measured 0.13 to 0.20 over 120
-seasons; this agrees with it. By hull, the rivals' titles in the Club table
-above: Needle 33%, Lantern 28%, Anvil 30% — the shoppers, not the hulls.
+Anvil to Lantern is 0.71 of a rank, which is 2.4 standard errors of the
+difference between two of these rows. On the game as it was released on
+2026-12-14 the same three runs gave 4.25, 4.62 and 4.12 (±0.18): the same
+order, 0.50 of a rank, and it was written down as level. Twice in the same
+order is harder to call luck than once: the Lantern looks about half a rank
+behind the Anvil. By hull, the rivals' titles in the Club table above:
+Needle 28%, Lantern 30%, Anvil 34% — but that is the shoppers as much as the
+hulls. **Nothing has been done about it**: it is the hulls' numbers
+(`HULL_TRAITS`), not the leagues', and it wants its own measurement — more
+seasons, and the same shopper on each hull against the same field.
 
 **What these runs do not say.** A bot does not build around its hull, its
-league or a rival's habits, and a person will. The seat was always seat one.
-Nothing here was watched: whether a rival's personality _reads_ on the track
-is a question for somebody with a phone in their hand. And 200 seasons
-resolves three points of title share, not one: Works' 19% is "about a fifth".
+league or a rival's habits, and a person will — and a rival's favourite is
+exactly the kind of thing a person can see and use, and a script cannot. The
+seat was always seat one. Nothing here was watched: whether a rival flying a
+part it should not _reads_ as a mistake on the track is a question for
+somebody with a phone in their hand. And 200 seasons resolves three points of
+title share, not one: between 33% and 38% for the searcher in Club there
+is nothing to choose, and the regular's 2% is 4 seasons in 200.
 
 
 `npm run arena:worth -- --seasons 60` — what a part is worth **in a full
@@ -2048,8 +2127,8 @@ of the time, and so does the leader at the first cut.
    **Three pacing laps of one lap each** is the owner's number and the first
    guess at a length; they could as easily be where an opening augment goes.
 7. **Swapping is free.** A mod goes on and off the ship for nothing, every
-   race. A place on the bench is no longer free, though: a component waiting
-   for its third takes one, and that is the cost the bench did not have.
+   race. A place on the bench is no longer free, though: a spare waiting
+   for its star takes one, and that is the cost the bench did not have.
 8. **Nothing for the player to do during a race.**
 9. **One circuit.**
 10. **The route is flown every lap.** One choice for each fork, made in the
@@ -2086,11 +2165,15 @@ of the time, and so does the leader at the first cut.
     everybody. That is what "slowly gain xp" was read as; it also means the
     slot race — who is first to five — is now only a few credits' difference.
     Slower experience, or dearer levels, would bring it back.
-18. **A level spent on the bench is often right now**, early: a ship with
-    slots empty is short of kits, not slots, and a fourth place is a second
-    pair in waiting. It is still 2 to 4 credits where a slot is not for
-    sale. The rivals spend a level on the bench whenever the ship is not
-    full, which is a guess.
+18. **A level spent on the bench is seldom right now.** While three alike
+    made a mod a ship with slots empty was short of bench to collect on, and
+    the rivals put a level there whenever the ship was not full. One copy is
+    a mod: the one bench place left to open is 3 credits, a slot is not for
+    sale at any price, and a level on the bench is a slot that waits for the
+    next one. **The rivals spend a level on a slot while there is a slot to
+    have**, in every league (`brain.ts`), and on the bench place only after.
+    Whether the sixth place belongs among the things a level opens at all is
+    the call.
 19. **The Race Uplink shows the rivals' plans exactly**, because they are
     worked out from ships that are already built. And **the four "one thing
     more"s are first guesses**: which faction makes which, and the numbers.
@@ -2207,6 +2290,23 @@ of the time, and so does the leader at the first cut.
 45. **Should the finish cut and the turn round the circuit on READY be
    switchable?** They happen in both views. A player who wants one fixed
    picture all race has no way to ask for it.
+46. **How wrong should a Club rival be?** Each believes some parts are worth
+    what they are not (`fancy`, 0.7 seconds a race a star) and flies them:
+    that is what made Club a league a regular player gets through the cut in
+    (65% of seasons for a script, where it was 40%), and it gives a
+    pace-per-credit searcher 35% of titles where it had 23%. Whether a rival
+    carrying a part it should not *reads* as a mistake, or as the rivals
+    being stupid, nobody has looked at. The sheet says of Club that its
+    rivals "fly parts they overrate".
+47. **Rookie is a walkover for anybody who rerolls, and a dull race.** A
+    casual script with rerolls takes 63% of Rookie titles; a Rookie rival
+    ends the season holding about 150 credits it never spent, and a ship is
+    wrecked there once in fourteen races. It was asked only that a casual
+    player survive it, and it was not retuned when Club moved. A first
+    league that is also a race to watch is a different set of numbers.
+48. **The Lantern looks half a rank behind the Anvil** (same shopper, Club,
+    200 seasons a hull: 5.92 and 5.20, ±0.2; and 4.62 and 4.12 the day
+    before). Not acted on: see _What has been measured_.
 
 ## Later
 

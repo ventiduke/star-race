@@ -855,10 +855,11 @@ export const dashOrder = (season: Season): readonly Racer[] =>
   [...standings(season)].filter((racer) => !racer.out).reverse();
 
 /**
- * What each reward is worth to a racer. A credit is a credit; a mod is what it
- * would have cost and a little more, and more again if it is a star on a mod
- * the racer already has — unless that mod has every star, or there is nowhere
- * to put a new one, and then it is the credits it would be paid out as;
+ * What each reward is worth to a racer. A credit is a credit; a copy of a part
+ * is what it would have cost and half as much again, and more again if it is a
+ * spare toward a star on a mod the racer already has — unless that mod has
+ * every star, or there is nowhere to put the copy, and then it is the credits
+ * it would be paid out as;
  * experience is nothing to a ship with nothing left to unlock; and a racer
  * who would be near the next cut, as the table stands, wants points above
  * anything.
@@ -984,15 +985,18 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
       leftover: take.leftover,
       ...(take.part === undefined ? {} : { part: take.part }),
     };
+    // A copy with nowhere to go is paid out (`gain`): credits, from the dash, like any it hands over as credits.
+    const given = take.kind === 'part' && take.part !== undefined ? gain(taker.garage, take.part) : undefined;
+    const paid = take.kind === 'credits' ? take.amount : given === undefined ? 0 : given.credits - taker.garage.credits;
     const racer: Racer = {
       ...taker,
       ledger: {
         ...taker.ledger,
         dashes: [...taker.ledger.dashes, prize],
-        earned: taker.ledger.earned + (take.kind === 'credits' ? take.amount : 0),
+        earned: taker.ledger.earned + paid,
       },
     };
-    if (take.kind === 'part') return take.part === undefined ? racer : { ...racer, garage: gain(racer.garage, take.part) };
+    if (take.kind === 'part') return given === undefined ? racer : { ...racer, garage: given };
     if (take.kind === 'points') return { ...racer, points: racer.points + take.amount };
     if (take.kind === 'credits') {
       return { ...racer, garage: { ...racer.garage, credits: racer.garage.credits + take.amount } };

@@ -27,7 +27,8 @@ const listed = (things: readonly string[]): string =>
 /**
  * How the rivals of a league shop, in a sentence made from its numbers: how
  * much they reroll, whether a weak mod is swapped out, what they do with the
- * money they have left, and how well they know what a part is worth. Short
+ * money they have left, and how well they know what a part is worth — or, in
+ * a league whose rivals have favourites (`fancy`), that they fly them. Short
  * enough to be two lines beside the league's name on the narrowest phone.
  */
 export function leagueLine(league: League): string {
@@ -36,7 +37,14 @@ export function leagueLine(league: League): string {
     def.rerolls === 0 ? 'never reroll' : `reroll up to ${def.rerolls} times a visit`,
     def.sells > 0 ? 'swap weak mods out' : 'keep what they first fit',
     def.idle > 0 ? `leave ${CREDIT} ${def.idle} unspent` : def.spends > 0 ? 'spend it all' : 'bank to the last',
-    ...(def.misjudge >= 0.5 ? ['often misjudge a part'] : def.misjudge <= 0.1 ? ['rarely misjudge a part'] : []),
+    // A rival with favourites is wrong in a way that can be seen on its ship, so that is the thing to say of it.
+    ...(def.fancy > 0
+      ? ['fly parts they overrate']
+      : def.misjudge >= 0.5
+        ? ['often misjudge a part']
+        : def.misjudge <= 0.1
+          ? ['rarely misjudge a part']
+          : []),
   ];
   return `Rivals ${listed(ways)}.`;
 }

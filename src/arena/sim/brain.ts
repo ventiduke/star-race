@@ -50,7 +50,6 @@ import {
 import { PARTS, partById, partsOfTier, type Faction } from './parts';
 import { bestPlan, costOf as lapCost, estimateLap } from './route';
 import {
-  BENCH_MOST,
   COPIES_FOR,
   DASH_RIVAL,
   DEFAULT_LEAGUE,
@@ -127,6 +126,7 @@ export function stockBrain(style: Style): Brain {
 
 const RW = RIVAL_WORTH;
 const RB = RIVAL_BRAIN;
+const RA = RIVAL_BRAIN.augment;
 
 interface Mind {
   readonly signature: readonly string[];
@@ -155,6 +155,7 @@ function shipWorth(
   roads: { readonly steered: Plan; readonly ring: Plan },
   spread: number,
   pride: number,
+  fancy: (id: string) => number,
 ): number {
   const stats = statsOf(parts, augments);
   const steers = stats.nav > 0;
@@ -165,8 +166,13 @@ function shipWorth(
   for (const part of parts) {
     const stars = starsOf(part.copies);
     worth += (RW.parts[part.id]?.[stars - 1] ?? 0) * spread;
-    if (mind.signature.includes(part.id)) worth += pride * stars;
-    else if (mind.house !== undefined && partById(part.id).faction === mind.house) worth += pride * RB.housePride * stars;
+    if (mind.signature.includes(part.id)) {
+      worth += pride * stars;
+      continue;
+    }
+    if (mind.house !== undefined && partById(part.id).faction === mind.house) worth += pride * RB.housePride * stars;
+    // And what it only believes: wrong by so many seconds a star, one way or the other — about anything but the parts it is known by.
+    worth += fancy(part.id) * stars;
   }
   const able = stats.abilities.length > 0;
   const armed = stats.abilities.some((fitted) => WEAPONS.includes(fitted.ability.id));
@@ -186,6 +192,13 @@ function normal(seed: number, salt: number): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
+/** The dice a part is known to a racer by: one number for each id, the same wherever it is asked for. */
+function saltOf(id: string): number {
+  let salt = 0;
+  for (let i = 0; i < id.length; i += 1) salt = (Math.imul(salt, 31) + id.charCodeAt(i)) >>> 0;
+  return salt % 100000;
+}
+
 /**
  * How much more or less than it should this racer likes each thing, this
  * season: its temperament, from its own dice, and the same all season long.
@@ -195,12 +208,31 @@ function tiltOf(seed: number, misjudge: number): (id: string) => number {
   return (id) => {
     let tilt = kept.get(id);
     if (tilt === undefined) {
-      let salt = 0;
-      for (let i = 0; i < id.length; i += 1) salt = (Math.imul(salt, 31) + id.charCodeAt(i)) >>> 0;
-      tilt = Math.exp(misjudge * normal(seed, 8100 + (salt % 100000)));
+      tilt = Math.exp(misjudge * normal(seed, 8100 + saltOf(id)));
       kept.set(id, tilt);
     }
     return tilt;
+  };
+}
+
+/**
+ * What this racer **believes** each part is worth that it is not, this season, in seconds a race for
+ * each star: a normal draw from its own dice times its league's `fancy`, the same all season long. It
+ * goes into what the ship is worth to it (`shipWorth`), so everything it does follows from it — what
+ * it buys, what it fits first, what it swaps out and sells, which star it starts. A rival that is fond
+ * of a Capacitor this year flies one, and keeps it. (`tiltOf` is the older, milder thing: it only
+ * reorders what a rival buys first, and was measured to move nothing.)
+ */
+function fancyOf(seed: number, size: number): (id: string) => number {
+  if (size === 0) return () => 0;
+  const kept = new Map<string, number>();
+  return (id) => {
+    let fancy = kept.get(id);
+    if (fancy === undefined) {
+      fancy = size * normal(seed, 9100 + saltOf(id));
+      kept.set(id, fancy);
+    }
+    return fancy;
   };
 }
 
@@ -230,6 +262,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
   const shop = (garage: Garage, visit: Visit): Garage => {
     const { layout, round, seed } = visit;
     const tilt = tiltOf(seed, q.misjudge);
+    const fancy = fancyOf(seed, q.fancy);
     const last = round >= ROUNDS - 1;
     const keep = keepOf(mind, league, visit);
     const sells = q.sells === 1;
@@ -246,7 +279,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       for (const part of parts) key += `${part.id}:${part.copies},`;
       let value = kept.get(key);
       if (value === undefined) {
-        value = shipWorth(parts, g.augments, layout, mind, roads, q.spread, q.pride);
+        value = shipWorth(parts, g.augments, layout, mind, roads, q.spread, q.pride, fancy);
         kept.set(key, value);
       }
       return value;
@@ -351,17 +384,12 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     };
 
     const tidy = (): void => {
-      // A level: a slot when a mod is waiting for one or the bench is as long as it gets, else the bench.
+      // A level: a slot, while there is a slot to have — the bench place can be bought, a slot is only ever a
+      // level. (While three alike made a mod a ship with slots to spare took the bench place first, to collect on.)
       while (g.unlocks > 0) {
-        const wantSlot = g.slots < MOST_SLOTS && (g.parts.length + g.bench.length >= g.slots || g.benchSlots >= BENCH_MOST);
-        const next = wantSlot ? unlockSlot(g) : unlockBench(g);
-        if (next !== g) {
-          g = next;
-          continue;
-        }
-        const other = wantSlot ? unlockBench(g) : unlockSlot(g);
-        if (other === g) break;
-        g = other;
+        const next = g.slots < MOST_SLOTS ? unlockSlot(g) : unlockBench(g);
+        if (next === g) break;
+        g = next;
       }
       // Fit what is waiting for a slot; swap a benched mod in where the ship is better for it; sell one that will never race.
       for (let guard = 0; guard < 12 && g.bench.length > 0; guard += 1) {
@@ -500,8 +528,8 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       const hunting = g.loose.some((id) => waitingOf(g, id) === KIT - 1);
       // A roller rolls more than its league — but a league that hardly rolls at all has rollers that hardly do.
       // And on the last visit of a rival that spends down, as often as there is money: it is for nothing else.
-      const rolls = last && q.spends === 1 ? RB.lastRolls : rollsAVisit + (hunting && q.rerolls > 0 ? 2 : 0);
-      if (rerolled < rolls && left >= REROLL_COST + (last ? 1 : RB.rerollFloor) && (round >= 3 || hunting)) {
+      const rolls = last && q.spends === 1 ? RB.lastRolls : rollsAVisit + (hunting && q.rerolls > 0 ? RB.huntRolls : 0);
+      if (rerolled < rolls && left >= REROLL_COST + (last ? RB.lastFloor : RB.rerollFloor) && (round >= RB.rollFrom || hunting)) {
         g = reroll(g, seed);
         rerolled += 1;
         if (last) cull();
@@ -535,14 +563,17 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         const was = before.leagues.find((set) => set.key === key)?.level ?? 0;
         const now = statsOf(garage.parts, [...garage.augments, id]).leagues.find((set) => set.key === key)?.level ?? 0;
         const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
-        const step = now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : 0.05;
+        const step =
+          now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : RA.emblemIdle;
         value = step * (key === mind.house ? RB.houseSet : 1);
       }
       // Money is worth what it would be spent on, for as long as there is season left to spend it in.
-      if (def.income !== undefined) value += def.income * (left / 2) * RW.creditPace;
-      if (def.credits !== undefined) value += def.credits * RW.creditPace * Math.min(1, left / 4);
-      if (def.rerolls !== undefined) value += def.rerolls * (left / 2) * RW.creditPace;
-      if (def.interest !== undefined) value += def.interest * (left / 2) * RW.creditPace * (mind.economy === 'saver' ? 1 : 0.25);
+      if (def.income !== undefined) value += def.income * (left / RA.perRace) * RW.creditPace;
+      if (def.credits !== undefined) value += def.credits * RW.creditPace * Math.min(1, left / RA.creditsLife);
+      if (def.rerolls !== undefined) value += def.rerolls * (left / RA.perRace) * RW.creditPace;
+      if (def.interest !== undefined) {
+        value += def.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
+      }
       if (def.slot === true) value += RW.slot[waiting ? 0 : 1] as number;
       value *= tilt(id);
       if (value > most) {
@@ -596,7 +627,7 @@ export function personaOf(style: Style): { signature: readonly string[]; economy
     signature: mind.signature.map((id) => partById(id).name),
     economy: mind.economy,
     money: ECONOMY_SAYS[mind.economy],
-    bold: mind.nerve >= 0.2,
+    bold: mind.nerve >= RB.boldNerve,
   };
 }
 

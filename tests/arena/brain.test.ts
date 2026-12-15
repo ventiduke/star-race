@@ -28,7 +28,18 @@ import {
   type Brains,
   type Season,
 } from '../../src/arena/sim/season';
-import { COPIES_FOR, DEFAULT_LEAGUE, ECONOMIES, LEAGUES, MOST_SLOTS, RIVAL_MINDS, RIVAL_WORTH, ROUNDS } from '../../src/arena/sim/tuning';
+import {
+  BENCH_MOST,
+  BENCH_START,
+  COPIES_FOR,
+  DEFAULT_LEAGUE,
+  ECONOMIES,
+  LEAGUES,
+  MOST_SLOTS,
+  RIVAL_MINDS,
+  RIVAL_WORTH,
+  ROUNDS,
+} from '../../src/arena/sim/tuning';
 
 const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
 const visit = (round: number, more: Partial<Visit> = {}): Visit => ({ round, seed: 1, layout: ARENA, risk: false, ...more });
@@ -91,8 +102,40 @@ describe('the tables a rival thinks with', () => {
   });
 });
 
+describe('a rival that is wrong about a part', () => {
+  // One slot, the money for one copy, and two cards: a thruster worth a second a race, and a capacitor worth nothing to a ship with no ability.
+  const cost = costOf('ion-thruster');
+  const one: Garage = { ...newGarage(1), credits: cost, slots: 1, shop: ['capacitor', 'ion-thruster', null, null, null] };
+  const seeds = Array.from({ length: 200 }, (_, i) => 1 + i * 7919);
+  const flies = (league: 'rookie' | 'club' | 'works', garage: Garage, round: number): number[] =>
+    seeds.filter((seed) => mindBrain('allrounder', league).shop(garage, visit(round, { seed })).parts[0]?.id === 'capacitor');
+
+  it('believes it all season in a league with a fancy, and in one without is never fond of the wrong one', () => {
+    expect(costOf('capacitor')).toBe(cost);
+    expect(LEAGUES.works.fancy).toBe(0);
+    expect(LEAGUES.club.fancy).toBeGreaterThan(0);
+    expect(flies('works', one, 0)).toEqual([]);
+    // Some Club rivals, some seasons, take the capacitor — and most do not.
+    const fond = flies('club', one, 0);
+    expect(fond.length).toBeGreaterThan(0);
+    expect(fond.length).toBeLessThan(seeds.length / 4);
+    // The same rival is fond of the same part at every visit: it is its temperament, not a throw of the dice a shop.
+    expect(flies('club', one, 1)).toEqual(fond);
+    expect(flies('club', one, 2)).toEqual(fond);
+  });
+
+  it('keeps what it is fond of: the capacitor it flies is not swapped out for the thruster a Works rival would fit', () => {
+    const flown: Garage = { ...one, parts: [mod('capacitor')], shop: ['ion-thruster', null, null, null, null] };
+    expect(flies('works', flown, 5)).toEqual([]);
+    // (More keep it than would have bought it: a rival that thinks it is worth a little benches the thruster for its next slot.)
+    const kept = flies('club', flown, 5);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(seeds.length / 2);
+  });
+});
+
 describe('a rival managing its ship', () => {
-  it('buys the kit that fills its last slot', () => {
+  it('buys the mod that fills its last slot', () => {
     const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
     const garage = big({ parts: eight.map((id) => mod(id)), shop: ['fusion-drive', 'fusion-drive', 'fusion-drive', null, null] });
     const after = works('racer').shop(garage, visit(5));
@@ -174,6 +217,20 @@ describe('a rival managing its ship', () => {
       expect(LEAGUES[league].levels).toBe(1);
       expect(mindBrain('racer', league).shop(full, visit(1)).slots, league).toBeGreaterThan(full.slots);
     }
+  });
+
+  it('spends a level on a slot while there is a slot to have, in every league: the bench place is the last thing a level opens', () => {
+    // A level waiting, one mod on a ship of three, nothing to buy and no money. While three alike made a mod
+    // a ship with slots to spare was short of bench, to collect on, and the level went there. One copy is a
+    // mod now: the sixth bench place is three credits, and a slot is only ever a level.
+    const waiting: Garage = { ...newGarage(1), credits: 0, unlocks: 1, level: 1, parts: [mod('ion-thruster')], shop: [null, null, null, null, null] };
+    for (const league of LEAGUE_IDS) {
+      const after = mindBrain('racer', league).shop(waiting, visit(1));
+      expect([after.slots, after.benchSlots, after.unlocks], league).toEqual([waiting.slots + 1, BENCH_START, 0]);
+    }
+    // With every slot had, the bench place is what is left for it.
+    const grown = works('racer').shop({ ...waiting, slots: MOST_SLOTS }, visit(1));
+    expect([grown.slots, grown.benchSlots, grown.unlocks]).toEqual([MOST_SLOTS, BENCH_MOST, 0]);
   });
 
   it('spends down before the end: in the last visit it keeps nothing back that would build something', () => {

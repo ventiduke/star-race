@@ -166,7 +166,7 @@ describe('the shape of it', () => {
 });
 
 describe('the rewards', () => {
-  it('are mostly credits and components, one to the end of every road', () => {
+  it('are mostly credits and parts, one to the end of every road', () => {
     expect(DASH_REWARDS).toHaveLength(LEAVES);
     for (let seed = 1; seed <= 40; seed += 1) {
       for (let stage = 0; stage < STAGE_END.length; stage += 1) {
@@ -558,8 +558,8 @@ describe('the end of a stage', () => {
     expect(new Set(plain.map((racer) => targets.get(racer.id))).size).toBe(plain.length);
     for (const id of bold) expect(plain.map((racer) => targets.get(racer.id))).toContain(targets.get(id));
     // Last in the table chooses first, and has the pick of them all. With another cut still to come,
-    // points are worth more to it than to anybody safe — though no longer more than the dearest mod,
-    // now that the cut is four races off and not the next thing that happens.
+    // points are worth more to it than to anybody safe. (More than the dearest mod, they were meant not
+    // to be, with the cut four races off; since a part won is one copy they are again: see `DASH_WORTH`.)
     const last = table[table.length - 1];
     if (last === undefined) throw new Error('no table');
     expect(CUT_AFTER.some((cut) => cut > held.round)).toBe(true);
