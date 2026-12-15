@@ -593,6 +593,11 @@ svg {
   text-transform: uppercase;
   color: var(--c);
 }
+/* Its number, as its hull letters it. */
+.hullbtn .num {
+  --pc: var(--c);
+  margin-right: 0.4em;
+}
 .hullbtn i {
   font: 600 var(--t-micro) / 1 var(--display);
   font-style: normal;

@@ -4,7 +4,9 @@
 //   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
 //                                   [--only 844x390,667x375] [--scenes shops,dash] [--any-face] [--legacy]
 //
-// Drives the sheet a season starts from, the garage, the shop in every state a
+// Drives the screen a season starts from (every group of looks, a thing that is
+// locked, the drawing that stands in for the turntable, and a profile part-way
+// along the pass), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
 // augment choice and the end of a season under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
@@ -21,7 +23,7 @@
 // depend on (a global install is found by itself), so it is not part of
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
-// `--only` is the phones to look at and `--scenes` the scenes (setup, fresh,
+// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, fresh,
 // nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
@@ -163,7 +165,7 @@ const AUDIT = ({ inset, allow, primary }) => {
 
   // A button under a sheet is not one the player is being asked to press: the
   // way on is looked for in whatever is on top.
-  const layer = ['#modal.on', '#shop.on', '#route.on'].map((selector) => document.querySelector(selector)).find((el) => el !== null) ?? null;
+  const layer = ['#modal.on', '#shop.on', '#route.on', '#pre.on'].map((selector) => document.querySelector(selector)).find((el) => el !== null) ?? null;
 
   const all = [...document.querySelectorAll('#app *')].filter((el) => !(el instanceof SVGElement) && shown(el));
   const out = { primary: [], small: [], clipped: [], inset: [], allowed: let_, counted: { taps: 0, primary: 0 } };
@@ -261,7 +263,7 @@ for (const phone of PHONES) {
 
   /** Every browser context a scene has opened: shut when the scene ends, however it ends. */
   const opened = [];
-  const open = async (save) => {
+  const open = async (save, profile) => {
     const context = await browser.newContext({
       viewport: { width: phone.width, height: phone.height },
       deviceScaleFactor: 2,
@@ -281,6 +283,15 @@ for (const phone of PHONES) {
           sessionStorage.setItem('once', '1');
         }
       }, JSON.stringify(saves[save]));
+    }
+    // A profile to open with: put where the game keeps it, once, before the game reads it.
+    if (profile !== undefined) {
+      await page.addInitScript((text) => {
+        if (sessionStorage.getItem('profiled') === null) {
+          localStorage.setItem('star-race.profile.v1', text);
+          sessionStorage.setItem('profiled', '1');
+        }
+      }, JSON.stringify(profile));
     }
     if (phone.inset !== undefined) {
       const cdp = await context.newCDPSession(page);
@@ -333,9 +344,10 @@ for (const phone of PHONES) {
 
   // A tap that did not land leaves the wrong screen up to be measured and passed: it is an error, not a shrug.
   // (The game before this script had other buttons, so `--legacy` lets them go.)
-  const tap = async (page, selector, nth = 0) => {
+  // `force` is for a thing marked as not to be had (`aria-disabled`): a finger can still land on it, and what happens then is looked at.
+  const tap = async (page, selector, nth = 0, force = false) => {
     try {
-      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 10000 });
+      await page.locator(`${selector}:visible`).nth(nth).click({ timeout: 10000, force });
       await page.waitForTimeout(200);
       return true;
     } catch {
@@ -365,6 +377,11 @@ for (const phone of PHONES) {
   const until = async (page, want, timeout = WAIT) => {
     await page.waitForFunction((m) => m.includes(window.__arena.state().mode), want, { timeout });
   };
+  /** On the screen a season starts from: wait for the turntable, and for a frame of it. */
+  const staged = async (page) => {
+    await page.waitForFunction(() => window.__arena.state().stage === true && document.querySelector('#app.staged') !== null, undefined, { timeout: WAIT });
+    await page.waitForTimeout(900);
+  };
   /** Press Race, wait for the film, and go straight to the end of it. */
   const race = async (page) => {
     await tap(page, '[data-do=race]');
@@ -378,26 +395,92 @@ for (const phone of PHONES) {
   };
 
   const scenarios = {
-    // No season kept and no seed asked for: the game opens on the sheet a season starts from.
+    // No season kept and no seed asked for: the game opens on the screen a season starts from.
     async setup() {
       const page = await open(undefined);
       await until(page, ['setup']);
+      await staged(page);
       await snap(page, 'new-season');
+      // The ship is a drawing until the turntable has been fetched, and for good where there is no WebGL:
+      // the screen is measured that way too, by taking the turntable off it for a moment.
+      const drawn = (on) =>
+        page.evaluate((flat) => {
+          document.querySelector('#app')?.classList.toggle('staged', !flat);
+          document.querySelector('#pre .ps')?.classList.toggle('staged', !flat);
+        }, on);
+      await drawn(true);
+      await snap(page, 'new-season-drawn');
+      await drawn(false);
+      for (const tab of ['trim', 'coat', 'badge', 'number']) {
+        await tap(page, `[data-do=looktab][data-k=${tab}]`);
+        await snap(page, `new-season-${tab}`);
+      }
+      // A thing that has to be earned is there, and is not put on.
+      await tap(page, '[data-do=looktab][data-k=paint]');
+      await tap(page, '.sw.locked', 0, true);
+      const refused = await page.evaluate(() => ({
+        paint: window.__arena.state().look.paint,
+        heard: window.__arena.sound().heard.slice(-1)[0],
+        said: (document.querySelector('#pre .ps-kind .warn')?.textContent ?? '').trim(),
+      }));
+      if (refused.paint !== 'cobalt' || refused.heard !== 'no' || !/unlocks at Tier \d+/.test(refused.said)) {
+        errors.push(`${phone.name} setup: a locked paint was tapped and the ship wears ${refused.paint}, the tap sounded ${refused.heard}, and the screen says "${refused.said}"`);
+      }
+      await snap(page, 'new-season-locked');
       await tap(page, '[data-do=pickhull]', 2);
       await tap(page, '[data-do=pickleague]', 2);
+      await tap(page, '[data-do=look][data-k="paint:sky"]');
       await snap(page, 'new-season-picked');
       await tap(page, '[data-do=start]');
       await until(page, ['garage']);
       const begun = await page.evaluate(() => {
         const state = window.__arena.state();
-        return { hull: state.hull, league: state.league, choice: state.choice };
+        return { hull: state.hull, league: state.league, choice: state.choice, paint: state.look.paint, pre: document.querySelector('#pre.on') !== null };
       });
       if (begun.hull !== begun.choice.hull || begun.league !== begun.choice.league) {
         errors.push(`${phone.name} setup: started ${begun.hull}/${begun.league}, not the ${begun.choice.hull}/${begun.choice.league} that was picked`);
       }
+      if (begun.paint !== 'sky' || begun.pre) errors.push(`${phone.name} setup: the season began in ${begun.paint}, not the sky that was put on${begun.pre ? ', and the screen it started from is still up' : ''}`);
       await snap(page, 'garage-started');
       await tap(page, '[data-do=hull]');
       await snap(page, 'garage-hull');
+      await page.close();
+    },
+    // The same screen for somebody part-way along the pass, in a look they earned; the pass chip; and that look in a race.
+    async looks() {
+      const worn = { paint: 'orchid', trim: 'ink', finish: 'matte', pattern: 'split', emblem: 'delta', plate: 'block', number: '42' };
+      // 3,300 Renown is tier eleven: what is worn above is all owned, and more than half of everything is still locked.
+      const page = await open(undefined, { v: 2, renown: 3300, look: worn, setup: { hull: 'lantern', league: 'works' } });
+      await until(page, ['setup']);
+      await staged(page);
+      const look = await page.evaluate(() => window.__arena.state().look);
+      for (const [kind, key] of Object.entries(worn)) {
+        if (look[kind] !== key) errors.push(`${phone.name} looks: the profile wears ${kind} ${key} and the screen opened in ${look[kind]}`);
+      }
+      await snap(page, 'pre-unlocked');
+      for (const tab of ['trim', 'coat', 'badge', 'number']) {
+        await page.evaluate((name) => window.__arena.lookTab(name), tab);
+        await snap(page, `pre-unlocked-${tab}`);
+      }
+      await tap(page, '[data-do=pass]');
+      await snap(page, 'pre-pass');
+      await tap(page, '#modal [data-do=close]');
+      // The look goes with the ship: the garage, the order in a race, and what the race said.
+      await tap(page, '[data-do=start]');
+      await until(page, ['garage']);
+      await snap(page, 'garage-looked');
+      await race(page);
+      await page.evaluate(() => {
+        window.__arena.hold(true);
+        window.__arena.seek(0.4);
+      });
+      await page.waitForTimeout(2500);
+      const tower = await page.evaluate(() => document.querySelectorAll('#hud .r-row.me .bdg').length);
+      if (tower !== 1) errors.push(`${phone.name} looks: the player's badge is beside YOU in the order ${tower} times, not once`);
+      await snap(page, 'race-looked');
+      await page.evaluate(() => window.__arena.hold(false));
+      await skip(page);
+      await snap(page, 'results-looked');
       await page.close();
     },
     async fresh() {
@@ -516,6 +599,11 @@ for (const phone of PHONES) {
       await tap(page, '[data-do=continue]');
       await until(page, ['over']);
       await snap(page, 'season-over');
+      // And round again: the season's end leads to the screen the next one starts from, with a circuit still on the stage.
+      await tap(page, '[data-do=new]');
+      await until(page, ['setup']);
+      await staged(page);
+      await snap(page, 'new-season-again');
       await page.close();
     },
     async cut() {

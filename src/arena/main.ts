@@ -86,7 +86,7 @@ import { mountGarage, type GarageFace } from './ui/garage';
 import { liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
 import { summaryOf } from './sim/summary';
-import { lookFor } from './ui/looks';
+import { badgeOf, lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
@@ -733,6 +733,7 @@ function beginFilm(result: RoundResult): void {
       name: entrant.name,
       tag: look.tag,
       colour: cssOf(look.primary),
+      badge: badgeOf(entrant.id),
       isPlayer: entrant.id === 'player',
       hull: stats?.hull ?? 100,
       shield: stats?.shield ?? 0,

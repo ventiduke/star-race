@@ -10,6 +10,7 @@
 // third: the 3D stage is not used here at all.
 
 import { cssOf, lookOf } from '../../render3d/livery';
+import { badgeOf } from './looks';
 import {
   EDGES,
   edgeOf,
@@ -240,6 +241,15 @@ export function drawDash(ctx: CanvasRenderingContext2D, frame: DashFrame): void 
     ctx.lineWidth = i === mine ? 2.5 : 1;
     ctx.strokeStyle = i === mine ? '#ffffff' : 'rgba(6, 9, 15, 0.9)';
     ctx.stroke();
+    if (i === mine && (look.pattern ?? 'solid') !== 'solid') {
+      // The player's own marker wears its trim: a line of it down the middle, nose to tail.
+      ctx.beginPath();
+      ctx.moveTo(size * 0.62, 0);
+      ctx.lineTo(-size * 0.3, 0);
+      ctx.lineWidth = Math.max(2, size * 0.22);
+      ctx.strokeStyle = cssOf(look.accent);
+      ctx.stroke();
+    }
     ctx.restore();
     ctx.globalAlpha = 1;
     if (i === mine) {
@@ -419,7 +429,7 @@ export function dashDoneSheet(before: Season, after: Season, takes: readonly Das
     .map((take, k) => {
       const look = lookOf(take.id);
       return `<li class="${take.id === 'player' ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${k + 1}</i><span>${nameOf(before, take.id)}</span>
+        <i>${k + 1}</i><span>${badgeOf(take.id)}${nameOf(before, take.id)}</span>
         <em>${take.leftover ? 'left over' : ''}</em>
         <b style="color:${KIND_COLOUR[take.kind]}">${rewardText(take)}</b>
       </li>`;

@@ -80,6 +80,7 @@ import {
 } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
+import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
 import { handicapLine, leagueLine } from './setup';
 import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
@@ -619,7 +620,7 @@ export function mountGarage(
         const picked = pick?.kind === 'racer' && pick.id === racer.id;
         return `<button class="racer ${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''} ${danger ? 'danger' : ''} ${picked ? 'picked' : ''}"
           data-do="racer" data-k="${racer.id}" style="--c:${cssOf(livery.primary)}">
-          <i>${racer.out ? '✕' : i + 1}</i><span>${racer.isPlayer ? 'YOU' : livery.tag}</span><b>${racer.points}</b>
+          <i>${racer.out ? '✕' : i + 1}</i><span>${badgeOf(racer.id)}${racer.isPlayer ? 'YOU' : livery.tag}</span><b>${racer.points}</b>
         </button>`;
       })
       .join('');
@@ -907,7 +908,7 @@ export function mountGarage(
     // What the ship was started with, said quietly: the hull it is built on and the league it is flown in.
     const hull = hullFrom(shown.garage.augments);
     const title = mine
-      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b>Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
+      ? `<button class="hullbtn ${pick?.kind === 'hull' ? 'picked' : ''}" data-do="hull" aria-label="Your ship${hull === undefined ? '' : `: ${HULL_NAME[hull]} hull`}, ${LEAGUES[season.league].name} league. What they are"><b><span class="num plate-${livery.plate ?? 'slant'}">${livery.number}</span>${badgeOf(shown.id)}Your ship</b><i>${hull === undefined ? '' : `${HULL_NAME[hull]} · `}${LEAGUES[season.league].name}</i></button>`
       : `<b>${shown.name}</b>${hull === undefined ? '' : `<span>${HULL_NAME[hull]} hull</span>`}`;
     const augments =
       held === 0

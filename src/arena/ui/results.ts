@@ -8,6 +8,7 @@
 // Every function here describes a sheet (`sheet.ts`) and draws nothing itself.
 
 import { cssOf, lookOf } from '../../render3d/livery';
+import { badgeOf } from './looks';
 import { augmentById } from '../sim/augments';
 import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
@@ -90,7 +91,7 @@ export function resultSheet(result: RoundResult): SheetSpec {
       const cut = result.cuts.includes(entrant.id) ? ' <u class="res-cut">cut</u>' : '';
       const prize = result.payouts[ship]?.total ?? 0;
       return `<li class="${ship === me ? 'me' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${report.place}</i><span>${ship === me ? 'You' : entrant.name}${cut}${wayOf(ship)}</span>
+        <i>${report.place}</i><span>${badgeOf(entrant.id)}${ship === me ? 'You' : entrant.name}${cut}${wayOf(ship)}</span>
         <em>${time}</em><b>${solo ? (prize > 0 ? `${CREDIT}${prize}` : '') : pacing ? '' : `+${result.scored[ship] ?? 0}`}</b>
       </li>`;
     })
@@ -186,7 +187,7 @@ export function overSheet(season: Season): SheetSpec {
     .map((racer, i) => {
       const look = lookOf(racer.id);
       return `<li class="${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${i + 1}</i><span>${racer.isPlayer ? 'You' : racer.name}</span>
+        <i>${i + 1}</i><span>${badgeOf(racer.id)}${racer.isPlayer ? 'You' : racer.name}</span>
         <em>${racer.out ? 'cut' : ''}</em><b>${racer.points}</b>
       </li>`;
     })

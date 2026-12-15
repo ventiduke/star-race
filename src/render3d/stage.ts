@@ -143,6 +143,14 @@ const ARENA_PITCH_TALL = (70 * Math.PI) / 180;
  * lit ceramic hull was over it, and a white ship was a white blur.
  */
 const BLOOM = { strength: 0.34, radius: 0.32, threshold: 1 } as const;
+/**
+ * On the turntable the camera is a ship's length from the ship, and the light
+ * off a glossy or a polished hull in a pale paint is most of the picture: at
+ * the strength a race is drawn with, seen 2026-12-15, a Sky hull in gloss was a
+ * white bar and an Orchid one in metal a flare over its own nose. A little is
+ * kept, so the engines still glow.
+ */
+const STUDIO_BLOOM = 0.08;
 
 const HOVER = 2.1;
 /** Ships fly one line; each is drawn in its own lane so three are three. */
@@ -690,6 +698,7 @@ export class Stage {
     this.sky?.update(this.camera, this.time, this.size.ratio);
 
     if (this.composer !== undefined) {
+      if (this.bloom !== undefined) this.bloom.strength = studio ? STUDIO_BLOOM : BLOOM.strength;
       this.composer.render(seconds);
     } else {
       if (this.sky !== undefined) this.renderer.render(this.sky.scene, this.camera);

@@ -81,6 +81,16 @@
   -webkit-text-stroke: 1.1px var(--pc, var(--ink));
 }
 
+/* A racer's own badge, before its name in a list: the size and the colour of the words. */
+.bdg {
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.28em;
+  vertical-align: -0.06em;
+  fill: currentColor;
+}
+
 /* --- Along the top: what this is, who is on the grid, the pass ------------ */
 
 .ps-top {
@@ -347,6 +357,9 @@
   border-bottom: 2px solid var(--p);
   white-space: nowrap;
 }
+.ps-plate > * {
+  flex: none;
+}
 .ps-plate .num {
   --pc: var(--p);
   font-size: var(--t-head);
@@ -454,7 +467,7 @@
   align-items: baseline;
   gap: var(--s3);
   padding: 0 var(--s2);
-  font: 600 var(--t-label) / 15px var(--display);
+  font: 600 var(--t-label) / 14px var(--display);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
   white-space: nowrap;
@@ -489,7 +502,6 @@
   grid-auto-rows: var(--tap);
   gap: var(--s1);
   overflow-x: auto;
-  overflow-y: hidden;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
   touch-action: pan-x;
@@ -638,7 +650,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: var(--s1);
   padding: var(--s2) var(--s3);
   background: var(--plate);
   border: 1px solid var(--rule);
@@ -669,7 +681,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 4px;
-  font: 600 var(--t-micro) / 13px var(--display);
+  font: 600 var(--t-micro) / 12px var(--display);
   font-style: normal;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -756,19 +768,20 @@
 /* --- Sizes ---------------------------------------------------------------- */
 
 /* A panel with the height for three rows shows every paint and every badge at once, and nothing slides:
-   a heading (15) and three rows of 44 with two gaps of 2 is 153. */
-@container (min-height: 153px) {
+   a heading (14), a gap (2) and three rows of 44 with two gaps of 2 is 152. That is every phone down to
+   320 px of height; under it there are two rows, and they slide. */
+@container (min-height: 152px) {
   .ps-strip {
     --cols: var(--ct);
   }
 }
 /* The sentence under them, where there are 21 px to spare: under two rows, or under three; and under one row always. */
-@container (min-height: 128px) and (max-height: 152.9px) {
+@container (min-height: 127px) and (max-height: 151.9px) {
   .ps-say {
     display: block;
   }
 }
-@container (min-height: 176px) {
+@container (min-height: 173px) {
   .ps-say {
     display: block;
   }
@@ -808,6 +821,19 @@
   }
   .ps-league {
     padding: var(--s2) 6px;
+  }
+}
+
+/* A narrow middle column: the plate under the ship says its number and its hull, and leaves the rule's name to the card. */
+@media (max-width: 700px) {
+  .ps-plate i {
+    display: none;
+  }
+}
+/* Narrower than this screen was made for: the grid gives way. */
+@media (max-width: 600px) and (min-aspect-ratio: 1/1) {
+  .ps-grid {
+    visibility: hidden;
   }
 }
 

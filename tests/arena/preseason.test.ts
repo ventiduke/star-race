@@ -16,9 +16,9 @@ import { defaultProfile, unlocksFor, unlocksOf, withLook, type Profile } from '.
 import { leagueTimes } from '../../src/arena/meta/renown';
 import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
-import { RIVALS } from '../../src/arena/sim/season';
+import { newSeason, RIVALS } from '../../src/arena/sim/season';
 import { HULL_TRAITS, LEAGUES } from '../../src/arena/sim/tuning';
-import { lookFor } from '../../src/arena/ui/looks';
+import { badgeOf, lookFor } from '../../src/arena/ui/looks';
 import {
   HULL_SHAPE,
   LOOK_TABS,
@@ -31,6 +31,7 @@ import {
   type LookTab,
   type PreFace,
 } from '../../src/arena/ui/preseason';
+import { overSheet } from '../../src/arena/ui/results';
 import { leagueFacts } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { lookKey, lookOf, setPlayerLook } from '../../src/render3d/livery';
@@ -354,6 +355,30 @@ describe('the look, from the screen to the ship', () => {
     expect(liveryOf({ ...DEFAULT_LOOK, paint: 'lagoon' }).ink).toBe(INK.light);
     // The fresh profile's ship is the game's own to the renderer: white lettering is what is not said.
     expect(lookKey(lookFor('needle', liveryOf(DEFAULT_LOOK)))).toBe(lookKey({ ...lookFor('needle', liveryOf(DEFAULT_LOOK)), ink: 0xffffff }));
+  });
+});
+
+describe('the look, wherever the player is named', () => {
+  it('puts the player\'s badge before their name, and nobody else\'s before theirs', () => {
+    // Nothing chosen and nothing said: the game's own look has no badge of the wearer's own.
+    expect(badgeOf('player')).toBe('');
+    setPlayerLook(lookFor('needle', liveryOf({ ...DEFAULT_LOOK, emblem: 'comet' })));
+    expect(badgeOf('player')).toContain(`d="${itemOf('emblem:comet')?.path}"`);
+    for (const rival of RIVALS) expect(badgeOf(rival.id), rival.name).toBe('');
+    // No badge is no picture.
+    setPlayerLook(lookFor('needle', liveryOf({ ...DEFAULT_LOOK, emblem: 'none' })));
+    expect(badgeOf('player')).toBe('');
+  });
+
+  it('is in the table a season ends on, and in the field beside the garage', () => {
+    setPlayerLook(lookFor('anvil', liveryOf({ ...DEFAULT_LOOK, paint: 'heather', emblem: 'chevron', plate: 'slant', number: '42' })));
+    const table = document.createElement('div');
+    table.innerHTML = sheetHtml(overSheet(newSeason(5)));
+    const rows = [...table.querySelectorAll<HTMLElement>('.res-order li')];
+    expect(rows).toHaveLength(RIVALS.length + 1);
+    expect(rows.filter((row) => row.querySelector('.bdg') !== null).map((row) => row.className.trim())).toEqual(['me']);
+    // The row is the paint's colour, as every row is its racer's.
+    expect(table.querySelector<HTMLElement>('.res-order li.me')?.style.getPropertyValue('--c')).toBe('#a596c3');
   });
 });
 
