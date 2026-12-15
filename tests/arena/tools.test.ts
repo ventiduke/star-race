@@ -14,7 +14,7 @@ import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
 import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
 import { renderPage } from '../../scripts/arena/page';
 import { runSeasons } from '../../scripts/arena/pool';
-import { addInto, foldSums, inOrder, meanSe, paired, seedOf, share, sigmas, table, type Sums } from '../../scripts/arena/stats';
+import { addInto, foldSums, inOrder, meanSe, paired, seedOf, share, shareSigmas, sigmas, table, type Sums } from '../../scripts/arena/stats';
 
 const TUNING = readFileSync(join(ROOT, 'src/arena/sim/tuning.ts'), 'utf8');
 const PARTS = readFileSync(join(ROOT, 'src/arena/sim/parts.ts'), 'utf8');
@@ -340,5 +340,31 @@ describe('the balance tools: the baseline', () => {
       ),
     };
     expect(compare(baseline, { census: nudged }, 3).filter((row) => row.moved)).toEqual([]);
+  });
+
+  it('does not take a share that came out at none in a small run for a share that has moved', () => {
+    // 14 titles in 200 seasons, and none in the first 40 of them: it happens one time in twenty, and by its own
+    // error — nothing — the small run would be sure of it.
+    const was = share(14, 200);
+    const now = share(0, 40);
+    expect(now.se).toBe(0);
+    expect(sigmas(was, now)).toBeGreaterThan(3);
+    expect(shareSigmas(was, now)).toBeGreaterThan(1.5);
+    expect(shareSigmas(was, now)).toBeLessThan(2);
+    // A share that really has gone is still seen to have: half the titles, and then none of forty.
+    expect(shareSigmas(share(100, 200), now)).toBeGreaterThan(5);
+    // The same either way round, nothing apart from itself, and where both runs are large it agrees with the plain sum of errors.
+    expect(shareSigmas(now, was)).toBe(shareSigmas(was, now));
+    expect(shareSigmas(was, was)).toBe(0);
+    expect(shareSigmas(share(0, 40), share(0, 200))).toBe(0);
+    expect(shareSigmas(share(60, 200), share(80, 200))).toBeCloseTo(sigmas(share(60, 200), share(80, 200)), 1);
+    // And the check uses it: a style's titles gone to none in a fifth of the seasons is not a balance that moved.
+    const style = baseline.census.styles.find((s) => s.titles.mean > 0.03 && s.titles.mean < 0.1);
+    if (style === undefined) throw new Error('no style with a small share of titles');
+    const fewer = {
+      ...baseline.census,
+      styles: baseline.census.styles.map((s) => (s.id === style.id ? { ...s, titles: share(0, 40) } : s)),
+    };
+    expect(compare(baseline, { census: fewer }, 3).filter((row) => row.moved)).toEqual([]);
   });
 });

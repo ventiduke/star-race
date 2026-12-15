@@ -54,6 +54,22 @@ export function sigmas(a: Est, b: Est): number {
   return se === 0 ? (gap === 0 ? 0 : Infinity) : gap / se;
 }
 
+/**
+ * How far apart two **shares** are, in standard errors of their difference — the error worked out
+ * from the two together, as if nothing had moved between them (the pooled share), and not from each
+ * alone. A share that came out 0 of 40 has no standard error of its own, and nothing is not how sure
+ * forty seasons can be: held against 7% of 200 by `sigmas` it reads as four standard errors apart,
+ * and it is under two.
+ */
+export function shareSigmas(a: Est, b: Est): number {
+  if (a.mean === null || b.mean === null || Number.isNaN(a.mean) || Number.isNaN(b.mean)) return 0;
+  if (!(a.n > 0) || !(b.n > 0)) return sigmas(a, b);
+  const pooled = (a.mean * a.n + b.mean * b.n) / (a.n + b.n);
+  const se = Math.sqrt(pooled * (1 - pooled) * (1 / a.n + 1 / b.n));
+  const gap = Math.abs(a.mean - b.mean);
+  return se === 0 ? (gap === 0 ? 0 : Infinity) : gap / se;
+}
+
 /** Sums: a number, a list of them, or a table of them by name, as deep as it likes. */
 export type Sums = number | Sums[] | { [key: string]: Sums };
 
