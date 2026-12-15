@@ -349,16 +349,9 @@ for (const phone of PHONES) {
    * star). Held to what the scene was made to show.
    */
   const shows = async (page, state, want) => {
+    // The card says it on its button, and in one word for a script.
     const said = await page.evaluate(() =>
-      [...document.querySelectorAll('#shop .s-card:not(.sold) .c-does')].map((el) => {
-        const text = (el.textContent ?? '').trim();
-        const tone = [...el.classList].find((c) => c.startsWith('t-')) ?? '';
-        if (/^Fits/.test(text)) return 'ship';
-        if (/bench$/.test(text)) return 'bench';
-        if (/^Spare \d+ of \d+$/.test(text)) return 'wait';
-        if (/^Adds/.test(text)) return 'star';
-        return tone === 't-done' ? 'done' : tone === 't-stop' ? 'none' : `"${text}"`;
-      }),
+      [...document.querySelectorAll('#shop .s-card:not(.sold)')].map((el) => el.getAttribute('data-lands') ?? '"?"'),
     );
     if (said.join(' ') !== want) errors.push(`${phone.name} ${state}: the cards say [${said.join(' ')}], and this scene is there to show [${want}]`);
   };

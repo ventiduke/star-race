@@ -86,18 +86,21 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   hull: stat('hull'),
   shield: stat('shield'),
   reactor: stat('reactor'),
-  surge: (v, e) => ({ long: `firing any ability: +${pct(v)}% top speed for ${e.surgeTime ?? 0}s` }),
-  scorch: (v, e) => ({ long: `weapon hits slow the target ${pct(v)}% for ${e.scorchTime ?? 0}s` }),
-  sling: (v, e) => ({ long: `passing a ship: +${pct(v)}% top speed for ${e.slingTime ?? 0}s` }),
-  regen: (v) => ({ long: `shields grow back ${times(v)} as fast` }),
-  shieldPace: (v) => ({ long: `+${pct(v)}% pace while any shield is up` }),
-  damage: (v) => ({ long: `weapons hit ${pct(v)}% harder` }),
-  range: (v) => ({ long: `weapons reach ${pct(v)}% further` }),
-  hasten: (v) => ({ long: `abilities charge ${pct(v)}% faster` }),
-  primed: () => ({ long: 'abilities start the race charged' }),
+  surge: (v, e) => ({
+    long: `firing any ability: +${pct(v)}% top speed for ${e.surgeTime ?? 0}s`,
+    short: `ability fired: +${pct(v)}% speed ${e.surgeTime ?? 0}s`,
+  }),
+  scorch: (v, e) => ({ long: `weapon hits slow the target ${pct(v)}% for ${e.scorchTime ?? 0}s`, short: `hits slow ${pct(v)}% for ${e.scorchTime ?? 0}s` }),
+  sling: (v, e) => ({ long: `passing a ship: +${pct(v)}% top speed for ${e.slingTime ?? 0}s`, short: `pass a ship: +${pct(v)}% speed ${e.slingTime ?? 0}s` }),
+  regen: (v) => ({ long: `shields grow back ${times(v)} as fast`, short: `shield regen ×${v}` }),
+  shieldPace: (v) => ({ long: `+${pct(v)}% pace while any shield is up`, short: `+${pct(v)}% pace while shielded` }),
+  damage: (v) => ({ long: `weapons hit ${pct(v)}% harder`, short: `+${pct(v)}% weapon damage` }),
+  range: (v) => ({ long: `weapons reach ${pct(v)}% further`, short: `+${pct(v)}% weapon reach` }),
+  hasten: (v) => ({ long: `abilities charge ${pct(v)}% faster`, short: `charge ${pct(v)}% faster` }),
+  primed: () => ({ long: 'abilities start the race charged', short: 'start charged' }),
   brake: (v) => ({ long: `brakes ${pct(v)}% harder` }),
   steady: (v) => ({ long: v === 0 ? 'never runs wide' : `runs wide ${pct(1 - v)}% less` }),
-  scoop: (v) => ({ long: `tow ${pct(v)}% stronger, reaching ${pct(v * SCOOP_REACH)}% further`, short: `tow ${pct(v)}% stronger` }),
+  scoop: (v) => ({ long: `tow ${pct(v)}% stronger, reaching ${pct(v * SCOOP_REACH)}% further`, short: `tow +${pct(v)}%, reach +${pct(v * SCOOP_REACH)}%` }),
   reflect: (v) => ({ long: `throws back ${pct(v)}% of weapon damage` }),
   jam: (v) => ({ long: `${pct(v)}% of shots at it miss` }),
   dodge: (v) => ({ long: `${pct(v)}% of all enemy fire misses — mines and pulses too`, short: `${pct(v)}% of all enemy fire misses` }),
@@ -229,9 +232,19 @@ export function partText(part: PartDef, star: 1 | 2 | 3): string {
 export const setText = (faction: Faction, level: number): string =>
   describeText(FACTION_SETS[faction][level - 1] ?? {});
 
-/** Every level of a set: how many it takes, and what it gives. */
-export const setSteps = (faction: Faction): readonly { readonly size: number; readonly text: string }[] =>
-  FACTION_SETS[faction].map((_, k) => ({ size: SET_SIZES[k] as number, text: setText(faction, k + 1) }));
+/**
+ * What a faction's set gives at a level, from 1, for a shop card: every fact
+ * of the long form, each in its short form, in one run. A card has three or
+ * four lines for it, under four others.
+ */
+export const setShort = (faction: Faction, level: number): string =>
+  describe(FACTION_SETS[faction][level - 1] ?? {})
+    .map((fact) => fact.short)
+    .join(' · ');
+
+/** Every level of a set: how many it takes, and what it gives, long and short. */
+export const setSteps = (faction: Faction): readonly { readonly size: number; readonly text: string; readonly short: string }[] =>
+  FACTION_SETS[faction].map((_, k) => ({ size: SET_SIZES[k] as number, text: setText(faction, k + 1), short: setShort(faction, k + 1) }));
 
 /** What an augment does, as facts: what it gives, the set it counts toward, and what it hands over now. */
 export function augmentFacts(augment: AugmentDef): Fact[] {

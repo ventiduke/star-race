@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { partText } from '../../src/arena/sim/describe';
+import { describe as said, partText, setShort, setText } from '../../src/arena/sim/describe';
 import { starsOf } from '../../src/arena/sim/build';
 import { costOf, garageStats, landsOn, newGarage, waitingOf, whyNot, type Garage } from '../../src/arena/sim/garage';
-import { CLASS_NAME, FACTION_NAME, PARTS, partById } from '../../src/arena/sim/parts';
-import { COPIES_FOR, KIT, SET_SIZES, SHOP_SIZE } from '../../src/arena/sim/tuning';
+import { CLASS_NAME, FACTION_NAME, PARTS, partById, type Faction } from '../../src/arena/sim/parts';
+import { COPIES_FOR, FACTION_SETS, KIT, SET_SIZES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { cardFactsOf, factsOf, RULE_LINE, wordOf } from '../../src/arena/ui/partText';
-import { arrivalOf, arrivalText, outcomeOf, refusalOf, shopHtml, spareComponent, wayOut } from '../../src/arena/ui/shop';
+import { arrivalOf, arrivalText, outcomeOf, refusalOf, SET_RULE, shopHtml, spareComponent, stepOf, wayOut } from '../../src/arena/ui/shop';
 
 // The owner, 2026-12-14: "Not seeing all the info on the cards made it impossible to scan my five
 // options quickly, I had to tap each one." So: five cards, everything on each, one tap to buy.
@@ -70,12 +70,14 @@ describe('the shop: five cards with everything on them', () => {
       for (const chip of facts.chips) expect(text(card(i).querySelector('.c-facts')), part.name).toContain(`+${chip.value}`);
       for (const line of [...facts.lines, ...facts.tags]) expect(text(card(i).querySelector('.c-facts')), part.name).toContain(line);
       expect(text(card(i).querySelector('.c-set')), part.name).toMatch(new RegExp(`^${FACTION_NAME[part.faction]} \\d/\\d`));
-      expect(text(card(i).querySelector('.c-does')), part.name).toBe(outcomeOf(g, part.id).text);
-      // And one button that buys it at one tap, with the price on it.
+      // What the set's next step gives, in its own numbers: no Aegis mod is aboard, so the first.
+      expect(text(card(i).querySelector('.c-step')), part.name).toBe(setShort(part.faction, 1));
+      // And one button that buys it at one tap, with the price on it and what buying does.
       const buy = card(i).querySelector('button.c-buy');
       expect(buy?.getAttribute('data-do')).toBe('buy');
       expect(buy?.getAttribute('data-i')).toBe(String(i));
-      expect(text(buy)).toBe(`Buy◈ ${costOf(part.id)}`);
+      expect(text(buy)).toBe(`Buy◈ ${costOf(part.id)}${outcomeOf(g, part.id).text}`);
+      expect(text(buy?.querySelector('.c-does') ?? null), part.name).toBe(outcomeOf(g, part.id).text);
     });
   });
 
@@ -99,7 +101,11 @@ describe('the shop: five cards with everything on them', () => {
     const { card } = drawn(g);
     expect(text(card(0).querySelector('.c-does'))).toBe('Fits now');
     expect(card(0).querySelector('.c-does')?.classList.contains('t-go')).toBe(true);
-    expect(text(card(0).querySelector('.c-set'))).toBe(`Aegis 2/${SET_SIZES[0]}set bonus`);
+    expect(text(card(0).querySelector('.c-tie'))).toBe(`Aegis 2/${SET_SIZES[0]}`);
+    expect(text(card(0).querySelector('.c-set em'))).toBe('set bonus');
+    // The step it completes, lit: what it gives, there on the card.
+    expect(card(0).querySelector('.c-set')?.classList.contains('lift')).toBe(true);
+    expect(text(card(0).querySelector('.c-step'))).toBe(setShort('aegis', 1));
     expect(card(0).classList.contains('lift')).toBe(true);
   });
 
@@ -109,7 +115,11 @@ describe('the shop: five cards with everything on them', () => {
     const { card } = drawn(g);
     expect(text(card(0).querySelector('.c-does'))).toBe('To the bench');
     expect(card(0).querySelector('.c-does')?.classList.contains('t-hold')).toBe(true);
-    expect(text(card(0).querySelector('.c-set'))).toBe(`Aegis 1/${SET_SIZES[0]}`);
+    expect(text(card(0).querySelector('.c-tie'))).toBe(`Aegis 1/${SET_SIZES[0]}`);
+    // Not lit: buying it leaves the set where it is. What the step would give is still there to read.
+    expect(card(0).querySelector('.c-set em')).toBeNull();
+    expect(card(0).querySelector('.c-set')?.classList.contains('next')).toBe(true);
+    expect(text(card(0).querySelector('.c-step'))).toBe(setShort('aegis', 1));
     expect(card(0).querySelector('button.c-buy')?.getAttribute('data-do')).toBe('buy');
   });
 
@@ -159,7 +169,8 @@ describe('the shop: five cards with everything on them', () => {
       if (short > 0) {
         expect(card(i).classList.contains('dear'), id as string).toBe(true);
         expect(button?.disabled).toBe(true);
-        expect(text(button)).toBe(`Need ◈ ${short} more`);
+        // And what it would do, all the same: whether it is worth selling something for.
+        expect(text(button)).toBe(`Need ◈ ${short} more${outcomeOf(g, id as string).text}`);
         expect(button?.getAttribute('data-do')).toBeNull();
       } else if (whyNot(g, i) === undefined) {
         expect(card(i).classList.contains('dear')).toBe(false);
@@ -180,7 +191,7 @@ describe('the shop: five cards with everything on them', () => {
     );
     expect(refusalOf(g, 3)).toEqual({ kind: 'room' });
     const { card } = drawn(g);
-    expect(text(card(3).querySelector('.c-does'))).toBe('No room');
+    expect(card(3).getAttribute('data-lands')).toBe('none');
     const way = wayOut(g, 'winglets');
     expect(way).toEqual({ kind: 'sell', index: 1, id: 'air-brake' });
     const button = card(3).querySelector('button.c-buy');
@@ -229,7 +240,8 @@ describe('the shop: five cards with everything on them', () => {
     expect(refusalOf(g, 0)).toEqual({ kind: 'maxed' });
     const { card } = drawn(g);
     expect(text(card(0).querySelector('.c-own'))).toBe('On ship ★★★');
-    expect(text(card(0).querySelector('.c-does'))).toBe('Has every star');
+    expect(card(0).getAttribute('data-lands')).toBe('done');
+    expect(text(card(0).querySelector('button.c-buy'))).toBe('Has every star');
     expect(card(0).querySelector<HTMLButtonElement>('button.c-buy')?.disabled).toBe(true);
     expect(card(0).querySelector('.c-pips')).toBeNull();
   });
@@ -259,6 +271,9 @@ describe('the shop: five cards with everything on them', () => {
   it('says the rule under the cards until one is touched, and then that card\'s sentences: a bonus, never the only place', () => {
     const g = garage();
     expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(RULE_LINE);
+    // Not "touch a card for its set": the set is on the card. What the card does not say is how a set is counted.
+    expect(text(drawn(g).root.querySelector('.s-strip'))).toContain(SET_RULE);
+    expect(text(drawn(g).root.querySelector('.s-strip'))).not.toMatch(/touch/i);
     const touched = drawn(g, { touched: 0 });
     const strip = text(touched.root.querySelector('.s-strip'));
     expect(strip).toContain(partText(partById('jammer'), 1));
@@ -266,6 +281,61 @@ describe('the shop: five cards with everything on them', () => {
     expect(touched.card(0).classList.contains('touched')).toBe(true);
     // The rule is said with the sim's number in it, in words.
     expect(RULE_LINE).toBe(`Buy a part and it fits. ${wordOf(KIT).charAt(0).toUpperCase()}${wordOf(KIT).slice(1)} spares add a star.`);
+  });
+});
+
+describe("the step of a set, on the card", () => {
+  const FACTIONS = Object.keys(FACTION_SETS) as Faction[];
+  /** The numbers a phrase carries, in order: "twice" is a two. */
+  const numbers = (phrase: string): number[] => (phrase.replace(/\btwice\b/g, '2').match(/\d+(\.\d+)?/g) ?? []).map(Number);
+  /** The words in a phrase that name something, rather than join it up. */
+  const names = (phrase: string): Set<string> =>
+    new Set((phrase.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((word) => !['while', 'with', 'that', 'than', 'every', 'what'].includes(word)));
+
+  it('says, short, every effect the long form says, with the same numbers', () => {
+    for (const faction of FACTIONS) {
+      FACTION_SETS[faction].forEach((effect, k) => {
+        const facts = said(effect);
+        // The card's line is the short forms of exactly the facts of the sentences, in their order.
+        expect(setShort(faction, k + 1)).toBe(facts.map((fact) => fact.short).join(' · '));
+        expect(setText(faction, k + 1).split('. ').length, `${faction} ${k + 1}`).toBe(facts.length);
+        for (const fact of facts) {
+          const where = `${faction} ${k + 1} ${fact.key}: "${fact.short}" / "${fact.long}"`;
+          expect(numbers(fact.short), where).toEqual(numbers(fact.long));
+          // And it is about the same thing: a word that names it is in both.
+          const shared = [...names(fact.short)].filter((word) => [...names(fact.long)].some((other) => other.startsWith(word.slice(0, 5))));
+          expect(shared.length, where).toBeGreaterThan(0);
+        }
+      });
+    }
+  });
+
+  it('is short enough for the narrowest card: four lines of one 110 px wide, the set and its count run in', () => {
+    // The screen check (scripts/arena-ui-check.mjs) is the judge of fitting; this stops a step growing past it unseen.
+    for (const faction of FACTIONS) {
+      FACTION_SETS[faction].forEach((_, k) => expect(setShort(faction, k + 1).length, `${faction} ${k + 1}`).toBeLessThanOrEqual(84));
+    }
+  });
+
+  it('is the step buying completes, lit; else the next; and of a set with every step, the last, which it has', () => {
+    const last = SET_SIZES.length;
+    expect(stepOf('drift', 1, true)).toMatchObject({ size: SET_SIZES[0], state: 'lift' });
+    expect(stepOf('drift', 0, false)).toMatchObject({ size: SET_SIZES[0], state: 'next' });
+    expect(stepOf('drift', 1, false)).toMatchObject({ size: SET_SIZES[1], state: 'next' });
+    expect(stepOf('drift', last, true)).toMatchObject({ size: SET_SIZES[last - 1], state: 'lift' });
+    expect(stepOf('drift', last, false)).toMatchObject({ size: SET_SIZES[last - 1], state: 'have' });
+    // Its words are the set's, with nothing added: only spaces that keep a number with what it counts.
+    expect(stepOf('aegis', 1, false).text.replace(/\u00a0/g, ' ')).toBe(setShort('aegis', 2));
+  });
+
+  it('is on the card of a mod of a set that has every step, saying what it has', () => {
+    // Four Forge mods aboard and no slot free: its last step is had, and another Forge part says so rather than nothing.
+    const forge = { slots: 4, parts: [mod('air-brake'), mod('fusion-drive'), mod('missile-rack'), mod('reactive-armor')] };
+    const g = garage({ ...forge, shop: ['salvage-rig', 'jammer', 'gyro', 'winglets', 'emp'] });
+    const { card } = drawn(g);
+    expect(text(card(0).querySelector('.c-tie'))).toBe(`Forge ${SET_SIZES[1]}/${SET_SIZES[1]}`);
+    expect(card(0).querySelector('.c-set')?.classList.contains('have')).toBe(true);
+    expect(text(card(0).querySelector('.c-step'))).toBe(setShort('forge', SET_SIZES.length));
   });
 });
 

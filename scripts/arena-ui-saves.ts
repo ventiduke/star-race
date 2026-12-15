@@ -115,12 +115,16 @@ const shops: Record<string, Season> = {
     loose: [...spares('ion-thruster', KIT - 1), 'winglets', 'shield-cell', 'gyro', 'gyro'].slice(0, BENCH_START - 1),
     shop: ['ion-thruster', 'torque-coil', 'winglets', 'mine-layer', 'tow-scoop'],
   })),
-  /** The most a card ever has to say, five abreast: every navigation part, a two-line name, and a mod a star short of three. */
+  /**
+   * The most a card ever has to say, five abreast: every navigation part, a two-line name, a mod a star short of
+   * three — and under it the longest step of a set there is (Helix's second, with a Capacitor making it two of
+   * four), beside a card that completes a step (Forge's second).
+   */
   wordy: hand(newSeason(7), () => ({
     credits: 30,
     slots: 9,
     benchSlots: BENCH_MOST,
-    parts: [mod('reactive-armor', 2), mod('missile-rack'), mod('air-brake'), mod('race-uplink', 2)],
+    parts: [mod('reactive-armor', 2), mod('missile-rack'), mod('air-brake'), mod('race-uplink', 2), mod('capacitor')],
     loose: ['reactive-armor', ...spares('race-uplink', KIT - 1)],
     shop: ['race-uplink', 'evasion-plotter', 'reactive-armor', 'prospector', 'debris-scanner'],
   })),

@@ -99,16 +99,18 @@
 
 /* --- The cards ---------------------------------------------------------------
 
-   Seven rows, and the five cards share them: each card is a column of one
+   Six rows, and the five cards share them: each card is a column of one
    grid and takes its rows from it, so a fact is on the same line on every
-   card and can be read straight across. What it does is the row that
+   card and can be read straight across — the type and price, the name, what
+   it does, its set and what the set's step gives, what is owned of it, and
+   the button, which says what buying it does. What it does is the row that
    stretches; the button is the foot. */
 
 .s-cards {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   column-gap: 6px;
   row-gap: 0;
 }
@@ -116,9 +118,9 @@
   grid-row: 1 / -1;
   display: grid;
   grid-template-rows: subgrid;
-  row-gap: 3px;
+  row-gap: 2px;
   min-width: 0;
-  padding: var(--s2) 6px 6px;
+  padding: 3px 6px var(--s2);
   background: var(--plate);
   border: 1px solid var(--rule);
   border-top: 3px solid var(--k);
@@ -127,7 +129,7 @@
 /* A browser without subgrid: each card lays out its own rows, and the lines no longer meet across. */
 @supports not (grid-template-rows: subgrid) {
   .s-card {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   }
 }
 /* Something of it is owned already: this one is a step toward a star. */
@@ -194,7 +196,6 @@
   /* Never over the line below: a card that has more to say than it has room for is cut here, where the screen check will see it. */
   min-height: 0;
   overflow: hidden;
-  padding-top: var(--s1);
 }
 /* The star these are the numbers of, on a card that is a step toward it: "at ★★". */
 .c-at {
@@ -235,43 +236,60 @@
   text-wrap: balance;
 }
 
-/* Its faction, and where that set stands. */
+/* Its faction and where that set stands, and run in after it what the set's step gives: the one this card completes,
+   lit; or the next; or, of a set with every step, the last, which it has. In the set's own numbers, short
+   (`setShort`): the sentences are in the strip and the garage. */
 .c-set {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 var(--s2);
-  font: 600 var(--t-micro) / 1.2 var(--display);
+  min-width: 0;
+  font: 500 var(--t-label) / 13px var(--display);
+  color: var(--soft);
+}
+.c-tie {
+  margin-right: var(--s1);
+  font: 700 var(--t-micro) / 13px var(--display);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--soft);
 }
 .c-set .fi {
-  flex: none;
+  display: inline-block;
   width: 9px;
   height: 9px;
+  margin-right: var(--s2);
 }
 .c-set .fi svg {
   display: block;
   width: 100%;
   height: 100%;
 }
-.c-set b {
-  font: inherit;
-  font-weight: 700;
+.c-step {
+  color: var(--ink);
 }
-/* Buying this takes the set up a step, there and then. */
-.c-set.hit {
+/* A set with every step: what it says is had already. */
+.c-set.have .c-step {
+  color: var(--soft);
+}
+/* Buying this completes the step, there and then: said in two words beside the count, and the step lit. */
+.c-set.lift {
+  margin: 0 -3px;
+  padding: 1px 3px 2px;
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--green);
+}
+.c-set.lift .c-tie {
   color: var(--green);
 }
 .c-set em {
-  padding: 0 var(--s2);
+  margin-right: var(--s1);
+  padding: 0 3px;
   background: var(--green);
   color: var(--on-accent);
-  font: inherit;
-  font-weight: 700;
+  font: 700 var(--t-micro) / 13px var(--display);
   font-style: normal;
   letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* What is owned of it: where the mod is, its stars, and the spares toward the next. */
@@ -314,9 +332,13 @@
   box-shadow: none;
 }
 
-/* What buying it does, this instant. */
-.c-does {
-  font: 700 var(--t-body) / 1.1 var(--display);
+/* What buying it does, this instant: on the button that does it, in its own colour. */
+.c-buy .c-does {
+  flex-basis: auto;
+  margin-top: 1px;
+  padding: 0 var(--s2);
+  background: var(--plate);
+  font: 700 var(--t-micro) / 1.25 var(--display);
   letter-spacing: var(--ls-name);
   text-transform: uppercase;
 }
@@ -343,7 +365,6 @@
   gap: 0 var(--s3);
   min-width: 0;
   min-height: var(--tap);
-  margin-top: var(--s1);
   padding: var(--s1) var(--s2);
   background: var(--cyan);
   color: var(--on-accent);
@@ -519,7 +540,7 @@
   }
   .s-card {
     grid-row: auto;
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   }
   .s-strip {
     display: none;
