@@ -999,11 +999,17 @@ export const RIVAL_MINDS: Record<
 //             field at 0 (100 seasons, seeds 1000 on) — and is *easier* for
 //             a player who buys for pace alone, because it has spent on
 //             armour what it would have spent on the guns that slow that
-//             player down (half the wrecks). That is the difference
-//             between Club and Works: the pace-per-credit searcher takes 14%
-//             of titles from a field at 0.3, 15% at 0.6 and 28% at 1 (100 to
-//             200 seasons each) — where three rerolls for thirty, or Rookie-
-//             sized misjudgement, hardly move it.
+//             player down (half the wrecks). That was the difference
+//             between Club and Works when it was measured (2026-12-14): the
+//             pace-per-credit searcher took 14% of titles from a field at
+//             0.3, 15% at 0.6 and 28% at 1 (100 to 200 seasons each) — where
+//             three rerolls for thirty, or Rookie-sized misjudgement, hardly
+//             moved it. Club is at 0.8, not 1, because of the same trade
+//             (2026-12-15, 200 seasons each, seeds 1000 on, Club rivals with
+//             `fancy` 0.7): at 0.5 the searcher takes 33% ±3.3 of titles and
+//             a ship is wrecked 0.93 times a race; at 0.8, 37% ±3.4 and 0.79.
+//             Fewer guns is an easier field for a ship built for pace and a
+//             quieter race; 0.8 is where the wrecks are under 0.8.
 //   pride     seconds a race a **signature** mod is worth to its rival on top
 //             of what it does, for each star: how far it will go to be itself.
 //             A rival with none is nine of the same shopper; one with a lot
@@ -1016,7 +1022,10 @@ export const RIVAL_MINDS: Record<
 //             (0.64), and a rival is itself nearly nine times in ten. (It
 //             was being raised to 1.1 when three alike made a mod and a
 //             signature was hard to come by; one copy a mod made it easy,
-//             and 1.1 is now only more guns.)
+//             and 1.1 is now only more guns. All of that was measured before
+//             Club's rivals had favourites and with `spread` at 1: as Club is
+//             now a ship is wrecked 0.79 times a race at 0.7, and has two
+//             signature mods by race six 79% of the time.)
 //   misjudge  how wrong it is about what things are worth: each rival, each
 //             season, likes each part more or less than it should by a factor
 //             drawn from its own dice, e^(misjudge × a normal draw). It only
@@ -1032,6 +1041,21 @@ export const RIVAL_MINDS: Record<
 //             rival with no favourites. This is the step
 //             between Club and Works that a player can see on a rival's ship
 //             and use: in Club each rival flies a part or two it should not.
+//             It is what made Club a middle league. Of Rookie's handicaps
+//             put into Club one at a time, only never levelling and never
+//             selling moved a scripted regular (cut at race eight in 54% of
+//             seasons; 22% and 32%), and they handed the searcher 79% and
+//             70% of titles where it had 22% (100 seasons each); never
+//             rerolling left the regular where it was. This moves the
+//             regular and leaves a field to beat. 200 seasons each (seeds 1000 on, `arena:ladder
+//             --league club`), Club without it (`fancy` 0, `spread` 1) and
+//             as it is (0.7 and 0.8): the casual who rerolls reaches race
+//             nine 25% and 45% of the time; the regular, who also buys
+//             experience, 40% and 62%, for 1% ±0.7 and 3% ±1.1 of titles;
+//             the searcher takes 23% ±3.0 and 37% ±3.4. And the field is
+//             more level for it: the rivals' average ranks run from 3.83 to
+//             7.68 without, 4.31 to 6.21 with, and the winner of race one
+//             takes the title 26% and 20% of the time (`arena:census`).
 //   sells     1: a weak mod is swapped out for a better one and sold.
 //   spends    1: it spends down before the end; 0: it banks to the last.
 //   idle      credits it leaves in its pocket every visit and never spends.
@@ -1075,13 +1099,19 @@ export const DEFAULT_LEAGUE: 'rookie' | 'club' | 'works' = 'club';
 
 /**
  * The league the new-season sheet has chosen the first time anybody sees it:
- * not `DEFAULT_LEAGUE`. Measured on 200 seasons a script (seeds 1000 on,
- * 2026-12-14, `npm run arena:ladder`): a player who fits what is new,
- * collects spares, rerolls and buys experience when the ship is full is cut
- * at race eight in 88% of Club seasons and takes no title; in Rookie it is
- * cut in 17% and takes a third of them. A first season has to be one that can
- * be survived. Club and Works are on the same sheet, and what was last chosen
- * is remembered.
+ * not `DEFAULT_LEAGUE`. A first season has to be one that can be survived by
+ * somebody who has not found the reroll button yet, and that is the test: a
+ * script that fits what is new, pace first, collects spares, and never
+ * rerolls or buys experience (`casual`) should reach race nine at least half
+ * the time. Measured on 200 seasons a script (seeds 1000 on, 2026-12-15,
+ * `npm run arena:ladder -- --league L`): in Rookie it does 76% of the time,
+ * in Club 16%; one that buys the leftmost thing it can afford (`novice`)
+ * does 21% and 1%. Club is a middle league now and not a wall — the same
+ * player who has found rerolls reaches race nine in 45% of Club seasons, and
+ * with experience too in 62% — but it is the second league, not the first.
+ * (Rookie is gentle to the point of a walkover for that player: 63% of
+ * titles with rerolls alone.) Club and Works are on the same sheet, and what
+ * was last chosen is remembered.
  */
 export const FIRST_LEAGUE: 'rookie' | 'club' | 'works' = 'rookie';
 
