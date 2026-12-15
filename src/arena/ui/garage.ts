@@ -739,7 +739,7 @@ export function mountGarage(
               ? 'new forks · choose'
               : routeLine(circuitOf(now), garageStats(garage), garage, shapeOf(now))
         }</em></button>
-        <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : soloDue(now) ? 'Solo run' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
+        <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : soloDue(now) ? 'Solo run' : isFinal(now.round, shapeOf(now)) ? 'Race the final' : 'Race'}</button>
       </div>`;
   }
 

@@ -63,6 +63,17 @@ describe('the garage, drawn', () => {
     season = newSeason(7);
   });
 
+  it('calls the last race of a sprint the final, on the button as in the bar', () => {
+    const { garage } = stand();
+    // A sprint's last race is its ninth: the button once asked a full season's sixteenth.
+    const sprint = newSeason(7, { length: 'sprint' });
+    garage.render({ ...sprint, round: 8, pacing: 0, solos: 3 });
+    expect(document.querySelector('[data-do="race"]')?.textContent).toBe('Race the final');
+    expect(document.querySelector('#top')?.textContent).toContain('Final');
+    garage.render({ ...sprint, round: 7, pacing: 0, solos: 3 });
+    expect(document.querySelector('[data-do="race"]')?.textContent).toBe('Race');
+  });
+
   it('shows no strip when nothing is picked and there is nothing to say', () => {
     const { garage } = stand();
     garage.render(season);
