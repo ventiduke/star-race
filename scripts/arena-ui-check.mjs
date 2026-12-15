@@ -8,7 +8,7 @@
 // locked, the drawing that stands in for the turntable, and a profile part-way
 // along the pass), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
-// augment choice, the pass and the profile, and the end of a season (as champion,
+// augment choice (the newest augments offered too), the pass and the profile, and the end of a season (as champion,
 // cut, and in the middle; a reward worn from it; a reload on it) under headless Chromium at
 // 844x390, 667x375 and 740x320 — and once more at 844x390 with a notch and a
 // home bar emulated — and fails (exit 1) on any of four things a phone cannot
@@ -25,7 +25,7 @@
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
 // `--only` is the phones to look at and `--scenes` the scenes (setup, looks, end, fresh,
-// nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
+// augments, nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
 // nothing about one that has to fit Barlow, and a dev server in a git worktree
@@ -513,6 +513,16 @@ for (const phone of PHONES) {
       await skip(page);
       await snap(page, 'results-looked');
       await page.close();
+    },
+    // The augment choice with the newest augments on it: three cards, each with its words whole.
+    async augments() {
+      for (const save of ['augbuild', 'augrule']) {
+        const page = await open(save);
+        const cards = await page.evaluate(() => document.querySelectorAll('#modal [data-do=augment]').length);
+        if (cards !== 3) errors.push(`${phone.name} augments: ${save} shows ${cards} augments to choose from, not three`);
+        await snap(page, `augment-${save}`);
+        await page.close();
+      }
     },
     async fresh() {
       const page = await open('fresh');

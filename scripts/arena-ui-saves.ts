@@ -193,6 +193,9 @@ const saves: Record<string, Season> = {
   r7out: hand(at(7), () => ({ parts: [] }), { points: 0 }),
   r15: rich(at(15)),
   augment: augmentDue(),
+  /** The same choice with the newest augments offered, the longest-spoken of them: a build, a rule, money. */
+  augbuild: { ...augmentDue(), offer: ['supply-line', 'keystone', 'reserves'] },
+  augrule: { ...augmentDue(), offer: ['hot-restart', 'underdog', 'strongroom'] },
   /** The end of a season: as champion (Club), cut at the first cut (Club), and somewhere in the middle (Rookie). */
   endchamp: crowned(flown(41, 'club')),
   endcut: flown(42, 'club', true),
