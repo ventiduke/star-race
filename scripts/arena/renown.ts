@@ -51,7 +51,9 @@ export interface Career {
 /**
  * A career: the seasons, in order, paid into one profile from nothing, as the
  * game pays them. Nobody is choosing which contract to chase, and the free
- * swap is never used: what a script happens to finish is the floor.
+ * swap is never used: what a script happens to finish is the floor. The deck
+ * is the real one — contracts this hull or league cannot finish set aside, and
+ * one not done in its seasons rested (`meta/contracts.ts`).
  */
 export function careerOf(records: readonly RenownRecord[]): Career {
   let profile = defaultProfile();

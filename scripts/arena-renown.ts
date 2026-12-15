@@ -50,12 +50,12 @@ tool(async () => {
     }
   }
   console.log(`arena:renown — ${sayRun(cli)}; each script in the player's seat. The pass is ${PASS_TOTAL} Renown.\n`);
-  console.log('league  script           rank  top4   a season pays   two contracts -> seasons   first season, tier:share          mid-table first (4th-7th)   career, no contract chased');
+  console.log('league  script           rank  top4   a season pays   two contracts -> seasons   first season, tier:share          mid-table first (4th-7th)   career: no swap, no contract chased');
   for (const row of rows) {
     const tiers = Object.entries(row.firstTier).map(([tier, part]) => `${tier}:${pct(part).trim()}`).join(' ');
     const mid = `n=${row.midSeasons} ${Object.entries(row.midTier).map(([tier, n]) => `${tier}:${n}`).join(' ')}`;
     console.log(
-      `${row.league.padEnd(7)} ${row.script.padEnd(15)} ${row.rank.mean.toFixed(2).padStart(5)}  ${pct(row.topFour.mean)}   ${row.base.mean.toFixed(0).padStart(5)} ±${row.base.se.toFixed(0).padStart(2)}      ${row.withTwo.toFixed(0).padStart(5)} -> ${String(row.seasonsWithTwo).padStart(3)}           ${tiers.padEnd(32)}  ${mid.padEnd(26)}  ${(row.careerSeasons === 0 ? `>${row.seasons}` : String(row.careerSeasons)).padStart(4)} seasons, ${row.careerPaid.toFixed(0)} a season`,
+      `${row.league.padEnd(7)} ${row.script.padEnd(15)} ${row.rank.mean.toFixed(2).padStart(5)}  ${pct(row.topFour.mean)}   ${row.base.mean.toFixed(0).padStart(5)} ±${row.base.se.toFixed(0).padStart(2)}      ${row.withTwo.toFixed(0).padStart(5)} -> ${String(row.seasonsWithTwo).padStart(3)}           ${tiers.padEnd(32)}  ${mid.padEnd(26)}  ${(row.careerSeasons === 0 ? `>${row.seasons}` : String(row.careerSeasons)).padStart(4)} seasons, ${row.careerPaid.toFixed(0)} a season, ${row.careerContracts.toFixed(2)} contracts`,
     );
   }
   console.log('\nHow often each contract would be finished in a season, had it been active (what it pays before the league):\n');

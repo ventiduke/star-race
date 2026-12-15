@@ -74,6 +74,22 @@ describe('the pace of the pass', () => {
     expect(2 * MEAN_CONTRACT * LEAGUES.club.renown).toBeLessThan((track + 2 * MEAN_CONTRACT * LEAGUES.club.renown) / 2);
   });
 
+  it('takes the middle of a Club field to tier 30 within 24 seasons without ever swapping or chasing a contract', () => {
+    // The deck as the game deals it: another hull's hours and the Works papers set aside for a season that can do them,
+    // and a contract not done in its two seasons back in the deck. Before that, such a player's board filled with
+    // contracts it could not finish and stayed full: 0.06 to 0.11 finished a season, the pass in 27 to 28.
+    // These twelve seasons, flown three times over: the slow edge of the target, and on it (24).
+    const career = careerOf([...club, ...club, ...club]);
+    expect(career.seasonsToFull, 'seasons to tier 30').toBeGreaterThanOrEqual(16);
+    expect(career.seasonsToFull, 'seasons to tier 30').toBeLessThanOrEqual(24);
+    const perSeason = career.contracts.reduce((a, b) => a + b, 0) / career.contracts.length;
+    expect(perSeason, 'contracts finished a season').toBeGreaterThanOrEqual(1.2);
+    // And it never goes long without one: no stretch of four seasons finishes none.
+    for (let i = 0; i + 4 <= career.contracts.length; i += 1) {
+      expect(career.contracts.slice(i, i + 4).reduce((a, b) => a + b, 0), `seasons ${i + 1} to ${i + 4}`).toBeGreaterThan(0);
+    }
+  });
+
   it('pays no contract more than a fifth of a typical season', () => {
     // Typical: what a season pays this player on average, before the league and before any contract or
     // first-hull bonus. And, for the seasons that ended fourth to seventh — which pay less — what such
