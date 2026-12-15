@@ -143,6 +143,31 @@ first cut and fifth to seventh after the second.
 owner found that too fast — _we need probably two more races between each
 cut_ — a circuit was dealt and gone before a ship had been built for it.
 
+### A sprint
+
+**A season can be a sprint**, chosen on the new-season sheet beside the
+league (_Full · 16 races_ or _Sprint · 9 races_) and kept in the profile's
+setup with the hull and the league. The rules are the same; only the table is
+another: `SPRINT_STAGES` in `tuning.ts`, beside `STAGES`, and every rule that
+says when something happens reads the shape of the season being played
+(`shapeOf`). A sprint is **nine races in three stages of three**: a solo run
+and the ring growing after the first race of each stage, **one dash**, after
+race three, **one cut**, after race six — three out, a final four of seven —
+and the last race counts double. The circuit forks two ways in the second
+stage and three in the last. **An augment is offered at the end of every
+stage but the last**, dash or none, as in a full season — two in a sprint.
+The venues are the first, the second and the last of a full season's four.
+
+**A sprint pays a purse**: +6 credits after every race (`purse` in its rows),
+on the race sheet as _sprint purse_. Without it a ship came to the last race
+of a sprint on 10.1 stars and 0.02 three-star mods, against 15.4 and 2.1 at
+the last race of a full season (30 seasons each, the seat shopping as A bit of
+everything, Club); with it, 12.5 and 0.7 — a sprint is still a smaller ship,
+but one that has stars on it. Nothing else in the table moved.
+
+A saved season with no length is a full one, and so is a profile whose setup
+has none: nothing saved before had to change, and `RUN_VERSION` did not.
+
 **In the middle of every stage there is a solo run**: after two of its four
 races, everybody flies a straight strip of obstacles alone, against the
 clock, for money and no points. See _The solo run_.
@@ -1109,22 +1134,45 @@ whatever happens in it, next to the credits, so a plan can be made in advance.
 
 ## The rivals
 
-Nine, and each of them is somebody. They shop by the rules the player does,
-from shops of their own, on the same income, and **they shop first**: their
-ships can be looked at before the player buys anything. Tapping a racer in the
-standings shows what they carry.
+Nine a season, drawn from twelve, and each of them is somebody. They shop by
+the rules the player does, from shops of their own, on the same income, and
+**they shop first**: their ships can be looked at before the player buys
+anything. Tapping a racer in the standings shows what they carry.
 
-| Rival       | Style         | Hull    | Known by (its signature)                    | Money    | Nerve |
-| ----------- | ------------- | ------- | ------------------------------------------- | -------- | ----- |
-| Juno Kest   | Flat out      | Needle  | Ion Thruster · Torque Coil · Fusion Drive   | spender  | 0.25  |
-| Orrin Vale  | Drift works   | Needle  | Torque Coil · Debris Scanner · Tow Scoop    | roller   | 0.20  |
-| Cass Delune | Helix works   | Needle  | Pulse Laser · Gyro · Afterburner            | roller   | 0.18  |
-| Ilsa Crane  | Late braker   | Lantern | Air Brake · Winglets · Ground Effect        | leveller | 0.10  |
-| Thessa Kyre | Aegis works   | Lantern | Shield Cell · Ion Thruster · EMP            | saver    | 0.08  |
-| Mott Rell   | Reactor build | Lantern | Capacitor · Afterburner · Repair Drone      | leveller | 0.15  |
-| Vex Ardo    | Gunship       | Anvil   | Pulse Laser · Missile Rack · EMP            | roller   | 0.30  |
-| Nyx Tarrow  | Forge works   | Anvil   | Air Brake · Missile Rack · Fusion Drive     | spender  | 0.22  |
-| Sable Rook  | Unbreakable   | Anvil   | Hull Plating · Shield Cell · Repair Drone   | saver    | 0.05  |
+| Rival         | Style         | Hull    | Known by (its signature)                    | Money    | Nerve |
+| ------------- | ------------- | ------- | ------------------------------------------- | -------- | ----- |
+| Juno Kest     | Flat out      | Needle  | Ion Thruster · Torque Coil · Fusion Drive   | spender  | 0.25  |
+| Orrin Vale    | Drift works   | Needle  | Torque Coil · Debris Scanner · Tow Scoop    | roller   | 0.20  |
+| Cass Delune   | Helix works   | Needle  | Pulse Laser · Gyro · Afterburner            | roller   | 0.18  |
+| Lio Sendra    | Tempo works   | Needle  | Flywheel · Trim Vanes · Crash Cage          | spender  | 0.15  |
+| Ilsa Crane    | Late braker   | Lantern | Air Brake · Winglets · Ground Effect        | leveller | 0.10  |
+| Thessa Kyre   | Aegis works   | Lantern | Shield Cell · Ion Thruster · EMP            | saver    | 0.08  |
+| Mott Rell     | Reactor build | Lantern | Capacitor · Afterburner · Repair Drone      | leveller | 0.15  |
+| Wren Halloway | the wildcard  | Lantern | whichever house the season deals her        |          |       |
+| Vex Ardo      | Gunship       | Anvil   | Pulse Laser · Missile Rack · EMP            | roller   | 0.30  |
+| Nyx Tarrow    | Forge works   | Anvil   | Air Brake · Missile Rack · Fusion Drive     | spender  | 0.22  |
+| Sable Rook    | Unbreakable   | Anvil   | Hull Plating · Shield Cell · Repair Drone   | saver    | 0.05  |
+| Pell Garrow   | Vault works   | Anvil   | Keel · Strongbox · Governor                 | saver    | 0.10  |
+
+**A season draws nine of the twelve** (`fieldOf` in `season.ts`), from the
+season's seed and dice of its own: one of each hull's four sits the season
+out, so the grid is always **three of each hull**. The same seed is the same
+nine, in roster order. Every one of the twelve flies about three seasons in
+four. The new-season sheet shows the nine that season will race, before Start.
+
+**The wildcard** builds a house — one of the six factions — that is dealt
+each season: one that none of the other eight drawn builds, so a season with
+no Helix works on its grid may have Wren Halloway building Helix instead.
+Only when every house is on the grid already does she share one. She is the
+house's builder in every way that season (signature, money, nerve), and the
+garage's rival panel says so: _A different house every season: this one,
+Helix works._
+
+Three joined on 2026-12-15, when the factions became six and the field had
+no Vault or Tempo builder: Pell Garrow, Lio Sendra and Wren Halloway. Each has
+a livery of its own at least 0.153 OKLab from every other rival's (the
+nearest pair of the first nine are 0.130 apart) and at least 0.188 from every
+paint the player can choose.
 
 ### A rival manages a ship
 
@@ -1410,7 +1458,7 @@ number and nothing else. Every tier gives one thing to wear (`PASS_TIERS`):
 | Pattern | how the trim is laid on | 5 | Solid, Stripe |
 | Badge | the mark beside the number | 12, and none | Star, Chevron |
 | Plate | how the number is lettered | 3 | Slant |
-| Number | two digits, 00 to 99, never a rival's | — | all |
+| Number | two digits, 00 to 99, never any of the twelve rivals' | — | all |
 | Title | a word under the player's name | 11 | Rookie |
 
 A fresh profile wears what the game wore before any of this: Cobalt with an
@@ -1449,6 +1497,19 @@ mod · nine slots · a set of four · six races with no wreck either way · wrec
 four rivals · pass 80 ships · end holding 15 stars — 50 each. Three wins · two
 wins running · a podium in the final · the title · two sets of four · survive
 a cut holding 30 credits · top four in Works — 60 each.
+
+**In a sprint** every contract is asked of the season the sprint is: _all
+sixteen races_ is **every race of the season** (nine), _a reward in every
+dash_ is the one dash, _survive the first cut_ is its one cut after race six,
+and _a podium in the final_ is race nine. They are done by what was done, and
+the Pass pays a sprint the same way, race by race and place by place: about
+half a season's Renown for about half the races. **One is seldom done in a
+sprint and the pass says so**: _end holding 15 stars_ (5% of a Club rival's
+sprints, 33% of its full seasons; it is marked on its row, _seldom done in a
+sprint_, while a sprint is being played). The rest were measured on 60
+sprints of a Club rival and can be done: passes, clean races, three wins and
+two sets of four come less often, as in any shorter season, and none of them
+needs a second cut or a second dash.
 
 **Wanted and not there, because a season's record cannot say them**: wrecking
 three rivals in *one* race, gaining five places from the grid, winning from

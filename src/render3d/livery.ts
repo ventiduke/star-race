@@ -153,6 +153,43 @@ const LOOKS: Record<string, ShipLook> = {
     pattern: 'stripe',
     emblem: 'diamond',
   },
+  // Three more since the roster was twelve and a season nine of them. The colour space between the
+  // nine and the player's paints is nearly full: these three are the light ones left, each at least
+  // 0.13 OKLab from every rival and the paints' clearance from every paint (`tests/arena/meta.test.ts`).
+  // A pale hull is lettered dark.
+  'rival-10': {
+    chassis: 'twin',
+    primary: 0xffff46,
+    accent: 0x1c2026,
+    number: '58',
+    team: 'Garrow Reserve',
+    tag: 'GAR',
+    pattern: 'band',
+    emblem: 'chevron',
+    ink: 0x0d1014,
+  },
+  'rival-11': {
+    chassis: 'apex',
+    primary: 0x00ffdc,
+    accent: 0x0d1014,
+    number: '71',
+    team: 'Sendra Cadence',
+    tag: 'SEN',
+    pattern: 'chevron',
+    emblem: 'arrow',
+    ink: 0x0d1014,
+  },
+  'rival-12': {
+    chassis: 'solaris',
+    primary: 0xffffff,
+    accent: 0x9b6bff,
+    number: '36',
+    team: 'Halloway Open',
+    tag: 'HAL',
+    pattern: 'split',
+    emblem: 'star',
+    ink: 0x0d1014,
+  },
   // The two ships a pacing lap is run against: plain, and the same as each other.
   'pace-1': {
     chassis: 'twin',

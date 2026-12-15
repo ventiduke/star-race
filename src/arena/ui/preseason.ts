@@ -1,8 +1,9 @@
 // Before a season: the one screen a season starts from.
 //
-// Three things are chosen on it and one button starts. Two of them change
-// play and are kept for the whole season — the **hull** the ship is built on
-// and the **league** it is flown in — and the third changes nothing but what
+// Four things are chosen on it and one button starts. Three of them change
+// play and are kept for the whole season — the **hull** the ship is built on,
+// the **league** it is flown in and its **length**, a full season or a sprint
+// — and the fourth changes nothing but what
 // the ship looks like: paint and trim, pattern and finish, a badge, and the
 // number and how it is lettered. The ship stands in the middle wearing all of
 // it, turning: on the 3D stage when that has arrived, and as a drawing until
@@ -44,9 +45,9 @@ import type { Unlocks } from '../meta/profile';
 import { leagueTimes } from '../meta/renown';
 import { LEAGUE_IDS } from '../sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
-import { RIVALS } from '../sim/season';
+import { RIVALS, type Rival } from '../sim/season';
 import { hullText } from '../sim/describe';
-import { HULL_TRAITS, LEAGUES } from '../sim/tuning';
+import { HULL_TRAITS, LEAGUES, SEASON_LENGTHS, SEASON_SHAPES, type SeasonLength } from '../sim/tuning';
 import { leagueFacts, leagueLine } from './setup';
 
 // ---------------------------------------------------------------------------
@@ -197,6 +198,8 @@ export interface PreFace {
   readonly next?: Reward | undefined;
   /** Whether the 3D turntable is on the screen: the drawing steps aside for it. */
   readonly staged: boolean;
+  /** The nine on the grid of the season Start will begin: dealt from the roster by its seed (`fieldOf`). */
+  readonly rivals: readonly Rival[];
 }
 
 /** What the screen itself remembers: the group that is open, and the last thing it had to refuse. */
@@ -205,7 +208,10 @@ export interface PreState {
   readonly said?: { readonly kind: Kind; readonly text: string } | undefined;
 }
 
-/** The numbers the rivals fly under: the player's steps past them. */
+/** What each length of season is called on the screen. */
+export const LENGTH_NAME: Readonly<Record<SeasonLength, string>> = { full: 'Full', sprint: 'Sprint' };
+
+/** The numbers the rivals fly under — every rival of the roster, on the grid this season or not: the player's steps past them. */
 export const takenNumbers = (): readonly string[] => RIVALS.map((rival) => lookOf(rival.id).number);
 
 /** "Bronze paint", "Spark badge": a thing in the catalogue as a few words. */
@@ -297,10 +303,10 @@ function tabFace(tab: LookTab, face: PreFace): string {
   }
 }
 
-/** The nine rivals, by the hull each flies: who is on the grid whatever the season deals. */
-function gridHtml(): string {
+/** The season's nine rivals, by the hull each flies: who will be on the grid. */
+function gridHtml(rivals: readonly Rival[]): string {
   const groups = HULL_IDS.map((hull) => {
-    const on = RIVALS.filter((rival) => rival.hull === hull);
+    const on = rivals.filter((rival) => rival.hull === hull);
     const tags = on
       .map((rival) => {
         const look = lookOf(rival.id);
@@ -309,7 +315,7 @@ function gridHtml(): string {
       .join('');
     return `<span class="ps-gg" aria-label="${on.length} on the ${HULL_NAME[hull]}: ${esc(on.map((rival) => rival.name).join(', '))}">${hullIcon(hull)}${tags}</span>`;
   }).join('');
-  return `<div class="ps-grid"><em>${RIVALS.length} rivals</em>${groups}</div>`;
+  return `<div class="ps-grid"><em>${rivals.length} rivals</em>${groups}</div>`;
 }
 
 /** The pass, as a chip: the tier, how far along the next one is, and what it gives. Opens the pass. */
@@ -358,6 +364,14 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     </button>`;
   }).join('');
 
+  const lengths = SEASON_LENGTHS.map((length) => {
+    const on = length === choice.length;
+    const shape = SEASON_SHAPES[length];
+    return `<button class="ps-len${on ? ' on' : ''}" data-do="picklength" data-k="${length}" aria-pressed="${on}" aria-label="${LENGTH_NAME[length]}: ${shape.rounds} races, ${shape.cutAfter.length === 1 ? 'one cut' : `${shape.cutAfter.length} cuts`}, ${shape.dashAfter.length === 1 ? 'one dash' : `${shape.dashAfter.length} dashes`}.">
+      <b>${LENGTH_NAME[length]}</b> <i>${shape.rounds} races</i>
+    </button>`;
+  }).join('');
+
   const tabs = LOOK_TABS.map(
     (tab) =>
       `<button class="ps-tab${tab === state.tab ? ' on' : ''}" data-do="looktab" data-k="${tab}" role="tab" aria-selected="${tab === state.tab}">${tabFace(tab, face)}<i>${TAB_NAME[tab]}</i></button>`,
@@ -377,7 +391,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     ${SHEENS}
     <header class="ps-top">
       <div class="ps-brand"><b>New season</b></div>
-      ${gridHtml()}
+      ${gridHtml(face.rivals)}
       ${passChip(face)}
     </header>
     <section class="ps-hulls" aria-label="Hull">
@@ -398,7 +412,10 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
         <h3><span>League</span><i>Rivals</i></h3>
         ${leagues}
       </div>
-      <button class="ps-start" data-do="start" data-primary><b>Start season</b><i>${HULL_NAME[choice.hull]} · ${LEAGUES[choice.league].name}</i></button>
+      <div class="ps-lengths" aria-label="Length: the same rules either way; a sprint has about half the races, one cut and one dash">
+        ${lengths}
+      </div>
+      <button class="ps-start" data-do="start" data-primary><b>Start season</b><i>${HULL_NAME[choice.hull]} · ${LEAGUES[choice.league].name}${choice.length === 'sprint' ? ' · Sprint' : ''}</i></button>
     </footer>
   </div>`;
 }
@@ -410,6 +427,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
 export interface PreHooks {
   onHull(hull: string): void;
   onLeague(league: string): void;
+  onLength(length: string): void;
   /** Wear something. The shell keeps it and hands the screen its face again. */
   onLook(change: Partial<Look>): void;
   /** A thing that is not owned was tapped: nothing changed, and that is said. */
@@ -494,6 +512,7 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
     const key = hit.dataset['k'] ?? '';
     if (what === 'pickhull') hooks.onHull(key);
     else if (what === 'pickleague') hooks.onLeague(key);
+    else if (what === 'picklength') hooks.onLength(key);
     else if (what === 'start') hooks.onStart();
     else if (what === 'pass') hooks.onPass();
     else if (what === 'look') wear(key);

@@ -24,7 +24,7 @@
 import { makeRng } from '../../sim/rng';
 import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
 import type { SeasonSummary } from '../sim/summary';
-import { CUT_AFTER, LEAGUES, MOST_SLOTS, ROUNDS, STAGE_END } from '../sim/tuning';
+import { LEAGUES, MOST_SLOTS } from '../sim/tuning';
 
 export interface Progress {
   /** How much of it the season has done: never more than `need`. */
@@ -44,6 +44,12 @@ export interface Contract {
   readonly held?: true;
   /** How far one season has got with it: what it has, and what is wanted. */
   readonly measure: (summary: SeasonSummary) => readonly [have: number, need: number];
+  /**
+   * A full season's work: a sprint, with about half the races, seldom or never
+   * finishes it (measured: see `PACING`). The pass says so beside it while a
+   * sprint is chosen or flown; a sprint that does finish one is paid for it.
+   */
+  readonly full?: true;
 }
 
 /** How many contracts are active at a time. */
@@ -68,15 +74,13 @@ const SMALL = 40;
 const MIDDLE = 50;
 const LARGE = 55;
 
-/** The race the first cut comes after: a hull's hours are flown up to it. */
-const FIRST_CUT = CUT_AFTER[0] ?? ROUNDS;
-
+/** A hull's hours are flown up to the first cut of the season they are flown in: race 8 of a full season, race 6 of a sprint. */
 const onHull = (hull: HullId): Contract => ({
   id: `hull-${hull}`,
   name: `${HULL_NAME[hull]} hours`,
   text: `Fly the ${HULL_NAME[hull]} to the first cut`,
   renown: SMALL,
-  measure: (s) => [s.hull === hull ? Math.min(s.races, FIRST_CUT) : 0, FIRST_CUT],
+  measure: (s) => [s.hull === hull ? Math.min(s.races, s.firstCut) : 0, s.firstCut],
 });
 
 /**
@@ -126,6 +130,17 @@ const onHull = (hull: HullId): Contract => ({
  * two-fours in 1 (17), stars in 33 (52), hat-trick in 23 (28). The rest of
  * this table is as measured with four factions.
  *
+ * A SPRINT (nine races, one cut, one dash), measured the same way, 60
+ * seasons, 2026-12-15: every contract can be finished in one, and one is
+ * seldom enough that the pass says so (`full`): `stars`, 5% of sprints for
+ * the Club rival and 10% for the searcher (33% and 65% of full seasons).
+ * The rest move less: passes 48% (81%), clean 23% (34%), hat-trick 12%
+ * (23%), three-star 45% (61%); a sprint's one dash makes dash-all nearly
+ * certain, and its 9 slots and its set of four come as often as a full
+ * season's (four-set 53%, nine-slots 100%). The distance, dash-all,
+ * final-podium and a hull's hours are asked of the season's own length:
+ * every race of it, every dash of it, its last race, its first cut.
+ *
  * Wanted, and not here because a season does not finish them often enough to
  * be worth a place: a whole season unwrecked (27% in Rookie, none in a
  * hundred in Club or Works — it is a title instead).
@@ -141,9 +156,9 @@ export const CONTRACTS: readonly Contract[] = [
   {
     id: 'distance',
     name: 'The whole distance',
-    text: `Survive both cuts and fly all ${ROUNDS} races`,
+    text: 'Survive every cut and fly every race',
     renown: MIDDLE,
-    measure: (s) => [Math.min(s.races, ROUNDS), ROUNDS],
+    measure: (s) => [Math.min(s.races, s.rounds), s.rounds],
   },
   { id: 'top-half', name: 'Top half', text: 'Finish the season fifth or better', renown: MIDDLE, measure: (s) => yes(s.complete && s.races > 0 && s.rank <= 5) },
   { id: 'solo-win', name: 'Alone and fastest', text: 'Win a solo run', renown: MIDDLE, measure: (s) => yes(s.soloPlaces.includes(1)) },
@@ -152,7 +167,7 @@ export const CONTRACTS: readonly Contract[] = [
     name: 'Every prize',
     text: 'Reach a reward of your own in every dash',
     renown: MIDDLE,
-    measure: (s) => [Math.min(s.dashRewards, STAGE_END.length), STAGE_END.length],
+    measure: (s) => [Math.min(s.dashRewards, s.dashCount), s.dashCount],
   },
   { id: 'three-star', name: 'Three stars', text: 'Race a three-star mod', renown: MIDDLE, measure: (s) => [Math.min(s.threeStarsRaced, 1), 1] },
   { id: 'nine-slots', name: 'Nine slots', text: `End a season with ${MOST_SLOTS} slots`, renown: MIDDLE, measure: (s) => [Math.min(s.slots, MOST_SLOTS), MOST_SLOTS] },
@@ -160,7 +175,15 @@ export const CONTRACTS: readonly Contract[] = [
   { id: 'clean', name: 'Clean hands', text: 'Six races without wrecking or being wrecked', renown: MIDDLE, measure: (s) => [Math.min(s.cleanRaces, 6), 6] },
   { id: 'wrecker', name: 'Wrecking crew', text: 'Wreck four rivals in a season', renown: MIDDLE, measure: (s) => [Math.min(s.wrecksDealt, 4), 4] },
   { id: 'passes', name: 'Coming through', text: 'Pass 80 ships in a season', renown: MIDDLE, measure: (s) => [Math.min(s.passes, 80), 80] },
-  { id: 'stars', name: 'Constellation', text: 'End a season holding 15 stars', renown: MIDDLE, held: true, measure: (s) => [Math.min(s.stars, 15), 15] },
+  {
+    id: 'stars',
+    name: 'Constellation',
+    text: 'End a season holding 15 stars',
+    renown: MIDDLE,
+    held: true,
+    full: true,
+    measure: (s) => [Math.min(s.stars, 15), 15],
+  },
   { id: 'hat-trick', name: 'Hat-trick', text: 'Win three races in a season', renown: LARGE, measure: (s) => [Math.min(s.wins, 3), 3] },
   { id: 'back-to-back', name: 'And again', text: 'Win two races running', renown: LARGE, measure: (s) => [Math.min(winRun(s.places), 2), 2] },
   {
@@ -168,7 +191,7 @@ export const CONTRACTS: readonly Contract[] = [
     name: 'Last race, first three',
     text: 'Finish the final race in the first three',
     renown: LARGE,
-    measure: (s) => yes(s.races >= ROUNDS && (s.places[ROUNDS - 1] ?? 99) <= 3),
+    measure: (s) => yes(s.races >= s.rounds && (s.places[s.rounds - 1] ?? 99) <= 3),
   },
   { id: 'champion', name: 'The title', text: 'Win the championship', renown: LARGE, measure: (s) => yes(s.champion) },
   {

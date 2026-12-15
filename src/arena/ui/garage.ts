@@ -47,11 +47,14 @@ import { hullFrom, HULL_NAME } from '../sim/hulls';
 import {
   circuitOf,
   cutAfter,
+  isWild,
   cutSize,
   dashAfter,
   isFinal,
   playerOf,
+  purseOf,
   rehearse,
+  shapeOf,
   soloDue,
   standings,
   stripOf,
@@ -62,7 +65,6 @@ import {
 import {
   BASE_INCOME,
   BENCH_MOST,
-  CUT_AFTER,
   HULL_TRAITS,
   INTEREST_MOST,
   INTEREST_PER,
@@ -71,10 +73,8 @@ import {
   MOST_SLOTS,
   PACING_LAPS,
   PLACE_INCOME,
-  ROUNDS,
   SET_SIZES,
   SOLO_PRIZE,
-  STAGE_END,
   XP_BUY,
   XP_COST,
   XP_PER_RACE,
@@ -165,7 +165,7 @@ const FULL: Record<StatKey, number> = {
 const redealt = (season: Season, garage: Garage): boolean =>
   season.pacing === 0 &&
   season.round > 0 &&
-  stageOf(season.round) !== stageOf(season.round - 1) &&
+  stageOf(season.round, shapeOf(season)) !== stageOf(season.round - 1, shapeOf(season)) &&
   garage.plan.every((route) => route === 0);
 
 /**
@@ -570,8 +570,10 @@ export function mountGarage(
   // -------------------------------------------------------------------------
 
   function topHtml(now: Season, me: Racer): string {
-    const cutDue = cutAfter(now.round);
-    const nextCut = CUT_AFTER.find((round) => round > now.round);
+    const shape = shapeOf(now);
+    const rounds = shape.rounds;
+    const cutDue = cutAfter(now.round, shape);
+    const nextCut = shape.cutAfter.find((round) => round > now.round);
     const pacing = now.pacing > 0;
     const solo = soloDue(now);
     // Short enough to be read whole in the bar of a phone: it wraps to a second line and is never cut.
@@ -579,11 +581,11 @@ export function mountGarage(
       ? 'Warm-up against two pace ships · nothing scored'
       : solo
       ? `No points · the fastest are paid ${SOLO_PRIZE.join(' / ')}`
-      : isFinal(now.round)
+      : isFinal(now.round, shape)
       ? 'Final · double points'
       : cutDue
-        ? `Bottom ${cutSize(now.round)} are cut on this race${dashAfter(now.round) ? ' · then the dash' : ''}`
-        : dashAfter(now.round)
+        ? `Bottom ${cutSize(now.round, shape)} are cut on this race${dashAfter(now.round, shape) ? ' · then the dash' : ''}`
+        : dashAfter(now.round, shape)
           ? 'Then the dash, for a reward · nobody is cut yet'
         : nextCut === undefined
           ? ''
@@ -598,12 +600,12 @@ export function mountGarage(
             ? `<b>Pacing lap ${PACING_LAPS - now.pacing + 1}</b><span>of ${PACING_LAPS}</span>`
             : solo
               ? `<b>Solo run</b><span>before race ${now.round + 1}</span>`
-              : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
+              : `<b>Race ${Math.min(rounds, now.round + 1)}</b><span>of ${rounds}${shape.length === 'sprint' ? ' · sprint' : ''}</span>`
         }</div>
         <div class="topnote ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
         <a class="classic" href="classic.html">classic</a>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank" aria-label="Credits: ${me.garage.credits}. What a race pays">
-          <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}${
+          <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage, pacing ? 0 : purseOf(now)) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}${
             (me.garage.vault ?? 0) > 0 ? ` · vault ${me.garage.vault ?? 0}` : ''
           }</span>
         </button>
@@ -620,8 +622,8 @@ export function mountGarage(
   function railHtml(now: Season): string {
     const table = standings(now);
     const alive = table.filter((racer) => !racer.out);
-    const cutDue = now.pacing === 0 && cutAfter(now.round);
-    const doomed = new Set(alive.slice(alive.length - cutSize(now.round)).map((racer) => racer.id));
+    const cutDue = now.pacing === 0 && cutAfter(now.round, shapeOf(now));
+    const doomed = new Set(alive.slice(alive.length - cutSize(now.round, shapeOf(now))).map((racer) => racer.id));
     const rows = table
       .map((racer, i) => {
         const livery = lookOf(racer.id);
@@ -735,7 +737,7 @@ export function mountGarage(
             ? 'the strip · no forks'
             : redealt(now, garage) && garageStats(garage).nav > 0
               ? 'new forks · choose'
-              : routeLine(circuitOf(now), garageStats(garage), garage)
+              : routeLine(circuitOf(now), garageStats(garage), garage, shapeOf(now))
         }</em></button>
         <button class="go" data-do="race">${now.pacing > 0 ? 'Pacing lap' : soloDue(now) ? 'Solo run' : isFinal(now.round) ? 'Race the final' : 'Race'}</button>
       </div>`;
@@ -855,7 +857,7 @@ export function mountGarage(
         const toNext = INTEREST_PER - (garage.credits % INTEREST_PER);
         const interest = Math.min(cap, Math.floor(garage.credits / INTEREST_PER));
         // A Vault set: what is locked away, when it comes back, and what it comes back as.
-        const opens = STAGE_END.find((end) => end > now.round);
+        const opens = shapeOf(now).stageEnd.find((end) => end > now.round);
         const vault =
           (garage.vault ?? 0) > 0 || ship.bank > 0
             ? `<p>Vault: <b class="inl">${CREDIT} ${garage.vault ?? 0}</b> locked${ship.bank > 0 && opens !== undefined ? `, +${ship.bank} from every race` : ''}. ${
@@ -863,7 +865,7 @@ export function mountGarage(
               }</p>`
             : '';
         return `<div class="info"><b>Credits</b>
-          <p>Every race pays ${CREDIT} ${BASE_INCOME}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}. Winning is worth points, not much money.</p>
+          <p>Every race pays ${CREDIT} ${BASE_INCOME}${purseOf(now) > 0 ? ` and a sprint's purse of ${purseOf(now)}` : ''}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}. Winning is worth points, not much money.</p>
           <p>Interest: +1 for every ${INTEREST_PER} held when the race starts${ship.uncapped ? ', with no cap' : `, up to +${cap}`}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p>${vault}</div>`;
       }
       case 'racer': {
@@ -880,7 +882,7 @@ export function mountGarage(
         const known =
           persona === undefined
             ? ''
-            : `${persona.signature.length === 0 ? '' : `Known for ${listed(persona.signature)}. `}${persona.money}${persona.bold ? '. Will race you for a dash reward' : ''}.`;
+            : `${isWild(racer.id) ? 'A different house every season: this one, ' + style + '. ' : ''}${persona.signature.length === 0 ? '' : `Known for ${listed(persona.signature)}. `}${persona.money}${persona.bold ? '. Will race you for a dash reward' : ''}.`;
         return `<div class="info" style="--k:${cssOf(livery.primary)}">
           <b>${racer.name}</b><span class="cls">${livery.team} · ${style}${hull === undefined ? '' : ` · ${HULL_NAME[hull]} hull`}${racer.out ? ' · out' : ''}</span>
           <p class="facts">Speed ${Math.round(stats.speed)} · Accel ${Math.round(stats.accel)} · Grip ${Math.round(stats.grip)} · Hull ${Math.round(stats.hull)} · Shield ${Math.round(stats.shield)} · Reactor ${Math.round(stats.reactor)}</p>

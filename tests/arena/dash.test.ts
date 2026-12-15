@@ -23,7 +23,7 @@ import {
   type DashEntry,
   type DashInput,
 } from '../../src/arena/sim/dash';
-import { costOf, gain, newGarage } from '../../src/arena/sim/garage';
+import { costOf, gain, newGarage, xpNeeded } from '../../src/arena/sim/garage';
 import { paceOf } from '../../src/arena/sim/race';
 import {
   activeRacers,
@@ -37,6 +37,7 @@ import {
   newDash,
   newSeason,
   playRound,
+  playerOf,
   rehearse,
   standings,
   type Season,
@@ -628,8 +629,18 @@ describe('the end of a stage', () => {
     const level = (season: Season, id: string): number => (of(season, id)?.level ?? 0) * 100 + (of(season, id)?.xp ?? 0);
     // Looked for on the person: a rival shops as the stage ends and buys experience of its own — less of it
     // when it has been given some — so a rival may stand on the same level either way.
-    const taught = endStage(held, [{ id: c.id, kind: 'xp', amount: 6, leaf: 1, leftover: false }]).season;
-    expect(level(taught, c.id)).toBeGreaterThan(level(bare, c.id));
+    // On a person who still has something for a level to open: one who has opened everything has no use for experience.
+    const learning = (() => {
+      for (let seed = 7; seed < 60; seed += 1) {
+        const last = lastOfStage(seed, 1);
+        const after = playRound(last, undefined, true).season;
+        if (!after.over && xpNeeded(playerOf(after).garage) !== undefined) return after;
+      }
+      throw new Error('no season in which the player comes through the cut with something left to unlock');
+    })();
+    const learner = playerOf(learning).id;
+    const taught = endStage(learning, [{ id: learner, kind: 'xp', amount: 6, leaf: 1, leftover: false }]).season;
+    expect(level(taught, learner)).toBeGreaterThan(level(endStage(learning, []).season, learner));
     expect(level(paid, b.id)).toBeGreaterThanOrEqual(level(bare, b.id));
     // Copies of it, in the mod or waiting as spares.
     const drives = (season: Season): number =>

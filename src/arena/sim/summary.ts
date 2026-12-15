@@ -37,6 +37,8 @@ export interface SeasonSummary {
   /** How many cuts it has, and how many dashes. */
   readonly cuts: number;
   readonly dashCount: number;
+  /** The race the first cut comes after, from 1: everybody flies this many before anybody can be cut. */
+  readonly firstCut: number;
   /** The hull the player flew. */
   readonly hull: HullId;
   /**
@@ -133,6 +135,7 @@ export function summaryOf(season: Season): SeasonSummary {
     rounds: shape.rounds,
     cuts: shape.cutAfter.length,
     dashCount: shape.dashAfter.length,
+    firstCut: shape.cutAfter[0] ?? shape.rounds,
     hull: hullFrom(garage.augments) ?? DEFAULT_HULL,
     complete,
     rank,

@@ -12,14 +12,18 @@ import {
   cutAfter,
   dashDue,
   endStage,
+  fieldOf,
   gridOf,
+  HOUSES,
   newDash,
   newSeason,
   playerOf,
   playRound,
+  RIVALS,
   standings,
   type Season,
 } from '../../src/arena/sim/season';
+import { HULL_IDS } from '../../src/arena/sim/hulls';
 import { runRace } from '../../src/arena/sim/race';
 import { freshSeason, playedSeason, type PlayedSeason } from './helpers/seasons';
 import {
@@ -447,10 +451,37 @@ describe('the rivals who build a faction', () => {
     expect(helixOf('helix')).toBeGreaterThan(helixOf('racer'));
   });
 
-  it('puts one of each kind of rival on the grid: five classes, four factions', () => {
-    const styles = raceSeason(1).racers.map((r) => r.style).filter((style) => style !== undefined);
-    expect(new Set(styles).size).toBe(FIELD - 1);
-    for (const house of ['helix', 'forge', 'aegis', 'drift']) expect(styles).toContain(house);
+  it('draws nine of the twelve rivals by the seed: three on each hull, and the wildcard building a house nobody else does', () => {
+    expect(RIVALS).toHaveLength(12);
+    expect(new Set(RIVALS.map((rival) => rival.id)).size).toBe(12);
+    const seen = new Map<string, number>();
+    const wild = new Set<string>();
+    const fields = new Set<string>();
+    for (let i = 0; i < 200; i += 1) {
+      const seed = 1000 + 7919 * i;
+      const field = fieldOf(seed);
+      // The same seed, the same nine, in the same order; and a season is flown by them.
+      expect(fieldOf(seed)).toEqual(field);
+      expect(field).toHaveLength(FIELD - 1);
+      expect(newSeason(seed).racers.filter((racer) => !racer.isPlayer).map((racer) => racer.id)).toEqual(field.map((rival) => rival.id));
+      for (const hull of HULL_IDS) expect(field.filter((rival) => rival.hull === hull), `seed ${seed}, ${hull}`).toHaveLength(3);
+      fields.add(field.map((rival) => rival.id).join());
+      for (const rival of field) seen.set(rival.id, (seen.get(rival.id) ?? 0) + 1);
+      const styles = field.map((rival) => rival.style);
+      const houses = new Set(styles.filter((style) => HOUSES.includes(style)));
+      // Nine different ways of racing — unless all six houses are on the grid already, and the wildcard has to share one.
+      if (houses.size < HOUSES.length) expect(new Set(styles).size, `seed ${seed}`).toBe(FIELD - 1);
+      const card = field.find((rival) => rival.wild === true);
+      if (card !== undefined) {
+        expect(HOUSES).toContain(card.style);
+        wild.add(card.style);
+      }
+    }
+    // Every rival flies some seasons and sits out others, and the wildcard's house is not always the same.
+    for (const rival of RIVALS) expect(seen.get(rival.id) ?? 0, rival.id).toBeGreaterThan(20);
+    for (const rival of RIVALS) expect(seen.get(rival.id) ?? 0, rival.id).toBeLessThan(200);
+    expect(wild.size).toBeGreaterThan(2);
+    expect(fields.size).toBeGreaterThan(30);
   });
 
   it('has every rival buy something before the first race', () => {

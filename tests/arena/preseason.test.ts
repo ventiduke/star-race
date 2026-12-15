@@ -16,9 +16,9 @@ import { defaultProfile, unlocksOf, withLook, type Profile } from '../../src/are
 import { leagueTimes } from '../../src/arena/meta/renown';
 import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
-import { newSeason, RIVALS } from '../../src/arena/sim/season';
+import { fieldOf, newSeason, RIVALS } from '../../src/arena/sim/season';
 import { hullText } from '../../src/arena/sim/describe';
-import { HULL_TRAITS, LEAGUES } from '../../src/arena/sim/tuning';
+import { FIELD, HULL_TRAITS, LEAGUES, SEASON_SHAPES } from '../../src/arena/sim/tuning';
 import { badgeOf, lookFor } from '../../src/arena/ui/looks';
 import {
   HULL_SHAPE,
@@ -44,6 +44,7 @@ const faceOf = (profile: Profile, change: Partial<PreFace> = {}): PreFace => ({
   pass: passOf(profile.renown),
   next: PASS_TIERS[passOf(profile.renown).tier],
   staged: false,
+  rivals: fieldOf(7),
   ...change,
 });
 
@@ -64,6 +65,7 @@ function stand(start: Profile = defaultProfile()) {
       pre.show(faceOf(held.profile));
     },
     onLeague: (league) => calls.push(`league(${league})`),
+    onLength: (length) => calls.push(`length(${length})`),
     onLook: (change) => {
       calls.push(`look(${JSON.stringify(change)})`);
       held.profile = withLook(held.profile, change);
@@ -114,6 +116,15 @@ describe('the screen a season starts from', () => {
     }
     // Whose facts they are is said once, beside them.
     expect(root.querySelector('.ps-leagues h3')?.textContent).toBe('LeagueRivals');
+    // Beside the league, the length: each says how many races it is, and the full season is lit the first time.
+    const lengths = all('[data-do="picklength"]');
+    expect(lengths.map((length) => length.dataset['k'])).toEqual(['full', 'sprint']);
+    expect(lengths.map((length) => length.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      `Full ${SEASON_SHAPES.full.rounds} races`,
+      `Sprint ${SEASON_SHAPES.sprint.rounds} races`,
+    ]);
+    expect(lengths.map((length) => length.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(lengths[1]?.getAttribute('aria-label')).toContain('one cut, one dash');
     // One way on, and it says what is about to be started.
     const starts = all('[data-do="start"]');
     expect(starts).toHaveLength(1);
@@ -122,24 +133,35 @@ describe('the screen a season starts from', () => {
     expect(starts[0]?.textContent).toContain(`${HULL_NAME.needle} · ${LEAGUES[defaultProfile().setup.league].name}`);
   });
 
-  it('says who is on the grid: the nine rivals, under the hull each flies', () => {
+  it("says who is on the grid: the season's nine rivals, three under each hull", () => {
     const { all } = stand();
     const groups = all('.ps-gg');
     expect(groups).toHaveLength(HULL_IDS.length);
+    const field = fieldOf(7);
     HULL_IDS.forEach((hull, i) => {
       const tags = [...(groups[i]?.querySelectorAll('i') ?? [])].map((tag) => tag.textContent);
-      expect(tags).toEqual(RIVALS.filter((rival) => rival.hull === hull).map((rival) => lookOf(rival.id).tag));
+      expect(tags).toEqual(field.filter((rival) => rival.hull === hull).map((rival) => lookOf(rival.id).tag));
+      expect(tags).toHaveLength(3);
     });
-    expect(all('.ps-gg i')).toHaveLength(RIVALS.length);
+    expect(all('.ps-gg i')).toHaveLength(9);
+    // It is the grid of the season Start will begin: another seed, another nine.
+    const other = [1, 2, 3, 4, 5].map((seed) => fieldOf(seed)).find((f) => f.map((r) => r.id).join() !== field.map((r) => r.id).join());
+    expect(other).toBeDefined();
+    const shown = (rivals: readonly { id: string }[]): string[] => rivals.map((rival) => lookOf(rival.id).tag);
+    const again = stand();
+    again.pre.show(faceOf(defaultProfile(), { rivals: other ?? [] }));
+    expect(again.all('.ps-gg i').map((tag) => tag.textContent).sort()).toEqual(shown(other ?? []).sort());
+    expect(newSeason(7).racers.filter((racer) => !racer.isPlayer).map((racer) => racer.id)).toEqual(field.map((rival) => rival.id));
   });
 
   it('reports a hull, a league, Start and the pass to the shell, and nothing else', () => {
     const { calls, tap } = stand();
     tap('[data-do="pickhull"][data-k="anvil"]');
     tap('[data-do="pickleague"][data-k="works"]');
+    tap('[data-do="picklength"][data-k="sprint"]');
     tap('[data-do="pass"]');
     tap('[data-do="start"]');
-    expect(calls).toEqual(['hull(anvil)', 'league(works)', 'pass', 'start']);
+    expect(calls).toEqual(['hull(anvil)', 'league(works)', 'length(sprint)', 'pass', 'start']);
   });
 
   it('shows where the pass stands, and the next thing it gives', () => {
@@ -375,7 +397,7 @@ describe('the look, wherever the player is named', () => {
     const table = document.createElement('div');
     table.innerHTML = sheetHtml(seasonSheet({ final: newSeason(5), applied: undefined, look: DEFAULT_LOOK, animate: false }));
     const rows = [...table.querySelectorAll<HTMLElement>('.res-order li')];
-    expect(rows).toHaveLength(RIVALS.length + 1);
+    expect(rows).toHaveLength(FIELD);
     expect(rows.filter((row) => row.querySelector('.bdg') !== null).map((row) => row.className.trim())).toEqual(['me']);
     // The row is the paint's colour, as every row is its racer's.
     expect(table.querySelector<HTMLElement>('.res-order li.me')?.style.getPropertyValue('--c')).toBe('#a596c3');

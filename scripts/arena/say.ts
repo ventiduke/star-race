@@ -13,12 +13,15 @@ const cutHeads = CUT_AFTER.map((round) => `cut at ${round}`);
 
 export function sayCensus(c: CensusSummary): string {
   const out: string[] = [];
-  out.push(`A fair share of titles is ${pct(1 / FIELD)}; of the final four, ${pct(4 / FIELD)}. ± is one standard error.\n`);
+  out.push(
+    `A fair share of titles is ${pct(1 / FIELD)}; of the final four, ${pct(4 / FIELD)}. ± is one standard error. ` +
+      `drawn: the seasons a rival was one of the nine; the rest of its row is of those.\n`,
+  );
   out.push(
     table(
-      ['style', 'titles', 'final four', ...cutHeads, 'avg rank', 'points', 'place', 'wrecks', 'wide', 'steers', 'credits/race', 'credits at end', 'slots', 'mods', 'stars'],
+      ['style', 'drawn', 'titles', 'final four', ...cutHeads, 'avg rank', 'points', 'place', 'wrecks', 'wide', 'steers', 'credits/race', 'credits at end', 'slots', 'mods', 'stars'],
       c.styles.map((s) => [
-        s.label, pmPct(s.titles), pct(s.finalFour.mean), ...s.cut.map((x) => pct(x.mean)), pm(s.rank), num(s.points.mean, 1),
+        s.label, pct(s.flew), pmPct(s.titles), pct(s.finalFour.mean), ...s.cut.map((x) => pct(x.mean)), pm(s.rank), num(s.points.mean, 1),
         num(s.place), num(s.wrecks), num(s.wide), pct(s.steering), num(s.income, 1), num(s.endCredits, 1),
         num(s.slots, 1), num(s.mods, 1), num(s.stars, 1),
       ]),

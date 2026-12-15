@@ -64,6 +64,9 @@ import {
 } from './sim/garage';
 import {
   chooseAugment,
+  fieldOf,
+  lengthOf,
+  shapeOf,
   circuitOf,
   phaseOf,
   endStage,
@@ -200,7 +203,7 @@ function showCircuit(layout: Layout, round: number, solo = false): void {
   staged = layout;
   labels = labelsOf(layout);
   // Each stage of a season is flown somewhere else. The strip has a sky of its own, under its own name.
-  venue = solo ? undefined : (venueAsked ?? venueOf(round));
+  venue = solo ? undefined : (venueAsked ?? venueOf(round, shapeOf(season)));
   const edge = solo ? (FIELD * SOLO_LANE) / 2 : ROAD_HALF_WIDTH;
   roadEdge = edge;
   wells = stretchesOf(layout)
@@ -298,7 +301,7 @@ const paySeason = (of: Season, id: number): SeasonEnd => endSeason(store, of, id
 
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
 function startSeason(seed: number, setup: SeasonChoice): Season {
-  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
+  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league, length: setup.length });
   seasonId = numberSeason();
   store.saveRun({ season: fresh, id: seasonId });
   dress(fresh);
@@ -335,6 +338,7 @@ const TAP: Record<string, UiSound> = {
   augment: 'pick',
   pickhull: 'pick',
   pickleague: 'pick',
+  picklength: 'pick',
   look: 'pick',
   pass: 'open',
   start: 'race',
@@ -394,7 +398,8 @@ const resumed = found.run !== undefined && (wanted === undefined || found.run.se
  * usual league, whoever opens it, so that a seed is one season and not one
  * for each player's habits.
  */
-let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE);
+let choice: SeasonChoice =
+  wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE, query.get('length'));
 /**
  * With nothing to pick up and no seed asked for, a season is not begun until
  * its sheet has been answered. Until then this one stands in — never saved,
@@ -587,6 +592,7 @@ function putOn(id: string): boolean {
 const pre = mountPreseason($('pre'), {
   onHull: (hull) => choose({ hull }),
   onLeague: (league) => choose({ league }),
+  onLength: (length) => choose({ length }),
   onLook: (change) => wear(change),
   onRefused: () => say('no'),
   onStart: () => beginSeason(),
@@ -656,6 +662,7 @@ function showSetup(): void {
     pass: passFor(store.profile),
     next: nextReward(store.profile.renown),
     staged,
+    rivals: fieldOf(nextSeed),
   });
 }
 
@@ -676,7 +683,7 @@ function askSetup(): void {
   // An address that named a season has had it: a reload from here is to come back to the season begun next, not to
   // give that one up for the named one again.
   const url = new URL(window.location.href);
-  const named = ['seed', 'hull', 'league'].filter((key) => url.searchParams.has(key));
+  const named = ['seed', 'hull', 'league', 'length'].filter((key) => url.searchParams.has(key));
   if (named.length > 0) {
     for (const key of named) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, '', url);
@@ -685,17 +692,18 @@ function askSetup(): void {
   setScreen('garage');
   garage.clear();
   app.classList.add('pre');
+  nextSeed = freshSeed();
   /** A hull or a league picked: the screen again, with it lit. Anything that is not one changes nothing. */
   choose = (pick) => {
     if (mode !== 'setup') return;
-    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice);
+    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice, pick.length ?? choice.length);
     showSetup();
   };
   showSetup();
   // The turntable is the 3D stage: asked for now, and the drawing stands in until it is here.
   void wantStage().then(showSetup);
 }
-let choose: (pick: { hull?: string; league?: string }) => void = () => undefined;
+let choose: (pick: { hull?: string; league?: string; length?: string }) => void = () => undefined;
 
 /** The screen a season starts from is put away: the season has begun, or a script has put another in its place. */
 function leaveSetup(): void {
@@ -704,8 +712,14 @@ function leaveSetup(): void {
   app.classList.remove('pre', 'staged');
 }
 
+/**
+ * The seed of the season the screen will start: drawn when the screen goes
+ * up, so that the grid it shows is the grid Start begins.
+ */
+let nextSeed = freshSeed();
+
 /** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
-function beginSeason(seed: number = freshSeed()): void {
+function beginSeason(seed: number = nextSeed): void {
   if (mode !== 'setup') return;
   store.update((profile) => withSetup(profile, choice));
   sheets.close();
@@ -1289,6 +1303,7 @@ window.__arena = {
     /** The hull and the league of the season being played; in `setup`, `choice` is what is picked so far. */
     hull: hullFrom(playerOf(season).garage.augments),
     league: season.league,
+    length: lengthOf(season),
     choice,
     /** What the player's ship wears (the profile's look, as keys), where the pass stands, and on the screen a season starts from, the group of looks that is open. */
     look: store.profile.look,
@@ -1343,8 +1358,8 @@ window.__arena = {
     if (season.over) store.clearRun();
     askSetup();
   },
-  /** On that screen: pick a hull, a league, or both — by id, as `state().choice` gives them. */
-  choose: (pick: { hull?: string; league?: string }) => choose(pick),
+  /** On that screen: pick a hull, a league, a length ('full' or 'sprint'), or any of them — by id, as `state().choice` gives them. */
+  choose: (pick: { hull?: string; league?: string; length?: string }) => choose(pick),
   /**
    * On that screen: wear something, as a tap on it would — by its id
    * (`'paint:sky'`, `'emblem:spark'`, `'plate:block'`), or a number

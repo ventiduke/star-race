@@ -27,7 +27,7 @@ import { augmentById, dealAugments } from './augments';
 import type { Style } from './bots';
 import { brainOf, handicapOf, STOCK_LEAGUE, type Brain, type League, type Visit } from './brain';
 import { effectOf, setsOf, starsOf, statsOf } from './build';
-import { DEFAULT_HULL, type HullId } from './hulls';
+import { DEFAULT_HULL, HULL_IDS, type HullId } from './hulls';
 import { FACTIONS, partById, type Faction } from './parts';
 import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
@@ -178,17 +178,29 @@ export interface Season {
   readonly offer?: readonly string[];
 }
 
+/** A rival of the roster. `wild` is the one whose house is dealt by the season: see `fieldOf`. */
+export interface RivalDef {
+  readonly id: string;
+  readonly name: string;
+  readonly style: Style | 'wild';
+  readonly hull: HullId;
+}
+
 /**
- * The rivals, in the order the liveries were drawn for them. Five lean on a
- * class and four on a faction, so that between them the field shows a player
- * what every set in the game looks like when somebody goes for it.
+ * The roster: twelve rivals, in the order their liveries were drawn, of whom
+ * a season puts nine on the grid (`fieldOf`). Five lean on a class, six on a
+ * faction — one for each — and one, the wildcard, builds a different house
+ * every season; so that over a few seasons the field shows a player what
+ * every set in the game looks like when somebody goes for it.
  *
- * Each flies a hull, three to each, and each hull has a strong shopper, a
- * middling one and a weak one — so that nobody watches every Lantern lose and
- * takes the hull for the reason. The natural pairs are kept: the Drift works
- * on the Needle, the Aegis works on the Lantern, Unbreakable on the Anvil.
+ * Each flies a hull, four to each, and a season takes three of each hull's
+ * four. Each hull's four have strong and weak shoppers among them — so that
+ * nobody watches every Lantern lose and takes the hull for the reason. The
+ * natural pairs are kept: the Drift works on the Needle, the Aegis works on
+ * the Lantern, Unbreakable on the Anvil, the Vault works on the Anvil that
+ * carries money best, the Tempo works on the Needle that is quickest to full.
  */
-export const RIVALS: readonly { id: string; name: string; style: Style; hull: HullId }[] = [
+export const RIVALS: readonly RivalDef[] = [
   { id: 'rival-1', name: 'Vex Ardo', style: 'gunner', hull: 'anvil' },
   { id: 'rival-2', name: 'Sable Rook', style: 'tank', hull: 'anvil' },
   { id: 'rival-3', name: 'Juno Kest', style: 'racer', hull: 'needle' },
@@ -198,7 +210,55 @@ export const RIVALS: readonly { id: string; name: string; style: Style; hull: Hu
   { id: 'rival-7', name: 'Orrin Vale', style: 'drift', hull: 'needle' },
   { id: 'rival-8', name: 'Thessa Kyre', style: 'aegis', hull: 'lantern' },
   { id: 'rival-9', name: 'Nyx Tarrow', style: 'forge', hull: 'anvil' },
+  // Since the roster was twelve (2026-12-15).
+  { id: 'rival-10', name: 'Pell Garrow', style: 'vault', hull: 'anvil' },
+  { id: 'rival-11', name: 'Lio Sendra', style: 'tempo', hull: 'needle' },
+  { id: 'rival-12', name: 'Wren Halloway', style: 'wild', hull: 'lantern' },
 ];
+
+/** The houses a wildcard can build: one style for each faction. */
+export const HOUSES: readonly Style[] = ['helix', 'forge', 'aegis', 'drift', 'vault', 'tempo'];
+
+/** A rival on a season's grid: its own style, or for the wildcard the house the season dealt it. */
+export interface Rival {
+  readonly id: string;
+  readonly name: string;
+  readonly style: Style;
+  readonly hull: HullId;
+  /** The wildcard: its style is this season's, and the next season's may be another. */
+  readonly wild?: true;
+}
+
+const fieldSeed = (seed: number): number => (seed ^ 0x7f4a7c15) >>> 0;
+
+/**
+ * The nine a season puts on the grid, by its seed: from each hull's four,
+ * three — so there are always three of each hull — in the roster's order. The
+ * wildcard, when it is drawn, builds one of the houses that nobody else on
+ * this grid builds (any of the six, if every one is taken). The same seed is
+ * always the same nine, whatever is chosen before the season; and it is the
+ * only throw of these dice, so nothing else a season deals moves with it.
+ */
+export function fieldOf(seed: number): readonly Rival[] {
+  const rng = makeRng(fieldSeed(seed));
+  const benched = new Set<string>();
+  for (const hull of HULL_IDS) {
+    const four = RIVALS.filter((rival) => rival.hull === hull);
+    const out = four[Math.floor(rng.unitInterval() * four.length)];
+    if (out !== undefined && four.length > (FIELD - 1) / HULL_IDS.length) benched.add(out.id);
+  }
+  const drawn = RIVALS.filter((rival) => !benched.has(rival.id));
+  const built = new Set(drawn.map((rival) => rival.style));
+  const open = HOUSES.filter((house) => !built.has(house));
+  const from = open.length > 0 ? open : HOUSES;
+  const house = from[Math.floor(rng.unitInterval() * from.length)] as Style;
+  return drawn.slice(0, FIELD - 1).map((rival) =>
+    rival.style === 'wild' ? { ...rival, style: house, wild: true } : { ...rival, style: rival.style },
+  );
+}
+
+/** Whether a racer is the wildcard: the rival whose house is the season's to deal. */
+export const isWild = (id: string): boolean => RIVALS.some((rival) => rival.id === id && rival.style === 'wild');
 
 /** How long a season is: a sprint, or the full season. */
 export const lengthOf = (season: Pick<Season, 'length'>): SeasonLength => season.length ?? DEFAULT_LENGTH;
@@ -299,7 +359,7 @@ export function newSeason(seed: number, first?: SeasonSetup | Style, laps?: numb
   const pacing = laps ?? setup.pacing ?? PACING_LAPS;
   const racers: Racer[] = [
     { id: 'player', name: 'You', isPlayer: true, style: setup.style, hull: setup.hull ?? DEFAULT_HULL },
-    ...RIVALS.slice(0, FIELD - 1).map((rival) => ({ ...rival, isPlayer: false })),
+    ...fieldOf(seed).map((rival) => ({ id: rival.id, name: rival.name, style: rival.style, hull: rival.hull, isPlayer: false })),
   ].map(({ hull, ...who }, index) => ({
     ...who,
     garage: newGarage(racerSeed(seed, index), hull),
@@ -453,6 +513,12 @@ export function standings(season: Season): readonly Racer[] {
 
 export const activeRacers = (season: Season): readonly Racer[] =>
   season.racers.filter((racer) => !racer.out);
+
+/** What every championship race of the stage the season is in pays on top: a sprint's purse, and nothing in a full season. */
+export const purseOf = (season: Season): number => {
+  const shape = shapeOf(season);
+  return shape.stages[stageOf(season.round, shape)]?.purse ?? 0;
+};
 
 // Each of these is asked of a round of a season of some shape: the full
 // season's, unless told otherwise (`shapeOf`).
@@ -853,6 +919,7 @@ export function playRound(
       gained: Math.max(0, grid.indexOf(ship) + 1 - place),
       stageEnds: ending,
       banking,
+      purse: purseOf(season),
     };
     const payout = payoutFor(racer.garage, place, report?.salvaged ?? 0, facts);
     const points = (POINTS[place - 1] ?? 0) * weight;

@@ -89,6 +89,7 @@ function summary(over: Partial<SeasonSummary> = {}): SeasonSummary {
     rounds: ROUNDS,
     cuts: CUT_AFTER.length,
     dashCount: STAGE_END.length,
+    firstCut: CUT_AFTER[0] ?? ROUNDS,
     hull: 'needle',
     complete: false,
     rank: 10,
@@ -900,7 +901,8 @@ describe('a stored profile', () => {
       ...defaultProfile(),
       settings: { sound: false, rate: 4, camera: 'chase', quality: 'low' },
       seen: ['howto', 'install'],
-      setup: { hull: 'anvil', league: 'works' },
+      // A setup from before a season had a length is a full season's.
+      setup: { hull: 'anvil', league: 'works', length: 'full' },
     });
     expect(now.v).toBe(PROFILE_VERSION);
   });

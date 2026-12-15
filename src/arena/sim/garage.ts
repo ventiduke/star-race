@@ -617,6 +617,8 @@ export interface RaceFacts {
   readonly gained: number;
   readonly stageEnds: boolean;
   readonly banking: boolean;
+  /** What the stage pays every racer on top (`StageDef.purse`): a sprint's. Absent is nothing. */
+  readonly purse?: number;
 }
 
 /**
@@ -629,6 +631,7 @@ export function payoutFor(garage: Garage, place: number, road = 0, facts?: RaceF
   const stats = garageStats(garage);
   const lines: PayLine[] = [
     { kind: 'race', label: 'race', amount: BASE_INCOME },
+    { kind: 'race', label: 'sprint purse', amount: facts?.purse ?? 0 },
     { kind: 'place', label: 'place', amount: PLACE_INCOME[place - 1] ?? 0 },
     { kind: 'interest', label: 'interest', amount: interestOn(garage.credits, perks.interest, stats.uncapped) },
   ];
@@ -658,9 +661,9 @@ export function payoutFor(garage: Garage, place: number, road = 0, facts?: RaceF
   return payoutOf(lines);
 }
 
-/** What the next race pays before anybody has finished it: everything but the prize. */
-export function sureIncome(garage: Garage): number {
-  return payoutFor(garage, 99).total;
+/** What the next race pays before anybody has finished it: everything but the prize — and the stage's purse, when it has one. */
+export function sureIncome(garage: Garage, purse = 0): number {
+  return payoutFor(garage, 99).total + purse;
 }
 
 /** Everything the ship is worth if it were all sold: for comparing racers. */

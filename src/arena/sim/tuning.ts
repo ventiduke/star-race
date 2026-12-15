@@ -552,6 +552,12 @@ export interface StageDef {
   readonly dash: boolean;
   /** What the points of its last race count for: the final's are doubled. */
   readonly weight: number;
+  /**
+   * Credits every championship race in it pays everybody on top of the race's
+   * own pay: nothing in a full season. A sprint has half the races to build a
+   * ship in, and this is what lets it be built.
+   */
+  readonly purse: number;
 }
 
 /**
@@ -567,10 +573,10 @@ export interface StageDef {
  * first three.
  */
 export const STAGES: readonly StageDef[] = [
-  { races: 4, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1 },
-  { races: 4, forks: 2, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
-  { races: 4, forks: 3, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
-  { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
+  { races: 4, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 2, grows: true, solo: 2, cut: 3, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 3, grows: true, solo: 2, cut: 3, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2, purse: 0 },
 ];
 
 /**
@@ -581,15 +587,26 @@ export const STAGES: readonly StageDef[] = [
  * the first two stages, an augment at the end of every stage but the last,
  * the final's points doubled.
  *
+ * Every race of it pays a purse of 6 on top, everybody alike: half the races
+ * would otherwise build about two thirds of a ship. Measured 2026-12-15, the
+ * rivals' ships at the last race, 30 seasons of each (Club, an All-rounder
+ * in the seat): a full season's have 9 slots, 15.4 stars and 2.1 three-star
+ * mods; a sprint's 9 slots and, with no purse, 10.1 stars and none three-star
+ * (0.02); with 3, 11.2 and 0.2; with 6, 12.5 and 0.7; with 9, 13.5 and 1.3.
+ * A set of four is raced by as many either way (61% to 63% of ships), and so
+ * is every slot. Six is a doubled race pay and a ship that has most of its
+ * stars and often one mod at three — not a full season's, which is the point
+ * of playing one.
+ *
  * The dash is after the first stage and the cut after the second, so a sprint
  * keeps the full season's promise that nobody is cut before seeing a whole
  * stage: the solo run, the ring growing and the dash. The cut takes three,
  * as every cut does, and seven fly the final.
  */
 export const SPRINT_STAGES: readonly StageDef[] = [
-  { races: 3, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1 },
-  { races: 3, forks: 2, grows: true, solo: 2, cut: 3, dash: false, weight: 1 },
-  { races: 3, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
+  { races: 3, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1, purse: 6 },
+  { races: 3, forks: 2, grows: true, solo: 2, cut: 3, dash: false, weight: 1, purse: 6 },
+  { races: 3, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2, purse: 6 },
 ];
 
 /** How long a season is: chosen before it starts, beside the league, and kept. */

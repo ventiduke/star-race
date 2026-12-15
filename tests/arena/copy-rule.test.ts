@@ -718,8 +718,10 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // 80190 and 96028 until there were six factions — and the closing lines of this test say so when it does.
     // With six, and the rivals valuing the six-piece sets, a person shopping as a racer lasts the season in none of
     // the first thirteen and wins a part with a slot free in a season they last in none of the first sixty: the
-    // first two that do both are seasons 69 and 72 (547411, 571168).
-    for (const [seed, person] of [[547411, true], [571168, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // first two that do both were seasons 69 and 72 (547411, 571168). With nine rivals drawn from twelve each season,
+    // a racer lasts the season in about one in four, and the first to win a part with a slot free is season 13
+    // (103947); season 72 still lasts.
+    for (const [seed, person] of [[103947, true], [571168, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);

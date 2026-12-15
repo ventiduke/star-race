@@ -169,11 +169,13 @@ function contractRows(face: PassFace): string {
   const { profile } = face;
   const swapped = profile.contracts.swapped;
   const times = leagueTimes(face.league);
+  // A sprint is chosen or being flown: a contract that is a full season's work says so.
+  const sprint = face.progress.length === 'sprint';
   return contractsNow(profile, face.progress)
     .map(({ contract, progress, slot }) => {
       const share = progress.need > 0 ? progress.have / progress.need : 0;
       return `<div class="pc${progress.done ? ' done' : ''}">
-        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? (contract.held === true ? ' · held now: keep it to the end' : ' · done: paid when the season ends') : ''}</i></span>
+        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? (contract.held === true ? ' · held now: keep it to the end' : ' · done: paid when the season ends') : sprint && contract.full === true ? ' · seldom done in a sprint' : ''}</i></span>
         <span class="pc-far"><u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.have} / ${progress.need}</em></span>
         <span class="pc-pay"><b>${contractPay(contract, face.league)}</b><i>${times === 1 ? 'Renown' : `${contract.renown} ×${times}`}</i></span>
         ${

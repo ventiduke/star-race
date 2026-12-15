@@ -79,12 +79,13 @@ import {
   playRound,
   playerOf,
   rivalPlan,
+  shapeOf,
   standings,
   withPlayerGarage,
   type Season,
 } from '../../src/arena/sim/season';
-import { BENCH_MOST, COPIES_FOR, CUT_AFTER, KIT, MOST_SLOTS, REROLL_COST, ROUNDS, XP_COST } from '../../src/arena/sim/tuning';
-import { hullAsked, leagueAsked } from './census';
+import { BENCH_MOST, COPIES_FOR, KIT, MOST_SLOTS, REROLL_COST, SEASON_SHAPES, XP_COST, type SeasonLength } from '../../src/arena/sim/tuning';
+import { hullAsked, leagueAsked, lengthAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
 export const LADDER = ['novice', 'casual', 'casual-rerolls', 'regular', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
@@ -205,21 +206,28 @@ const casual = (rolls: number, levels = false): Policy => ({
 });
 
 const stock = (style: Style): Policy => ({
-  shop: (_season, garage, round, seed) => shopAs(garage, style, round, seed),
-  augment: (_season, garage, offer, round) => pickAugment(garage, style, offer, round) ?? (offer[0] as string),
+  shop: (season, garage, round, seed) => shopAs(garage, style, round, seed, shapeOf(season).rounds),
+  augment: (season, garage, offer, round) => pickAugment(garage, style, offer, round, shapeOf(season).rounds) ?? (offer[0] as string),
   planStyle: style,
 });
 
 /** One of today's rivals in the seat: its brain, in the league the season is in. */
 const rival = (style: Style): Policy => ({
   shop: (season, garage, round, seed) =>
-    brainOf(style, season.league).shop(garage, { round, seed, layout: circuitOf(season), risk: atRisk(season, playerOf(season)) }),
+    brainOf(style, season.league).shop(garage, {
+      round,
+      seed,
+      layout: circuitOf(season),
+      risk: atRisk(season, playerOf(season)),
+      rounds: shapeOf(season).rounds,
+    }),
   augment: (season, garage, offer, round) =>
     brainOf(style, season.league).augment(garage, offer, {
       round,
       seed: seatSeed(season.seed),
       layout: circuitOf(season),
       risk: atRisk(season, playerOf(season)),
+      rounds: shapeOf(season).rounds,
     }) ?? (offer[0] as string),
   planStyle: style,
 });
@@ -282,7 +290,7 @@ const searcher: Policy = {
   shop: (season, garage, round, seed) => {
     const layout = circuitOf(season);
     let g = garage;
-    const keep = round >= ROUNDS - 1 ? 0 : round > 0 && round < 4 ? 5 : 0;
+    const keep = round >= shapeOf(season).rounds - 1 ? 0 : round > 0 && round < 4 ? 5 : 0;
     let rerolled = 0;
     const tidy = (): void => {
       // A level: a slot when a mod is waiting for one or the bench is as long as it gets, else the bench.
@@ -401,9 +409,9 @@ const searcher: Policy = {
       const augment = augmentById(id);
       let score = now - lapOf(layout, g.parts, [...g.augments, id]);
       if (augment.slot === true) score += 0.3;
-      if (augment.gives?.income !== undefined) score += 0.02 * augment.gives.income * (ROUNDS - round);
+      if (augment.gives?.income !== undefined) score += 0.02 * augment.gives.income * (shapeOf(season).rounds - round);
       if (augment.credits !== undefined) score += 0.02 * augment.credits;
-      if (augment.gives?.rerolls !== undefined) score += 0.01 * (ROUNDS - round);
+      if (augment.gives?.rerolls !== undefined) score += 0.01 * (shapeOf(season).rounds - round);
       if (augment.gives?.scoop !== undefined) score += 0.15;
       if (score > most) {
         most = score;
@@ -444,6 +452,8 @@ export interface LadderParams {
   readonly hull?: string;
   /** The league the rivals shop in. The default league, if not said. */
   readonly league?: string;
+  /** How long the season is: full or sprint. A full one, if not said. */
+  readonly length?: string;
 }
 
 export interface LadderRecord {
@@ -472,7 +482,12 @@ export function ladderFly(seed: number, params: LadderParams): { readonly season
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
   const hull = hullAsked(params.hull);
   const league = leagueAsked(params.league);
-  let season: Season = newSeason(seed, { ...(hull === undefined ? {} : { hull }), ...(league === undefined ? {} : { league }) });
+  const length = lengthAsked(params.length);
+  let season: Season = newSeason(seed, {
+    ...(hull === undefined ? {} : { hull }),
+    ...(league === undefined ? {} : { league }),
+    ...(length === undefined ? {} : { length }),
+  });
   let cutAt = 0;
   for (let guard = 0; guard < 80 && !season.over; guard += 1) {
     if (season.offer !== undefined) {
@@ -526,7 +541,8 @@ export interface LadderRow {
   readonly early: readonly number[];
 }
 
-export function summariseLadder(script: string, records: readonly LadderRecord[]): LadderRow {
+export function summariseLadder(script: string, records: readonly LadderRecord[], length: SeasonLength = 'full'): LadderRow {
+  const cuts = SEASON_SHAPES[length].cutAfter;
   const n = records.length;
   const mean = (f: (r: LadderRecord) => number): number => meanSe(records.map(f)).mean;
   return {
@@ -535,7 +551,7 @@ export function summariseLadder(script: string, records: readonly LadderRecord[]
     seasons: n,
     titles: share(records.filter((r) => r.rank === 1).length, n),
     finalFour: share(records.filter((r) => r.cutAt === 0).length, n),
-    cut: CUT_AFTER.map((round) => share(records.filter((r) => r.cutAt === round).length, n)),
+    cut: cuts.map((round) => share(records.filter((r) => r.cutAt === round).length, n)),
     rank: meanSe(records.map((r) => r.rank)),
     points: meanSe(records.map((r) => r.points)),
     races: meanSe(records.map((r) => r.places.length)),
@@ -543,6 +559,6 @@ export function summariseLadder(script: string, records: readonly LadderRecord[]
     slots: mean((r) => r.slots),
     mods: mean((r) => r.mods),
     stars: mean((r) => r.stars),
-    early: Array.from({ length: (CUT_AFTER[0] as number) }, (_, i) => mean((r) => r.places[i] ?? NaN)),
+    early: Array.from({ length: (cuts[0] as number) }, (_, i) => mean((r) => r.places[i] ?? NaN)),
   };
 }

@@ -41,6 +41,9 @@ import {
   ROUNDS,
 } from '../../src/arena/sim/tuning';
 
+/** The rivals with a style of their own: every one but the wildcard, whose style is the season's to deal. */
+const TAME = RIVALS.flatMap((rival) => (rival.style === 'wild' ? [] : [{ ...rival, style: rival.style }]));
+
 const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
 const visit = (round: number, more: Partial<Visit> = {}): Visit => ({ round, seed: 1, layout: ARENA, risk: false, ...more });
 const works = (style: Style): Brain => mindBrain(style, 'works');
@@ -77,9 +80,10 @@ describe('the tables a rival thinks with', () => {
     });
     expect(personaOf('tank').bold).toBe(false);
     // Every rival is known by something, and no two by the same things.
-    const known = RIVALS.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
+    // (The wildcard is known by the house the season deals it, which is somebody else's.)
+    const known = TAME.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
     for (const signature of known) expect(signature.split('+').length).toBeGreaterThanOrEqual(2);
-    expect(new Set(known).size).toBe(RIVALS.length);
+    expect(new Set(known).size).toBe(TAME.length);
   });
 
   it('has three leagues, the default among them, that differ in how the rivals shop and never in what they are paid', () => {
@@ -276,7 +280,7 @@ describe('a rival managing its ship', () => {
 
   it('is the same visit twice, changes nothing it was handed, and never overspends or overfills', () => {
     for (const league of LEAGUE_IDS) {
-      for (const rival of RIVALS) {
+      for (const rival of TAME) {
         const brain = brainOf(rival.style, league);
         let garage = newGarage(77, rival.hull);
         for (let round = 0; round < 6; round += 1) {
@@ -300,7 +304,7 @@ describe('a rival taking an augment', () => {
   it('takes the one worth most to the ship, not the one its style leans to', () => {
     const garage = big({ parts: [mod('ion-thruster'), mod('winglets')] });
     // Overclock is worth next to nothing and Downforce the most of all: every rival that judges well knows it.
-    for (const rival of RIVALS) {
+    for (const rival of TAME) {
       expect(works(rival.style).augment(garage, ['overclock', 'downforce', 'clean-air'], visit(4)), rival.style).toBe('downforce');
     }
     // The old judgement scored a rule flat and a stat by the style's lean.

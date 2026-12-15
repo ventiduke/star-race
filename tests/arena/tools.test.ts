@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { STYLES } from '../../src/arena/sim/bots';
 import { builtOf, costOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
 import { PARTS as PART_LIST } from '../../src/arena/sim/parts';
-import { newSeason } from '../../src/arena/sim/season';
-import { COPIES_FOR, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
+import { newSeason, RIVALS } from '../../src/arena/sim/season';
+import { COPIES_FOR, FIELD, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
 import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
 import { censusSeason, summariseCensus } from '../../scripts/arena/census';
 import { LADDER, ladderAugment, ladderShop, saysPace, type LadderRecord } from '../../scripts/arena/ladder';
@@ -213,10 +213,15 @@ describe('the balance tools: seasons across the cores', () => {
   it('summarises a census the same whether its seasons were counted here or anywhere', () => {
     const records = [0, 1].map((index) => censusSeason(seedOf(index), index, { seat: 'allrounder' }));
     const summary = summariseCensus(records, 0, 'allrounder');
-    expect(summary.styles).toHaveLength(10);
-    expect(summary.styles.reduce((sum, style) => sum + style.titles.mean, 0)).toBeCloseTo(1, 12);
-    // Every pair of racers: one finished above the other, every season.
-    const [a, b] = [summary.styles[0]?.id ?? '', summary.styles[1]?.id ?? ''];
+    // The seat and whichever rivals either season drew: nine of twelve each.
+    expect(summary.styles.length).toBeGreaterThanOrEqual(FIELD);
+    expect(summary.styles.length).toBeLessThanOrEqual(RIVALS.length + 1);
+    for (const style of summary.styles) expect(style.flew * 2).toBe(records.filter((r) => r.who[style.id] !== undefined).length);
+    // A title a season, counted over the seasons each was drawn for.
+    expect(summary.styles.reduce((sum, style) => sum + style.titles.mean * style.flew, 0)).toBeCloseTo(1, 12);
+    // Every pair of racers that flew both seasons: one finished above the other, every season.
+    const always = summary.styles.filter((style) => style.flew === 1);
+    const [a, b] = [always[0]?.id ?? '', always[1]?.id ?? ''];
     expect((summary.matrix[a]?.[b] ?? 0) + (summary.matrix[b]?.[a] ?? 0)).toBe(1);
     // Through a process boundary and a JSON file, the summary is the same summary.
     expect(summariseCensus(structuredClone(records), 0, 'allrounder')).toEqual(summary);
@@ -317,7 +322,8 @@ describe('the balance tools: the baseline', () => {
 
   it('is committed, and holds every style and every script of the ladder', () => {
     expect(baseline.v).toBe(1);
-    expect(baseline.census.styles).toHaveLength(10);
+    // The seat and all twelve rivals, each of whom is drawn for some of the seasons.
+    expect(baseline.census.styles).toHaveLength(RIVALS.length + 1);
     expect(baseline.ladder.map((row) => row.script)).toEqual([...LADDER]);
     // It is written one way, so writing it again changes nothing.
     expect(baselineText(baseline)).toBe(readFileSync(join(ROOT, BASELINE_FILE), 'utf8'));

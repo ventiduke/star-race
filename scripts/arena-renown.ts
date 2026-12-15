@@ -25,12 +25,13 @@ ${LADDER.map((script) => `  ${script.padEnd(15)} ${SCRIPT_SAYS[script]}`).join('
 
   --scripts A,B   which of them to run (default: casual-rerolls,regular,stock,rival,searcher)
   --leagues A,B   which leagues (default: rookie,club,works)
-  --hull HULL     the hull the seat flies (default needle)`;
+  --hull HULL     the hull the seat flies (default needle)
+  --length L      full or sprint (default full)`;
 
 const pct = (value: number): string => `${Math.round(value * 100)}%`.padStart(4);
 
 tool(async () => {
-  const cli = readCli(HELP, 100, { scripts: 'casual-rerolls,regular,stock,rival,searcher', leagues: 'rookie,club,works', hull: '' });
+  const cli = readCli(HELP, 100, { scripts: 'casual-rerolls,regular,stock,rival,searcher', leagues: 'rookie,club,works', hull: '', length: '' });
   const list = (text: string): string[] => text.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
   const scripts = list(cli.own.scripts as string);
   const leagues = list(cli.own.leagues as string);
@@ -44,12 +45,12 @@ tool(async () => {
   for (const league of leagues) {
     for (const script of scripts) {
       const records = await runSeasons<RenownRecord>({
-        task: 'renown', params: { script, hull: cli.own.hull as string, league }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(`${league} ${script}`),
+        task: 'renown', params: { script, hull: cli.own.hull as string, league, length: cli.own.length as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(`${league} ${script}`),
       });
       rows.push(summariseRenown(script, league, records));
     }
   }
-  console.log(`arena:renown — ${sayRun(cli)}; each script in the player's seat. The pass is ${PASS_TOTAL} Renown.\n`);
+  console.log(`arena:renown — ${sayRun(cli)}${cli.own.length === 'sprint' ? '; sprints' : ''}; each script in the player's seat. The pass is ${PASS_TOTAL} Renown.\n`);
   console.log('league  script           rank  top4   a season pays   two contracts -> seasons   first season, tier:share          mid-table first (4th-7th)   career, no contract chased');
   for (const row of rows) {
     const tiers = Object.entries(row.firstTier).map(([tier, part]) => `${tier}:${pct(part).trim()}`).join(' ');
