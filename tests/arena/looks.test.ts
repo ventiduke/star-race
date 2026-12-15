@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHASSIS, lookFor } from '../../src/arena/ui/looks';
 import { HULL_IDS } from '../../src/arena/sim/hulls';
 import { RIVALS } from '../../src/arena/sim/season';
+import { distance } from '../../src/arena/meta/colour';
 import {
   EMBLEMS,
   FINISHES,
@@ -47,10 +48,17 @@ describe('the look a racer flies under', () => {
     expect(first).not.toBe(PLAYER_LOOK);
   });
 
-  it('tells nine rivals apart by colour', () => {
+  it('tells every rival of the pool apart by colour, whichever nine a season draws', () => {
     const colours = new Set(RIVALS.map((rival) => lookOf(rival.id).primary));
     expect(colours.size).toBe(RIVALS.length);
     expect(colours.has(PLAYER_LOOK.primary)).toBe(false);
+    // Every two of the twelve at least 0.13 apart in OKLab: the nearest are Vex Ardo's red and Thessa Kyre's
+    // orange, 0.130, the pair the pool was drawn up against.
+    for (const a of RIVALS) {
+      for (const b of RIVALS) {
+        if (a !== b) expect(distance(lookOf(a.id).primary, lookOf(b.id).primary), `${a.name} against ${b.name}`).toBeGreaterThanOrEqual(0.13);
+      }
+    }
   });
 });
 
