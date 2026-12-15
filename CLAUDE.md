@@ -136,7 +136,7 @@ design/        The design rounds, the catalogue, and the framework.
 - Commit messages describe the player-visible change first, the code change
   second. Example: `Shields now absorb gamma bursts fully; add shieldAbsorb to hazards.ts`.
 - Update `DESIGN.md` in the same PR as any rule change. The doc is the source
-  of truth, not the code. Its tables of numbers — parts, abilities, sets,
+  of truth, not the code. Its tables of numbers — parts, abilities, sets, hulls,
   augments, money, the shop's odds, the season's shape, the leagues — are
   written from the code between `<!-- table:NAME -->` markers by
   `npm run design-tables`, and `tests/arena/design-tables.test.ts` fails when

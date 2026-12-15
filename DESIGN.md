@@ -2300,6 +2300,48 @@ in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
 `--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
 no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
+### The balance pass: a hit is pace, every set for any ship, the hulls level again (2026-12-15, later)
+
+Lane `sim6`, Club and the Needle unless it says, season _i_ is seed 1000 +
+7919·_i_, ± one standard error. The census is 200 seasons (`arena:census`,
+the All-rounder's brain in the seat) and a second 200 (`--from 200`) where
+it says 400; the worth of a part is 60 seasons of `arena:worth`. What was
+asked, and whether it is met:
+
+| Asked | Measured | Met? |
+| --- | --- | --- |
+| No part under a quarter of the best part's worth per credit | best Air Brake 53.1 places a race per 100 credits, so the bar is 13.3; the least is Racing Line 12.9 ±2.5, then Mine Layer 13.9 (before: best 61.9, seventeen parts under its quarter) | within its error, not on the number |
+| Weapons worth about double, or a time cost on a hit | a hit costs its target 15% for a second and speeds its shooter 20% for as long; per 100 credits Pulse Laser 18 → 25, Missile Rack 9 → 18, Bounty Hook 2 → 16, Shock Lance 9 → 16, Mine Layer about 0 → 14, EMP 35 | yes, by the second route; the Pulse Laser is 1.4× |
+| Forge's and Helix's sets do something for a ship with no weapon or ability | Helix two and four, to a ship with no ability, 0.14 ±0.06 and 0.16 ±0.06 places a race each; Forge's are plating, +15 and +30 Hull — what +15 Hull is worth is about a quarter of a Hull Plating (0.50 ±0.07 for 55) | yes |
+| Rivals' average ranks within 2.5 of each other (Club) | 4.47 to 6.89, 2.42 (the next 200: 4.27 to 6.81, 2.54; before, 2.30 at 4.25 to 6.55) | on 200, not on the next 200 |
+| Every set at four on at least 8% of ships at the last race | Helix 22%, Forge 9%, Aegis 8%, Drift 12%, **Vault 6%, Tempo 5%** (400 seasons; before: Forge 2.75%, Vault 1.4%, Tempo 1.85%) | **no, for Vault and Tempo** |
+| No set strictly dominated | in places a race alone, Vault's steps (0.02, 0.05, −0.06) are under Aegis's at every level; counted with the money it pays (+1 and +3 credits a race net, by the rule of thumb 0.46 and 1.4 places), it is not. Every other set is best of the six somewhere (table under _Parts_) | yes, counting Vault's money; no, in race worth alone |
+| No style under 3% or over 20% of titles in Club | 3% (Tempo works, Vault works) to 21% (Late braker) on 200; on 400, Forge works 19%, Late braker 19%, Vault works 3%, Tempo works 3.5% (before: Late braker 24.6%, Tempo works 1.9%) | on 400; the Late braker is over on the first 200 |
+| The hulls level within the noise | the same All-rounder on each, 200 seasons: Needle 5.57, Lantern 5.72, Anvil 5.70 (±0.2; before the retune, with hits that cost time: 5.88, 5.75, 5.28) | yes |
+| The searcher under 20% of titles in Works | 3% ±1.2 (rank 6.32) | yes |
+| Rookie's casual script reaches race 9 half the time | 67% ±3.3 (it was 70%) | yes |
+
+**And the sprint** (200 seasons, `--length sprint`): titles 3% (Vault
+works) to 19% (Late braker); the rivals' average ranks 4.53 to 7.24, **2.72**;
+fours at the last race Helix 24%, Forge 9%, Aegis 8%, Drift 12%, **Vault 7%,
+Tempo 6%**. The Vault works is last in both lengths (6.89 and 7.24): its
+parts are slow for their price and pay in money, and a sprint has one stage
+end for a vault to open at.
+
+**What else moved.** A ship is wrecked about once a race in Club (0.99,
+`arena:sweep`'s stock arm), where it was 0.72: a gun is worth carrying, so
+more are carried, and the hits land. That is over the 0.4 to 0.8 Club was
+held to, and is the first thing to look at next. The race-1 winner takes the
+title 21% ±2.9 and the leader after stage one 30% ±3.2, as before.
+
+**Rookie** (200 seasons, `arena:ladder --league rookie`): its rivals now
+look once more at the shop and leave nothing idle. The casual buyer who
+rerolls took 70% ±3.2 of titles against Rookie as it was and takes 56%
+±3.5; three rerolls was 58%, and Rookie rivals that bought experience made
+the league a wall (the casual reached race nine 9% of the time). **It is
+still a walkover for a player who rerolls** — the step that would change
+that is experience, and it is the one that makes Rookie Club.
+
 ### Nine rivals of twelve, eight new augments, the sprint (2026-12-15)
 
 Measured on lane `sim6`, Club league, stock hull; season _i_ is seed
@@ -2369,7 +2411,7 @@ to mark if the line is drawn for the weaker player. A sprint pays the rival
 script 318 ± 16 Renown and the regular 229 ± 13, against 442 ± 25 and 272 ±
 17 for a full season: more a race, less a season.
 
-### As the game is now: favourites in Club, three leagues, hulls (2026-12-15)
+### Favourites in Club, three leagues, hulls (2026-12-15, before the balance pass)
 
 Everything in this part is 200 seasons, seeds 1000 to 1,576,881, unless it
 says otherwise; ± is one standard error; all of it was flown on the code as

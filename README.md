@@ -26,10 +26,10 @@ npm run typecheck && npm run lint && npm run build
 
 | | |
 | --- | --- |
-| `DESIGN.md` | The game's rules: the source of truth. Its tables of parts, sets, augments, abilities, money, shop odds and season shape are written from the code by `npm run design-tables`, and a test fails if they drift. |
+| `DESIGN.md` | The game's rules: the source of truth. Its tables of parts, abilities, sets, hulls, augments, money, shop odds, season shape and leagues are written from the code by `npm run design-tables`, and a test fails if they drift. |
 | `CLAUDE.md` | How to work here: conventions, commands, the balance tools, how to look at the game without a GPU. |
 | `BACKLOG.md` | What was done, change by change, with what was measured and what is still wrong. |
-| `src/arena/sim` | The rules: pure and deterministic — `simulate(track, ships, seed)` and nothing from a clock or a page. Every number is in `tuning.ts`, `parts.ts` and `augments.ts`. |
+| `src/arena/sim` | The rules: pure and deterministic — a race is `runRace(layout, entrants, seed)` in `race.ts`, a season `newSeason` and `playRound` in `season.ts`, and nothing reads a clock or a page. Every number is in `tuning.ts`, `parts.ts` and `augments.ts`. |
 | `src/arena/meta` | The Pass: Renown, tiers, looks, contracts. It reads a finished season and changes no race. |
 | `src/arena/app`, `src/arena/ui` | Storage, the shell, and the screens. |
 | `src/render3d` | The race in 3D (three.js), drawn from the race's film. |
