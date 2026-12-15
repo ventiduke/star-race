@@ -78,7 +78,7 @@ import {
   XP_COST,
   XP_PER_RACE,
 } from '../sim/tuning';
-import { CLASS_ICON, CREDIT, FACTION_ICON, STAT_ICON, stars } from './icons';
+import { CLASS_ICON, CREDIT, FACTION_ICON, GEAR, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
 import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
@@ -114,6 +114,10 @@ export interface GarageHooks {
   readonly onHint: (id: string) => void;
   /** Open the pass: its tiers, and the season's contracts. */
   readonly onPass: () => void;
+  /** Open the settings sheet. */
+  readonly onSettings: () => void;
+  /** Open the codex, at a word if there is one. */
+  readonly onCodex: (word?: string) => void;
   /** What the garage cannot know for itself: asked for at every draw. */
   readonly face: () => GarageFace;
 }
@@ -374,7 +378,7 @@ function xpHtml(garage: Garage): string {
 export function mountGarage(
   roots: GarageRoots,
   hooks: GarageHooks,
-): { render: (season: Season) => void; clear: () => void } {
+): { render: (season: Season) => void; clear: () => void; openShop: () => void } {
   const { top, side, over, rail, deck, shop, route } = roots;
   const all = [top, side, over, rail, deck, shop, route];
   let season: Season | undefined;
@@ -401,6 +405,17 @@ export function mountGarage(
   let arrived = new Map<string, Arrival>();
 
   const same = (a: Pick | undefined, b: Pick): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+  /** The shop, opened: by its button, or by the question Race asks with credits unspent. */
+  function openShop(): void {
+    if (season === undefined) return;
+    shopOpen = true;
+    seenShop = playerOf(season).garage.rolls;
+    pick = undefined;
+    touched = undefined;
+    arrived = new Map();
+    draw();
+  }
 
   /** Tap to look; tap the same thing again to stop looking. */
   const look = (next: Pick): void => {
@@ -462,12 +477,13 @@ export function mountGarage(
         break;
       // --- The shop ---------------------------------------------------------
       case 'openshop':
-        shopOpen = true;
-        seenShop = garage.rolls;
-        pick = undefined;
-        touched = undefined;
-        arrived = new Map();
-        draw();
+        openShop();
+        break;
+      case 'settings':
+        hooks.onSettings();
+        break;
+      case 'codex':
+        hooks.onCodex(target.dataset['k']);
         break;
       case 'closeshop':
         shopOpen = false;
@@ -609,7 +625,7 @@ export function mountGarage(
               : `<b>Race ${Math.min(ROUNDS, now.round + 1)}</b><span>of ${ROUNDS}</span>`
         }</div>
         <div class="topnote ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
-        <a class="classic" href="classic.html">classic</a>
+        <button class="full gear" data-do="settings" title="Settings" aria-label="Settings">${GEAR}</button>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank" aria-label="Credits: ${me.garage.credits}. What a race pays">
           <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}</span>
         </button>
@@ -1001,6 +1017,7 @@ export function mountGarage(
   }
 
   return {
+    openShop,
     render(next) {
       season = next;
       // A pick that no longer points at anything is dropped rather than left dangling.

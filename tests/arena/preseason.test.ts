@@ -73,6 +73,7 @@ function stand(start: Profile = defaultProfile()) {
     onStart: () => calls.push('start'),
     onPass: () => calls.push('pass'),
     onProfile: () => calls.push('profile'),
+    onSettings: () => calls.push('settings'),
     onTurn: (by) => calls.push(`turn(${by === undefined ? 'let go' : by.toFixed(2)})`),
   });
   pre.show(faceOf(held.profile));

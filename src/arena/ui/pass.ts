@@ -295,6 +295,7 @@ export function passSheet(face: PassFace): SheetSpec {
         </div>
       </div>`,
     actions: [
+      { act: 'codex', label: 'Codex', quiet: true },
       { act: 'profile', label: 'Records', quiet: true },
       { act: 'close', label: 'Back' },
     ],

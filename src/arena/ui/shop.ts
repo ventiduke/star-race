@@ -361,6 +361,7 @@ export function shopHtml(garage: Garage, stats: ShipStats, view: ShopView = {}):
             ? ''
             : `<button class="s-btn" data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP<b>${CREDIT} ${XP_COST}</b><em>${garage.xp}/${need} to level ${garage.level + 1}</em></button>`
         }
+        <button class="s-btn s-cx" data-do="codex" aria-label="Codex: every word the game uses">Codex<b>?</b></button>
         <span class="s-room">${garage.parts.length}/${garage.slots} slots · bench ${benchUsed(garage)}/${garage.benchSlots}</span>
         <button class="s-done" data-do="closeshop">Done</button>
       </header>

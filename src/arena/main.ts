@@ -16,6 +16,7 @@ import './ui/sheets.css';
 import './ui/shop.css';
 import './ui/preseason.css';
 import './ui/pass.css';
+import './ui/settings.css';
 
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
@@ -34,6 +35,10 @@ import {
   withSetup,
   withSwap,
   contractsNow,
+  resetProfile,
+  TAUGHT,
+  withTipsAgain,
+  type Coach,
   type SeasonChoice,
   type View,
 } from './app/profile';
@@ -60,8 +65,10 @@ import {
   unlockBench,
   unlockSlot,
   garageStats,
+  interestOn,
   type Garage,
 } from './sim/garage';
+import { perksOf } from './sim/augments';
 import {
   chooseAugment,
   circuitOf,
@@ -76,7 +83,7 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, HULL_TRAITS, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, START_SLOTS, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, INTEREST_MOST, COPIES_FOR, DASH_PACE, DT, FIELD, HULL_TRAITS, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, START_SLOTS, TICK_HZ } from './sim/tuning';
 import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
@@ -87,13 +94,15 @@ import { endSeason, numberSeason as countSeason, type SeasonEnd } from './app/se
 import { badgeOf, lookFor, setPlayerTitle, titleShown } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
-import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, resultSheet } from './ui/results';
 import { seasonSheet } from './ui/summary';
 import { STRETCH_NAME } from './ui/route';
 import { mountPreseason, type LookTab } from './ui/preseason';
 import { mountSheets } from './ui/sheet';
+import { codexSheet, nudgeSheet, resetSheet, settingsSheet, type Unspent } from './ui/settings';
+import { mountCoach } from './ui/coach';
+import { refusalOf } from './ui/shop';
 
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
@@ -339,6 +348,10 @@ const TAP: Record<string, UiSound> = {
   pass: 'open',
   start: 'race',
   hull: 'pick',
+  settings: 'open',
+  codex: 'open',
+  set: 'pick',
+  'coach-x': 'close',
 };
 /**
  * Whether the tap being handled has already been heard: a buy, a sale, a
@@ -365,6 +378,7 @@ document.addEventListener('click', (event) => {
   const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-do]');
   if (hit === null || hit === undefined) return;
   const what = hit.dataset['do'] ?? '';
+  if (what === 'openshop') shopLooked = true;
   // The switch should not click itself off.
   if (what === 'sound') return;
   ui(TAP[what] ?? 'tap');
@@ -434,7 +448,8 @@ let camera: View = store.profile.settings.camera;
 /** Things said once, in the garage's strip, and put away with a tap. */
 let lostNotice = found.lost;
 const HINT_TEXT: Record<'howto' | 'install', string> = {
-  howto: `Tap anything to see what it is. Tap a part, then where it should go. ${RULE_LINE}`,
+  // Said after the coach marks, which have said how buying works (`ui/coach.ts`): this is the rest of it.
+  howto: 'Tap anything to see what it is. Tap a part, then where it should go.',
   install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
 };
 function faceOf(): GarageFace {
@@ -442,7 +457,8 @@ function faceOf(): GarageFace {
   const full = canFullscreen();
   const hint = lostNotice
     ? { id: 'lost', text: 'Your last season could not be carried over: the game has changed since it was saved. This is a new one.' }
-    : !hasSeen(profile, 'howto')
+    : // The how-to line comes after the first season's coach marks have shown the way to a race: one thing said at a time.
+      !hasSeen(profile, 'howto') && hasSeen(profile, 'race')
       ? { id: 'howto', text: HINT_TEXT.howto }
       : !full && isTouch() && !isInstalled() && !hasSeen(profile, 'install')
         ? { id: 'install', text: HINT_TEXT.install }
@@ -477,7 +493,7 @@ const garage = mountGarage(
   onBench: () => shop(buyBench),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
-  onRace: startRace,
+  onRace: () => startRace(),
   onSimulate: () => shop(paySim),
   onFull: toggleFullscreen,
   onSound: flipSound,
@@ -487,6 +503,8 @@ const garage = mountGarage(
     garage.render(season);
   },
   onPass: () => openPass(),
+  onSettings: () => openSettings(),
+  onCodex: (word) => openCodex(word),
   face: faceOf,
   },
 );
@@ -512,6 +530,27 @@ const hud = mountRaceHud($('hud'), {
 
 /** The one owner of the sheet layer: results, the augment choice, the dash's result, the end of a season. */
 const sheets = mountSheets($('modal'));
+
+/**
+ * The first season's coach marks (`ui/coach.ts`): said on the garage, in the
+ * shop and on a race's results, and nowhere while another sheet is up.
+ */
+const coach = mountCoach($('coach'), {
+  seen: () => store.profile.seen,
+  see: (mark: Coach) => {
+    store.update((profile) => withSeen(profile, mark));
+  },
+  screen: () =>
+    mode === 'results'
+      ? 'results'
+      : mode !== 'garage' || sheets.isOpen
+        ? undefined
+        : document.querySelector('#shop.on') !== null
+          ? 'shop'
+          : document.querySelector('#route.on') !== null
+            ? undefined
+            : 'garage',
+});
 
 /** What a race said. Continue is the only way on; the film can be watched again first. */
 function showResults(result: RoundResult): void {
@@ -595,6 +634,7 @@ const pre = mountPreseason($('pre'), {
   onStart: () => beginSeason(),
   onPass: () => openPass(),
   onProfile: () => openProfile(),
+  onSettings: () => openSettings(),
   onTurn: (by) => {
     if (by === undefined) stage?.poseStudio();
     else stage?.turnStudio(by);
@@ -622,10 +662,140 @@ function openPass(): void {
       openPass();
     } else if (act === 'profile') {
       openProfile();
+    } else if (act === 'codex') {
+      openCodex('renown', openPass);
     } else if (act === 'close') {
       sheets.close();
       // The garage under it says the same three contracts, and whatever was swapped.
       if (mode === 'garage') garage.render(season);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Settings, the codex, and starting again
+// ---------------------------------------------------------------------------
+
+/** The settings (`ui/settings.ts`): from the garage's gear and the gear on the screen a season starts from. */
+function openSettings(): void {
+  const profile = store.profile;
+  sheets.open(
+    settingsSheet({
+      settings: { ...profile.settings, sound: sound.on },
+      taught: TAUGHT.some((hint) => hasSeen(profile, hint)),
+      canFull: canFullscreen(),
+      full: document.fullscreenElement !== null,
+      ...(stage === undefined ? {} : { drawing: stage.currentQuality }),
+    }),
+    (act, key) => {
+      if (act === 'set') {
+        setting(key);
+        openSettings();
+      } else if (act === 'tips') {
+        store.update(withTipsAgain);
+        openSettings();
+        coach.refresh();
+      } else if (act === 'reset') {
+        openReset();
+      } else if (act === 'codex') {
+        openCodex(undefined, openSettings);
+      } else if (act === 'close') {
+        sheets.close();
+        if (mode === 'garage') garage.render(season);
+      }
+    },
+  );
+}
+
+/** One switch on the settings sheet, as `name:value`: kept in the profile, and in force at once where it can be. */
+function setting(key: string): void {
+  const [name, value] = key.split(':');
+  if (name === 'sound') {
+    if ((value === 'on') !== sound.on) flipSound();
+  } else if (name === 'quality' && (value === 'auto' || value === 'low' || value === 'high')) {
+    store.update((profile) => withSettings(profile, { quality: value }));
+    // Auto is the stage's own judgement, made as it starts: a choice of one is in force now.
+    if (value !== 'auto') stage?.setQuality(value);
+  } else if (name === 'camera' && (value === 'pack' || value === 'chase')) {
+    camera = value;
+    store.update((profile) => withSettings(profile, { camera }));
+  } else if (name === 'rate') {
+    const next = RATES.find((r) => String(r) === value);
+    if (next !== undefined) {
+      rate = next;
+      store.update((profile) => withSettings(profile, { rate }));
+    }
+  } else if (name === 'nudge') {
+    store.update((profile) => withSettings(profile, { nudge: value === 'on' }));
+  } else if (name === 'full') {
+    if ((value === 'on') !== (document.fullscreenElement !== null)) {
+      toggleFullscreen();
+      // The screen says it is full once it is: the sheet is drawn again then.
+      document.addEventListener('fullscreenchange', () => document.querySelector('#modal .sh-settings') !== null && openSettings(), { once: true });
+    }
+  }
+}
+
+/** The codex, at a word if one is asked for; Back goes to wherever it was opened from, or shuts it. */
+function openCodex(word?: string, back?: () => void): void {
+  sheets.open(codexSheet(word), (act) => {
+    if (act !== 'close') return;
+    if (back !== undefined) back();
+    else sheets.close();
+  });
+  if (word !== undefined) document.querySelector(`#modal [data-term="${word}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+/** Starting again, asked first and said in full; done, it is the screen a season starts from, as the first time. */
+function openReset(): void {
+  const running = mode === 'setup' ? undefined : { round: season.round, over: season.over };
+  sheets.open(resetSheet(store.profile, running), (act) => {
+    if (act === 'back') {
+      openSettings();
+      return;
+    }
+    if (act !== 'reset') return;
+    // The season being played goes with it, unpaid: its number was the old profile's.
+    store.clearRun();
+    store.update(resetProfile);
+    say('sell');
+    sheets.close();
+    choice = store.profile.setup;
+    dress(season);
+    askSetup();
+  });
+}
+
+/** Whether the shop has been opened since the last race: Race asks first only when it has not. */
+let shopLooked = false;
+
+/** What Race asks about, if it asks: credits that would buy something in a shop that has not been looked at. */
+function unspentOf(): Unspent | undefined {
+  const garage = playerOf(season).garage;
+  const within = garage.shop.filter((id, i) => id !== null && refusalOf(garage, i) === undefined).length;
+  if (within === 0) return undefined;
+  const more = perksOf(garage.augments).interest;
+  const solo = soloDue(season);
+  return {
+    credits: garage.credits,
+    within,
+    interest: solo ? 0 : interestOn(garage.credits, more),
+    cap: INTEREST_MOST + more,
+    solo,
+    go: season.pacing > 0 ? 'Pacing lap' : solo ? 'Solo run' : 'Race',
+  };
+}
+
+/** The question, asked: race all the same, go to the shop, or race and never be asked again. */
+function askUnspent(unspent: Unspent): void {
+  sheets.open(nudgeSheet(unspent), (act) => {
+    sheets.close();
+    if (act === 'shop') {
+      shopLooked = true;
+      garage.openShop();
+    } else if (act === 'race' || act === 'never') {
+      if (act === 'never') store.update((profile) => withSettings(profile, { nudge: false }));
+      startRace(true);
     }
   });
 }
@@ -823,10 +993,17 @@ function toFilm(result: RoundResult): void {
   });
 }
 
-function startRace(): void {
+function startRace(asked = false): void {
   // Only what the garage's button starts: a race, a pacing lap or a solo run — never past the end, nor over a choice or a dash owed.
   const phase = phaseOf(season);
   if (mode !== 'garage' || phase === 'over' || phase === 'augment' || phase === 'dash') return;
+  // Credits that would buy something, and a shop not looked at since the last race: asked once, unless the player said never.
+  const unspent = asked || shopLooked || !store.profile.settings.nudge ? undefined : unspentOf();
+  if (unspent !== undefined) {
+    askUnspent(unspent);
+    return;
+  }
+  shopLooked = false;
   // The whole race, now. What follows is only watching it.
   // A person flies the dash at the end of a stage themselves: the season waits there for them.
   pending = runRound(season);

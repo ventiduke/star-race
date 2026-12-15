@@ -43,6 +43,8 @@ function stand(face: GarageFace = { canFull: true }) {
     onSound: note('sound'),
     onHint: note('hint'),
     onPass: note('pass'),
+    onSettings: note('settings'),
+    onCodex: note('codex'),
     face: () => said.face,
   };
   const garage = mountGarage(
