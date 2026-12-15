@@ -860,13 +860,15 @@ export function mountGarage(
         const opens = shapeOf(now).stageEnd.find((end) => end > now.round);
         const vault =
           (garage.vault ?? 0) > 0 || ship.bank > 0
-            ? `<p>Vault: <b class="inl">${CREDIT} ${garage.vault ?? 0}</b> locked${ship.bank > 0 && opens !== undefined ? `, +${ship.bank} from every race` : ''}. ${
-                opens === undefined ? 'It takes nothing in the final stage.' : `It opens after race ${opens} and pays back ×${ship.bankBack} — if you are still in.`
+            ? `<p>Vault: <b class="inl">${CREDIT} ${garage.vault ?? 0}</b> locked${ship.bank > 0 && opens !== undefined ? `, +${ship.bank} a race` : ''}; ${
+                opens === undefined ? 'it takes nothing in the final stage.' : `opens after race ${opens} at ×${ship.bankBack}, if you are still in.`
               }</p>`
             : '';
+        // With a vault to say as well, the aside about winning gives way and the vault comes before the interest:
+        // on a phone 320 px tall the strip has four lines before it scrolls, and the vault is the Vault ship's own.
         return `<div class="info"><b>Credits</b>
-          <p>Every race pays ${CREDIT} ${BASE_INCOME}${purseOf(now) > 0 ? ` and a sprint's purse of ${purseOf(now)}` : ''}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}. Winning is worth points, not much money.</p>
-          <p>Interest: +1 for every ${INTEREST_PER} held when the race starts${ship.uncapped ? ', with no cap' : `, up to +${cap}`}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p>${vault}</div>`;
+          <p>Every race pays ${CREDIT} ${BASE_INCOME}${purseOf(now) > 0 ? ` and a sprint's purse of ${purseOf(now)}` : ''}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}.${vault === '' ? ' Winning is worth points, not much money.' : ''}</p>${vault}
+          <p>Interest: +1 for every ${INTEREST_PER} held when the race starts${ship.uncapped ? ', with no cap' : `, up to +${cap}`}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p></div>`;
       }
       case 'racer': {
         const id = pick.id;

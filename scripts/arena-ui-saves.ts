@@ -11,7 +11,7 @@
 import { finishDash, takesOf } from '../src/arena/sim/dash';
 import { partById } from '../src/arena/sim/parts';
 import { endStage, newDash, newSeason, playRound, soloDue, type Racer, type Season } from '../src/arena/sim/season';
-import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT } from '../src/arena/sim/tuning';
+import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, type SeasonLength } from '../src/arena/sim/tuning';
 import type { League } from '../src/arena/sim/brain';
 import { renownFor } from '../src/arena/meta/pass';
 
@@ -27,9 +27,9 @@ const hand = (season: Season, change: (racer: Racer) => Hand, extra: Partial<Rac
 });
 
 /** A season a scripted buyer has played as far as `round`, still in it. */
-function at(round: number, beforeSolo = false): Season {
+function at(round: number, beforeSolo = false, length: SeasonLength = 'full'): Season {
   for (let seed = 1; seed < 200; seed += 1) {
-    let season: Season = newSeason(seed, 'allrounder');
+    let season: Season = length === 'full' ? newSeason(seed, 'allrounder') : newSeason(seed, { style: 'allrounder', length });
     while (!season.over && (season.pacing > 0 || season.round < round || (!beforeSolo && soloDue(season)))) {
       season = playRound(season).season;
     }
@@ -192,6 +192,19 @@ const saves: Record<string, Season> = {
   r7: rich(at(7)),
   r7out: hand(at(7), () => ({ parts: [] }), { points: 0 }),
   r15: rich(at(15)),
+  /**
+   * A Vault four with credits locked in the vault, the race before it opens: the bank's strip says what is
+   * locked and when it opens, and the race's results say what went in and what came out.
+   */
+  bank: hand(at(3), () => ({
+    credits: 20,
+    vault: 6,
+    parts: [mod('governor'), mod('keel', 2), mod('strongbox'), mod('ledger')],
+    bench: [],
+    loose: [],
+  })),
+  /** The last race of a sprint: the bar and the button both say it is the final. */
+  sprintfinal: rich(at(8, false, 'sprint')),
   augment: augmentDue(),
   /** The same choice with the newest augments offered, the longest-spoken of them: a build, a rule, money. */
   augbuild: { ...augmentDue(), offer: ['supply-line', 'keystone', 'reserves'] },

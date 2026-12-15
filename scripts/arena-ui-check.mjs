@@ -25,7 +25,7 @@
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
 // `--only` is the phones to look at and `--scenes` the scenes (setup, looks, end, fresh,
-// augments, nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
+// augments, nine, levelup, shops, vault, late, cut, out, solo, dash): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
 // nothing about one that has to fit Barlow, and a dev server in a git worktree
@@ -627,6 +627,31 @@ for (const phone of PHONES) {
       if (lit !== 1) errors.push(`${phone.name} shops: ${lit} places lit for one purchase when the shop was put away`);
       await snap(page, 'garage-arrived');
       await page.close();
+    },
+    // The vault: locked credits in the bank's strip, then a race that ends a stage, whose results say what went
+    // into the vault and what came out of it. And a sprint's last race, called the final on the bar and the button.
+    async vault() {
+      const page = await open('bank');
+      await tap(page, '[data-do=bank]');
+      const strip = await page.evaluate(() => (document.querySelector('.inspect')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/Vault: ◈ 6 locked/.test(strip) || !/opens after race 4 at ×/.test(strip)) errors.push(`${phone.name} vault: the bank does not say what is locked and when it opens: "${strip.slice(0, 160)}"`);
+      await snap(page, 'garage-vault');
+      await tap(page, '[data-do=bank]');
+      // A strip as tall as a part's on the same mid-sized ship: the bank's is not the only one that fills its room.
+      await tap(page, '.mod.part');
+      await snap(page, 'garage-vault-part');
+      await tap(page, '.mod.part');
+      await race(page);
+      await skip(page);
+      const said = await page.evaluate(() => (document.querySelector('#modal')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/into the vault/.test(said) || !/the vault opens/.test(said)) errors.push(`${phone.name} vault: the results do not say what went into the vault and what came out`);
+      await snap(page, 'results-vault');
+      await page.close();
+      const sprint = await open('sprintfinal');
+      const go = await sprint.evaluate(() => (document.querySelector('[data-do=race]')?.textContent ?? '').trim());
+      if (go !== 'Race the final') errors.push(`${phone.name} vault: a sprint's last race says "${go}" on its button`);
+      await snap(sprint, 'garage-sprint-final');
+      await sprint.close();
     },
     async late() {
       const page = await open('r15');
