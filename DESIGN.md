@@ -1910,7 +1910,9 @@ yours, and says what the set gives_), Race once the shop has been seen, and a
 race's _+N Renown_ (_Renown goes to the pass when the season ends. Its tiers
 give things to wear, never speed_). **A mark never stands in the way**: it is
 laid beside its thing, never over it, a finger goes through it to whatever is
-under it, and only its own _Got it_ can be pressed. It is put away for good —
+under it, and only its own _Got it_ can be pressed — which is laid, where
+there is such a place, over nothing else that can be tapped (`placeMark`: a
+rival's row in the field is not taken by it). It is put away for good —
 in the profile — when its thing is done, when _Got it_ is pressed, or when its
 screen is left while it shows: said once means once. A pacing lap's sheet has
 no Renown, so the last mark waits for the first race that scores. The
