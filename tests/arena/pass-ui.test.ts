@@ -2,7 +2,7 @@
 // The pass on the sheets: what each round says it added, what the season's
 // own sheet says it paid, the pass sheet and the profile sheet.
 import { describe, expect, it } from 'vitest';
-import { contractOf } from '../../src/arena/meta/contracts';
+import { CONTRACTS, contractOf, progressOf } from '../../src/arena/meta/contracts';
 import { DEFAULT_LOOK, itemOf, PASS_TIERS, TITLES } from '../../src/arena/meta/cosmetics';
 import { renownFor } from '../../src/arena/meta/pass';
 import { applySeason, defaultProfile, withLook, withSwap, type Profile } from '../../src/arena/meta/profile';
@@ -11,7 +11,7 @@ import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { chooseFor, dashDue, endStage, finishSeason, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
 import { summaryOf } from '../../src/arena/sim/summary';
 import { dashDoneSheet } from '../../src/arena/ui/dash';
-import { passSheet, profileSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
+import { contractsDoneHtml, passSheet, profileSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
 import { resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { seasonSheet } from '../../src/arena/ui/summary';
@@ -294,5 +294,41 @@ describe('the profile sheet', () => {
     }
     expect(said).toContain(`Seasons ${r.finished} to the last race ${r.seasons}`);
     expect(said).toContain('Laps of the pass');
+  });
+});
+
+describe('a contract counted on what is held', () => {
+  it('says it must be kept to the end, on the pass and on a round that finished it, and is the only one that can be undone', () => {
+    const stars = contractOf('stars');
+    expect(stars?.held).toBe(true);
+    const profile: Profile = { ...defaultProfile(), contracts: { active: ['stars', 'win', 'first-cut'], drawn: 0, swapped: false } };
+    const before = summaryOf(newSeason(1, { league: 'club' }));
+    const after = { ...before, stars: 15, wins: 1 };
+    const page = document.createElement('div');
+    page.innerHTML = sheetHtml(passSheet({ profile, hull: 'needle', league: 'club', progress: after, running: true }));
+    const rows = [...page.querySelectorAll('.pc')];
+    expect(rows[0]?.textContent).toContain('keep it to the end');
+    expect(rows[1]?.textContent).toContain('paid when the season ends');
+    const round = roundRenown(profile, before, after);
+    expect(round.done.map((contract) => contract.id)).toEqual(['stars', 'win']);
+    const said = textOf(contractsDoneHtml(round));
+    expect(said).toContain('if it is still held when the season ends');
+    // Every other contract only ever moves forward, round by round, in real seasons of every league.
+    for (const league of ['rookie', 'club', 'works'] as const) {
+      for (const seed of [11, 12]) {
+        let season: Season = newSeason(seed, { league, style: 'racer' });
+        let was = summaryOf(season);
+        for (let guard = 0; guard < 80 && !season.over; guard += 1) {
+          if (dashDue(season)) season = endStage(season, takesOf(finishDash(newDash(season)))).season;
+          else if (season.offer !== undefined) season = chooseFor(season);
+          else season = playRound(season, undefined, true).season;
+          const now = summaryOf(season.over ? finishSeason(season, { film: false }) : season);
+          for (const contract of CONTRACTS.filter((one) => one.held !== true)) {
+            expect(progressOf(contract, now).have, `${contract.id} ${league} ${seed}`).toBeGreaterThanOrEqual(progressOf(contract, was).have);
+          }
+          was = now;
+        }
+      }
+    }
   });
 });

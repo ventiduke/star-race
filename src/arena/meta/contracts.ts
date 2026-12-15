@@ -39,6 +39,8 @@ export interface Contract {
   readonly text: string;
   /** What it pays, before the league multiplies it. */
   readonly renown: number;
+  /** Counted on what is held, so it can be undone before the season ends (selling a mod drops stars). */
+  readonly held?: true;
   /** How far one season has got with it: what it has, and what is wanted. */
   readonly measure: (summary: SeasonSummary) => readonly [have: number, need: number];
 }
@@ -149,7 +151,7 @@ export const CONTRACTS: readonly Contract[] = [
   { id: 'clean', name: 'Clean hands', text: 'Six races without wrecking or being wrecked', renown: MIDDLE, measure: (s) => [Math.min(s.cleanRaces, 6), 6] },
   { id: 'wrecker', name: 'Wrecking crew', text: 'Wreck four rivals in a season', renown: MIDDLE, measure: (s) => [Math.min(s.wrecksDealt, 4), 4] },
   { id: 'passes', name: 'Coming through', text: 'Pass 80 ships in a season', renown: MIDDLE, measure: (s) => [Math.min(s.passes, 80), 80] },
-  { id: 'stars', name: 'Constellation', text: 'End a season holding 15 stars', renown: MIDDLE, measure: (s) => [Math.min(s.stars, 15), 15] },
+  { id: 'stars', name: 'Constellation', text: 'End a season holding 15 stars', renown: MIDDLE, held: true, measure: (s) => [Math.min(s.stars, 15), 15] },
   { id: 'hat-trick', name: 'Hat-trick', text: 'Win three races in a season', renown: LARGE, measure: (s) => [Math.min(s.wins, 3), 3] },
   { id: 'back-to-back', name: 'And again', text: 'Win two races running', renown: LARGE, measure: (s) => [Math.min(winRun(s.places), 2), 2] },
   {

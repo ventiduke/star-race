@@ -60,7 +60,7 @@ export function contractsDoneHtml(round: RoundRenown | undefined): string {
   return round.done
     .map(
       (contract) => `<div class="res-find f-pass">
-        <b>Contract done: ${esc(contract.name)}</b><span>${esc(contract.text)} · +${contractPay(contract, round.league)} Renown when the season ends</span>
+        <b>Contract done: ${esc(contract.name)}</b><span>${esc(contract.text)} · +${contractPay(contract, round.league)} Renown ${contract.held === true ? 'if it is still held when the season ends' : 'when the season ends'}</span>
       </div>`,
     )
     .join('');
@@ -173,7 +173,7 @@ function contractRows(face: PassFace): string {
     .map(({ contract, progress, slot }) => {
       const share = progress.need > 0 ? progress.have / progress.need : 0;
       return `<div class="pc${progress.done ? ' done' : ''}">
-        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? ' · done: paid when the season ends' : ''}</i></span>
+        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? (contract.held === true ? ' · held now: keep it to the end' : ' · done: paid when the season ends') : ''}</i></span>
         <span class="pc-far"><u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.have} / ${progress.need}</em></span>
         <span class="pc-pay"><b>${contractPay(contract, face.league)}</b><i>${times === 1 ? 'Renown' : `${contract.renown} ×${times}`}</i></span>
         ${
