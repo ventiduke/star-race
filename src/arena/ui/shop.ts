@@ -10,15 +10,18 @@
 //
 // So a card is facts, not sentences, and the same facts in the same place on
 // every card: what kind of part and what it costs; its name; what it does, in
-// numbers; its faction and where that set stands; what the racer already has
-// of it; what buying it does this instant, in two or three words; and a button
-// that buys it at one tap. The five are rows of one grid, so the same fact is
-// on the same line all the way across and the eye can run along it.
+// numbers; its faction, where that set stands and what the set's step gives,
+// lit when this copy completes it; what the racer already has of it; and a
+// button that buys it at one tap and says, in two or three words, what buying
+// it does this instant. The five are rows of one grid, so the same fact is on
+// the same line all the way across and the eye can run along it.
 //
 // Nothing is said only somewhere else. Under the cards, where the phone is
 // tall enough to spare the room, a strip gives the sentences a card has no
-// room for — the part in full sentences and the whole text of the set — for the card last
-// touched. It is a bonus: every card can be chosen without it.
+// room for — the part in full sentences and every step of its set in full —
+// for the card last touched, and how a set is counted until one is. It is a
+// bonus: every card can be chosen without it. (Until 2026-12-15 the set's
+// step was there and not on the card, and the owner had to tap each one.)
 
 import { starsOf, statsOf, type ShipStats } from '../sim/build';
 import {
@@ -267,7 +270,7 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
     set === undefined || step === undefined
       ? ''
       : `<b class="c-tie"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} ${set.count}/${step.size}</b>${
-          lifts ? '<em>set bonus</em>' : ''
+          lifts ? ' <em>set bonus</em>' : ''
         } <span class="c-step">${step.text}</span>`;
 
   // What the racer already has of it: the mod and its stars, and the spares toward the next.

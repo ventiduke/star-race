@@ -245,7 +245,6 @@
   color: var(--soft);
 }
 .c-tie {
-  margin-right: var(--s1);
   font: 700 var(--t-micro) / 13px var(--display);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
@@ -280,14 +279,15 @@
 .c-set.lift .c-tie {
   color: var(--green);
 }
+/* Beside the count on the narrowest card there is, or under it where there is not room. */
 .c-set em {
   margin-right: var(--s1);
-  padding: 0 3px;
+  padding: 0 2px;
   background: var(--green);
   color: var(--on-accent);
   font: 700 var(--t-micro) / 13px var(--display);
   font-style: normal;
-  letter-spacing: var(--ls-name);
+  letter-spacing: 0;
   text-transform: uppercase;
   white-space: nowrap;
 }

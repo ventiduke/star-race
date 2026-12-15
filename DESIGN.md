@@ -1346,16 +1346,27 @@ in the same row on all five so the eye can run across:
   mod the racer already has, the numbers are the next star's, and are said to
   be: _At ★★ +28 Speed_. (A bare _★★_ in front of them, over _On ship ★_ and
   _Spare 2 of 3_, read as what one more copy does today — which is nothing.)
-- **its faction and where that set stands** — _Aegis 1/2_ — counted with this
-  mod aboard when buying it puts it aboard, and marked _set bonus_, in green,
-  when that takes the set up a step;
+- **its faction, where that set stands, and what the set's step gives** —
+  _Aegis 1/2_ and, run in after it, _+25 Shield · Shield regen ×2 · +3% pace
+  while shielded_. The count is taken with this mod aboard when buying it puts
+  it aboard. The step is the one the count is heading for; when buying this
+  card completes it, the block is lit green and says _set bonus_; of a set
+  with every step, it is the last, which the ship has. The words are the set's
+  own numbers in their short form (`setShort`, describe.ts): every effect of
+  the sentence, every number, fewer words. The owner had to tap each card to
+  read its set (2026-12-15: _"Not seeing all the info on the cards made it
+  impossible to scan my five options quickly"_), and a third of most cards was
+  empty;
 - **what is owned of it**: _On ship ★★_ or _On bench ★_, and a pip for each
   spare of the kit — the ones waiting lit, this one outlined;
-- **what buying it does this instant**, in two or three words: _Fits now_,
-  _To the bench_, _Spare 2 of 3_, _Adds a star_, _No room_;
-- **one button, the card's foot: Buy, with the price. One tap buys** — no card
+- **one button, the card's foot: Buy, with the price, and under it what buying
+  does this instant**, in two or three words and its own colour — _Fits now_
+  and _Adds a star_ green, _To the bench_ and _Spare 2 of 3_ amber. (It was a
+  row of its own until the set's step needed the room; on the button it says
+  what the button does.) **One tap buys** — no card
   has to be chosen first, and there is no second tap. When it cannot be
-  bought the button is the reason — _Need ◈ 2 more_, _Has every star_ — and
+  bought the button is the reason — _Need ◈ 2 more_, still with what it would
+  do under it, or _Has every star_ — and
   **when the bench is full the button is the way out**: _Fit Gyro_, where a
   mod is standing on the bench with a slot free for it — the mod the spare is
   for as much as any other — which costs nothing;
@@ -1374,20 +1385,25 @@ places are taken, and Done are in the bar along the top. The shop's button in
 the garage says how many offers are left and turns amber when the shop is new.
 
 Under the cards, where the phone is tall enough to spare two lines, is a
-strip: the rule of the shop in words until a card is touched, and then that
-card's sentences — the part in full, at the card's star, with when what it
-fires fires, and the whole text of its faction's set. It is
-a bonus and is simply not there on a phone 320 px tall; no card needs it.
+strip: the rule of the shop in words — and how a set is counted, which the
+_2/4_ on a card does not say: each of its faction's mods on the ship once,
+whatever its stars, and nothing on the bench — until a card is touched, and
+then that card's sentences: the part in full, at the card's star, with when
+what it fires fires, and every step of its faction's set in full. It is a
+bonus and is simply not there on a phone 320 px tall; no card needs it.
 
 The numbers on the cards are the sim's — which spare of how many, how many
-make a star, how long the bench is — never a figure written on the screen. A
-card's facts are cut where they would run into the line below, and the screen
-check (`scripts/arena-ui-check.mjs`) fails if any card is cut: the wordiest
-shop there can be — every navigation part, a name on two lines, a Race Uplink
-a star short of three, whose _At ★★★_ takes a line of its own — has 18 px to
-spare at 667×375, 10 at 740×320 and 26 at 844×390 under a notch (measured
-2026-12-14 in the game's own type; on a phone 380 px tall or less the sheet
-gives its margins to the cards, without which 667×375 had 2).
+make a star, how long the bench is, what a set's step gives — never a figure
+written on the screen. A card's facts are cut where they would run into the
+line below, and the screen check (`scripts/arena-ui-check.mjs`) fails if any
+card is cut: the wordiest shop there can be — every navigation part, a name on
+two lines, a Race Uplink a star short of three, whose _At ★★★_ takes a line of
+its own, and beside it Helix's second step, the longest a set has (four lines
+at 667) — has 20 px to spare at 667×375, 12 at 740×320 and 15 at 844×390
+under a notch (measured 2026-12-15 in the game's own type; it was 18, 10 and
+26 before the steps were on the cards, the outcome row having gone into the
+button; on a phone 380 px tall or less the sheet gives its margins to the
+cards).
 
 (Two arrangements came before. Five cards of prose: across a phone each was
 124 px wide, cut its own sentences and printed the price over the name. Then
