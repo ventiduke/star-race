@@ -29,6 +29,7 @@ import {
   withSettings,
   STOCK_CHOICE,
   withSetup,
+  type Applied,
   type Hint,
   type SeasonChoice,
   type View,
@@ -280,13 +281,19 @@ function keep(stand?: Stand): void {
 /**
  * Pay a season into the profile: Renown, records, titles, contracts
  * (`applySeason`). A season the player was cut from is run to its end without
- * them first, so that it has a final place to be paid for. Paid once, however
- * often this is called for the same number; a season with no number is not paid.
+ * them first, so that it has a final place to be paid for — a few races with
+ * no film, on this thread, as the season ends. Paid once, however often this
+ * is called for the same number; a season with no number is not paid.
+ *
+ * What comes back is what the season's own sheet will want to say: what was
+ * paid and for what, the tiers reached, the titles, the contracts. Nothing
+ * shows it yet.
  */
-function paySeason(of: Season, id: number): void {
-  if (id <= 0) return;
-  const summary = summaryOf(runToTheEnd(of, { film: false }));
-  store.update((profile) => applySeason(profile, summary, id).profile);
+function paySeason(of: Season, id: number): Applied | undefined {
+  if (id <= 0) return undefined;
+  const applied = applySeason(store.profile, summaryOf(runToTheEnd(of, { film: false })), id);
+  store.update(() => applied.profile);
+  return applied;
 }
 
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
