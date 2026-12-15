@@ -1088,9 +1088,15 @@ itself is four things, all in `RIVAL_MINDS`:
   league that allows none): three-star cheap mods, early. A _leveller_, from the second stage, buys experience a mod before its
   ship is full: a bigger ship, sooner.
 - **A temperament, from its own dice.** Each season each rival likes each part
-  a little more or less than it should (`misjudge`), the same all season: one
-  year the Late braker is fond of a Gyro. A different field every season from
-  the same nine.
+  a little more or less than it should (`misjudge`), the same all season — and
+  that alone only changes what it buys first. In a league with a `fancy` (Club)
+  it also **believes** some parts are worth what they are not: for every part
+  but the three it is known by, so many seconds a race a star, one way or the
+  other, drawn from its own dice and kept all season. That goes into what the
+  ship is worth to it, so it buys the part, fits it, keeps it and stars it:
+  one year the Late braker is fond of a Capacitor and flies one, and thinks
+  little of a Gyro and passes it by. A different field every season from the
+  same nine, and something on a rival's ship a player can see is a mistake.
 - **Nerve.** In the dash a rival is let go in table order and goes for what is
   worth most to it that nobody ahead wants — unless it has the nerve: that
   often (the last column above), if the reward it wants most is one a slower
@@ -1126,6 +1132,7 @@ was simply given more could not be learned from.
 | Buys experience (`levels`) | **never** | yes, the moment its ship is full | yes |
 | Paid rerolls a visit, at most | 0 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
+| What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.5 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
 | Sells and swaps | no | yes | yes |

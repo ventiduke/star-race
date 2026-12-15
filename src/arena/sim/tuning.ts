@@ -1019,7 +1019,19 @@ export const RIVAL_MINDS: Record<
 //             and 1.1 is now only more guns.)
 //   misjudge  how wrong it is about what things are worth: each rival, each
 //             season, likes each part more or less than it should by a factor
-//             drawn from its own dice, e^(misjudge × a normal draw).
+//             drawn from its own dice, e^(misjudge × a normal draw). It only
+//             reorders what the rival buys first: the ship it ends with is
+//             nearly the same ship.
+//   fancy     what it **believes** a part is worth that it is not, in seconds
+//             a race for each star: each rival, each season, a normal draw
+//             from its own dice times this, for every part but the three it
+//             is known by, and the same all season. It goes into what the
+//             ship is worth to it, so everything follows: a rival fond of a
+//             Capacitor this year buys one, fits it, keeps it and stars it,
+//             and one that thinks little of a Gyro passes it by. 0 is a
+//             rival with no favourites. This is the step
+//             between Club and Works that a player can see on a rival's ship
+//             and use: in Club each rival flies a part or two it should not.
 //   sells     1: a weak mod is swapped out for a better one and sold.
 //   spends    1: it spends down before the end; 0: it banks to the last.
 //   idle      credits it leaves in its pocket every visit and never spends.
@@ -1042,6 +1054,7 @@ export interface LeagueDef {
   readonly spread: number;
   readonly pride: number;
   readonly misjudge: number;
+  readonly fancy: number;
   readonly sells: number;
   readonly spends: number;
   readonly idle: number;
@@ -1052,9 +1065,9 @@ export interface LeagueDef {
 }
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
-  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
-  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
+  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.5, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
+  works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
 };
 
 /** The league a season is in when nobody has said. */

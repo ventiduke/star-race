@@ -102,6 +102,38 @@ describe('the tables a rival thinks with', () => {
   });
 });
 
+describe('a rival that is wrong about a part', () => {
+  // One slot, the money for one copy, and two cards: a thruster worth a second a race, and a capacitor worth nothing to a ship with no ability.
+  const cost = costOf('ion-thruster');
+  const one: Garage = { ...newGarage(1), credits: cost, slots: 1, shop: ['capacitor', 'ion-thruster', null, null, null] };
+  const seeds = Array.from({ length: 200 }, (_, i) => 1 + i * 7919);
+  const flies = (league: 'rookie' | 'club' | 'works', garage: Garage, round: number): number[] =>
+    seeds.filter((seed) => mindBrain('allrounder', league).shop(garage, visit(round, { seed })).parts[0]?.id === 'capacitor');
+
+  it('believes it all season in a league with a fancy, and in one without is never fond of the wrong one', () => {
+    expect(costOf('capacitor')).toBe(cost);
+    expect(LEAGUES.works.fancy).toBe(0);
+    expect(LEAGUES.club.fancy).toBeGreaterThan(0);
+    expect(flies('works', one, 0)).toEqual([]);
+    // Some Club rivals, some seasons, take the capacitor — and most do not.
+    const fond = flies('club', one, 0);
+    expect(fond.length).toBeGreaterThan(0);
+    expect(fond.length).toBeLessThan(seeds.length / 4);
+    // The same rival is fond of the same part at every visit: it is its temperament, not a throw of the dice a shop.
+    expect(flies('club', one, 1)).toEqual(fond);
+    expect(flies('club', one, 2)).toEqual(fond);
+  });
+
+  it('keeps what it is fond of: the capacitor it flies is not swapped out for the thruster a Works rival would fit', () => {
+    const flown: Garage = { ...one, parts: [mod('capacitor')], shop: ['ion-thruster', null, null, null, null] };
+    expect(flies('works', flown, 5)).toEqual([]);
+    // (More keep it than would have bought it: a rival that thinks it is worth a little benches the thruster for its next slot.)
+    const kept = flies('club', flown, 5);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(seeds.length / 2);
+  });
+});
+
 describe('a rival managing its ship', () => {
   it('buys the mod that fills its last slot', () => {
     const eight = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'hull-plating', 'shield-cell', 'pulse-laser', 'capacitor'];
