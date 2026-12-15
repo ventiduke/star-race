@@ -1732,7 +1732,8 @@ season's end, seasons by hull, the favourite set, the fastest race of each
 stage, laps of the pass — and **the eleven titles**: those earned with _Wear_,
 the rest padlocked with how each is earned, and **a title not earned cannot be
 worn**. The one worn heads the sheet and stands after _You_ on every sheet
-that lists the field.
+that lists the field — all but Rookie, the one everybody starts with, which
+stands nowhere: "You ROOKIE" in a Rookie season's table read as the league.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the

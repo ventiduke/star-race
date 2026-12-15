@@ -15,6 +15,7 @@ import { contractsDoneHtml, passSheet, profileSheet, roundRenown, type RoundReno
 import { resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { seasonSheet } from '../../src/arena/ui/summary';
+import { titleShown } from '../../src/arena/ui/looks';
 
 /** A page's worth of text out of a sheet. */
 const textOf = (html: string): string => {
@@ -330,5 +331,16 @@ describe('a contract counted on what is held', () => {
         }
       }
     }
+  });
+});
+
+describe('the title after You', () => {
+  it('is the name of a title earned and worn, and nothing for the Rookie everybody starts with', () => {
+    // Found in review: "You ROOKIE" in a Rookie season's table, on every sheet of a first season, read as the league.
+    expect(titleShown('rookie')).toBe('');
+    expect(titleShown(DEFAULT_LOOK.title)).toBe('');
+    expect(titleShown('champion')).toBe(itemOf('title:champion')?.name);
+    expect(titleShown('no-such')).toBe('');
+    for (const title of TITLES.filter((one) => one.key !== 'rookie')) expect(titleShown(title.key)).toBe(title.name);
   });
 });

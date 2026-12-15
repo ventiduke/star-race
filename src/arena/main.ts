@@ -81,10 +81,10 @@ import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
-import { idOf, itemOf, liveryOf, type Look } from './meta/cosmetics';
+import { itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
 import { endSeason, numberSeason as countSeason, type SeasonEnd } from './app/seasonEnd';
-import { badgeOf, lookFor, setPlayerTitle } from './ui/looks';
+import { badgeOf, lookFor, setPlayerTitle, titleShown } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
 import { RULE_LINE } from './ui/partText';
@@ -265,7 +265,7 @@ let paint: Partial<Omit<ShipLook, 'chassis'>> | undefined;
  */
 function dress(of: Season): void {
   setPlayerLook(lookFor(hullFrom(playerOf(of).garage.augments) ?? DEFAULT_HULL, paint ?? liveryOf(store.profile.look)));
-  setPlayerTitle(itemOf(idOf('title', store.profile.look.title))?.name ?? '');
+  setPlayerTitle(titleShown(store.profile.look.title));
 }
 
 /** What a round did for the pass: the season before it and after it, read against the profile's contracts. */
@@ -570,7 +570,7 @@ function putOn(id: string): boolean {
   store.update((profile) => withLook(profile, { [item.kind]: item.key }));
   // On the screen a season starts from, the ship on the stand is the hull picked there, not the last season's.
   if (mode === 'setup') {
-    setPlayerTitle(itemOf(idOf('title', store.profile.look.title))?.name ?? '');
+    setPlayerTitle(titleShown(store.profile.look.title));
     showSetup();
   } else {
     dress(season);

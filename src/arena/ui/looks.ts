@@ -7,6 +7,7 @@
 // table, and a test holds them to it.
 
 import { lookOf, PLAYER_LOOK, type Chassis, type ShipLook } from '../../render3d/livery';
+import { idOf, itemOf } from '../meta/cosmetics';
 import type { HullId } from '../sim/hulls';
 
 export const CHASSIS: Readonly<Record<HullId, Chassis>> = { needle: 'apex', lantern: 'solaris', anvil: 'twin' };
@@ -33,6 +34,16 @@ export function badgeOf(id: string): string {
 
 /** The title the player wears (`profile.look.title`), by its name: set by the shell with the rest of the look. */
 let playerTitle = '';
+
+/**
+ * The words to stand after You for a title worn, by its key: its name — or
+ * nothing for the one everybody starts with. "You ROOKIE" in a Rookie season's
+ * table reads as the league, and a title that says nothing earned is noise.
+ */
+export const titleShown = (key: string): string => {
+  const item = itemOf(idOf('title', key));
+  return item === undefined || item.free ? '' : item.name;
+};
 export function setPlayerTitle(name: string): void {
   playerTitle = name;
 }
