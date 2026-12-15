@@ -178,7 +178,14 @@ export function seasonSheet(face: SeasonFace): SheetSpec {
       earned === undefined
         ? ''
         : `<b class="rn-b">+${earned.total} Renown</b><span>${
-            gained > 0 ? `Tier ${applied?.before.tier ?? 0} → Tier ${after?.tier ?? 0}` : after?.full === true ? `Lap ${after.laps + 1}` : `Tier ${after?.tier ?? 0}`
+            gained > 0
+              ? `Tier ${applied?.before.tier ?? 0} → Tier ${after?.tier ?? 0}`
+              : after === undefined
+                ? ''
+                : after.full
+                  ? `Lap ${after.laps + 1}`
+                  : // No tier reached: how near the next one it is.
+                    `${after.need - after.into} to tier ${after.tier + 1}`
           }</span>`,
     body: `${SHEENS}<div class="res-cols ss-cols">
         <ol class="res-order ss-table">${tableHtml(final, summary.complete)}</ol>
