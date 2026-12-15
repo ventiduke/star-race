@@ -858,8 +858,10 @@ its target by 15% for a second — and gives the ship that landed it +20% top
 speed for as long. Slowing the ship ahead alone was measured to gain the
 shooter nothing (it lost the tow of the ship it slowed), and a weapon was
 worth a third of a pace part to its owner. With the gain, a Pulse Laser is
-worth about as much as an ordinary pace part per credit, and every weapon
-more than a quarter of the best part's worth (_What has been measured_).
+worth about as much as an ordinary pace part per credit (Ion Thruster, Gyro),
+and every weapon but the Mine Layer more than a quarter of the best part's
+worth (_What has been measured_). Most of what a weapon is worth is still
+what it costs the ships it hits, not seconds to its own.
 
 **A faction's bonus is a rule that ties different kinds of part together.**
 This is where one mod is a reason to want another:
@@ -880,21 +882,22 @@ The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **
 Forge's six is the answer to Aegis's; a Shock Lance or a pack of guns is the
 answer to Tempo's.
 
-**A six is not simply the best build** (measured 2026-12-15, `arena:worth`,
-60 seasons, the set bonus alone in places a race, ± one standard error):
+**A six is not simply the best build** (measured 2026-12-15 after the
+balance pass, `arena:worth` in `arena:report`, 60 seasons, the set bonus
+alone in places a race, to a ship that can use it, ± one standard error):
 
 | Faction | to the two  | to the four | to the six  |
 | ------- | ----------- | ----------- | ----------- |
-| Helix   | 0.33 ±0.14  | 0.14 ±0.11  | 0.80 ±0.10  |
-| Forge   | 0.30 ±0.12  | 0.62 ±0.10  | 0.05 ±0.06  |
-| Aegis   | 0.72 ±0.17  | 0.48 ±0.07  | 0.08 ±0.02  |
-| Drift   | 0.65 ±0.14  | 0.52 ±0.07  | 0.05 ±0.03  |
-| Vault   | 0.02 ±0.02  | 0.02 ±0.02  | 0.00        |
-| Tempo   | 0.13 ±0.04  | 0.16 ±0.04  | 0.00        |
+| Helix   | 0.04 ±0.15  | 0.46 ±0.14  | 0.77 ±0.10  |
+| Forge   | 0.51 ±0.14  | 0.54 ±0.10  | 0.00 ±0.06  |
+| Aegis   | 0.57 ±0.09  | 0.45 ±0.06  | 0.08 ±0.04  |
+| Drift   | 0.42 ±0.12  | 0.54 ±0.07  | −0.05 ±0.03 |
+| Vault   | 0.01 ±0.03  | −0.01 ±0.02 | −0.05 ±0.02 |
+| Tempo   | 0.38 ±0.07  | 0.09 ±0.05  | −0.03 ±0.01 |
 
-Eight slots of sets, the best of each layout: a six and a two is at most 1.99
-(Helix six, Aegis two), four and four 2.37 (Aegis, Drift), four, two and two
-2.19 (Drift four, Aegis and Forge twos). Only Helix's six is worth more than
+Eight slots of sets, the best of each layout: a six and a two is at most 1.84
+(Helix six, Aegis two), four and four 2.07 (Forge, Aegis), four, two and two
+2.04 (Forge four, Aegis and Drift twos). Only Helix's six is worth more than
 its four was; Forge's, Aegis's and Drift's are situational — a shielded
 target, a hit taken with the shield up, a ship ahead in a corner — and a
 full field gives them little. Vault and Tempo measure their money and their
@@ -902,9 +905,9 @@ carried momentum not at all: one race cannot see the next. Vault's sets are
 paid in credits, which this table does not count: by the rule of thumb that
 +1 credit a race is worth about 0.46 of a place a race, the two (+1 a race
 net, a stage late) is about 0.46 and the four (+3) about 1.4 — if the ship
-survives to spend it. A bot that only holds Vault does not: in the seat, the
-Vault style finished 6.55 on average in a hundred seasons, last, with 22.9
-credits unspent at the end (the All-rounder: 5.98).
+survives to spend it. A rival that holds Vault often does not: the Vault
+works is cut at race eight in about half the seasons it is drawn for, and
+finishes last of the twelve on average (6.89).
 
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
 a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
@@ -2310,12 +2313,12 @@ asked, and whether it is met:
 
 | Asked | Measured | Met? |
 | --- | --- | --- |
-| No part under a quarter of the best part's worth per credit | best Air Brake 53.1 places a race per 100 credits, so the bar is 13.3; the least is Racing Line 12.9 ±2.5, then Mine Layer 13.9 (before: best 61.9, seventeen parts under its quarter) | within its error, not on the number |
-| Weapons worth about double, or a time cost on a hit | a hit costs its target 15% for a second and speeds its shooter 20% for as long; per 100 credits Pulse Laser 18 → 25, Missile Rack 9 → 18, Bounty Hook 2 → 16, Shock Lance 9 → 16, Mine Layer about 0 → 14, EMP 35 | yes, by the second route; the Pulse Laser is 1.4× |
-| Forge's and Helix's sets do something for a ship with no weapon or ability | Helix two and four, to a ship with no ability, 0.14 ±0.06 and 0.16 ±0.06 places a race each; Forge's are plating, +15 and +30 Hull — what +15 Hull is worth is about a quarter of a Hull Plating (0.50 ±0.07 for 55) | yes |
+| No part under a quarter of the best part's worth per credit | in the baseline's 60 seasons the best is Air Brake, 46.7 places a race per 100 credits, so the bar is 11.7: **Mine Layer is 9.4 ±2.3**, and Prospector and Crash Cage 11.9, Tollgate 12.0, Racing Line 12.4 are just over it. A run of the same 60 seasons before Forge's set became plating had the best at 53.1 and Mine Layer at 13.9: a part's figure moves by two or three between runs. (Before the pass: best 61.9, seventeen parts under its quarter.) | **no, for Mine Layer**; the rest yes |
+| Weapons worth about double, or a time cost on a hit | a hit costs its target 15% for a second and speeds its shooter 20% for as long; per 100 credits (baseline) Pulse Laser 18 → 27, Missile Rack 9 → 15, Bounty Hook 2 → 16, Shock Lance 9 → 17, Mine Layer about 0 → 9, EMP 29 | yes, by the second route; the Pulse Laser is 1.5× |
+| Forge's and Helix's sets do something for a ship with no weapon or ability | to such a ship, places a race each step (baseline): Helix two 0.16 ±0.05 and four 0.11 ±0.05; Forge, now plating, two 0.18 ±0.06 and four 0.08 ±0.04 (it was 0.07 ±0.08 and 0.01 ±0.01 with the ram, and nothing before) | yes |
 | Rivals' average ranks within 2.5 of each other (Club) | 4.47 to 6.89, 2.42 (the next 200: 4.27 to 6.81, 2.54; before, 2.30 at 4.25 to 6.55) | on 200, not on the next 200 |
 | Every set at four on at least 8% of ships at the last race | Helix 22%, Forge 9%, Aegis 8%, Drift 12%, **Vault 6%, Tempo 5%** (400 seasons; before: Forge 2.75%, Vault 1.4%, Tempo 1.85%) | **no, for Vault and Tempo** |
-| No set strictly dominated | in places a race alone, Vault's steps (0.02, 0.05, −0.06) are under Aegis's at every level; counted with the money it pays (+1 and +3 credits a race net, by the rule of thumb 0.46 and 1.4 places), it is not. Every other set is best of the six somewhere (table under _Parts_) | yes, counting Vault's money; no, in race worth alone |
+| No set strictly dominated | in places a race alone (baseline, table under _Parts_), Aegis (0.57, 0.45, 0.08) is above Tempo (0.38, 0.09, −0.03) and Vault (0.01, −0.01, −0.05) at every step; Helix, Forge and Drift are each best somewhere. Tempo's six carries momentum to the next race and Vault's sets pay money (+1 and +3 credits a race net, by the rule of thumb 0.46 and 1.4 places), which one race cannot see | **no, on race worth alone, for Tempo and Vault**; Vault not, counting its money |
 | No style under 3% or over 20% of titles in Club | 3% (Tempo works, Vault works) to 21% (Late braker) on 200; on 400, Forge works 19%, Late braker 19%, Vault works 3%, Tempo works 3.5% (before: Late braker 24.6%, Tempo works 1.9%) | on 400; the Late braker is over on the first 200 |
 | The hulls level within the noise | the same All-rounder on each, 200 seasons: Needle 5.57, Lantern 5.72, Anvil 5.70 (±0.2; before the retune, with hits that cost time: 5.88, 5.75, 5.28) | yes |
 | The searcher under 20% of titles in Works | 3% ±1.2 (rank 6.32) | yes |
@@ -2333,6 +2336,21 @@ end for a vault to open at.
 more are carried, and the hits land. That is over the 0.4 to 0.8 Club was
 held to, and is the first thing to look at next. The race-1 winner takes the
 title 21% ±2.9 and the leader after stage one 30% ±3.2, as before.
+
+**Club is harder than it was for a player who buys for pace — and it is
+the default.** The ladder in Club (200 seasons a script, the baseline): the
+casual buyer who rerolls reaches race nine 16% of the time (it was 52%), the
+regular who also buys experience 39% (65%), and the pace-per-credit searcher
+takes 11% ±2.2 of titles (35% ±3.4). The rivals did not get better at
+shopping; their guns got better at costing a ship time, and the scripts read
+a card only as far as Speed, Accel and Grip, so they carry no gun and little
+armour into a field that does. Two levers were tried and are not enough:
+Club's favourites at 1 instead of 0.7 (the casual with rerolls 20%, the
+regular 43%) and every hull 130 instead of 100 (26% and 48%; wrecks 0.88 a
+race; and the rivals' ranks spread to 2.85). **This is the open problem the
+pass leaves**: Club as a middle league was A20's work and this pass has
+undone part of it. A script that buys a gun when it has one to spare would
+say whether it is the field or the scripts.
 
 **Rookie** (200 seasons, `arena:ladder --league rookie`): its rivals now
 look once more at the shop and leave nothing idle. The casual buyer who
