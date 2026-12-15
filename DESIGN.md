@@ -1463,9 +1463,11 @@ Orchid, Coral — what is written on the hull is dark (`ShipLook.ink`; white
 wherever white has a contrast of 2.2 or more on the paint, which is every
 other paint and every rival). Off the stage the paint is the colour of the
 player's row and marker everywhere, as it always was, and **the badge stands
-before _You_ wherever the player is named**: the order in a race, the field
-beside the garage, a race's results, the season's table, what the dash gave.
-The garage heads the ship with its number as the hull letters it, and the
+before _You_ wherever the player is named**: the order in a race, a race's
+results, the season's table, what the dash gave — but not the field beside
+the garage, whose rows are too narrow on a phone for a badge and _YOU_ side by
+side. The garage heads the ship with its badge and its number as the hull
+letters it, and the
 player's marker in the dash wears its trim down the middle. A finish is light
 and is seen only on the stage. Rivals are painted as they always were.
 
