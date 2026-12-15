@@ -43,13 +43,19 @@ is `design/catalogue/framework.md`.
 ```
 src/arena/     THE GAME.
   sim/         PURE, by the same lint rule as src/sim. tuning.ts, parts.ts and
-               augments.ts hold every number; build.ts adds a ship up; circuit.ts is
+               augments.ts hold every number; effect.ts is the one shape of what
+               anything gives a ship (a part, a set, an augment, a hull) and how it
+               adds up; describe.ts writes every card's words from those numbers;
+               hulls.ts the three hulls; build.ts adds a ship up; circuit.ts is
                the ring, how it grows, and the forks dealt onto it after each cut;
                strip.ts the straight a solo run is flown on; dash.ts the forking road
                that is steered by hand, a tick at a time; race.ts is a race; route.ts
                what a way round is worth to a ship; garage.ts the shop; season.ts
-               the season, the solo runs, the dashes and the simulator; bots.ts the
-               rivals; debrief.ts what a race said.
+               the season, the solo runs, the dashes and the simulator; grant.ts
+               what a racer is handed (credits, points, experience, a part); bots.ts
+               the rivals and their styles; brain.ts how a rival shops, which augment
+               it takes and how it flies, league by league; debrief.ts what a race
+               said; summary.ts the plain record of a season the pass reads.
   meta/        THE PASS. PURE, by the same lint rule as the sim, and it reads the
                sim's record of a season (`summaryOf`) and nothing else. numbers.ts
                holds what Renown is paid for and what a tier costs; renown.ts pays
@@ -116,11 +122,12 @@ design/        The design rounds, the catalogue, and the framework.
   `render3d`, `ui`, `app` or `main.ts`, and nothing nondeterministic. ESLint enforces this
   (`eslint.config.js`, the simulation-boundary block). A violation is a lint
   error, not a review comment.
-- The visual stages (S1, S2) are judged by eye, so they carry determinism
-  tests and little else. The suite grows when the economy does, where the
+- The classic game's visual stages (S1, S2) were judged by eye, so they carry
+  determinism tests and little else. The suite grows when the economy does, where the
   answers are numbers rather than feel.
-- Balance numbers live in one place: `src/arena/sim/tuning.ts` and the part
-  table in `src/arena/sim/parts.ts` (the classic game's are in
+- Balance numbers live in one place: `src/arena/sim/tuning.ts`, the part
+  table in `src/arena/sim/parts.ts` and the augments in
+  `src/arena/sim/augments.ts` (the classic game's are in
   `src/sim/tuning.ts`). The pass's are in `src/arena/meta/numbers.ts`, with
   what a contract pays beside the contract and what a league multiplies by in
   `LEAGUES`. Never inline a tuning constant. `tests/arena/pacing.test.ts` flies
@@ -129,10 +136,15 @@ design/        The design rounds, the catalogue, and the framework.
 - Commit messages describe the player-visible change first, the code change
   second. Example: `Shields now absorb gamma bursts fully; add shieldAbsorb to hazards.ts`.
 - Update `DESIGN.md` in the same PR as any rule change. The doc is the source
-  of truth, not the code.
+  of truth, not the code. Its tables of numbers — parts, abilities, sets,
+  augments, money, the shop's odds, the season's shape, the leagues — are
+  written from the code between `<!-- table:NAME -->` markers by
+  `npm run design-tables`, and `tests/arena/design-tables.test.ts` fails when
+  a committed table differs from the code: change a number, run it, commit
+  both. Prose and measured tables around them are still written by hand.
 - `main` is always playable. Nothing merges red.
-- Scope guard: anything not in the current milestone goes in `DESIGN.md`
-  under "Later" and stays there until S4 is done.
+- Scope guard: anything not in the current backlog item goes in `DESIGN.md`
+  under "Later" and stays there until an item takes it up.
 
 ## Commands
 
@@ -143,6 +155,7 @@ npm run lint         # eslint .
 npm test             # vitest run
 npm run build        # vite build → dist/ (base path /star-race/)
 npm run mechanics-page   # design/catalogue/ → public/design/mechanics.html
+npm run design-tables    # DESIGN.md's tables of numbers, written again from the code (--check: exit 1 if stale)
 npm run arena:digest     # whole seasons, hashed: the proof a refactor changed no result
 npm run arena:census     # whole seasons: titles, head to head, the rivals race by race, what is flown
 npm run arena:worth      # what each part, star, set step and augment is worth in a full field, with errors
@@ -187,7 +200,9 @@ runs with the same `--from` and `--seasons` are about the same seasons.
   meant to move.
 - **Where it lives.** `scripts/arena/`: `census.ts`, `worth.ts`, `ladder.ts`
   (one season in, one record out, pure), `stats.ts` (means, standard errors,
-  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`.
+  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`,
+  `renown.ts` (the pass's reading), `tasks.ts` and `worker.ts` (what a child
+  process flies), `cli.ts` and `say.ts` (the flags and the text).
   Their pure parts are tested in `tests/arena/tools.test.ts`.
 
 **Previews.** Every open pull request is built to
@@ -398,6 +413,5 @@ Running a round, and the two things that have gone wrong doing it:
 
 ## Milestones
 
-See `BACKLOG.md`. S1 the swing · S2 the heat · S3 the ship and the shop ·
-S4 the route · S5 the season · S6 interaction. S1 is the bet: if a ship
-swinging wide is not interesting to watch, nothing below it saves the game.
+See `BACKLOG.md`. S1 to S7 and V1 were the classic game's, and are done or
+closed. The arena game's items are A1 onward, at the bottom of the file.
