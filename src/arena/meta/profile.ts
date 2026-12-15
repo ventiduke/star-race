@@ -530,8 +530,15 @@ export function contractsNow(profile: Profile, summary: SeasonSummary): readonly
 export const contractsFinishedBy = (profile: Profile, before: SeasonSummary, after: SeasonSummary): readonly Contract[] =>
   finishedBy(profile.contracts, after).filter((contract) => !progressOf(contract, before).done);
 
-/** Use this season's free swap on the contract in a place. The same profile back if it has been used. */
-export function withSwap(profile: Profile, slot: number): Profile {
+/**
+ * Use this season's free swap on the contract in a place. The same profile
+ * back if it has been used — or, given the season being played, if that
+ * season has already done the contract: swapped, it would not be paid.
+ */
+export function withSwap(profile: Profile, slot: number, season?: SeasonSummary): Profile {
+  const id = profile.contracts.active[slot];
+  const contract = id === undefined ? undefined : contractOf(id);
+  if (season !== undefined && contract !== undefined && progressOf(contract, season).done) return profile;
   const contracts = swapContract(profile.contracts, slot);
   return contracts === profile.contracts ? profile : { ...profile, contracts };
 }

@@ -173,10 +173,13 @@ function contractRows(face: PassFace): string {
     .map(({ contract, progress, slot }) => {
       const share = progress.need > 0 ? progress.have / progress.need : 0;
       return `<div class="pc${progress.done ? ' done' : ''}">
-        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}</i></span>
+        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? ' · done: paid when the season ends' : ''}</i></span>
         <span class="pc-far"><u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.have} / ${progress.need}</em></span>
         <span class="pc-pay"><b>${contractPay(contract, face.league)}</b><i>${times === 1 ? 'Renown' : `${contract.renown} ×${times}`}</i></span>
-        ${swapped ? '' : `<button class="pc-swap" data-do="swap" data-k="${slot}" aria-label="Swap ${esc(contract.name)} for the next contract">Swap</button>`}
+        ${
+          // A contract this season has done is not swapped: it would go unpaid.
+          swapped || progress.done ? '' : `<button class="pc-swap" data-do="swap" data-k="${slot}" aria-label="Swap ${esc(contract.name)} for the next contract">Swap</button>`
+        }
       </div>`;
     })
     .join('');

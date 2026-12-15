@@ -1307,7 +1307,9 @@ carried over, and nothing expires — a contract stays until it is done or
 swapped. When a season is paid, the contracts it finished pay and are replaced
 from a deck: every contract once, shuffled by the seeded generator, dealt by a
 counter in the profile, never one that is already active. **One contract a
-season may be swapped** for the next in the deck, free. A new profile starts
+season may be swapped** for the next in the deck, free — but not one the
+season being played has already done: it would go unpaid, so it has no Swap
+button and is marked done, paid when the season ends. A new profile starts
 on three a first season can reach: survive the first cut, finish two solo runs
 in the first five, take eight mods to a grid.
 

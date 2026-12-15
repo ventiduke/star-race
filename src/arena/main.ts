@@ -617,7 +617,7 @@ function openPass(): void {
   sheets.open(passSheet({ profile: store.profile, hull, league, progress, running: !between }), (act, key) => {
     if (act === 'swap') {
       const was = store.profile;
-      store.update((profile) => withSwap(profile, Number(key)));
+      store.update((profile) => withSwap(profile, Number(key), progress));
       say(store.profile === was ? 'no' : 'pick');
       openPass();
     } else if (act === 'profile') {

@@ -216,6 +216,33 @@ describe('the pass sheet', () => {
     expect(after.querySelectorAll('[data-do="swap"]')).toHaveLength(0);
     expect(textOf(after.innerHTML)).toContain('free swap is used');
   });
+
+  it('offers no swap on a contract this season has already done, and will not make one: it would throw the Renown away', () => {
+    // Found in review: a ✓ contract kept its Swap button, and a tap took it away unpaid after its results sheet had promised the pay.
+    const profile = defaultProfile();
+    let season: Season = newSeason(1004, { league: 'rookie', style: 'racer' });
+    for (let guard = 0; guard < 60 && summaryOf(season).cutsSurvived < 1 && !season.over; guard += 1) {
+      if (dashDue(season)) season = endStage(season, takesOf(finishDash(newDash(season)))).season;
+      else if (season.offer !== undefined) season = chooseFor(season);
+      else season = playRound(season, undefined, true).season;
+    }
+    const progress = summaryOf(season);
+    const slot = profile.contracts.active.indexOf('first-cut');
+    expect(progress.cutsSurvived, 'this season survives the first cut').toBeGreaterThanOrEqual(1);
+    expect(slot).toBeGreaterThanOrEqual(0);
+    const page = document.createElement('div');
+    page.innerHTML = sheetHtml(passSheet({ profile, hull: 'needle', league: 'rookie', progress, running: true }));
+    const rows = [...page.querySelectorAll('.pc')];
+    expect(rows[slot]?.classList.contains('done')).toBe(true);
+    expect(rows[slot]?.querySelector('[data-do="swap"]')).toBeNull();
+    expect(rows[slot]?.textContent).toContain('paid when the season ends');
+    // The others, not done, can still be swapped.
+    expect(rows.filter((row) => row.querySelector('[data-do="swap"]') !== null)).toHaveLength(rows.filter((row) => !row.classList.contains('done')).length);
+    // And the profile will not swap it, asked with the season it is done in.
+    expect(withSwap(profile, slot, progress)).toBe(profile);
+    const open = rows.findIndex((row) => !row.classList.contains('done'));
+    if (open >= 0) expect(withSwap(profile, open, progress)).not.toBe(profile);
+  });
 });
 
 describe('the profile sheet', () => {
