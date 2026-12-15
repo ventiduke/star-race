@@ -1252,8 +1252,10 @@ boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
 else. A season is numbered when it starts and paid into the profile when it
 ends. **Where it is seen**: "+N Renown" on every round's sheet, the season's
 own sheet when it ends, the pass sheet behind the chip on the screen a season
-starts from, and the profile behind the pass — all under _What the player
-sees_.
+starts from, and the profile behind the pass and behind the plate under the
+ship on that screen. **The three contracts are seen all season**: on the
+garage's _Your ship_ button and in its strip, and in a line on every round's
+sheet. All of it is under _What the player sees_.
 
 ### Renown
 
@@ -1331,15 +1333,49 @@ Needlepoint, Lamplighter, Ironsmith.
 
 Three are active at a time (`meta/contracts.ts`). Each is a question asked of
 **one season's** summary, with a number for how far it has got: nothing is
-carried over, and nothing expires — a contract stays until it is done or
-swapped. When a season is paid, the contracts it finished pay and are replaced
-from a deck: every contract once, shuffled by the seeded generator, dealt by a
-counter in the profile, never one that is already active. **One contract a
-season may be swapped** for the next in the deck, free — but not one the
-season being played has already done: it would go unpaid, so it has no Swap
-button and is marked done, paid when the season ends. A new profile starts
-on three a first season can reach: survive the first cut, finish two solo runs
-in the first five, take eight mods to a grid.
+carried over from one season to the next. When a season is paid, the
+contracts it finished pay and are replaced from a deck: every contract once,
+shuffled by the seeded generator, dealt by a counter in the profile, never one
+that is already on the board. A new profile starts on three a first season can
+reach — survive the first cut, finish two solo runs in the first five, take
+eight mods to a grid — and the first deck starts with those three, dealt, so
+none of them comes straight back: _Full ship_ used to be the second contract
+dealt, to a player who had just finished it.
+
+**The board never clogs** (2026-12-15). Before these two rules a player who
+never swapped ended with three contracts nobody could finish on the board for
+good: other hulls' hours and the Works papers, which their season could not
+do, and the few that almost no season does (_Money in the bank_ is finished by
+none of the scripts). The middle of a Club field finished 0.11 contracts a
+season and walked the pass in 27 to 28 seasons.
+
+- **Set aside, not lost.** A contract may name the one hull or the one league
+  that can finish it (`only`: the three hulls' hours; _Works papers_). A
+  season that cannot finish one sets it aside and deals its place again: the
+  oldest set aside that this season can finish, else the next from the deck
+  that it can (one the deck deals that it cannot is set aside too). A place
+  freed when a season is paid is dealt the oldest set aside first. So a hull's
+  hours wait for a season on that hull, and the pass lists what is set aside
+  and what each wants (_Lantern hours (fly the Lantern)_). It is worked out
+  from the hull and league picked, the same way everywhere (`fitFor`): the
+  screen a season starts from shows the three the season will be flown for,
+  and the garage, every round's sheet and the pay read the same three.
+- **Two seasons each.** A contract not done in two seasons that it was on the
+  board for goes back in the deck — it comes round again — and the next takes
+  its place (`CONTRACT.seasons` in `meta/numbers.ts`). A season in which no
+  race or solo run was flown does not count. The pass says _season 1 of 2_,
+  and _last season of 2_ in amber; the season's own sheet lists what went
+  _Back in the deck_ and what took each place.
+
+**One contract may be swapped** for the next in the deck, free, **between
+seasons**: on the pass from the screen a season starts from, for the season
+about to be started. Once a race or a solo run of the season has been flown
+the pass offers no swap, says why, and `withSwap` refuses one. Why between
+seasons: a swap deals the next contract blind, and in the middle of a season
+that could be one the season has already done — Renown for a coin toss, not
+for a choice. Before it, a swap is a choice of what the season is to be flown
+for. A contract the season has done is never swapped (it would go unpaid), and
+the new one is one the season picked can finish.
 
 Twenty-eight: survive the first cut · two solo runs in the first five · eight
 mods on a grid · a mod from a dash · three different sets · a season on each
@@ -1378,19 +1414,23 @@ profile comes back untouched, with what that season paid if it was the last.
 Measured 2026-12-15 on the game as released (Club's rivals with favourites)
 with the ladder's scripted players in the seat, 100 seasons a row, seeds 1000
 on (`npm run arena:renown`). *A season pays* is before the hull's first
-season and before any contract.
+season and before any contract. *Never swapping* is a career: the hundred
+seasons flown one after another on one profile, the real deck dealt, no swap
+made and no contract chased — the seasons it took to tier 30, and the
+contracts it finished a season (measured again 2026-12-15 with the deck that
+does not clog).
 
-| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 |
-| --- | --- | --- | --- | --- | --- |
-| Rookie | casual, rerolls | 86% | 473 | 572 | 23 |
-| Rookie | the old All-rounder | 96% | 546 | 645 | 21 |
-| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 |
-| Club | casual, rerolls | 23% | 328 | 467 | 28 |
-| Club | the old All-rounder | 47% | 471 | 610 | 22 |
-| Club | a rival's brain | 45% | 445 | 584 | 23 |
-| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 |
-| Works | a rival's brain | 57% | 601 | 769 | 17 |
-| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 |
+| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 | Never swapping |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rookie | casual, rerolls | 86% | 473 | 572 | 23 | 24 (1.80) |
+| Rookie | the old All-rounder | 96% | 546 | 645 | 21 | 20 (2.40) |
+| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 | 19 (2.54) |
+| Club | casual, rerolls | 23% | 328 | 467 | 28 | 30 (0.86) |
+| Club | the old All-rounder | 47% | 471 | 610 | 22 | 23 (1.60) |
+| Club | a rival's brain | 45% | 445 | 584 | 23 | 23 (1.54) |
+| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 | 18 (2.00) |
+| Works | a rival's brain | 57% | 601 | 769 | 17 | 16 (1.68) |
+| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 | 18 (1.59) |
 
 - **A player in the top four most seasons, doing two contracts a season,
   walks the pass in 17 to 21 seasons** in any league; the middle of a Club
@@ -1417,9 +1457,24 @@ season and before any contract.
   point more for every place (it was 18 to 4) and the spec's own 40 for a cut
   (it was 30) put both back inside, and moved the strong players by two
   seasons at most.
-- The scripts do not chase contracts: left alone they finish one season in
-  nine, because the deck soon deals a hull they do not fly. Two a season is
-  what a player who reads them is assumed to do, not something measured.
+- **A player who never swaps walks the pass in 16 to 24 seasons** in nine of
+  the fifteen rows `arena:renown` flies — every script in Rookie but a
+  rival's brain, the three stronger in Club, the two strongest in Works — and
+  **the middle of a Club field in 23**, finishing a contract and a half a
+  season without chasing one (1.54). Before the deck was mended the same
+  career, measured on the same seasons, finished 0.11 a season — the deck
+  soon dealt a hull the seat does not fly, and the board became three it
+  could never finish — and took 27 to 28. One career is one order of seasons:
+  the same hundred Club seasons of a rival's brain, started at ten different
+  places, take 22 to 26 (median 24); its first twelve seasons flown three
+  times over, 24 (`tests/arena/pacing.test.ts`).
+- **The other six are slower, and contracts do not hide why**: the two
+  weakest scripts in Club (top four 23 and 26 seasons in a hundred) take 30
+  and 31, in Works (10% and 4%) 40 and 35, finishing 0.60 to 1.06 contracts a
+  season; the old All-rounder in Works (23%) takes 26. What slows them is
+  where they finish, which is what a season pays for, and a contract asks for
+  something a season did. A rival's brain in Rookie takes 32: in the top four
+  57 seasons in a hundred but fourth on average, in the league that pays ×1.
 
 ## What the player sees
 
@@ -1454,7 +1509,8 @@ the third changes nothing but what the ship looks like.
   the hull from above in the paint, the trim laid on by the pattern, the badge
   and the number — so the screen is whole from its first frame and nothing
   waits on three.js. Under the ship, a plate: its number as it is lettered,
-  its badge, its hull and that hull's rule.
+  its badge, its hull with that hull's rule under it, and the title worn over
+  _Records ›_ — **the plate is a button to the profile**.
 - **Right, the look** — headed _Look · changes nothing but looks_: five tabs,
   **each showing what is worn in it** (the paint, the trim, the coat as a
   small panel of the hull, the badge, the number as it is lettered), so the
@@ -1516,8 +1572,14 @@ and is seen only on the stage. Rivals are painted as they always were.
   the level that would unlock it is — and lit green, to be tapped, when a
   level is waiting. Down the edge of the drawing beside the nose — the one
   place no module ever stands — **the ship's name with its hull and its
-  league under it**, quietly (_Anvil · Works_), which tapped says the hull's
-  rule and the league's line; the level the ship is on, a bar toward the
+  league under it**, quietly (_Anvil · Works_), **and the season's contracts
+  under that** — _Contracts 1/3_, how many are done, over a bar for how far
+  each has got. Tapped, the strip lists the three — what each wants, how far it
+  has got, a done one with what it pays, one in its last season in amber —
+  then the hull's rule and the league's line, and a button to the pass (during
+  a season the pass has no swap). On a phone 320 px tall the three contracts
+  fill the strip and the hull and the league under them scroll, so the ship
+  keeps its size. Then the level the ship is on, a bar toward the
   next, a button that buys experience, and **one button for the augments**:
   how many there are, and tapped, what each of them does. The hull's rule
   rides among a racer's augments and is not counted as one: it is said as the
@@ -1716,9 +1778,11 @@ filled, how many warm-up laps are left, and what there is to spend. A part
 won in the dash says where it went, read off the garage before and after: on
 the ship, on the bench, a star added, a spare that waits — or, with nowhere to
 put it, that it was paid out, and how much. Under the credits a round paid,
-in gold, **what it added to the pass** (_+19 Renown_); a contract the round
-finished is the first thing in its middle, with what it will pay when the
-season ends; and the title the player wears stands after _You_ wherever the
+in gold, **what it added to the pass** (_+19 Renown_); the first thing in
+its middle is **the season's three contracts in one line** — _Contracts ·
+Still here 0/1 · Clear road 1/2 · ✓ Full ship_, the one the round finished
+lit — and under it a contract the round finished, with what it will pay when
+the season ends; and the title the player wears stands after _You_ wherever the
 sheet lists the field.
 
 **The end of a season is a sheet of its own** (`ui/summary.ts`). It is the
@@ -1746,7 +1810,9 @@ name and a final table to read.
   championship, a first season on the hull, each contract — **the league's
   share on a line of its own** (_Club league ×1.4 +186_), the total, and how
   much of it each race's sheet had already said. Then the contracts finished,
-  each with the one that took its place and what that pays in this league.
+  each with the one that took its place and what that pays in this league,
+  and any that went _Back in the deck_ after two seasons, with what took each
+  place.
   (The rewards come before the paid lines because they are what is new and
   what can be acted on; the header has already said the total.)
 - **New season** is the only button, and goes to the screen a season starts
@@ -1759,8 +1825,9 @@ is paid by its number, so the second showing pays nothing and reads what the
 first paid from the profile (`profile.last`).
 
 **The pass is a sheet**, from the chip on the screen a season starts from
-(`passSheet` in `ui/pass.ts`). The garage has no chip: its top bar on a phone
-is full, and there was no honest place for one.
+(`passSheet` in `ui/pass.ts`), and from the garage by the button in the
+_Your ship_ strip. The garage has no chip: its top bar on a phone is full, and
+there was no honest place for one.
 
 - **The thirty tiers side by side**, a strip to slide with a thumb: each its
   reward pictured as above, its tier, and where it stands — _Yours_ (or
@@ -1768,9 +1835,12 @@ is full, and there was no honest place for one.
   along its foot, or padlocked with the Renown it is reached at (_at 2,140_).
   The strip opens with the next tier in its middle.
 - Under it, **the three contracts**: what each wants, how far along it is
-  (_0 / 8_), what it pays in the league picked (_56_, _40 ×1.4_), and a
-  **Swap** on each while the season's one free swap is unused; between
-  seasons a swap counts for the season about to start.
+  (_0 / 8_) and which of its two seasons this is (_season 1 of 2_, _last
+  season of 2_ in amber), what it pays in the league picked (_56_, _40
+  ×1.4_), and — between seasons only — a **Swap** on each not done while the
+  one free swap is unused; it counts for the season about to start. During a
+  season the pass says why there is none. Under them, any set aside and what
+  each wants (_Lantern hours (fly the Lantern)_).
 - **How it is walked**, in a sentence, and once, plainly: _Nothing here is
   power, nothing has a timer, nothing is bought._
 - The header: the tier, Renown to the next, and Renown earned in all.

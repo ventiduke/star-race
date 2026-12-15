@@ -508,7 +508,7 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
   const records = recordSeason(profile.records, summary, doneIds);
   const newTitles = titlesEarned(records).filter((key) => key !== 'rookie' && !profile.titles.includes(key));
   // A season in which no round was flown does not count against a contract's seasons.
-  const contracts = replaceDone(fitted, doneIds, summary.races > 0 || summary.soloRuns > 0);
+  const contracts = replaceDone(fitted, doneIds, hasBegun(summary));
   const before = profile.renown;
   const after = before + earned.total;
   const receipt: Receipt = { id, earned, before, after, unlocked: rewardsBetween(before, after), titles: newTitles, contracts: contracts.replaced, rested: contracts.rested };

@@ -3,16 +3,26 @@
 //
 // A contract is a predicate with a progress number: how much of it this
 // season has done, and how much it wants. Nothing is carried from one season
-// to the next — a contract that was not finished starts again — and nothing
-// expires: a contract stays until it is done or swapped. When a season is
-// paid, the contracts it finished pay and are replaced by the next from a
-// deck; one contract a season may be swapped for the next, free.
+// to the next — a contract that was not finished starts again. When a season
+// is paid, the contracts it finished pay and are replaced by the next from a
+// deck; one not done in `CONTRACT.seasons` seasons goes back in the deck and
+// is replaced the same way. One contract may be swapped for the next, free,
+// between seasons (`withSwap` in profile.ts says why not during one).
 //
 // **The deck.** Every contract once, shuffled by the repository's seeded
 // generator from the number of the deck, and dealt in order by a counter the
 // profile keeps: the same counter always deals the same contract, a contract
-// that is already active is passed over, and every contract comes round once
-// before any comes twice.
+// that is already on the board is passed over, and every contract comes round
+// once before any comes twice. The first deck starts with the three a new
+// profile is given, already dealt, so none of them comes straight back.
+//
+// **Set aside, not lost.** A contract that names the one hull or league that
+// can finish it (`only`) is set aside by a season that cannot (`fitFor`), and
+// is the first dealt to a season that can. Without this and the seasons each
+// is given, a player who never swapped ended with three contracts nobody
+// could finish on the board for good: 0.11 finished a season in the middle of
+// a Club field, against 1.54 with them (`npm run arena:renown`, the career
+// column; DESIGN.md, "How fast it goes").
 //
 // **Only what a summary can honestly say.** Wrecking three rivals in one race,
 // gaining five places from the grid, winning from the back row and winning a
