@@ -30,18 +30,15 @@ import {
   BRANCH_FROM,
   BRANCH_HOLD,
   DEBRIS_FIELD,
-  FORKS_BY_STAGE,
+  FULL_SEASON,
   GROW_END,
   GROW_ROUGH,
-  GROWING,
   GROW_STRAIGHT,
   INSIDE_CHANCE,
   LANE_HOLD,
   LOOP_HOLD,
-  ROUNDS,
-  STAGE_END,
-  STAGES,
   TIGHT_RADIUS,
+  type SeasonShape,
 } from './tuning';
 
 // The ring is two halves the same, so that it closes: a straight to be fast
@@ -830,15 +827,17 @@ const LOOP_EFFECTS: readonly Effect[] = ['plain', 'debris', 'storm', 'well', 'do
 const BRANCH_EFFECTS: readonly Effect[] = ['storm', 'well', 'dock', 'salvage'];
 
 /** Which stage of the season a race is in, from 0: how many stages have ended before it. */
-export const stageOf = (round: number): number => STAGE_END.filter((end) => end <= round).length;
+export const stageOf = (round: number, shape: SeasonShape = FULL_SEASON): number =>
+  shape.stageEnd.filter((end) => end <= round).length;
 
 /**
  * Deal the forks for one stage of one season: how many, on which sides, and
  * what each is. None to begin with, and more in every stage; and whatever
  * was there in the stage before, this is dealt afresh.
  */
-export function dealSplits(seed: number, stage: number): SplitSpec[] {
-  const count = FORKS_BY_STAGE[Math.max(0, Math.min(FORKS_BY_STAGE.length - 1, stage))] ?? 0;
+export function dealSplits(seed: number, stage: number, shape: SeasonShape = FULL_SEASON): SplitSpec[] {
+  const forks = shape.forksByStage;
+  const count = forks[Math.max(0, Math.min(forks.length - 1, stage))] ?? 0;
   if (count <= 0) return [];
   const rng = makeRng(seed).fork(911 + stage * 13);
   const draw = <T>(from: readonly T[]): T => from[Math.floor(rng.unitInterval() * from.length)] as T;
@@ -885,20 +884,21 @@ const GROW_EFFECTS: readonly GrowSpec['effect'][] = ['plain', 'debris', 'storm',
  * begins when the season ends — never — and not at race one. The one place
  * this is worked out: the season asks here.
  */
-export const stageStart = (stage: number): number => (stage <= 0 ? 0 : (STAGE_END[stage - 1] ?? ROUNDS));
+export const stageStart = (stage: number, shape: SeasonShape = FULL_SEASON): number =>
+  stage <= 0 ? 0 : (shape.stageEnd[stage - 1] ?? shape.rounds);
 
 /** After how many of its races a stage's solo run comes: `STAGES`; a stage past the last has none. */
-export const soloAfter = (stage: number): number | undefined => STAGES[stage]?.solo;
+export const soloAfter = (stage: number, shape: SeasonShape = FULL_SEASON): number | undefined => shape.stages[stage]?.solo;
 
 /**
  * How many pieces the ring has grown by when a race is run: one for every
  * stage that grows (`STAGES`) whose solo run has been flown by then — the
  * ring grows in the middle of a stage, after the solo run.
  */
-export const grownBy = (round: number): number => {
-  const stage = stageOf(round);
-  const past = round - stageStart(stage) >= (soloAfter(stage) ?? Infinity);
-  return GROWING.filter((grows) => grows < stage || (grows === stage && past)).length;
+export const grownBy = (round: number, shape: SeasonShape = FULL_SEASON): number => {
+  const stage = stageOf(round, shape);
+  const past = round - stageStart(stage, shape) >= (soloAfter(stage, shape) ?? Infinity);
+  return shape.growing.filter((grows) => grows < stage || (grows === stage && past)).length;
 };
 
 /**
@@ -909,12 +909,12 @@ export const grownBy = (round: number): number => {
  * road on another — and what its new road has on it is something the ring has
  * not been given before.
  */
-export function dealGrowth(seed: number, pieces: number): GrowSpec[] {
+export function dealGrowth(seed: number, pieces: number, shape: SeasonShape = FULL_SEASON): GrowSpec[] {
   const grown: GrowSpec[] = [];
   const used = new Set<GrowSpec['effect']>();
-  for (let s = 1; s <= Math.min(pieces, GROWING.length); s += 1) {
+  for (let s = 1; s <= Math.min(pieces, shape.growing.length); s += 1) {
     const rng = makeRng(seed).fork(1213 + s * 17);
-    const forked = new Set(dealSplits(seed, GROWING[s - 1] as number).map((spec) => spec.side));
+    const forked = new Set(dealSplits(seed, shape.growing[s - 1] as number, shape).map((spec) => spec.side));
     const free = SIDES.filter((side) => !forked.has(side));
     const from = free.length > 0 ? free : SIDES;
     const side = from[Math.floor(rng.unitInterval() * from.length)] as Side;
@@ -931,8 +931,8 @@ export function dealGrowth(seed: number, pieces: number): GrowSpec[] {
  * The circuit one race of one season is flown on: the forks dealt for the
  * stage that race is in, on the ring as it has grown by then.
  */
-export const circuitFor = (seed: number, round: number): Layout =>
-  buildCircuit(dealSplits(seed, stageOf(round)), dealGrowth(seed, grownBy(round)));
+export const circuitFor = (seed: number, round: number, shape: SeasonShape = FULL_SEASON): Layout =>
+  buildCircuit(dealSplits(seed, stageOf(round, shape), shape), dealGrowth(seed, grownBy(round, shape), shape));
 
 /** The ring alone: the circuit a season starts on, and the one a pacing lap is. */
 export const ARENA: Layout = buildCircuit([]);

@@ -144,6 +144,8 @@ describe('the balance tools: changing a number without editing a file', () => {
       expect(() => patchSource(TUNING, { path, value: 2 }), path).toThrow(/worked out from STAGES/);
     }
     expect(patchSource(TUNING, { path: 'STAGES.1.cut', value: 2 })?.was).toBe('3');
+    // The sprint's table is a table too, and is set the same way.
+    expect(patchSource(TUNING, { path: 'SPRINT_STAGES.1.cut', value: 2 })?.was).toBe('3');
   });
 
   it('refuses a name that is not there, a path that leads nowhere, and a value of the wrong shape', () => {

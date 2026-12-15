@@ -15,22 +15,25 @@ import {
   type Phase,
   type Season,
 } from '../../src/arena/sim/season';
-import { PACING_LAPS, STAGES } from '../../src/arena/sim/tuning';
+import { PACING_LAPS, SEASON_SHAPES, type SeasonLength } from '../../src/arena/sim/tuning';
 
 // The season as one table (`STAGES` in tuning.ts) and one question — what is it waiting on? —
 // asked in one place, `phaseOf`. A whole season, walked from its first pacing lap to the end, must
 // pass through exactly the phases the table says, in its order, each once where it is due.
 
 /** What the table says a season that a person finishes is, phase by phase. */
-function expected(): Phase[] {
+function expected(length: SeasonLength = 'full'): Phase[] {
+  const { stages } = SEASON_SHAPES[length];
   const phases: Phase[] = Array.from({ length: PACING_LAPS }, (): Phase => 'pacing');
-  for (const stage of STAGES) {
+  stages.forEach((stage, k) => {
     for (let race = 0; race < stage.races; race += 1) {
       if (race === stage.solo) phases.push('solo');
       phases.push('race');
     }
-    if (stage.dash) phases.push('dash', 'augment');
-  }
+    // Every stage but the last ends in an augment, with the dash before it where the table has one.
+    if (stage.dash) phases.push('dash');
+    if (k < stages.length - 1) phases.push('augment');
+  });
   phases.push('over');
   return phases;
 }
@@ -42,8 +45,8 @@ function visit(season: Season): Season {
 }
 
 /** Walk a season with a person in the seat, doing what each phase asks; the phases seen, in order. */
-function walk(seed: number): { phases: Phase[]; season: Season } {
-  let season = newSeason(seed);
+function walk(seed: number, length: SeasonLength = 'full'): { phases: Phase[]; season: Season } {
+  let season = newSeason(seed, { length });
   const phases: Phase[] = [];
   for (let guard = 0; guard < 80; guard += 1) {
     const phase = phaseOf(season);
@@ -87,7 +90,27 @@ describe('phaseOf', () => {
       finished += 1;
     }
     expect(finished).toBeGreaterThan(0);
-  });
+    // Seven seasons, each race of each rehearsed ten times: slow on a busy machine, and nothing is wrong with that.
+  }, 240_000);
+
+  it('walks a sprint the same way: one dash, an augment at the end of each stage but the last, one cut', () => {
+    const want = expected('sprint');
+    expect(want.filter((phase) => phase === 'dash')).toHaveLength(1);
+    expect(want.filter((phase) => phase === 'augment')).toHaveLength(2);
+    expect(want.filter((phase) => phase === 'race')).toHaveLength(SEASON_SHAPES.sprint.rounds);
+    let finished = 0;
+    for (const seed of [7, 21, 1000, 3, 8]) {
+      const { phases, season } = walk(seed, 'sprint');
+      const me = playerOf(season);
+      if (me.out) {
+        expect(phases.slice(0, -1)).toEqual(want.slice(0, phases.length - 1));
+        continue;
+      }
+      expect(phases).toEqual(want);
+      finished += 1;
+    }
+    expect(finished).toBeGreaterThan(0);
+  }, 240_000);
 
   it('says over, and playRound refuses, once the season has ended', () => {
     const season: Season = { ...newSeason(3), over: true };

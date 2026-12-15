@@ -30,7 +30,7 @@
 
 import type { DashTake } from '../sim/dash';
 import type { Season } from '../sim/season';
-import { FIELD } from '../sim/tuning';
+import { FIELD, SEASON_LENGTHS } from '../sim/tuning';
 import { defaultProfile, isSeasonId, migrateProfile, withSettings, type Profile } from './profile';
 
 export const RUN_KEY = 'star-race.run';
@@ -105,6 +105,8 @@ export function isSeason(value: unknown): value is Season {
     typeof value['round'] === 'number' &&
     typeof value['pacing'] === 'number' &&
     typeof value['solos'] === 'number' &&
+    // A season saved before there was a choice of length has none, and is a full one.
+    (value['length'] === undefined || (SEASON_LENGTHS as readonly unknown[]).includes(value['length'])) &&
     Array.isArray(racers) &&
     racers.length === FIELD &&
     racers.every((racer: unknown) => {

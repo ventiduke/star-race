@@ -164,7 +164,9 @@ export interface Patched {
  */
 /** The table the season's shape is read from, and the names it is worked out through. */
 const SCHEDULE = 'STAGES';
-const SCHEDULE_NAMES: ReadonlySet<string> = new Set([SCHEDULE, 'STAGE_ENDS', 'GROWING']);
+/** The tables a season's shape is read from: the full season's, and the sprint's. Either may be set. */
+const SCHEDULES: ReadonlySet<string> = new Set([SCHEDULE, 'SPRINT_STAGES']);
+const SCHEDULE_NAMES: ReadonlySet<string> = new Set([...SCHEDULES, 'STAGE_ENDS', 'GROWING', 'FULL_SEASON', 'SEASON_SHAPES']);
 
 /** Whether an export's value is worked out from the season's table. */
 function readsSchedule(node: ts.Node): boolean {
@@ -187,7 +189,7 @@ export function patchSource(source: string, override: Override): Patched | undef
   // The season's shape is one table, and `ROUNDS`, `CUT_AFTER`, `CUT_COUNT` and the rest are worked out from it:
   // one of those set on its own would leave the table — which is what the season reads — as it was, or (`ROUNDS`)
   // end a season the table has not ended. The table is what is set.
-  if (root !== SCHEDULE && readsSchedule(found)) {
+  if (!SCHEDULES.has(root) && readsSchedule(found)) {
     throw new Error(`${root} is worked out from ${SCHEDULE}: set a column of it instead, e.g. ${SCHEDULE}.1.cut=2`);
   }
   let node = found;

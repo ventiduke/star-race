@@ -85,6 +85,10 @@ function summary(over: Partial<SeasonSummary> = {}): SeasonSummary {
   return {
     seed: 1,
     league: 'rookie',
+    length: 'full',
+    rounds: ROUNDS,
+    cuts: CUT_AFTER.length,
+    dashCount: STAGE_END.length,
     hull: 'needle',
     complete: false,
     rank: 10,
@@ -902,7 +906,7 @@ describe('a stored profile', () => {
   });
 
   it('keeps everything a profile of today holds', () => {
-    let profile = withSetup(withSeen(withSettings(defaultProfile(), { rate: 2 }), 'howto'), { hull: 'lantern', league: 'club' });
+    let profile = withSetup(withSeen(withSettings(defaultProfile(), { rate: 2 }), 'howto'), { hull: 'lantern', league: 'club', length: 'full' });
     for (let i = 0; i < 6; i += 1) {
       const begun = beginSeason(profile);
       profile = applySeason(begun.profile, sweep({ league: 'works', hull: HULL_IDS[i % 3] ?? 'needle', sets: [{ faction: 'drift', level: 2 }] }), begun.id).profile;

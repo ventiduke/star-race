@@ -5,7 +5,9 @@
 // version and is migrated rather than dropped. It holds
 //
 //   settings, seen, setup   as version 1 had them: the switches, the hints
-//                           put away, the hull and league last chosen;
+//                           put away, the hull and league last chosen —
+//                           and the length, since there were two (absent
+//                           in a profile from before is the full season);
 //   renown                  everything the pass has been paid, ever;
 //   look                    the paint, trim, finish, pattern, badge, plate,
 //                           number and title chosen (`cosmetics.ts`);
@@ -33,7 +35,7 @@
 import type { League } from '../sim/brain';
 import { DEFAULT_HULL, HULL_IDS, type HullId } from '../sim/hulls';
 import type { SeasonSummary } from '../sim/summary';
-import { DEFAULT_LEAGUE, FIRST_LEAGUE, LEAGUES, ROUNDS, STAGE_RACES, STAGES as SCHEDULE } from '../sim/tuning';
+import { DEFAULT_LEAGUE, DEFAULT_LENGTH, FIRST_LEAGUE, LEAGUES, SEASON_LENGTHS, STAGE_RACES, STAGES as SCHEDULE, type SeasonLength } from '../sim/tuning';
 import {
   contractOf,
   contractsFrom,
@@ -74,17 +76,19 @@ export const LEAGUE_IDS = Object.keys(LEAGUES) as readonly League[];
 export interface SeasonChoice {
   readonly hull: HullId;
   readonly league: League;
+  /** A full season, or a sprint. */
+  readonly length: SeasonLength;
 }
 
 /** What the new-season sheet has chosen the first time anybody sees it. */
-export const DEFAULT_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: FIRST_LEAGUE };
+export const DEFAULT_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: FIRST_LEAGUE, length: DEFAULT_LENGTH };
 
 /**
  * What a season asked for by its seed alone is flown as: the sim's own
  * defaults, so a seed is one season for everybody and the one the balance
  * tools fly.
  */
-export const STOCK_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: DEFAULT_LEAGUE };
+export const STOCK_CHOICE: SeasonChoice = { hull: DEFAULT_HULL, league: DEFAULT_LEAGUE, length: DEFAULT_LENGTH };
 
 /** How fast a film plays. */
 export const RATES = [1, 2, 4] as const;
@@ -232,10 +236,14 @@ export function recordSeason(records: Records, summary: SeasonSummary, contracts
   const withContracts = { ...records, contracts: records.contracts + contractsDone.length, contractsBy };
   if (summary.races <= 0) return withContracts;
   const { league, hull } = summary;
-  const went = summary.complete && summary.cutAfter === 0 && summary.races >= ROUNDS;
+  // Flown to the last race of the season, whatever its length.
+  const went = summary.complete && summary.cutAfter === 0 && summary.races >= summary.rounds;
   const bump = <K extends string>(table: Readonly<Record<K, number>>, key: K, by: number): Readonly<Record<K, number>> => ({ ...table, [key]: (table[key] ?? 0) + by });
+  // The quickest race at each stage of a full season. A sprint's circuits grow and fork on another
+  // timetable, so a time from one is not a time on the same road, and is not put beside them.
+  const timed = summary.length === 'full' ? summary.times : [];
   const fastest = Array.from({ length: Math.max(STAGES, records.fastest.length) }, (_, stage) => {
-    const times = summary.times.slice(stage * STAGE_RACES, (stage + 1) * STAGE_RACES).filter((time) => time > 0);
+    const times = timed.slice(stage * STAGE_RACES, (stage + 1) * STAGE_RACES).filter((time) => time > 0);
     const was = records.fastest[stage] ?? 0;
     const now = times.length === 0 ? 0 : Math.min(...times);
     return was > 0 && now > 0 ? Math.min(was, now) : Math.max(was, now);
@@ -576,9 +584,15 @@ const openTable = (value: unknown): Readonly<Record<string, number>> => {
  * A choice for a season out of anything at all — a stored profile, the words
  * of an address: a hull or a league this game does not have is the usual one.
  */
-export const choiceFrom = (hull: unknown, league: unknown, fallback: SeasonChoice = DEFAULT_CHOICE): SeasonChoice => ({
+export const choiceFrom = (
+  hull: unknown,
+  league: unknown,
+  fallback: SeasonChoice = DEFAULT_CHOICE,
+  length: unknown = undefined,
+): SeasonChoice => ({
   hull: oneOf(HULL_IDS, hull, fallback.hull),
   league: oneOf(LEAGUE_IDS, league, fallback.league),
+  length: oneOf(SEASON_LENGTHS, length, fallback.length),
 });
 
 function recordsFrom(value: unknown): Records {
@@ -696,7 +710,7 @@ export function migrateProfile(stored: unknown): Profile {
       quality: oneOf(QUALITIES, settings['quality'], DEFAULT_SETTINGS.quality),
     },
     seen: HINTS.filter((hint) => seen.includes(hint)),
-    setup: choiceFrom(setup['hull'], setup['league']),
+    setup: choiceFrom(setup['hull'], setup['league'], DEFAULT_CHOICE, setup['length']),
     renown,
     look: cleanLook(stored['look'], unlocksFor(renown, titles)),
     records,
@@ -722,4 +736,6 @@ export const withSeen = (profile: Profile, hint: Hint): Profile =>
 
 /** Remember what was chosen for a season. The same profile back when it is what was chosen last time. */
 export const withSetup = (profile: Profile, choice: SeasonChoice): Profile =>
-  profile.setup.hull === choice.hull && profile.setup.league === choice.league ? profile : { ...profile, setup: { hull: choice.hull, league: choice.league } };
+  profile.setup.hull === choice.hull && profile.setup.league === choice.league && profile.setup.length === choice.length
+    ? profile
+    : { ...profile, setup: { hull: choice.hull, league: choice.league, length: choice.length } };

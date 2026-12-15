@@ -544,7 +544,11 @@ export interface StageDef {
    * never after a reward run, which the owner found bad. See `playRound`.
    */
   readonly cut: number;
-  /** Whether its last race is followed by the dash, new forks for the next stage, and an augment for everyone still in. */
+  /**
+   * Whether its last race is followed by the dash. Every stage but the last
+   * ends with new forks for the next and an augment for everyone still in,
+   * dash or no dash.
+   */
   readonly dash: boolean;
   /** What the points of its last race count for: the final's are doubled. */
   readonly weight: number;
@@ -569,28 +573,97 @@ export const STAGES: readonly StageDef[] = [
   { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
 ];
 
-/** After each stage, the number of races run so far: where each stage ends, counted from one. */
-const STAGE_ENDS: readonly number[] = STAGES.map((_, k) => STAGES.slice(0, k + 1).reduce((sum, stage) => sum + stage.races, 0));
+/**
+ * A sprint: about half a season, for a sitting rather than an evening. Nine
+ * races in three stages of three — the ring, then forks, then a final — with
+ * one cut and one dash. Everything else is the full season's rules: three
+ * pacing laps, a solo run in every stage, the ring growing in the middle of
+ * the first two stages, an augment at the end of every stage but the last,
+ * the final's points doubled.
+ *
+ * The dash is after the first stage and the cut after the second, so a sprint
+ * keeps the full season's promise that nobody is cut before seeing a whole
+ * stage: the solo run, the ring growing and the dash. The cut takes three,
+ * as every cut does, and seven fly the final.
+ */
+export const SPRINT_STAGES: readonly StageDef[] = [
+  { races: 3, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1 },
+  { races: 3, forks: 2, grows: true, solo: 2, cut: 3, dash: false, weight: 1 },
+  { races: 3, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
+];
+
+/** How long a season is: chosen before it starts, beside the league, and kept. */
+export type SeasonLength = 'full' | 'sprint';
+export const SEASON_LENGTHS: readonly SeasonLength[] = ['full', 'sprint'];
+/** The length a season is when nothing says otherwise — and every season saved before there was a choice. */
+export const DEFAULT_LENGTH: SeasonLength = 'full';
+
+/**
+ * A season's shape: its table of stages, and everything about when things
+ * happen worked out from it. The season, the circuit and the screens read the
+ * shape of the season being played (`shapeOf` in season.ts); the constants
+ * below it are the full season's, for the tools and for what is the same
+ * whatever the length.
+ */
+export interface SeasonShape {
+  readonly length: SeasonLength;
+  readonly stages: readonly StageDef[];
+  /** How many races a season has. */
+  readonly rounds: number;
+  /** After these rounds (counted from one) a stage ends and the next begins: every stage end but the last. */
+  readonly stageEnd: readonly number[];
+  /** After these rounds the dash is flown. */
+  readonly dashAfter: readonly number[];
+  /** After these rounds the racers with the fewest points are out. */
+  readonly cutAfter: readonly number[];
+  /** How many sides have a fork at each stage. */
+  readonly forksByStage: readonly number[];
+  /** Which stages the ring grows in, from 0, in order. */
+  readonly growing: readonly number[];
+}
+
+function shapeFrom(length: SeasonLength, stages: readonly StageDef[]): SeasonShape {
+  /** After each stage, the number of races run so far: where each stage ends, counted from one. */
+  const ends = stages.map((_, k) => stages.slice(0, k + 1).reduce((sum, stage) => sum + stage.races, 0));
+  return {
+    length,
+    stages,
+    rounds: ends[ends.length - 1] ?? 0,
+    stageEnd: ends.slice(0, -1),
+    dashAfter: ends.filter((_, k) => stages[k]?.dash === true),
+    cutAfter: ends.filter((_, k) => (stages[k]?.cut ?? 0) > 0),
+    forksByStage: stages.map((stage) => stage.forks),
+    growing: stages.flatMap((stage, k) => (stage.grows ? [k] : [])),
+  };
+}
+
+/** Every length of season there is, by name. */
+export const SEASON_SHAPES: Readonly<Record<SeasonLength, SeasonShape>> = {
+  full: shapeFrom('full', STAGES),
+  sprint: shapeFrom('sprint', SPRINT_STAGES),
+};
+/** The full season's shape: what everything reads when it is not told which season it is in. */
+export const FULL_SEASON = SEASON_SHAPES.full;
 
 /** How many races a season has. */
-export const ROUNDS = STAGE_ENDS[STAGE_ENDS.length - 1] ?? 0;
+export const ROUNDS = FULL_SEASON.rounds;
 /** How many races there are in the first stage. Read by the tools; the season reads `STAGES`. */
 export const STAGE_RACES = STAGES[0]?.races ?? 0;
 /**
  * After these rounds (counted from one) a stage ends and the next begins:
  * every stage end but the last, which ends the season instead.
  */
-export const STAGE_END: readonly number[] = STAGE_ENDS.slice(0, -1);
+export const STAGE_END: readonly number[] = FULL_SEASON.stageEnd;
 /** After these rounds (counted from one) the dash is flown, the circuit is dealt new forks, and everybody takes an augment. */
-export const DASH_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => STAGES[k]?.dash === true);
+export const DASH_AFTER: readonly number[] = FULL_SEASON.dashAfter;
 /** After these rounds the racers with the fewest points are out. */
-export const CUT_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => (STAGES[k]?.cut ?? 0) > 0);
+export const CUT_AFTER: readonly number[] = FULL_SEASON.cutAfter;
 /** How many go at a cut: the most any stage's cut takes. What the page says; the season reads each stage's own. */
 export const CUT_COUNT = Math.max(0, ...STAGES.map((stage) => stage.cut));
 /** How many sides have a fork at each stage of the season. */
-export const FORKS_BY_STAGE: readonly number[] = STAGES.map((stage) => stage.forks);
+export const FORKS_BY_STAGE: readonly number[] = FULL_SEASON.forksByStage;
 /** Which stages the ring grows in, from 0, in order: the first piece in the first of them, and so on. */
-export const GROWING: readonly number[] = STAGES.flatMap((stage, k) => (stage.grows ? [k] : []));
+export const GROWING: readonly number[] = FULL_SEASON.growing;
 /** How many times the ring grows in a season. */
 export const GROW_STAGES = GROWING.length;
 /** After how many of a stage's races its solo run comes, in the first stage. Read by the tools; the season reads `STAGES`. */
