@@ -533,6 +533,6 @@ export function summariseLadder(script: string, records: readonly LadderRecord[]
     slots: mean((r) => r.slots),
     mods: mean((r) => r.mods),
     stars: mean((r) => r.stars),
-    early: Array.from({ length: CUT_AFTER[0] }, (_, i) => mean((r) => r.places[i] ?? NaN)),
+    early: Array.from({ length: (CUT_AFTER[0] as number) }, (_, i) => mean((r) => r.places[i] ?? NaN)),
   };
 }

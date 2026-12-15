@@ -101,7 +101,7 @@ describe('a person who is cut', () => {
   it('is cut the same way at the second cut, and is finished from there too', () => {
     // A bot's season handed to a person just before the second cut, at the bottom of the table.
     let season = newSeason(31, { style: 'racer', pacing: 0 });
-    while (season.round < CUT_AFTER[1] - 1) season = playRound(season, undefined, false, { film: false }).season;
+    while (season.round < (CUT_AFTER[1] as number) - 1) season = playRound(season, undefined, false, { film: false }).season;
     const last = [...standings(season)].filter((racer) => !racer.out).pop();
     const swapped: Season = {
       ...season,
@@ -225,7 +225,7 @@ describe('what a season was', () => {
   it('counts a person’s own season: the dash they flew, the augment they chose, and the cut they survived', () => {
     // A bot's season to the first cut, handed to a person with the points to survive it.
     let season = newSeason(9, { style: 'racer', pacing: 0 });
-    while (season.round < CUT_AFTER[0] - 1) season = playRound(season, undefined, false, { film: false }).season;
+    while (season.round < (CUT_AFTER[0] as number) - 1) season = playRound(season, undefined, false, { film: false }).season;
     season = { ...season, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, style: undefined, points: 999 } : racer)) };
     season = withPlayerGarage(season, { ...playerOf(season).garage, credits: 23 });
     const before = summaryOf(season);

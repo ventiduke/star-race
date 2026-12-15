@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES, VENUES, venueOf } from '../../src/arena/app/venue';
+import { STAGE_COUNT, VENUES, venueOf } from '../../src/arena/app/venue';
 import { stageOf, TESSALY_RING } from '../../src/arena/sim/circuit';
 import { stripFor } from '../../src/arena/sim/strip';
 import { ROUNDS, STAGE_END } from '../../src/arena/sim/tuning';
@@ -14,8 +14,8 @@ import { hasSky } from '../../src/render3d/sky';
  */
 describe('where a season is flown', () => {
   it('has a venue for each stage, no two the same', () => {
-    expect(VENUES.length).toBe(STAGES);
-    expect(STAGES).toBe(STAGE_END.length + 1);
+    expect(VENUES.length).toBe(STAGE_COUNT);
+    expect(STAGE_COUNT).toBe(STAGE_END.length + 1);
     expect(new Set(VENUES).size).toBe(VENUES.length);
   });
 

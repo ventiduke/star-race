@@ -47,7 +47,7 @@ import {
 import {
   chooseAugment,
   circuitOf,
-  dashDue,
+  phaseOf,
   endStage,
   newDash,
   newSeason,
@@ -538,8 +538,9 @@ function shop(change: (g: Garage) => Garage): void {
 }
 
 function toGarage(): void {
+  const phase = phaseOf(season);
   // The last race of a stage has been run, and its cut has fallen: the dash comes before anything else.
-  if (dashDue(season)) {
+  if (phase === 'dash') {
     toBrief();
     return;
   }
@@ -548,7 +549,7 @@ function toGarage(): void {
   setScreen('garage');
   garage.render(season);
   // A stage has just ended: the season is waiting on a choice before anything else.
-  if (season.offer !== undefined) {
+  if (phase === 'augment' && season.offer !== undefined) {
     sheets.open(augmentSheet(season.offer), (act, id) => {
       if (act !== 'augment') return;
       say('augment');
@@ -620,7 +621,9 @@ function toFilm(result: RoundResult): void {
 }
 
 function startRace(): void {
-  if (mode !== 'garage' || season.over || season.offer !== undefined) return;
+  // Only what the garage's button starts: a race, a pacing lap or a solo run — never past the end, nor over a choice or a dash owed.
+  const phase = phaseOf(season);
+  if (mode !== 'garage' || phase === 'over' || phase === 'augment' || phase === 'dash') return;
   // The whole race, now. What follows is only watching it.
   // A person flies the dash at the end of a stage themselves: the season waits there for them.
   pending = runRound(season);

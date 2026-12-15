@@ -12,13 +12,16 @@ import {
   COPIES_FOR,
   CUT_AFTER,
   CUT_COUNT,
+  DASH_AFTER,
   DASH_FORKS,
   DASH_REWARDS,
   DASH_RISE,
   FACTION_SETS,
   FIELD,
+  FINAL_WEIGHT,
   FORKS_BY_STAGE,
   GROW_STAGES,
+  GROWING,
   KIT,
   LANES,
   MOST_SLOTS,
@@ -31,6 +34,7 @@ import {
   SOLO_PRIZE,
   STAGE_END,
   STAGE_RACES,
+  STAGES,
   START_SLOTS,
   TIER_COST,
   XP_FOR,
@@ -98,6 +102,23 @@ describe('numbers that have to agree', () => {
     // The solo run falls inside its stage, with a race still to come after it.
     expect(SOLO_AFTER).toBeGreaterThan(0);
     expect(SOLO_AFTER).toBeLessThan(STAGE_RACES);
+  });
+
+  it('works the season out of one table, to the numbers that were written by hand before it', () => {
+    // Each of these was a literal of its own until 2026-12-15; now each is read off STAGES.
+    expect(ROUNDS).toBe(16);
+    expect(STAGE_RACES).toBe(4);
+    expect([...STAGE_END]).toEqual([4, 8, 12]);
+    expect([...CUT_AFTER]).toEqual([8, 12]);
+    expect(CUT_COUNT).toBe(3);
+    expect([...FORKS_BY_STAGE]).toEqual([0, 2, 3, 4]);
+    expect(GROW_STAGES).toBe(3);
+    expect(SOLO_AFTER).toBe(2);
+    expect(FINAL_WEIGHT).toBe(2);
+    // A dash after every stage end but the last; and the ring grows in the first stages, one piece each.
+    expect([...DASH_AFTER]).toEqual([...STAGE_END]);
+    expect([...GROWING]).toEqual([0, 1, 2]);
+    for (const stage of STAGES) expect(stage.solo).toBeLessThan(stage.races);
   });
 
   it('has a dash with a road for every fork, and a reward for every racer who could fly it', () => {

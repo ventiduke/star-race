@@ -47,11 +47,12 @@ import { hullFrom, HULL_NAME } from '../sim/hulls';
 import {
   circuitOf,
   cutAfter,
+  cutSize,
+  dashAfter,
   isFinal,
   playerOf,
   rehearse,
   soloDue,
-  stageEnds,
   standings,
   stripOf,
   type Racer,
@@ -62,7 +63,6 @@ import {
   BASE_INCOME,
   BENCH_MOST,
   CUT_AFTER,
-  CUT_COUNT,
   HULL_TRAITS,
   INTEREST_MOST,
   INTEREST_PER,
@@ -580,8 +580,8 @@ export function mountGarage(
       : isFinal(now.round)
       ? 'Final · double points'
       : cutDue
-        ? `Bottom ${CUT_COUNT} are cut on this race · then the dash`
-        : stageEnds(now.round)
+        ? `Bottom ${cutSize(now.round)} are cut on this race${dashAfter(now.round) ? ' · then the dash' : ''}`
+        : dashAfter(now.round)
           ? 'Then the dash, for a reward · nobody is cut yet'
         : nextCut === undefined
           ? ''
@@ -611,7 +611,7 @@ export function mountGarage(
     const table = standings(now);
     const alive = table.filter((racer) => !racer.out);
     const cutDue = now.pacing === 0 && cutAfter(now.round);
-    const doomed = new Set(alive.slice(-CUT_COUNT).map((racer) => racer.id));
+    const doomed = new Set(alive.slice(alive.length - cutSize(now.round)).map((racer) => racer.id));
     const rows = table
       .map((racer, i) => {
         const livery = lookOf(racer.id);

@@ -8,15 +8,15 @@
 // Pure: no page, no renderer. The names are the ones `render3d/sky.ts` has a
 // sky written for, and `tests/arena/stage.test.ts` holds the two lists together.
 
-import { STAGE_END } from '../sim/tuning';
+import { STAGES } from '../sim/tuning';
 import { stageOf } from '../sim/circuit';
 
 /** One for each stage of a season, in order. The last is where the final is flown. */
 export const VENUES = ['Tessaly Ring', 'Halo Deep', 'Cinder Reach', 'Umbra Gate'] as const;
 export type VenueName = (typeof VENUES)[number];
 
-/** How many stages a season has: one after each stage end, and the first. */
-export const STAGES = STAGE_END.length + 1;
+/** How many stages a season has: the rows of `STAGES`. */
+export const STAGE_COUNT = STAGES.length;
 
 /** Where a race is flown, by the round it is (from 0). A round past the end is flown where the final is. */
 export const venueOf = (round: number): VenueName =>

@@ -86,6 +86,14 @@ each stage of four:   race · race · SOLO RUN · the ring grows · race · race
                       before its dash: the cut
 ```
 
+**The season is one table**, `STAGES` in `tuning.ts`: a row a stage, with how
+many races it has, how many sides fork, whether the ring grows in it, after
+which race its solo run comes, how many the cut after it takes, whether a dash
+follows it, and what its last race's points count for. Every other number about
+when things happen is worked out from it, and one function, `phaseOf`, says
+what the season is waiting on — over, an augment, the dash, a pacing lap, the
+solo run or a race — for `playRound`, the simulator and the page alike.
+
 **A season opens with three pacing laps.** Each is the player alone against
 two pace ships, for one lap of the circuit, and the pace ships are held to
 seven-tenths of what a bare hull can do: **the player wins every one**, with
@@ -2148,8 +2156,9 @@ of the time, and so does the leader at the first cut.
     garage. A system that lets a ship change its mind between laps was the
     classic game's top rung and is not here.
 11. **Nothing to choose for the first four races**, as asked: the circuit
-    starts as the ring. Then **two, three and four forks** (`FORKS_BY_STAGE`).
-    One fork from the start, or four from the first cut, is one number each.
+    starts as the ring. Then **two, three and four forks** (the `forks` column
+    of `STAGES`). One fork from the start, or four from the first cut, is one
+    number each.
 12. **How much the deal changes.** Everything is dealt again at a cut: sides,
     shapes, what the roads are made of. A gentler deal — keep what was there
     and add to it — would let a player learn a road over four races instead
@@ -2221,8 +2230,8 @@ of the time, and so does the leader at the first cut.
     would make the head start the only thing.
 33. **Ten, seven, four.** "The first cut at the end of the second stage"
     leaves two cuts in a sixteen-race season, so three go at each to keep a
-    final four. Two at each and a final six is one number (`CUT_COUNT`); a
-    fifth stage and three cuts of two is four more races.
+    final four. Two at each and a final six is the `cut` column of `STAGES`; a
+    fifth stage and three cuts of two is one more row.
 34. **The season is less even since the cuts moved**: Flat out wins 23% of
     seasons and the Reactor build 4%. Not tuned, and not yet understood.
 35. **The ring grows three times, not four**: half way through each of the
@@ -2238,7 +2247,7 @@ of the time, and so does the leader at the first cut.
 21. **Sixteen races, four to a stage.** "Two more between each cut" was read
     as four everywhere, the stretch before the first cut included (it was
     already four) and the final stretch too (it was two). Six before the
-    first cut, or a shorter final stage, is `CUT_AFTER` and `ROUNDS`. A
+    first cut, or a shorter final stage, is a change to the `STAGES` table. A
     season is now about twenty-three things to watch, pacing laps and solo
     runs included: it may be too long the other way.
 22. **The solo run pays the racers who were already winning**, because the
