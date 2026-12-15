@@ -17,7 +17,7 @@ import {
 } from '../../src/arena/app/profile';
 import { momentOf, runRound } from '../../src/arena/app/run';
 import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend } from '../../src/arena/app/store';
-import { endSeason } from '../../src/arena/app/seasonEnd';
+import { endSeason, numberSeason } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { DEFAULT_HULL, HULL_IDS } from '../../src/arena/sim/hulls';
 import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
@@ -297,6 +297,35 @@ describe('the profile', () => {
     expect(third.update(() => again.profile)).toBe(third.profile);
     // The next season is another number.
     expect(beginSeason(third.profile).id).toBe(2);
+  });
+
+  it('gives two visits open at once two numbers, and pays both seasons into one profile', () => {
+    // Found in review: the game open twice (a tab and the Home Screen) each held the profile it read at the start,
+    // so both numbered their season 1 — the second was then never paid — and each wrote its own Renown over the other's.
+    const backend = memory();
+    const tab = createStore(backend);
+    const home = createStore(backend);
+    const a = numberSeason(tab);
+    const b = numberSeason(home);
+    expect(b).not.toBe(a);
+    let one = newSeason(1000, { style: 'racer', league: 'club' });
+    let two = newSeason(1001, { style: 'racer', league: 'rookie' });
+    while (!one.over) one = playRound(one, undefined, false, { film: false }).season;
+    while (!two.over) two = playRound(two, undefined, false, { film: false }).season;
+    const paidA = endSeason(tab, one, a).applied;
+    const paidB = endSeason(home, two, b).applied;
+    expect(paidA?.paid).toBe(true);
+    expect(paidB?.paid).toBe(true);
+    const stored = createStore(backend).profile;
+    expect(stored.renown).toBe((paidA?.earned.total ?? 0) + (paidB?.earned.total ?? 0));
+    expect(stored.records.seasons).toBe(2);
+    // And a setting changed in one is not undone by the other.
+    tab.update((profile) => withSettings(profile, { sound: false }));
+    home.update((profile) => withSeen(profile, 'howto'));
+    const both = createStore(backend).profile;
+    expect(both.settings.sound).toBe(false);
+    expect(hasSeen(both, 'howto')).toBe(true);
+    expect(both.renown).toBe(stored.renown);
   });
 
   it('is never dropped by anything that happens to the season', () => {

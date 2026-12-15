@@ -86,7 +86,10 @@ export interface Store {
   /** The season is over and its sheet has been left: there is nothing to come back to. */
   clearRun(): void;
   readonly profile: Profile;
-  /** Change the profile and keep it. */
+  /**
+   * Change the profile and keep it. `change` is handed the profile as it is stored now — another visit may
+   * have written it — so a change must be made to what it is handed, never to a profile read before.
+   */
   update(change: (profile: Profile) => Profile): Profile;
 }
 
@@ -187,9 +190,13 @@ export function createStore(backend: Backend | undefined): Store {
     }
   };
 
-  // The profile is read once and held: every later change goes through `update`.
+  // The profile is read once and held: every later change goes through `update`, which reads it again first
+  // if something else has written it since — the game open twice, in a tab and from the Home Screen, must not
+  // give two seasons one number (the second would never be paid) or write one visit's Renown over the other's.
   let profile = defaultProfile();
   const kept = read(PROFILE_KEY);
+  /** The text of the profile as this visit last read or wrote it. */
+  let known = kept;
   if (kept !== null) {
     profile = migrateProfile(parse(kept));
   } else {
@@ -197,7 +204,8 @@ export function createStore(backend: Backend | undefined): Store {
     const sound = read(OLD_SOUND);
     if (sound !== null) {
       profile = withSettings(profile, { sound: sound !== '0' });
-      write(PROFILE_KEY, JSON.stringify(profile));
+      known = JSON.stringify(profile);
+      write(PROFILE_KEY, known);
     }
   }
   drop(OLD_SOUND);
@@ -243,10 +251,16 @@ export function createStore(backend: Backend | undefined): Store {
     },
 
     update(change) {
+      const now = read(PROFILE_KEY);
+      if (now !== null && now !== known) {
+        profile = migrateProfile(parse(now));
+        known = now;
+      }
       const next = change(profile);
       if (next !== profile) {
         profile = next;
-        write(PROFILE_KEY, JSON.stringify(profile));
+        known = JSON.stringify(profile);
+        write(PROFILE_KEY, known);
       }
       return profile;
     },

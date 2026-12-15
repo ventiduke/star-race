@@ -21,7 +21,6 @@ import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery'
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import {
-  beginSeason as countSeason,
   choiceFrom,
   hasSeen,
   passFor,
@@ -84,7 +83,7 @@ import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
 import { idOf, itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
-import { endSeason, type SeasonEnd } from './app/seasonEnd';
+import { endSeason, numberSeason as countSeason, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor, setPlayerTitle } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
@@ -280,11 +279,7 @@ const renownOfRound = (before: Season, after: Season): RoundRenown => roundRenow
 let seasonId = 0;
 
 /** Take the next number for a season: the profile counts it. */
-function numberSeason(): number {
-  const begun = countSeason(store.profile);
-  store.update(() => begun.profile);
-  return begun.id;
-}
+const numberSeason = (): number => countSeason(store);
 
 /** Keep the season, with its number, and where it stands if that is not the garage. */
 function keep(stand?: Stand): void {
