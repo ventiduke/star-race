@@ -1232,10 +1232,10 @@ A season pays **Renown** for what was done in it (`renownOf`, numbers in
 
 | For | Renown |
 | --- | --- |
-| Each race, by place 1 to 10 | 18, 15, 13, 11, 9, 8, 7, 6, 5, 4 |
+| Each race, by place 1 to 10 | 19, 16, 14, 12, 10, 9, 8, 7, 6, 5 |
 | Each solo run, places 1 to 5 | 15, 12, 10, 8, 6 |
 | A reward reached in a dash (not a leftover) | 10 |
-| Each cut survived | 30 |
+| Each cut survived | 40 |
 | Final place in the championship, 1 to 10 | 120, 100, 85, 70, 55, 55, 55, 40, 40, 40 |
 | The first season flown on each hull | 100 |
 | A contract finished | 40, 50 or 60 |
@@ -1340,40 +1340,48 @@ profile comes back untouched, with what that season paid if it was the last.
 
 ### How fast it goes
 
-Measured 2026-12-15 with the ladder's scripted players in the seat, 100
-seasons a row, seeds 1000 on (`npm run arena:renown`). *Before* is what a
-season pays before the hull's first season and before any contract.
+Measured 2026-12-15 on the game as released (Club's rivals with favourites)
+with the ladder's scripted players in the seat, 100 seasons a row, seeds 1000
+on (`npm run arena:renown`). *A season pays* is before the hull's first
+season and before any contract.
 
 | League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 |
 | --- | --- | --- | --- | --- | --- |
-| Rookie | casual, rerolls | 57% | 315 | 414 | 32 |
-| Rookie | the old All-rounder | 97% | 512 | 611 | 22 |
-| Rookie | pace-per-credit searcher | 100% | 543 | 642 | 21 |
-| Club | casual, rerolls | 1% | 142 | 281 | 47 |
-| Club | the old All-rounder | 33% | 353 | 492 | 27 |
-| Club | a rival's brain | 62% | 463 | 602 | 22 |
-| Club | pace-per-credit searcher | 63% | 485 | 624 | 21 |
-| Works | a rival's brain | 58% | 558 | 727 | 18 |
-| Works | pace-per-credit searcher | 58% | 549 | 718 | 19 |
+| Rookie | casual, rerolls | 86% | 473 | 572 | 23 |
+| Rookie | the old All-rounder | 96% | 546 | 645 | 21 |
+| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 |
+| Club | casual, rerolls | 23% | 328 | 467 | 28 |
+| Club | the old All-rounder | 47% | 471 | 610 | 22 |
+| Club | a rival's brain | 45% | 445 | 584 | 23 |
+| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 |
+| Works | a rival's brain | 57% | 601 | 769 | 17 |
+| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 |
 
 - **A player in the top four most seasons, doing two contracts a season,
-  walks the pass in 18 to 22 seasons** in any league. Doing none, 20 to 28.
+  walks the pass in 17 to 21 seasons** in any league; the middle of a Club
+  field (a rival's brain, top four 45 seasons in a hundred) in 23. Doing
+  none, 18 to 27.
 - **A first season in Club that ends in the middle of the table (4th to 7th)
-  reaches tier 2 or 3**: all 114 such seasons of the three Club rows that have
-  them. **A first season in Rookie that ends there reaches tier 1 or 2**
-  (17 and 10 of the casual's 27): a first season is in Rookie, and the pass is
-  slower there than the target written for Club. One cut at race eight reaches
-  tier 1 or, for one in six of the casual's Rookie seasons, no tier at all.
+  reaches tier 2 or 3**: all 138 such seasons of the four Club rows (67 tier
+  2, 71 tier 3). **A first season in Rookie that ends there reaches tier 1 or
+  2** (3 and 10 of the casual's 13): a first season is in Rookie, and the pass
+  is slower there than the target written for Club.
 - **A strong player is paid about the same in every league** before contracts
-  (543 in Rookie, 485 in Club, 549 in Works for the searcher) and more in a
+  (577 in Rookie, 600 in Club, 594 in Works for the searcher) and more in a
   harder one with them. The spec's table (30 for a win, 200 for the title, × 1
   / 1.5 / 2) paid a Rookie season won from the front 840 and walked the pass
   in 13; the tables were flattened until it did not.
 - **No contract is worth more than a fifth of a season**: the dearest is 60,
-  against the 330 a season pays, before the league and before contracts, to a
-  player in the top four six seasons in ten. Against a season that ends
-  strictly fourth to seventh (270 to 300) it is a fifth and a shade over; a
-  sixth with that season's own two contracts counted.
+  against the 318 a season pays the middle of the Club field before the
+  league and before contracts. Against a season that ends strictly fourth to
+  seventh, with its own two contracts, it is about a seventh.
+- **Why a race pays 19 to 5 and a cut 40**: when Club's rivals were given
+  favourites the middle of the Club field fell from the top four in 62
+  seasons of a hundred to 45, was paid 293 a season, and walked the pass in 24
+  to 25 seasons, with the dearest contract above a fifth of its season. A
+  point more for every place (it was 18 to 4) and the spec's own 40 for a cut
+  (it was 30) put both back inside, and moved the strong players by two
+  seasons at most.
 - The scripts do not chase contracts: left alone they finish one season in
   nine, because the deck soon deals a hull they do not fly. Two a season is
   what a player who reads them is assumed to do, not something measured.

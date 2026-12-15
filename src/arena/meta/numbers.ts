@@ -15,32 +15,45 @@
  * is abandoned has no final place, and is paid for everything else); `hull`
  * the first time a season is flown on each hull.
  *
- * **Measured, 2026-12-15**: 100 seasons a row, seeds 1000 on, a ladder script
- * in the seat (`npm run arena:renown`; the leagues multiply by 1 / 1.4 / 1.7).
- * "Pays" is a season before the first-hull bonus and before contracts; "with
- * two" adds two contracts of the deck's mean pay (50); "seasons" is the pass
- * at that rate.
+ * **Measured, 2026-12-15, again on the game as released** (Club's rivals
+ * with favourites): 100 seasons a row, seeds 1000 on, a ladder script in the
+ * seat (`npm run arena:renown -- --seasons 100`; the leagues multiply by
+ * 1 / 1.4 / 1.7). "Pays" is a season before the first-hull bonus and before
+ * contracts; "with two" adds two contracts of the deck's mean pay (49.6);
+ * "seasons" is the pass at that rate.
  *
  *                               top four   pays   with two   seasons
- *   Rookie  casual, rerolls        57%      315      414        32
- *   Rookie  the old All-rounder    97%      512      611        22
- *   Rookie  searcher              100%      543      642        21
- *   Club    casual, rerolls         1%      142      281        47
- *   Club    the old All-rounder    33%      353      492        27
- *   Club    a rival's brain        62%      463      602        22
- *   Club    searcher               63%      485      624        21
- *   Works   a rival's brain        58%      558      727        18
- *   Works   searcher               58%      549      718        19
+ *   Rookie  casual, rerolls        86%      473      572        23
+ *   Rookie  the old All-rounder    96%      546      645        21
+ *   Rookie  searcher              100%      577      676        20
+ *   Club    casual, rerolls        23%      328      467        28
+ *   Club    the old All-rounder    47%      471      610        22
+ *   Club    a rival's brain        45%      445      584        23
+ *   Club    searcher               78%      600      739        18
+ *   Works   a rival's brain        57%      601      769        17
+ *   Works   searcher               58%      594      763        18
  *
  * The targets these were moved to meet:
  *   - a player in the top four most seasons, doing two contracts a season,
- *     reaches tier 30 in 16 to 24 seasons: 18 to 22 above, in every league;
+ *     reaches tier 30 in 16 to 24 seasons: 17 to 21 above, in every league;
+ *     and the middle of a Club field (a rival's brain, top four 45 seasons in
+ *     a hundred, mean rank 5.2) in 23;
  *   - a first season in Club that ends mid-table (4th to 7th) reaches tier 2
- *     or 3: all 114 such seasons of the three Club rows that have them (70
- *     reach tier 2, 44 tier 3). **In Rookie, where a first season really is,
- *     it reaches tier 1 or 2** (17 and 10 of the casual's 27);
+ *     or 3: all 138 such seasons of the four Club rows (67 reach tier 2, 71
+ *     tier 3, none tier 4). **In Rookie, where a first season really is, it
+ *     reaches tier 1 or 2** (3 and 10 of the casual's 13);
+ *   - no contract is worth more than a fifth of a typical season: the dearest
+ *     is 60, and the middle of the Club field is paid 318 before the league
+ *     (a fifth is 64);
  *   - a strong player is not paid more for winning Rookie from the front than
- *     for holding their own in Works: 543, 485 and 549 for the searcher.
+ *     for holding their own in Works: 577, 600 and 594 for the searcher.
+ *
+ * Moved on 2026-12-15 from a race 18 15 13 11 9 8 7 6 5 4 and a cut 30, when
+ * Club's rivals were given favourites and the middle of the field fell from
+ * the top four in 62 seasons of a hundred to 45: it was then paid 293 before
+ * the league (a fifth of that, 59, is less than the dearest contract) and walked the pass in
+ * 24 to 25 seasons. A point more for every place and the spec's own 40 for a
+ * cut put it back inside, and moved the strong players by two seasons at most.
  *
  * What they were before: the spec's table (a race 30 24 20 16 13 10 8 6 4 3, a
  * solo run 20 15 12 9 6, a cut 40, the final place 200 140 110 90 50 50 50 20
@@ -52,10 +65,10 @@
  * closer together.
  */
 export const RENOWN = {
-  race: [18, 15, 13, 11, 9, 8, 7, 6, 5, 4],
+  race: [19, 16, 14, 12, 10, 9, 8, 7, 6, 5],
   solo: [15, 12, 10, 8, 6],
   dash: 10,
-  cut: 30,
+  cut: 40,
   final: [120, 100, 85, 70, 55, 55, 55, 40, 40, 40],
   hull: 100,
 } as const;

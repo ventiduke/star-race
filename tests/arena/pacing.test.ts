@@ -10,10 +10,16 @@ import { MEAN_CONTRACT, asSummary, careerOf, isMidTable, renownSeason, seasonsAt
 import { seedOf } from '../../scripts/arena/stats';
 
 // How fast the pass goes, from real seasons: twelve of them, flown here, with
-// one of the field's own brains in the player's seat in Club — the script
-// that finishes in the top four six seasons in ten (62 of 100, seeds 1000 on;
-// `npm run arena:renown` is the same measurement at length, and DESIGN.md has
-// its table). These are the seasons the tools call 0 to 11.
+// one of the field's own brains in the player's seat in Club — the middle of
+// a Club field, in the top four 45 seasons in a hundred and 5 of these twelve
+// (seeds 1000 on; `npm run arena:renown` is the same measurement at length,
+// and DESIGN.md has its table). These are the seasons the tools call 0 to 11.
+//
+// It is the slow edge of the target, not the middle of it: the spec's
+// competent player is in the top four MOST seasons, and every script that is
+// (the searcher in Club, 78 in a hundred; any of them in Rookie; the rival in
+// Works) is paid more and walks the pass sooner — 17 to 21 seasons, measured.
+// What this player does, such a player does at least as fast.
 //
 // The numbers these hold are `RENOWN` and `PASS` in `meta/numbers.ts`, the
 // leagues' `renown` in `sim/tuning.ts` and what each contract pays. A change
@@ -24,10 +30,10 @@ const club = Array.from({ length: SEASONS }, (_, i) => asSummary(renownSeason(se
 const mid = club.filter(isMidTable);
 
 describe('the pace of the pass', () => {
-  it('is measured on a player who is in the top four about as often as not, and in the middle of the table often enough to say', () => {
+  it('is measured on the middle of a Club field: in the top four about as often as not, and in the middle of the table often enough to say', () => {
     const topFour = club.filter((season) => season.rank <= 4).length;
-    expect(topFour).toBeGreaterThanOrEqual(SEASONS / 2);
-    expect(topFour).toBeLessThan(SEASONS);
+    expect(topFour).toBeGreaterThanOrEqual(SEASONS / 3);
+    expect(topFour).toBeLessThanOrEqual((2 * SEASONS) / 3);
     expect(mid.length).toBeGreaterThanOrEqual(4);
   });
 
@@ -43,7 +49,7 @@ describe('the pace of the pass', () => {
     }
   });
 
-  it('takes a competent player doing two contracts a season to tier 30 in 16 to 24 seasons', () => {
+  it('takes the middle of a Club field, doing two contracts a season, to tier 30 within 16 to 24 seasons', () => {
     const perSeason = withTwoContracts(club);
     const seasons = seasonsAt(perSeason);
     expect(seasons, `${perSeason.toFixed(0)} Renown a season`).toBeGreaterThanOrEqual(16);

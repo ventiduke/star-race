@@ -74,46 +74,46 @@ const onHull = (hull: HullId): Contract => ({
 });
 
 /**
- * PACING, as measured 2026-12-15: 100 seasons a row, seeds 1000 on, a ladder
- * script in the seat (`npm run arena:renown`). The share of seasons in which
- * each contract would have been finished had it been active, for a casual
- * buyer in Rookie, and for one of the field's own brains in Club and in Works
- * — the two that finish in the top four about six seasons in ten:
+ * PACING, as measured 2026-12-15 on the game as released: 100 seasons a row,
+ * seeds 1000 on, a ladder script in the seat (`npm run arena:renown`). The
+ * share of seasons in which each contract would have been finished had it
+ * been active, for a casual buyer who rerolls in Rookie (top four 86 seasons
+ * in a hundred), for one of the field's own brains in Club (45: the middle of
+ * the field) and in Works (57), and for the searcher in Club (78):
  *
- *                   Rookie casual   Club rival   Works rival
- *   first-cut            75%           84%          87%
- *   solo-five            50%           79%          78%
- *   full-ship            18%          100%         100%     (100% for anybody who buys experience)
- *   dash-mod             76%           78%          80%
- *   three-sets           47%           99%         100%
- *   win                  65%           70%          73%
- *   podiums              67%           81%          86%
- *   distance             57%           62%          58%
- *   top-half             62%           71%          70%
- *   solo-win             35%           48%          51%
- *   dash-all             56%           62%          56%     (flown by an autopilot: a hand may do worse)
- *   three-star          100%           77%          78%
- *   nine-slots            1%           93%          93%
- *   four-set             24%           86%          73%
- *   clean                53%           66%          60%
- *   wrecker              67%           14%          21%
- *   passes               81%           85%          92%
- *   stars                76%           59%          61%
- *   hat-trick            43%           36%          36%
- *   back-to-back         38%           28%          26%
- *   final-podium         51%           42%          37%
- *   champion             24%           10%           8%
- *   two-fours             0%           15%          10%
- *   banker                0%            0%           0%     (nobody who spends has 30 at a cut: it has to be meant)
- *   works-four            —             —           58%
+ *                 Rookie casual  Club rival  Club searcher  Works rival
+ *   first-cut             94%        74%        89%        86%
+ *   solo-five             80%        76%        95%        78%
+ *   full-ship             15%        99%       100%       100%     (100% for anybody who buys experience)
+ *   dash-mod              91%        64%        88%        79%
+ *   three-sets            49%        95%       100%       100%
+ *   win                   89%        63%        93%        73%
+ *   podiums               90%        64%        91%        84%
+ *   distance              86%        45%        78%        57%
+ *   top-half              89%        54%        80%        69%
+ *   solo-win              69%        43%        81%        51%
+ *   dash-all              84%        45%        77%        55%     (flown by an autopilot: a hand may do worse)
+ *   three-star           100%        61%        93%        78%
+ *   nine-slots             2%        87%        98%        93%
+ *   four-set              20%        77%        66%        72%
+ *   clean                 74%        34%        34%        57%
+ *   wrecker               52%        34%        46%        22%
+ *   passes                94%        81%        95%        92%
+ *   stars                 95%        52%        65%        60%
+ *   hat-trick             78%        28%        74%        36%
+ *   back-to-back          77%        28%        63%        25%
+ *   final-podium          78%        30%        57%        36%
+ *   champion              60%        11%        36%         7%
+ *   two-fours              0%        17%        20%        10%
+ *   banker                 1%         0%         0%         0%     (nobody who spends has 30 at a cut: it has to be meant)
+ *   works-four              —          —          —        57%
  *
  * The dearest pays 60. Before the league, and before any contract, a season
- * pays 330 on average to a player who is in the top four six seasons in ten
- * (Club rival 330, Works rival 328; Rookie casual 315), so no contract is
- * worth more than a fifth of one. Of a season that ends strictly mid-table,
- * fourth to seventh, which pays 270 to 300, the dearest is a fifth and a
- * shade over — and a sixth once that season's own two contracts are counted.
- * The mean of the deck is 50.
+ * pays the middle of the Club field 318 on average (`numbers.ts`), so no
+ * contract is worth more than a fifth of one; the Works rival is paid 354
+ * and the Rookie casual 473. Of a season that ends strictly mid-table, fourth
+ * to seventh, with its own two contracts counted, the dearest is about a
+ * seventh. The mean of the deck is 49.6.
  *
  * Wanted, and not here because a season does not finish them often enough to
  * be worth a place: a whole season unwrecked (27% in Rookie, none in a
