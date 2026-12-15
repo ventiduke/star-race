@@ -74,6 +74,7 @@ import {
   ROUNDS,
   SET_SIZES,
   SOLO_PRIZE,
+  STAGE_END,
   XP_BUY,
   XP_COST,
   XP_PER_RACE,
@@ -602,7 +603,9 @@ export function mountGarage(
         <div class="topnote ${cutDue && !pacing && !solo ? 'warn' : ''}">${note}</div>
         <a class="classic" href="classic.html">classic</a>
         <button class="bank ${pick?.kind === 'bank' ? 'picked' : ''}" data-do="bank" aria-label="Credits: ${me.garage.credits}. What a race pays">
-          <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}</span>
+          <b>${CREDIT} ${me.garage.credits}</b><span>${solo ? `up to +${SOLO_PRIZE[0]} this run` : `+${sureIncome(me.garage) + (pacing ? (PLACE_INCOME[0] ?? 0) : 0)} ${pacing ? 'this lap' : 'next race'}`}${
+            (me.garage.vault ?? 0) > 0 ? ` · vault ${me.garage.vault ?? 0}` : ''
+          }</span>
         </button>
       </div>`;
   }
@@ -847,12 +850,21 @@ export function mountGarage(
       }
       case 'bank': {
         const prizes = PLACE_INCOME.filter((n) => n > 0).join(' / ');
-        const cap = INTEREST_MOST + perksOf(garage.augments).interest;
+        const ship = garageStats(garage);
+        const cap = ship.uncapped ? Infinity : INTEREST_MOST + perksOf(garage.augments).interest;
         const toNext = INTEREST_PER - (garage.credits % INTEREST_PER);
         const interest = Math.min(cap, Math.floor(garage.credits / INTEREST_PER));
+        // A Vault set: what is locked away, when it comes back, and what it comes back as.
+        const opens = STAGE_END.find((end) => end > now.round);
+        const vault =
+          (garage.vault ?? 0) > 0 || ship.bank > 0
+            ? `<p>Vault: <b class="inl">${CREDIT} ${garage.vault ?? 0}</b> locked${ship.bank > 0 && opens !== undefined ? `, +${ship.bank} from every race` : ''}. ${
+                opens === undefined ? 'It takes nothing in the final stage.' : `It opens after race ${opens} and pays back ×${ship.bankBack} — if you are still in.`
+              }</p>`
+            : '';
         return `<div class="info"><b>Credits</b>
           <p>Every race pays ${CREDIT} ${BASE_INCOME}, plus ${prizes} for the top ${PLACE_INCOME.filter((n) => n > 0).length}. Winning is worth points, not much money.</p>
-          <p>Interest: +1 for every ${INTEREST_PER} held when the race starts, up to +${cap}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p></div>`;
+          <p>Interest: +1 for every ${INTEREST_PER} held when the race starts${ship.uncapped ? ', with no cap' : `, up to +${cap}`}. You get <b class="inl">+${interest}</b>${interest < cap ? ` — ${toNext} more for +${interest + 1}` : ' — the most there is'}.</p>${vault}</div>`;
       }
       case 'racer': {
         const id = pick.id;

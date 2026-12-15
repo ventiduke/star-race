@@ -362,15 +362,17 @@ planned in the garage is not looked at.
 
 Navigation is the sixth type of part. It is bought in the shop like any
 other, **it takes a slot**, it is worth nothing on the bench, and it has stars
-and a faction like any other. There are four, one from each faction, and
+and a faction like any other. There are six, one from each faction, and
 **each does one thing more**, because a slot is a lot to pay for a map:
 
 | Part                | Faction | Cost | The one thing more                                                                                         |
 | ------------------- | ------- | ---- | ---------------------------------------------------------------------------------------------------------- |
 | **Debris Scanner**  | Drift   | 2    | **A chance at missing debris**: it threads 40 / 60 / 80% of the debris fields it enters, untouched.        |
-| **Race Uplink**     | Helix   | **5** | +20 / 36 / 64 Reactor; **the route screen shows which way every rival is going**; and **the simulator**.   |
+| **Race Uplink**     | Helix   | **4** | +20 / 36 / 64 Reactor; **the route screen shows which way every rival is going**; and **the simulator**.   |
 | **Evasion Plotter** | Aegis   | 3    | **A chance at missing enemy fire**: 18 / 28 / 42% of everything sent at it misses — mines and pulses too.  |
-| **Prospector**      | Forge   | 3    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
+| **Prospector**      | Forge   | 2    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
+| **Tollgate**        | Vault   | 4    | +8 / 14 / 26 Speed; **paid for places made up**: +1 credit for every 3 / 2 / 1 places gained from the grid. |
+| **Racing Line**     | Tempo   | 4    | +8 / 14 / 26 Speed; **momentum builds 50 / 80 / 120% faster**.                                            |
 
 One fitted is all the steering there is: a second adds only its one thing
 more. The threading is decided once for each field, on the way in, and the
@@ -703,19 +705,58 @@ be near somebody to matter; a leader with mines punishes whoever is chasing.
 ## Parts: a type, a faction, stars and sets
 
 A ship is a row of **slots** — three to start, nine at most, the rest earned
-(see _Experience_) — and a part in each. Twenty-four parts. **Every part is two things**: a **type**, which says what
+(see _Experience_) — and a part in each. Thirty-six parts. **Every part is two things**: a **type**, which says what
 it does and gives it its colour, and a **faction**, which says who built it
-and gives it its shape. Six types by four factions is twenty-four: one part in
+and gives it its shape. Six types by six factions is thirty-six: one part in
 every square. The sixth type is navigation, and it is under _The route_.
 
-|             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       |
-| ----------- | ------------ | -------------- | ------------ | ------------- |
-| **Drive**   | Afterburner  | Fusion Drive   | Ion Thruster | Torque Coil   |
-| **Aero**    | Gyro         | Air Brake      | Winglets     | Ground Effect |
-| **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  |
-| **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    |
-| **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     |
-| **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner |
+|             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       | ⏢ Vault     | ☾ Tempo      |
+| ----------- | ------------ | -------------- | ------------ | ------------- | ----------- | ------------ |
+| **Drive**   | Afterburner  | Fusion Drive   | Ion Thruster | Torque Coil   | Governor    | Flywheel     |
+| **Aero**    | Gyro         | Air Brake      | Winglets     | Ground Effect | Keel        | Trim Vanes   |
+| **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  | Strongbox   | Crash Cage   |
+| **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    | Bounty Hook | Shock Lance  |
+| **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     | Ledger      | Pace Clock   |
+| **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner | Tollgate | Racing Line  |
+
+**Every faction has the same tier shape**: three parts at tier one, two at
+tier two, one at tier three — so no set is dearer to collect than another,
+and every faction has a cheap part that adds pace. (Until 2026-12-15 Helix
+had no cheap pace part and Forge was the dearest set: Gyro, Salvage Rig and
+Prospector went down to tier one and Reactive Armor to tier two, with their
+numbers as they were.)
+
+**Vault and Tempo** (2026-12-15, the owner: _increase variety of build
+options, strategies, factions_) each open a way to play the first four do
+not, and each of their parts does a job no part before them did:
+
+- **Vault — money held is power later.** Its set locks some of every race's
+  pay in a **vault** that pays it back with more when the stage ends — if the
+  ship is still in the season then: the vault is a bet on surviving the cut,
+  and it takes nothing in the final stage. And what a Vault ship holds, in
+  hand and in the vault, is pace: **+1% top speed for every 10 credits held
+  as the race starts** (up to 40 counted). Its parts are honest and a little
+  slow for their price, and pay in other ways: the Governor's reserve is top
+  speed **on the last lap**; the Keel makes money held into pace on its own;
+  a Strongbox pays for every wreck the ship suffers, a Bounty Hook (a light
+  laser) for every wreck it causes, a Tollgate for places made up from the
+  grid; a Ledger hands over experience after every race.
+- **Tempo — momentum.** Clean running builds **momentum**, to full in 12
+  seconds — about a lap — and full momentum is top speed. **A wide or a wreck
+  empties it; a hit that reaches the hull halves it.** So a Tempo ship is the
+  fastest on the circuit left alone and an ordinary one harassed — which gives
+  weapons and Forge a ship worth shooting, and shields a reason to fly with
+  it (a hit the shield soaks costs nothing). Its parts protect the run: the
+  Flywheel is momentum of its own, Trim Vanes keep some through a wide, a
+  Pace Clock starts the race with it built, a Crash Cage braces for the first
+  wrecks of a race, a Racing Line builds it faster — and the **Shock Lance**,
+  a weapon that hardly hurts, **sends the ship it hits wide at its next tight
+  corner**: the one thing that breaks another Tempo ship's run.
+
+The film flags both (_MOMENTUM_ at full, _VAULT_ while money adds pace), the
+stage draws a ring for each under the ship, and the debrief says them: _Built
+to full momentum by lap 2; lost it twice_, _Ran on money: +3% top speed all
+race from what you hold, +4% on the last lap_.
 
 **Everything that gives speaks one language.** A part at each of its stars,
 each level of a set, every augment and every hull gives an `Effect`
@@ -729,9 +770,11 @@ augment and hull is written from its numbers by `sim/describe.ts`, so the
 words cannot disagree with them, and a set may have as many levels as
 `SET_SIZES` has sizes.
 
-**A set is a faction, and only a faction.** Two of one pay, and four of one
-pay more; a set counts each part once whatever its stars, and the four-piece
-bonus replaces the two-piece one. **Because a faction makes exactly one part
+**A set is a faction, and only a faction.** Two of one pay, four of one pay
+more, and **six — the whole faction — pay a rule a ship is built round**; a set
+counts each part once whatever its stars. The four-piece bonus replaces the
+two-piece one; **the six comes on top of the four** (`SET_ADDS`), so what a
+six says on a card is its rule and nothing else. **Because a faction makes exactly one part
 of each type, a set is never four of the same thing**: it is an engine and a
 wing and a gun and a gadget that were built to work together.
 
@@ -753,14 +796,32 @@ This is where one mod is a reason to want another:
 | **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s, and hit 20% harder         | 40% for 2.5s; weapons hit 45% harder and reach 30% further                          |
 | **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield that still grows back twice as fast, and +8% pace while any shield is up |
 | **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger                   | the slingshot is +24% for 3s, and the tow is twice as strong                        |
+| **Vault** | money and patience   | 2 of every race's pay into the vault, ×1.5 back at the stage end; +1% top speed per 10 held | 3 a race into the vault, ×2 back; +2% top speed per 10 held          |
+| **Tempo** | momentum             | +5% top speed at full momentum                                            | +10% at full momentum, and it builds 50% faster                                    |
+
+**Six of them**, on top of the four — a rule, not a bigger number:
+
+| Faction   | Six of them                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| **Helix** | **Chain**: while surging, abilities charge twice as fast — so what fires surges, and charges the next |
+| **Forge** | **Breach**: your weapons go through shields to the hull                                              |
+| **Aegis** | **Ward**: while any shield is up, no hit reaches the hull — what the shield cannot soak is lost        |
+| **Drift** | **Slipstream**: towed through the corners as well as on the straights                                |
+| **Vault** | **Uncapped**: interest has no cap — a Vault six stops buying and races on its money                  |
+| **Tempo** | **Carry**: the momentum a race ends with is where the next race starts                               |
+
+Forge's six is the answer to Aegis's; a Shock Lance or a pack of guns is the
+answer to Tempo's.
 
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
 a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
 defence — and in an Aegis ship it is what makes the ship quick.
 
-Four parts of a faction is four of its five, so there is always one type a
-set can do without; and nine slots is two factions of four with one over, or
-one of four and two of two. That is the "on average".
+Four parts of a faction is four of its six, so there are always two types a
+set of four can do without; and nine slots is two factions of four with one
+over, or one of four and two of two — or **a whole faction and a two, with
+one over**: the six is the one set that is every type, a ship built round one
+house. That is the "on average", and its one exception.
 
 **One copy is a mod. A star takes three spares.** The owner, 2026-12-14,
 after playing the build in which three alike were needed before anything went
@@ -860,27 +921,39 @@ mod at two stars is four times it, and at three stars seven times.
 | Ion Thruster    | Drive   | Aegis   | 2    | +15 Speed                                       |
 | Torque Coil     | Drive   | Drift   | 2    | +15 Accel                                       |
 | Afterburner     | Drive   | Helix   | 3    | +6 Speed, the afterburner                       |
-| Fusion Drive    | Drive   | Forge   | 5    | +22 Speed, +16 Accel                            |
+| Fusion Drive    | Drive   | Forge   | 4    | +22 Speed, +16 Accel                            |
+| Governor        | Drive   | Vault   | 2    | +10 Speed, +4% top speed on the last lap        |
+| Flywheel        | Drive   | Tempo   | 2    | +6 Speed, +4% top speed at full momentum        |
 | Winglets        | Aero    | Aegis   | 2    | +13 Grip                                        |
 | Air Brake       | Aero    | Forge   | 2    | +6 Grip, brakes 45% harder                      |
-| Gyro            | Aero    | Helix   | 3    | +6 Grip, runs wide half as often (never at ★★★)  |
-| Ground Effect   | Aero    | Drift   | 5    | +20 Grip, +8 Speed                              |
+| Gyro            | Aero    | Helix   | 2    | +6 Grip, runs wide half as often (never at ★★★)  |
+| Ground Effect   | Aero    | Drift   | 4    | +20 Grip, +8 Speed                              |
+| Keel            | Aero    | Vault   | 2    | +10 Grip, +1% top speed per 10 credits held     |
+| Trim Vanes      | Aero    | Tempo   | 2    | +8 Grip, keeps 40% of its momentum through a wide |
 | Hull Plating    | Bulwark | Drift   | 2    | +55 Hull                                        |
 | Shield Cell     | Bulwark | Aegis   | 2    | +40 Shield                                      |
 | Repair Drone    | Bulwark | Helix   | 3    | +20 Hull, the repair                            |
-| Reactive Armor  | Bulwark | Forge   | 5    | +60 Hull, throws back 40% of weapon damage      |
+| Reactive Armor  | Bulwark | Forge   | 3    | +60 Hull, throws back 40% of weapon damage      |
+| Strongbox       | Bulwark | Vault   | 2    | +40 Hull, +2 credits for every wreck suffered   |
+| Crash Cage      | Bulwark | Tempo   | 3    | +30 Hull, the first wreck of a race keeps its momentum |
 | Pulse Laser     | Arms    | Helix   | 2    | the laser                                       |
 | Mine Layer      | Arms    | Drift   | 3    | the mines                                       |
 | Missile Rack    | Arms    | Forge   | 3    | the missiles                                    |
-| EMP             | Arms    | Aegis   | 5    | the EMP                                         |
+| EMP             | Arms    | Aegis   | 4    | the EMP                                         |
+| Bounty Hook     | Arms    | Vault   | 3    | a light laser (12 every 3s, reach 100); +2 credits for every wreck caused |
+| Shock Lance     | Arms    | Tempo   | 3    | 10 damage every 7s, reach 90; the ship it hits runs wide at its next tight corner |
 | Capacitor       | Tech    | Helix   | 2    | +25 Reactor                                     |
 | Tow Scoop       | Tech    | Drift   | 3    | +8 Accel, tow twice as strong from further back |
 | Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
-| Salvage Rig     | Tech    | Forge   | 3    | +1 credit after every race; nothing on track    |
+| Salvage Rig     | Tech    | Forge   | 2    | +1 credit after every race; nothing on track    |
+| Ledger          | Tech    | Vault   | 3    | +10 Reactor, +1 experience after every race     |
+| Pace Clock      | Tech    | Tempo   | 2    | +8 Accel, starts every race with 50% of its momentum built |
 | Debris Scanner  | Nav     | Drift   | 2    | steers; threads 40% of debris fields untouched  |
-| Race Uplink     | Nav     | Helix   | 5    | steers; +20 Reactor, rivals' roads, the simulator |
+| Race Uplink     | Nav     | Helix   | 4    | steers; +20 Reactor, rivals' roads, the simulator |
 | Evasion Plotter | Nav     | Aegis   | 3    | steers; 18% of all enemy fire misses            |
-| Prospector      | Nav     | Forge   | 3    | steers; outings give ×1.5, salvage pays double  |
+| Prospector      | Nav     | Forge   | 2    | steers; outings give ×1.5, salvage pays double  |
+| Tollgate        | Nav     | Vault   | 4    | steers; +8 Speed, +1 credit for every 3 places gained from the grid |
+| Racing Line     | Nav     | Tempo   | 4    | steers; +8 Speed, momentum builds 50% faster     |
 
 ## Augments
 
@@ -928,7 +1001,8 @@ paid out for want of room included.
 | A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
 | A dash                       | one reward each: 2 to 8 credits, one copy of a part, 6 experience or 2 points |
 | A simulation                 | 1, with a Race Uplink fitted                         |
-| Interest                     | +1 for every 5 held when the race starts, up to +3   |
+| Interest                     | +1 for every 5 held when the race starts, up to +3 (no cap with a Vault six) |
+| The vault (a Vault set)      | 2 or 3 of every race's pay locked in, until the final stage; ×1.5 or ×2 back after the stage's last race, to a ship still in |
 
 The shop shows five offers. A bigger ship sees better ones: **a ship of three
 slots is offered the first tier and nothing else**, so the six credits a
@@ -1525,10 +1599,11 @@ and is seen only on the stage. Rivals are painted as they always were.
   a ship of nine slots is under that.) A part's name has its module's whole
   width and is never broken inside a word.
 - **Down the left, what the ship adds up to**: its six numbers, or — one tap —
-  its factions. Each of the four has its count toward the next set and **six
+  its factions. Each of the six has its count toward the next set and **six
   pips, one for each type of part it makes**, in that type's colour: lit when
   that part is on the ship, outlined when it is on the bench. A faction is a
-  row of six different colours, and a set is any four of them lit.
+  row of six different colours; a set is two or four of them lit, and the
+  whole row is the six.
 - **Down the right, the field**: ten lines in championship order. Tap one and
   the diagram in the middle becomes _that_ racer's ship, in their colour,
   with the hull it flies under its name; the strip says **who it is** — its
@@ -2474,8 +2549,13 @@ of the time, and so does the leader at the first cut.
    `TOW_SPEED = 0` turns it off.
 2. **Weapons do damage.** The framework had them displace instead. Damage is
    what gives Hull and Shield a job.
-3. **Are these the right four factions?** The names, the rules and which part
-   sits in which square are all first guesses.
+3. **Are these the right six factions?** The names, the rules and which part
+   sits in which square are all first guesses — Vault and Tempo (2026-12-15)
+   most of all, and their numbers were measured once (see _What has been
+   measured_), not tuned. **The faction marks are shapes, not colours**: a
+   part's colour is its type, and six more colours on the same cards would be
+   two codes in one palette. If a colour per faction is wanted, it is a token
+   each in `tokens.css` and the mark's `color`.
 4. **Four styles are still at the bottom**: the Gunship, Helix works, the
    Reactor build and Drift works, at 4–5% of titles where 10% is fair. Three
    of them are built round abilities. Forge got out by being given the weapon
@@ -2519,12 +2599,13 @@ of the time, and so does the leader at the first cut.
     the ring as it is now.
 15. **Random pathing is per race, and the ring is one of the roads.** It could
     be lap by lap, which would be livelier and harder to read. And **the shop
-    does not promise a navigation part**: four of twenty-four, so a racer can
+    does not promise a navigation part**: six of thirty-six, so a racer can
     want one and not be offered it. A guaranteed one in the first shop after
     a cut is the obvious fix, if that turns out to be a frustration and not a
     risk.
 16. **Is a set of one-of-each too strict?** A faction makes exactly one part
-    of each type, so its set of four cannot hold two of anything.
+    of each type, so its set of four cannot hold two of anything, and a six
+    is every type it makes.
 17. **Three of the four ship slots come for nothing**, by race six, to
     everybody. That is what "slowly gain xp" was read as; it also means the
     slot race — who is first to five — is now only a few credits' difference.

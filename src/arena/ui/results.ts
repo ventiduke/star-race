@@ -140,11 +140,12 @@ export function resultSheet(result: RoundResult, renown?: RoundRenown): SheetSpe
       ? []
       : // Each thing that paid, by its own name: a Sponsor is not salvage.
         pay.lines
-          .filter((line) => line.amount > 0)
+          .filter((line) => line.amount !== 0)
           .map((line) =>
             line.kind === 'place' || line.kind === 'prize'
               ? `${line.amount} for ${ordinal(debrief.place)}`
-              : `${line.amount} ${line.label}`,
+              : // What went into the vault is said as taken out of the pay, so the lines still add up.
+                `${line.amount < 0 ? `−${-line.amount}` : line.amount} ${line.label}`,
           );
   // Nothing paid is said as nothing paid, and why — not as a bar reading "+0".
   const credits =
