@@ -355,10 +355,35 @@ span.pp-pip {
   align-items: center;
   gap: var(--s3);
   max-width: 100%;
-  padding: var(--s2) var(--s4);
+  min-height: var(--tap);
+  padding: var(--s1) var(--s4);
   background: var(--panel);
   border-bottom: 2px solid var(--p);
   white-space: nowrap;
+  color: var(--ink);
+  pointer-events: auto;
+}
+.ps-plate:active {
+  filter: brightness(1.2);
+}
+/* The title worn, and that the plate is the way to the records: tap it. */
+.ps-plate em {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-left: var(--s3);
+  border-left: 1px solid var(--rule);
+  font: 700 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.ps-plate small {
+  font: 600 var(--t-micro) / 1 var(--display);
+  letter-spacing: var(--ls-label);
+  color: var(--soft);
 }
 .ps-plate > * {
   flex: none;

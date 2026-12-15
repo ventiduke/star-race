@@ -2,16 +2,16 @@
 // The pass on the sheets: what each round says it added, what the season's
 // own sheet says it paid, the pass sheet and the profile sheet.
 import { describe, expect, it } from 'vitest';
-import { CONTRACTS, contractOf, progressOf } from '../../src/arena/meta/contracts';
+import { CONTRACTS, NEW_CONTRACTS, contractOf, progressOf } from '../../src/arena/meta/contracts';
 import { DEFAULT_LOOK, itemOf, PASS_TIERS, TITLES } from '../../src/arena/meta/cosmetics';
 import { renownFor } from '../../src/arena/meta/pass';
-import { applySeason, defaultProfile, withLook, withSwap, type Profile } from '../../src/arena/meta/profile';
+import { applySeason, contractsNow, defaultProfile, withLook, withSwap, type Profile } from '../../src/arena/meta/profile';
 import { earnedSoFar } from '../../src/arena/meta/renown';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { chooseFor, dashDue, endStage, finishSeason, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
 import { summaryOf } from '../../src/arena/sim/summary';
 import { dashDoneSheet } from '../../src/arena/ui/dash';
-import { contractsDoneHtml, passSheet, profileSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
+import { contractLine, contractsDoneHtml, contractsStrip, passSheet, profileSheet, roundRenown, type RoundRenown } from '../../src/arena/ui/pass';
 import { resultSheet } from '../../src/arena/ui/results';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { seasonSheet } from '../../src/arena/ui/summary';
@@ -207,19 +207,22 @@ describe('the pass sheet', () => {
       expect(row.querySelector('.pc-pay b')?.textContent).toBe(String(Math.round((contract?.renown ?? 0) * 1.4)));
       expect(row.querySelector('.pc-far em')?.textContent).toMatch(/^0 \/ \d+$/);
       expect(row.querySelector('[data-do="swap"]')?.getAttribute('data-k')).toBe(String(i));
+      // And how long it has: a new profile's three are each in their first season of two.
+      expect(row.querySelector('.pc-when')?.textContent).toBe('season 1 of 2');
     }
     const said = textOf(page.innerHTML);
     expect(said.match(/Nothing here is power, nothing has a timer, nothing is bought\./g)).toHaveLength(1);
+    expect(said).toContain('Each contract has 2 seasons: one not done goes back in the deck');
     // The swap used: another contract in its place, and no more swaps this season.
-    const swapped = withSwap(profile, 1);
+    const swapped = withSwap(profile, 1, summaryOf(newSeason(1, { league: 'club' })));
     expect(swapped.contracts.active[1]).not.toBe(profile.contracts.active[1]);
     const after = sheetFor(swapped).page;
     expect(after.querySelectorAll('[data-do="swap"]')).toHaveLength(0);
     expect(textOf(after.innerHTML)).toContain('free swap is used');
   });
 
-  it('offers no swap on a contract this season has already done, and will not make one: it would throw the Renown away', () => {
-    // Found in review: a ✓ contract kept its Swap button, and a tap took it away unpaid after its results sheet had promised the pay.
+  it('during a season, follows the contracts and offers no swap: swaps are made between seasons', () => {
+    // A swap mid-season deals the next contract blind, and it can be one the season has done already.
     const profile = defaultProfile();
     let season: Season = newSeason(1004, { league: 'rookie', style: 'racer' });
     for (let guard = 0; guard < 60 && summaryOf(season).cutsSurvived < 1 && !season.over; guard += 1) {
@@ -235,14 +238,55 @@ describe('the pass sheet', () => {
     page.innerHTML = sheetHtml(passSheet({ profile, hull: 'needle', league: 'rookie', progress, running: true }));
     const rows = [...page.querySelectorAll('.pc')];
     expect(rows[slot]?.classList.contains('done')).toBe(true);
-    expect(rows[slot]?.querySelector('[data-do="swap"]')).toBeNull();
     expect(rows[slot]?.textContent).toContain('paid when the season ends');
-    // The others, not done, can still be swapped.
-    expect(rows.filter((row) => row.querySelector('[data-do="swap"]') !== null)).toHaveLength(rows.filter((row) => !row.classList.contains('done')).length);
-    // And the profile will not swap it, asked with the season it is done in.
-    expect(withSwap(profile, slot, progress)).toBe(profile);
-    const open = rows.findIndex((row) => !row.classList.contains('done'));
-    if (open >= 0) expect(withSwap(profile, open, progress)).not.toBe(profile);
+    expect(page.querySelectorAll('[data-do="swap"]')).toHaveLength(0);
+    expect(textOf(page.innerHTML)).toContain('Swaps are made between seasons');
+    // And the profile will not swap any of them, asked with the season under way.
+    for (let i = 0; i < 3; i += 1) expect(withSwap(profile, i, progress)).toBe(profile);
+  });
+
+  it('says which contracts are set aside for a season that can finish them, and what each wants', () => {
+    const profile: Profile = { ...defaultProfile(), contracts: { ...NEW_CONTRACTS, active: ['win', 'hull-lantern', 'works-four'] } };
+    const { page } = sheetFor(profile);
+    const said = textOf(page.innerHTML);
+    expect(said).toContain('Set aside till a season can do them:');
+    expect(said).toContain('Lantern hours (fly the Lantern)');
+    expect(said).toContain('Works papers (race in Works)');
+    // The three on the board are ones this season — the Needle, in Club — can finish.
+    const names = [...page.querySelectorAll('.pc-what b')].map((b) => b.textContent);
+    expect(names).not.toContain('Lantern hours');
+    expect(names).not.toContain('Works papers');
+    expect(names).toContain('First past the line');
+  });
+
+  it('says the three on every round, with how far each has got, the one the round finished lit', () => {
+    const profile = defaultProfile();
+    const before = summaryOf(newSeason(1, { league: 'club' }));
+    const after = { ...before, races: 8, places: [5, 5, 5, 5, 5, 5, 5, 5], cutsSurvived: 1, soloTopFive: 1, modsRaced: 6 };
+    const round = roundRenown(profile, before, after);
+    const box = document.createElement('div');
+    box.innerHTML = contractLine(round);
+    const items = [...box.querySelectorAll('.res-pacts span')].map((span) => [span.textContent?.replace(/\s+/g, ' ').trim(), span.className.trim()]);
+    expect(items).toEqual([
+      ['✓ Still here', 'done now'],
+      ['Clear road 1/2', ''],
+      ['Full ship 6/8', ''],
+    ]);
+    // And the sheets that carry it: a race's results.
+    expect(textOf(contractsDoneHtml(round))).toContain('Contracts');
+    expect(contractLine(undefined)).toBe('');
+  });
+
+  it('lists the three in the garage’s strip, with what each wants, how far it has got, and the way to the pass', () => {
+    const profile = defaultProfile();
+    const progress = { ...summaryOf(newSeason(1, { league: 'club' })), races: 3, places: [2, 2, 2], soloTopFive: 2, modsRaced: 5 };
+    const box = document.createElement('div');
+    box.innerHTML = contractsStrip(contractsNow(profile, progress), 'club');
+    const rows = [...box.querySelectorAll('.gp-list li')];
+    expect(rows.map((li) => li.querySelector('em')?.textContent)).toEqual(['0/1', `+${Math.round(40 * 1.4)}`, '5/8']);
+    expect(rows[1]?.classList.contains('done')).toBe(true);
+    expect(rows[0]?.textContent).toContain('Survive the first cut');
+    expect(box.querySelector('[data-do="pass"]')).not.toBeNull();
   });
 });
 
@@ -302,7 +346,7 @@ describe('a contract counted on what is held', () => {
   it('says it must be kept to the end, on the pass and on a round that finished it, and is the only one that can be undone', () => {
     const stars = contractOf('stars');
     expect(stars?.held).toBe(true);
-    const profile: Profile = { ...defaultProfile(), contracts: { active: ['stars', 'win', 'first-cut'], drawn: 0, swapped: false } };
+    const profile: Profile = { ...defaultProfile(), contracts: { ...NEW_CONTRACTS, active: ['stars', 'win', 'first-cut'] } };
     const before = summaryOf(newSeason(1, { league: 'club' }));
     const after = { ...before, stars: 15, wins: 1 };
     const page = document.createElement('div');

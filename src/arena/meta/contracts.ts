@@ -21,9 +21,11 @@
 // six-set is not here because the game has none.
 
 import { makeRng } from '../../sim/rng';
+import type { League } from '../sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
 import type { SeasonSummary } from '../sim/summary';
 import { CUT_AFTER, LEAGUES, MOST_SLOTS, ROUNDS, STAGE_END } from '../sim/tuning';
+import { CONTRACT } from './numbers';
 
 export interface Progress {
   /** How much of it the season has done: never more than `need`. */
@@ -41,6 +43,8 @@ export interface Contract {
   readonly renown: number;
   /** Counted on what is held, so it can be undone before the season ends (selling a mod drops stars). */
   readonly held?: true;
+  /** The one hull, or the one league, a season has to be flown on or in to finish it. Any, if not said. */
+  readonly only?: { readonly hull?: HullId; readonly league?: League };
   /** How far one season has got with it: what it has, and what is wanted. */
   readonly measure: (summary: SeasonSummary) => readonly [have: number, need: number];
 }
@@ -75,6 +79,7 @@ const onHull = (hull: HullId): Contract => ({
   name: `${HULL_NAME[hull]} hours`,
   text: `Fly the ${HULL_NAME[hull]} to the first cut`,
   renown: SMALL,
+  only: { hull },
   measure: (s) => [s.hull === hull ? Math.min(s.races, FIRST_CUT) : 0, FIRST_CUT],
 });
 
@@ -178,6 +183,7 @@ export const CONTRACTS: readonly Contract[] = [
     name: 'Works papers',
     text: `Finish a ${LEAGUES.works.name} season in the top four`,
     renown: LARGE,
+    only: { league: 'works' },
     measure: (s) => yes(s.league === 'works' && s.complete && s.races > 0 && s.rank <= 4),
   },
   ...HULL_IDS.map(onHull),
@@ -194,6 +200,17 @@ export function progressOf(contract: Contract, summary: SeasonSummary): Progress
   return { have, need, done: have >= need };
 }
 
+/** Whether a season on this hull, in this league, can finish a contract at all. */
+export const canFinish = (contract: Contract, season: SeasonOf): boolean =>
+  (contract.only?.hull === undefined || contract.only.hull === season.hull) &&
+  (contract.only?.league === undefined || contract.only.league === season.league);
+
+/** What a season is, as far as the contracts care: the hull it is flown on and the league it is flown in. */
+export interface SeasonOf {
+  readonly hull: HullId;
+  readonly league: League;
+}
+
 /**
  * What a profile has to do before any deck is dealt: three a first season can
  * reach, each pointing at a different part of the game — the cut, the solo
@@ -202,15 +219,19 @@ export function progressOf(contract: Contract, summary: SeasonSummary): Progress
  */
 export const STARTERS: readonly string[] = ['first-cut', 'solo-five', 'full-ship'];
 
-/** Deck `k`: every contract once, in an order that is the same for everybody. */
+/**
+ * Deck `k`: every contract once, in an order that is the same for everybody.
+ * The first deck starts with the three every profile starts on — they have
+ * been dealt — so that none of them comes straight back as a fourth.
+ */
 function deckOf(k: number): readonly string[] {
   const rng = makeRng((0xc0417ac7 ^ Math.imul(k + 1, 0x9e3779b9)) >>> 0);
-  const deck = CONTRACTS.map((contract) => contract.id);
+  const deck = CONTRACTS.map((contract) => contract.id).filter((id) => k > 0 || !STARTERS.includes(id));
   for (let i = deck.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng.unitInterval() * (i + 1));
     [deck[i], deck[j]] = [deck[j] as string, deck[i] as string];
   }
-  return deck;
+  return k > 0 ? deck : [...STARTERS, ...deck];
 }
 
 /**
@@ -234,31 +255,105 @@ export function drawContract(counter: number, avoid: readonly string[]): { reado
 export interface ContractState {
   /** The contracts to do: `ACTIVE` of them, no two the same. */
   readonly active: readonly string[];
+  /** Place by place, the seasons each active contract has been paid without being done: it goes at `CONTRACT.seasons`. */
+  readonly held: readonly number[];
+  /**
+   * Contracts set aside, oldest first: dealt — or on the board — for a season
+   * that could not finish them (another hull's hours, a league's papers).
+   * Not lost: they are the first dealt again, to a season that can.
+   */
+  readonly aside: readonly string[];
   /** How many have been dealt from the deck. */
   readonly drawn: number;
   /** Whether this season's free swap has been used. */
   readonly swapped: boolean;
 }
 
-export const NEW_CONTRACTS: ContractState = { active: STARTERS, drawn: 0, swapped: false };
+const FRESH: readonly number[] = Array.from({ length: ACTIVE }, () => 0);
+
+export const NEW_CONTRACTS: ContractState = { active: STARTERS, held: FRESH, aside: [], drawn: STARTERS.length, swapped: false };
+
+/** Where a dealing stands while places are being filled: what is set aside, and the deck's counter. */
+interface Dealing {
+  aside: string[];
+  drawn: number;
+}
+
+/**
+ * One contract for a place: the oldest set aside that `fits` and is not one of
+ * `avoid`; else the next from the deck that is neither, any it passes that do
+ * not fit being set aside on the way.
+ */
+function deal(dealing: Dealing, avoid: readonly string[], fits: (contract: Contract) => boolean): string {
+  const back = dealing.aside.findIndex((id) => !avoid.includes(id) && contractOf(id) !== undefined && fits(contractOf(id) as Contract));
+  if (back >= 0) return dealing.aside.splice(back, 1)[0] as string;
+  const skip = [...avoid, ...dealing.aside];
+  // Only a handful of contracts can be unfit for a season: this always ends long before the guard.
+  for (let guard = 0; guard <= CONTRACTS.length; guard += 1) {
+    const next = drawContract(dealing.drawn, skip);
+    dealing.drawn = next.counter;
+    const contract = contractOf(next.id);
+    if (contract !== undefined && fits(contract)) return next.id;
+    dealing.aside.push(next.id);
+    skip.push(next.id);
+  }
+  return (CONTRACTS.find((contract) => !skip.includes(contract.id) && fits(contract)) ?? (CONTRACTS[0] as Contract)).id;
+}
+
+const ANY = (): boolean => true;
 
 /** A contract state out of anything: unknown and repeated contracts go, and the deck fills the places they leave. */
 export function contractsFrom(value: unknown): ContractState {
   const raw = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
   if (raw === undefined) return NEW_CONTRACTS;
   const list = Array.isArray(raw['active']) ? (raw['active'] as unknown[]) : [];
+  const heldRaw = Array.isArray(raw['held']) ? (raw['held'] as unknown[]) : [];
   const active: string[] = [];
-  for (const id of list) {
-    if (typeof id === 'string' && BY_ID.has(id) && !active.includes(id) && active.length < ACTIVE) active.push(id);
-  }
+  const held: number[] = [];
+  list.forEach((id, i) => {
+    if (typeof id === 'string' && BY_ID.has(id) && !active.includes(id) && active.length < ACTIVE) {
+      active.push(id);
+      const seasons = heldRaw[i];
+      held.push(typeof seasons === 'number' && Number.isFinite(seasons) ? Math.max(0, Math.min(CONTRACT.seasons - 1, Math.floor(seasons))) : 0);
+    }
+  });
+  const asideRaw = Array.isArray(raw['aside']) ? (raw['aside'] as unknown[]) : [];
+  const aside: string[] = [];
+  for (const id of asideRaw) if (typeof id === 'string' && BY_ID.has(id) && !active.includes(id) && !aside.includes(id)) aside.push(id);
   const drawnRaw = raw['drawn'];
-  let drawn = typeof drawnRaw === 'number' && Number.isFinite(drawnRaw) ? Math.max(0, Math.floor(drawnRaw)) : 0;
+  const dealing: Dealing = { aside, drawn: typeof drawnRaw === 'number' && Number.isFinite(drawnRaw) ? Math.max(0, Math.floor(drawnRaw)) : 0 };
   while (active.length < ACTIVE) {
-    const next = drawContract(drawn, active);
-    active.push(next.id);
-    drawn = next.counter;
+    active.push(deal(dealing, active, ANY));
+    held.push(0);
   }
-  return { active, drawn, swapped: raw['swapped'] === true };
+  return { active, held, aside: dealing.aside, drawn: dealing.drawn, swapped: raw['swapped'] === true };
+}
+
+/**
+ * The contracts as a season sees them: each one on the board that this season
+ * cannot finish is set aside, and its place dealt again — the oldest set aside
+ * that this season can finish, or the next from the deck that it can. The same
+ * state back when every one fits. Pure, and the same for the same season, so
+ * the screen a season starts from, the garage, the results and the pay all
+ * read the same three.
+ */
+export function fitFor(state: ContractState, season: SeasonOf): ContractState {
+  const fits = (contract: Contract): boolean => canFinish(contract, season);
+  const unfit = (id: string): boolean => {
+    const contract = contractOf(id);
+    return contract !== undefined && !fits(contract);
+  };
+  if (!state.active.some(unfit)) return state;
+  const dealing: Dealing = { aside: [...state.aside], drawn: state.drawn };
+  const active = [...state.active];
+  const held = [...state.held];
+  active.forEach((id, slot) => {
+    if (!unfit(id)) return;
+    dealing.aside.push(id);
+    active[slot] = deal(dealing, active, fits);
+    held[slot] = 0;
+  });
+  return { ...state, active, held, aside: dealing.aside, drawn: dealing.drawn };
 }
 
 /** The contracts a season finished, of those that are active. */
@@ -268,32 +363,68 @@ export const finishedBy = (state: ContractState, summary: SeasonSummary): readon
     return contract !== undefined && progressOf(contract, summary).done ? [contract] : [];
   });
 
-/**
- * A season has been paid: every contract in `done` gives its place to the
- * next from the deck — never one that is active, nor one that has just been
- * finished — and the free swap comes back.
- */
-export function replaceDone(state: ContractState, done: readonly string[]): { readonly state: ContractState; readonly replaced: readonly { readonly id: string; readonly by: string }[] } {
-  let drawn = state.drawn;
-  const active = [...state.active];
-  const replaced: { id: string; by: string }[] = [];
-  active.forEach((id, slot) => {
-    if (!done.includes(id)) return;
-    const next = drawContract(drawn, [...active, ...done]);
-    drawn = next.counter;
-    active[slot] = next.id;
-    replaced.push({ id, by: next.id });
-  });
-  return { state: { active, drawn, swapped: false }, replaced };
+/** A place on the board that changed hands when a season was paid: what was there, and what is now. */
+export interface Change {
+  readonly id: string;
+  readonly by: string;
 }
 
 /**
- * Swap the contract in a place for the next from the deck: once a season,
- * free. The same state back if the swap has been used, or there is no such place.
+ * A season has been paid: every contract in `done` gives its place to the
+ * next — the oldest set aside, or the next from the deck; never one that is
+ * active, nor one that has just been finished — and the free swap comes back.
+ * Every other contract has been held a season longer, if `aged` (a season in
+ * which no round was flown is not counted), and one that has now been held
+ * `CONTRACT.seasons` goes back in the deck, its place dealt again: `rested`.
  */
-export function swapContract(state: ContractState, slot: number): ContractState {
+export function replaceDone(
+  state: ContractState,
+  done: readonly string[],
+  aged = true,
+): { readonly state: ContractState; readonly replaced: readonly Change[]; readonly rested: readonly Change[] } {
+  const dealing: Dealing = { aside: [...state.aside], drawn: state.drawn };
+  const active = [...state.active];
+  const held = active.map((_, slot) => state.held[slot] ?? 0);
+  const replaced: Change[] = [];
+  const rested: Change[] = [];
+  // Nothing that was on the board comes straight back onto it: not what was finished, nor what was rested.
+  const was = [...state.active];
+  active.forEach((id, slot) => {
+    if (done.includes(id)) {
+      const by = deal(dealing, [...active, ...was], ANY);
+      active[slot] = by;
+      held[slot] = 0;
+      replaced.push({ id, by });
+      return;
+    }
+    const seasons = (held[slot] ?? 0) + (aged ? 1 : 0);
+    if (seasons < CONTRACT.seasons) {
+      held[slot] = seasons;
+      return;
+    }
+    const by = deal(dealing, [...active, ...was], ANY);
+    active[slot] = by;
+    held[slot] = 0;
+    rested.push({ id, by });
+  });
+  return { state: { active, held, aside: dealing.aside, drawn: dealing.drawn, swapped: false }, replaced, rested };
+}
+
+/**
+ * Swap the contract in a place for the next one this season can finish: once
+ * a season, free. The one swapped away goes back in the deck. The same state
+ * back if the swap has been used, or there is no such place.
+ */
+export function swapContract(state: ContractState, slot: number, season?: SeasonOf): ContractState {
   if (state.swapped || !Number.isInteger(slot) || slot < 0 || slot >= state.active.length) return state;
-  const next = drawContract(state.drawn, state.active);
-  const active = state.active.map((id, i) => (i === slot ? next.id : id));
-  return { active, drawn: next.counter, swapped: true };
+  const dealing: Dealing = { aside: [...state.aside], drawn: state.drawn };
+  const was = state.active[slot] as string;
+  const by = deal(dealing, [...state.active, was], season === undefined ? ANY : (contract) => canFinish(contract, season));
+  return {
+    active: state.active.map((id, i) => (i === slot ? by : id)),
+    held: state.active.map((_, i) => (i === slot ? 0 : (state.held[i] ?? 0))),
+    aside: dealing.aside,
+    drawn: dealing.drawn,
+    swapped: true,
+  };
 }

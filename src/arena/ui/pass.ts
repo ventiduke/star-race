@@ -12,9 +12,9 @@
 
 import type { Contract } from '../meta/contracts';
 import { idOf, itemOf, PASS_TIERS, TITLES, type Item, type Look } from '../meta/cosmetics';
-import { PASS } from '../meta/numbers';
+import { CONTRACT, PASS } from '../meta/numbers';
 import { passOf, renownFor, type PassState } from '../meta/pass';
-import { contractsFinishedBy, contractsNow, favouriteFaction, type Profile } from '../meta/profile';
+import { contractsAside, contractsFinishedBy, contractsNow, favouriteFaction, type ContractNow, type Profile } from '../meta/profile';
 import { leagueTimes, renownGain } from '../meta/renown';
 import type { SeasonSummary } from '../sim/summary';
 import type { League } from '../sim/brain';
@@ -39,12 +39,14 @@ export interface RoundRenown {
   readonly gain: number;
   /** Contracts it finished: paid when the season is. */
   readonly done: readonly Contract[];
+  /** The season's three contracts after it, each with how far it has got. */
+  readonly rows: readonly ContractNow[];
   readonly league: League;
 }
 
 /** The season's summary before a round and after it, read for the pass. */
 export function roundRenown(profile: Profile, before: SeasonSummary, after: SeasonSummary): RoundRenown {
-  return { gain: renownGain(before, after), done: contractsFinishedBy(profile, before, after), league: after.league };
+  return { gain: renownGain(before, after), done: contractsFinishedBy(profile, before, after), rows: contractsNow(profile, after), league: after.league };
 }
 
 /** The line in a results sheet's header: "+N Renown", gold, under what the round paid in credits. */
@@ -54,10 +56,32 @@ export function renownAside(round: RoundRenown | undefined, warmUp = false): str
   return round.gain > 0 ? `<span class="rn">+${round.gain} Renown</span>` : '<span class="rn none">+0 Renown</span>';
 }
 
-/** A contract a round finished, as a finding at the top of what the round said: paid when the season ends. */
+/**
+ * The three contracts in one line, each with how far it has got: on every
+ * round's sheet, so they can be followed race by race without opening the
+ * pass. One the round finished is lit; one done before it is ticked.
+ */
+export function contractLine(round: RoundRenown | undefined): string {
+  if (round === undefined || round.rows.length === 0) return '';
+  const fresh = new Set(round.done.map((contract) => contract.id));
+  const items = round.rows
+    .map(({ contract, progress }) => {
+      const now = fresh.has(contract.id);
+      return `<span class="${progress.done ? 'done' : ''}${now ? ' now' : ''}">${progress.done ? '✓ ' : ''}${esc(contract.name)}${
+        progress.done ? '' : ` <em>${progress.have}/${progress.need}</em>`
+      }</span>`;
+    })
+    .join('');
+  return `<div class="res-pacts"><b>Contracts</b>${items}</div>`;
+}
+
+/**
+ * What a round's sheet says about contracts: the line with all three, and a
+ * finding for each one this round finished — paid when the season ends.
+ */
 export function contractsDoneHtml(round: RoundRenown | undefined): string {
   if (round === undefined) return '';
-  return round.done
+  return contractLine(round) + round.done
     .map(
       (contract) => `<div class="res-find f-pass">
         <b>Contract done: ${esc(contract.name)}</b><span>${esc(contract.text)} · +${contractPay(contract, round.league)} Renown ${contract.held === true ? 'if it is still held when the season ends' : 'when the season ends'}</span>
@@ -164,25 +188,68 @@ function tierStrip(face: PassFace, pass: PassState): string {
 const LOCK =
   '<svg class="pt-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1.500v11h-13V10zm2.500 0h5V8a2.500 2.500 0 0 0-5 0z"/></svg>';
 
-/** The three contracts: what each wants, how far along it is, what it pays in this league, and the one free swap. */
+/** How long a contract has left on the board, in a few words. */
+export const seasonsLeft = (row: ContractNow): string => (row.last ? `last season of ${CONTRACT.seasons}` : `season ${row.held + 1} of ${CONTRACT.seasons}`);
+
+/** What a contract wants of a season it can be finished in: "fly the Lantern", "race in Works". */
+export function openTo(contract: Contract): string {
+  const hull = contract.only?.hull;
+  const league = contract.only?.league;
+  return [hull === undefined ? '' : `fly the ${HULL_NAME[hull]}`, league === undefined ? '' : `race in ${LEAGUES[league].name}`].filter((part) => part !== '').join(', ');
+}
+
+/**
+ * The three contracts: what each wants, how far along it is, how many seasons
+ * it has left, what it pays in this league — and, between seasons, the one
+ * free swap. A contract this season has done is never offered for a swap: it
+ * would go unpaid.
+ */
 function contractRows(face: PassFace): string {
   const { profile } = face;
-  const swapped = profile.contracts.swapped;
+  const swappable = !face.running && !profile.contracts.swapped;
   const times = leagueTimes(face.league);
   return contractsNow(profile, face.progress)
-    .map(({ contract, progress, slot }) => {
+    .map((row) => {
+      const { contract, progress, slot } = row;
       const share = progress.need > 0 ? progress.have / progress.need : 0;
-      return `<div class="pc${progress.done ? ' done' : ''}">
-        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)}${progress.done ? (contract.held === true ? ' · held now: keep it to the end' : ' · done: paid when the season ends') : ''}</i></span>
+      const said = progress.done ? (contract.held === true ? 'held now: keep it to the end' : 'done: paid when the season ends') : seasonsLeft(row);
+      return `<div class="pc${progress.done ? ' done' : ''}${!progress.done && row.last ? ' last' : ''}">
+        <span class="pc-what"><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b><i>${esc(contract.text)} · <span class="pc-when">${said}</span></i></span>
         <span class="pc-far"><u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.have} / ${progress.need}</em></span>
         <span class="pc-pay"><b>${contractPay(contract, face.league)}</b><i>${times === 1 ? 'Renown' : `${contract.renown} ×${times}`}</i></span>
-        ${
-          // A contract this season has done is not swapped: it would go unpaid.
-          swapped || progress.done ? '' : `<button class="pc-swap" data-do="swap" data-k="${slot}" aria-label="Swap ${esc(contract.name)} for the next contract">Swap</button>`
-        }
+        ${swappable && !progress.done ? `<button class="pc-swap" data-do="swap" data-k="${slot}" aria-label="Swap ${esc(contract.name)} for the next contract">Swap</button>` : ''}
       </div>`;
     })
     .join('');
+}
+
+/** The contracts set aside for a season that can finish them, and what each wants: one line, or nothing. */
+function asideLine(face: PassFace): string {
+  const aside = contractsAside(face.profile, face.progress);
+  if (aside.length === 0) return '';
+  const list = aside.map((contract) => `<b>${esc(contract.name)}</b> (${esc(openTo(contract))})`).join(' · ');
+  return `<p class="pp-say pp-aside">Set aside till a season can do ${aside.length === 1 ? 'it' : 'them'}: ${list}. First dealt when one can.</p>`;
+}
+
+/**
+ * The three contracts as the garage's strip says them: each with what it
+ * wants, how far it has got, and how long it has left. `league` is the
+ * season's, for what each pays.
+ */
+export function contractsStrip(rows: readonly ContractNow[], league: League): string {
+  const items = rows
+    .map((row) => {
+      const { contract, progress } = row;
+      const share = progress.need > 0 ? progress.have / progress.need : 0;
+      return `<li class="${progress.done ? 'done' : ''}${!progress.done && row.last ? ' last' : ''}">
+        <span><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b> ${esc(contract.text)}${progress.done ? '' : row.last ? ' · last season' : ''}</span>
+        <u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.done ? `+${contractPay(contract, league)}` : `${progress.have}/${progress.need}`}</em>
+      </li>`;
+    })
+    .join('');
+  return `<div class="info"><b>Contracts</b><span class="cls">This season's three · paid in Renown when it ends</span>
+    <ul class="gp-list">${items}</ul></div>
+    <button class="act quiet" data-do="pass">The pass</button>`;
 }
 
 /** The pass: where it stands, the thirty tiers, the three contracts, and how it is walked. */
@@ -193,9 +260,14 @@ export function passSheet(face: PassFace): SheetSpec {
   const leagueName = LEAGUES[face.league].name;
   const reward = PASS_TIERS[pass.tier];
   const next = reward === undefined || pass.full ? undefined : itemOf(reward.id);
-  const swapLine = profile.contracts.swapped
-    ? `This season's free swap is used. It comes back when the season ends.`
-    : `One contract may be swapped for the next, free, once a season${face.running ? '' : ': a swap now counts for the season you start'}.`;
+  // The swap is made between seasons: dealt in the middle of one, the next contract could be one the season has already
+  // done — Renown for a coin toss. Before it, a swap is a choice of what the season is to be flown for.
+  const swapLine = face.running
+    ? `Swaps are made between seasons, on the screen a season starts from: one dealt mid-season could be done already.`
+    : profile.contracts.swapped
+      ? `The free swap is used for the season you start. It comes back when that season ends.`
+      : `One contract may be swapped for the next, free, before each season.`;
+  const restLine = `Each contract has ${CONTRACT.seasons} seasons: one not done goes back in the deck, and comes round again.`;
   return {
     kind: 'pass',
     title: pass.full ? `Lap ${pass.laps + 1}` : `Tier ${pass.tier}`,
@@ -212,7 +284,8 @@ export function passSheet(face: PassFace): SheetSpec {
         <div>
           <h3>Contracts <i>paid when the season ends, in ${leagueName}${times === 1 ? '' : ` ×${times}`}</i></h3>
           ${contractRows(face)}
-          <p class="pp-say">${swapLine}</p>
+          <p class="pp-say">${swapLine} ${restLine}</p>
+          ${asideLine(face)}
         </div>
         <div class="pp-how">
           <h3>The ${PASS.tiers} tiers <i>slide for more</i></h3>

@@ -72,6 +72,7 @@ function stand(start: Profile = defaultProfile()) {
     onRefused: () => calls.push('refused'),
     onStart: () => calls.push('start'),
     onPass: () => calls.push('pass'),
+    onProfile: () => calls.push('profile'),
     onTurn: (by) => calls.push(`turn(${by === undefined ? 'let go' : by.toFixed(2)})`),
   });
   pre.show(faceOf(held.profile));
@@ -133,13 +134,24 @@ describe('the screen a season starts from', () => {
     expect(all('.ps-gg i')).toHaveLength(RIVALS.length);
   });
 
-  it('reports a hull, a league, Start and the pass to the shell, and nothing else', () => {
+  it('reports a hull, a league, Start, the pass and the profile to the shell, and nothing else', () => {
     const { calls, tap } = stand();
     tap('[data-do="pickhull"][data-k="anvil"]');
     tap('[data-do="pickleague"][data-k="works"]');
     tap('[data-do="pass"]');
+    tap('[data-do="profile"]');
     tap('[data-do="start"]');
-    expect(calls).toEqual(['hull(anvil)', 'league(works)', 'pass', 'start']);
+    expect(calls).toEqual(['hull(anvil)', 'league(works)', 'pass', 'profile', 'start']);
+  });
+
+  it('is one tap from the records: the plate under the ship, with the title worn on it', () => {
+    const fresh = stand();
+    const plate = fresh.root.querySelector('.ps-plate');
+    expect(plate?.tagName).toBe('BUTTON');
+    expect(plate?.getAttribute('data-do')).toBe('profile');
+    expect(plate?.querySelector('em')?.textContent).toBe('RookieRecords ›');
+    const titled = stand({ ...defaultProfile(), titles: ['champion'], look: { ...defaultProfile().look, title: 'champion' } });
+    expect(titled.root.querySelector('.ps-plate em')?.textContent).toBe('ChampionRecords ›');
   });
 
   it('shows where the pass stands, and the next thing it gives', () => {
@@ -190,8 +202,8 @@ describe('what the ship wears', () => {
     expect(all('.sw.on').map((on) => on.dataset['k'])).toEqual(['trim:white']);
     tap('[data-do="looktab"][data-k="coat"]');
     expect(all('.sw.on').map((on) => on.dataset['k'])).toEqual(['pattern:stripe', 'finish:satin']);
-    // The plate under the ship says the number, the hull and its rule.
-    expect(root.querySelector('.ps-plate')?.textContent).toBe(`42${HULL_NAME.needle}${HULL_TRAITS.needle.name}`);
+    // The plate under the ship says the number, the hull and its rule, and the title worn, which is the way to the records.
+    expect(root.querySelector('.ps-plate')?.textContent).toBe(`42${HULL_NAME.needle}${HULL_TRAITS.needle.name}RookieRecords ›`);
     expect(root.querySelector('.ps-tab[data-k="number"] .num')?.textContent).toBe('42');
   });
 

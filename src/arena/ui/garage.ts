@@ -84,6 +84,8 @@ import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
 import { handicapLine, leagueLine } from './setup';
 import { arrivalOf, arrivalText, shopHtml, type Arrival } from './shop';
+import { contractsStrip } from './pass';
+import type { ContractNow } from '../meta/profile';
 
 export interface GarageHooks {
   readonly onBuy: (offer: number) => void;
@@ -110,6 +112,8 @@ export interface GarageHooks {
   readonly onSound: () => void;
   /** A hint has been read and put away. */
   readonly onHint: (id: string) => void;
+  /** Open the pass: its tiers, and the season's contracts. */
+  readonly onPass: () => void;
   /** What the garage cannot know for itself: asked for at every draw. */
   readonly face: () => GarageFace;
 }
@@ -120,6 +124,8 @@ export interface GarageFace {
   readonly canFull: boolean;
   /** One thing to say, once, when nothing is being looked at: it stays until it is put away. */
   readonly hint?: { readonly id: string; readonly text: string };
+  /** The season's three contracts, each with how far it has got: none, where there is no profile to read them from. */
+  readonly contracts?: readonly ContractNow[];
 }
 
 /** The six places the garage draws into. */
@@ -145,6 +151,7 @@ type Pick =
   | { readonly kind: 'stat'; readonly key: StatKey }
   | { readonly kind: 'league'; readonly faction: Faction }
   | { readonly kind: 'augments' }
+  | { readonly kind: 'contracts' }
   | { readonly kind: 'hull' }
   | { readonly kind: 'racer'; readonly id: string }
   | { readonly kind: 'bank' }
@@ -531,6 +538,12 @@ export function mountGarage(
       case 'augments':
         look({ kind: 'augments' });
         break;
+      case 'contracts':
+        look({ kind: 'contracts' });
+        break;
+      case 'pass':
+        hooks.onPass();
+        break;
       case 'hull':
         look({ kind: 'hull' });
         break;
@@ -838,6 +851,8 @@ export function mountGarage(
           ${hull === undefined ? '' : `<p>${hullText(hull)}</p>`}
           <p class="dim"><b class="inl">${LEAGUES[now.league].name} league</b> ${leagueLine(now.league)}${held === '' ? '' : ` ${held}`}</p></div>`;
       }
+      case 'contracts':
+        return contractsStrip(hooks.face().contracts ?? [], now.league);
       case 'augments': {
         const lines = chosen(garage.augments)
           .map((augment) => `<span><b class="inl">✦ ${augment.name}</b> ${augmentText(augment)}</span>`)
@@ -920,6 +935,18 @@ export function mountGarage(
         : mine
           ? `<button class="aug ${pick?.kind === 'augments' ? 'picked' : ''}" data-do="augments" aria-label="Your augments: ${held}">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></button>`
           : `<span class="aug">✦ ${held}<b>${held === 1 ? 'augment' : 'augments'}</b></span>`;
+    // The season's contracts, as one button: three bars, each how far one has got, and how many are done. What they
+    // are is said in the strip. Beside the augments, in the corner the tail of the drawing never reaches.
+    const rows = mine ? (hooks.face().contracts ?? []) : [];
+    const doneCount = rows.filter((row) => row.progress.done).length;
+    const pacts =
+      rows.length === 0
+        ? ''
+        : `<button class="pacts ${pick?.kind === 'contracts' ? 'picked' : ''}" data-do="contracts" aria-label="Contracts: ${doneCount} of ${rows.length} done. What they are">
+          <b>Contracts</b><span class="pips">${rows
+            .map((row) => `<u class="${row.progress.done ? 'done' : ''}" style="--fill:${((row.progress.have / Math.max(1, row.progress.need)) * 100).toFixed(0)}%"></u>`)
+            .join('')}<em>${doneCount}/${rows.length}</em></span>
+        </button>`;
     const diagram = shipHtml(
       shown.garage.parts,
       shown.garage.slots,
@@ -949,8 +976,8 @@ export function mountGarage(
           ${title}
           <span>${shown.garage.parts.length}/${shown.garage.slots} slots</span>
           ${mine ? xpHtml(garage) : ''}
-          ${augments}
         </div>
+        ${pacts === '' && augments === '' ? '' : `<div class="shipfoot">${pacts}${augments}</div>`}
       </div>
       ${said === '' ? '' : `<div class="inspect">${said}</div>`}`;
     deck.innerHTML = deckHtml(season, garage);

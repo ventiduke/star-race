@@ -33,6 +33,7 @@ import {
   STOCK_CHOICE,
   withSetup,
   withSwap,
+  contractsNow,
   type Hint,
   type SeasonChoice,
   type View,
@@ -447,7 +448,9 @@ function faceOf(): GarageFace {
       : !full && isTouch() && !isInstalled() && !hasSeen(profile, 'install')
         ? { id: 'install', text: HINT_TEXT.install }
         : undefined;
-  return hint === undefined ? { canFull: full } : { canFull: full, hint };
+  // The season's three contracts and how far it has got with each: read off the season as it stands, every draw.
+  const contracts = contractsNow(profile, summaryOf(season));
+  return hint === undefined ? { canFull: full, contracts } : { canFull: full, hint, contracts };
 }
 
 // ---------------------------------------------------------------------------
@@ -484,6 +487,7 @@ const garage = mountGarage(
     else if (id === 'howto' || id === 'install') store.update((profile) => withSeen(profile, id));
     garage.render(season);
   },
+  onPass: () => openPass(),
   face: faceOf,
   },
 );
@@ -591,6 +595,7 @@ const pre = mountPreseason($('pre'), {
   onRefused: () => say('no'),
   onStart: () => beginSeason(),
   onPass: () => openPass(),
+  onProfile: () => openProfile(),
   onTurn: (by) => {
     if (by === undefined) stage?.poseStudio();
     else stage?.turnStudio(by);
@@ -610,7 +615,8 @@ function openPass(): void {
   // Between seasons the contracts are measured against a season nothing has been flown in.
   const progress = summaryOf(between ? newSeason(1, choice) : season);
   sheets.open(passSheet({ profile: store.profile, hull, league, progress, running: !between }), (act, key) => {
-    if (act === 'swap') {
+    // The swap is made between seasons (`withSwap` says why): during one, the sheet offers none, and none is made.
+    if (act === 'swap' && between) {
       const was = store.profile;
       store.update((profile) => withSwap(profile, Number(key), progress));
       say(store.profile === was ? 'no' : 'pick');
@@ -619,6 +625,8 @@ function openPass(): void {
       openProfile();
     } else if (act === 'close') {
       sheets.close();
+      // The garage under it says the same three contracts, and whatever was swapped.
+      if (mode === 'garage') garage.render(season);
     }
   });
 }

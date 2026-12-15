@@ -6,13 +6,16 @@ import {
   CONTRACTS,
   NEW_CONTRACTS,
   STARTERS,
+  canFinish,
   contractOf,
   contractsFrom,
   drawContract,
+  fitFor,
   progressOf,
   replaceDone,
   swapContract,
   winRun,
+  type ContractState,
 } from '../../src/arena/meta/contracts';
 import {
   CATALOGUE,
@@ -42,7 +45,7 @@ import {
   trimShows,
   type Look,
 } from '../../src/arena/meta/cosmetics';
-import { PASS, RENOWN } from '../../src/arena/meta/numbers';
+import { CONTRACT, PASS, RENOWN } from '../../src/arena/meta/numbers';
 import { PASS_TOTAL, nextReward, passOf, renownFor, rewardsBetween, tierCost } from '../../src/arena/meta/pass';
 import {
   ALL_OPEN,
@@ -52,10 +55,12 @@ import {
   applySeason,
   beginSeason,
   cleanLook,
+  contractsAside,
   contractsFinishedBy,
   contractsNow,
   defaultProfile,
   favouriteFaction,
+  hasBegun,
   isPaid,
   migrateProfile,
   newRecords,
@@ -626,6 +631,105 @@ describe('contracts', () => {
     expect(state.drawn).toBeGreaterThan(CONTRACTS.length);
   });
 
+  it('deal none of the three a profile starts on as a fourth: the first deck starts with them, dealt', () => {
+    // Found in review: Full ship came straight back as the second contract dealt.
+    expect(NEW_CONTRACTS.drawn).toBe(STARTERS.length);
+    const firstDeck = Array.from({ length: CONTRACTS.length }, (_, i) => drawContract(i, []).id);
+    expect(firstDeck.slice(0, STARTERS.length)).toEqual(STARTERS);
+    let state = NEW_CONTRACTS;
+    const dealt: string[] = [];
+    for (let season = 0; season < 6; season += 1) {
+      const paid = replaceDone(state, [...state.active]);
+      dealt.push(...paid.replaced.map((pair) => pair.by));
+      state = paid.state;
+    }
+    // Eighteen dealt from the first deck and into the second: no starter among the first deck's twenty-five.
+    for (const id of STARTERS) expect(dealt.slice(0, CONTRACTS.length - STARTERS.length), id).not.toContain(id);
+  });
+
+  it('are open to any season but a hull’s hours and the Works papers', () => {
+    const only = CONTRACTS.filter((contract) => contract.only !== undefined).map((contract) => contract.id);
+    expect(only.sort()).toEqual(['hull-anvil', 'hull-lantern', 'hull-needle', 'works-four']);
+    const hours = contractOf('hull-lantern') as NonNullable<ReturnType<typeof contractOf>>;
+    expect(canFinish(hours, { hull: 'lantern', league: 'rookie' })).toBe(true);
+    expect(canFinish(hours, { hull: 'needle', league: 'works' })).toBe(false);
+    const papers = contractOf('works-four') as NonNullable<ReturnType<typeof contractOf>>;
+    expect(canFinish(papers, { hull: 'anvil', league: 'works' })).toBe(true);
+    expect(canFinish(papers, { hull: 'anvil', league: 'club' })).toBe(false);
+    // And what `only` says is what the contract measures: no season outside it can finish it, the best there could be.
+    for (const contract of CONTRACTS) {
+      for (const hull of HULL_IDS) {
+        for (const league of LEAGUE_IDS) {
+          if (canFinish(contract, { hull, league })) continue;
+          expect(progressOf(contract, sweep({ hull, league })).done, `${contract.id} on ${hull} in ${league}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('set aside, for a season that can finish it, a contract this season cannot: not lost, and first back when one can', () => {
+    const state = { ...NEW_CONTRACTS, active: ['win', 'hull-lantern', 'works-four'], held: [1, 1, 0] };
+    const needle = { hull: 'needle', league: 'club' } as const;
+    const fitted = fitFor(state, needle);
+    expect(fitted.active[0]).toBe('win');
+    expect(fitted.held).toEqual([1, 0, 0]);
+    expect(fitted.aside).toEqual(expect.arrayContaining(['hull-lantern', 'works-four']));
+    for (const id of fitted.active) expect(canFinish(contractOf(id) as NonNullable<ReturnType<typeof contractOf>>, needle), id).toBe(true);
+    expect(new Set(fitted.active).size).toBe(ACTIVE);
+    // The same season, the same three: whoever asks, as often as they ask.
+    expect(fitFor(state, needle)).toEqual(fitted);
+    expect(fitFor(fitted, needle)).toBe(fitted);
+    // A season on the Lantern in Works keeps all three.
+    expect(fitFor(state, { hull: 'lantern', league: 'works' })).toBe(state);
+    // A place freed when a season is paid is dealt the oldest set aside first; a season that cannot do it sets it aside again.
+    const paid = replaceDone(fitted, [fitted.active[1] as string], false).state;
+    expect(paid.active[1]).toBe(fitted.aside[0]);
+    expect(fitFor(paid, { hull: 'lantern', league: 'works' }).active).toContain(fitted.aside[0]);
+  });
+
+  it('give a contract two seasons: one not done in two goes back in the deck, and comes round again', () => {
+    expect(CONTRACT.seasons).toBe(2);
+    let state: ContractState = { ...NEW_CONTRACTS, active: ['banker', 'win', 'podiums'] };
+    const once = replaceDone(state, ['win']);
+    expect(once.rested).toEqual([]);
+    expect(once.state.held).toEqual([1, 0, 1]);
+    // A season in which nothing was flown does not count.
+    expect(replaceDone(once.state, [], false).state.held).toEqual([1, 0, 1]);
+    const twice = replaceDone(once.state, []);
+    expect(twice.rested.map((pair) => pair.id)).toEqual(['banker', 'podiums']);
+    expect(twice.state.active).not.toContain('banker');
+    expect(twice.state.held).toEqual([0, 1, 0]);
+    // Rested, it is dealt again in a later round of the deck.
+    state = twice.state;
+    let back = -1;
+    for (let season = 0; season < 40 && back < 0; season += 1) {
+      state = replaceDone(state, [...state.active]).state;
+      if (state.active.includes('banker')) back = season;
+    }
+    expect(back).toBeGreaterThanOrEqual(0);
+  });
+
+  it('never clog: a profile that never swaps, playing one hull in one league, always has three it can finish', () => {
+    // Before the fix a needle player's board filled with other hulls' hours and Works papers, and stayed full.
+    let profile = defaultProfile();
+    const finished: number[] = [];
+    for (let season = 0; season < 60; season += 1) {
+      const begun = beginSeason(profile);
+      const middling = summary({ league: 'club', hull: 'needle', races: ROUNDS, complete: true, rank: 5, places: Array.from({ length: ROUNDS }, (_, i) => (i % 5 === 0 ? 2 : 6)), podiums: 4, cutsSurvived: 2, soloTopFive: 1 });
+      for (const row of contractsNow(begun.profile, middling)) expect(canFinish(row.contract, middling), row.contract.id).toBe(true);
+      const applied = applySeason(begun.profile, middling, begun.id);
+      finished.push(applied.contractsDone.length);
+      profile = applied.profile;
+      expect(profile.contracts.active).toHaveLength(ACTIVE);
+      // None is held longer than it is given.
+      for (const held of profile.contracts.held) expect(held).toBeLessThan(CONTRACT.seasons);
+      expect(new Set([...profile.contracts.active, ...profile.contracts.aside]).size).toBe(ACTIVE + profile.contracts.aside.length);
+    }
+    // Nothing that can be finished by such a season is ever kept from it for long.
+    expect(finished.slice(30).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(8);
+    expect(contractsAside(profile, summary({ hull: 'needle', league: 'club' })).map((contract) => contract.id).sort()).toEqual(['hull-anvil', 'hull-lantern', 'works-four']);
+  });
+
   it('start a profile on three it can reach, and swap one a season', () => {
     expect(STARTERS).toHaveLength(ACTIVE);
     for (const id of STARTERS) expect(contractOf(id), id).toBeDefined();
@@ -656,8 +760,18 @@ describe('contracts', () => {
     expect(mended.drawn).toBeGreaterThan(0);
     expect(contractsFrom({ active: ['win', 'podiums', 'distance', 'champion'], drawn: 9, swapped: true })).toEqual({
       active: ['win', 'podiums', 'distance'],
+      held: [0, 0, 0],
+      aside: [],
       drawn: 9,
       swapped: true,
+    });
+    // Seasons held and what is set aside are kept, and mended: no more seasons than a contract is given, nothing aside that is on the board.
+    expect(contractsFrom({ active: ['win', 'podiums', 'distance'], held: [1, 9, 'x'], aside: ['hull-anvil', 'win', 'gone', 'hull-anvil', 'works-four'], drawn: 9 })).toEqual({
+      active: ['win', 'podiums', 'distance'],
+      held: [1, CONTRACT.seasons - 1, 0],
+      aside: ['hull-anvil', 'works-four'],
+      drawn: 9,
+      swapped: false,
     });
   });
 });
@@ -843,12 +957,16 @@ describe('the profile', () => {
     expect(cleanLook({ paint: 'amethyst', finish: 'metal' }, ALL_OPEN)).toEqual({ ...DEFAULT_LOOK, paint: 'amethyst', finish: 'metal' });
   });
 
-  it('swaps a contract through the profile, once a season', () => {
+  it('swaps a contract through the profile, once a season, between seasons', () => {
     const profile = defaultProfile();
-    const swapped = withSwap(profile, 0);
+    const swapped = withSwap(profile, 0, summary());
     expect(swapped.contracts.swapped).toBe(true);
     expect(swapped.contracts.active[0]).not.toBe(profile.contracts.active[0]);
-    expect(withSwap(swapped, 1)).toBe(swapped);
+    expect(withSwap(swapped, 1, summary())).toBe(swapped);
+    // Once a race or a solo run of the season has been flown, it is refused: a swap is a choice of what a season is for.
+    expect(withSwap(profile, 0, summary({ races: 1, places: [9] }))).toBe(profile);
+    expect(withSwap(profile, 0, summary({ soloRuns: 1, soloPlaces: [9] }))).toBe(profile);
+    expect(hasBegun(summary())).toBe(false);
     const begun = beginSeason(swapped);
     expect(applySeason(begun.profile, summary({ races: 1, places: [9] }), begun.id).profile.contracts.swapped).toBe(false);
   });
@@ -907,7 +1025,7 @@ describe('a stored profile', () => {
       const begun = beginSeason(profile);
       profile = applySeason(begun.profile, sweep({ league: 'works', hull: HULL_IDS[i % 3] ?? 'needle', sets: [{ faction: 'drift', level: 2 }] }), begun.id).profile;
     }
-    profile = withSwap(withLook(profile, { paint: 'bronze', title: 'champion', number: '23' }), 2);
+    profile = withSwap(withLook(profile, { paint: 'bronze', title: 'champion', number: '23' }), 2, summary({ hull: 'anvil' }));
     expect(profile.look.paint).toBe('bronze');
     expect(profile.look.title).toBe('champion');
     expect(migrateProfile(JSON.parse(JSON.stringify(profile)))).toEqual(profile);

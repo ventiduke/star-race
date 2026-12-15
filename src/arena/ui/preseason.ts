@@ -30,6 +30,7 @@ import {
   itemOf,
   itemsOf,
   liveryOf,
+  TITLES,
   stepNumber,
   trimShows,
   type Item,
@@ -312,6 +313,9 @@ function gridHtml(): string {
   return `<div class="ps-grid"><em>${RIVALS.length} rivals</em>${groups}</div>`;
 }
 
+/** The title worn, by its name: what the plate under the ship says after the number. */
+const titleName = (look: Look): string => TITLES.find((title) => title.key === look.title)?.name ?? 'Rookie';
+
 /** The pass, as a chip: the tier, how far along the next one is, and what it gives. Opens the pass. */
 function passChip(face: PreFace): string {
   const { pass } = face;
@@ -386,7 +390,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     </section>
     <div class="ps-stand" aria-label="Your ship. Drag to turn it">
       ${flatShip(choice.hull, look)}
-      <div class="ps-plate"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}</span><i>${HULL_TRAITS[choice.hull].name}</i></div>
+      <button class="ps-plate" data-do="profile" aria-label="Your records, and the title you wear: ${esc(titleName(look))}"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}</span><i>${HULL_TRAITS[choice.hull].name}</i><em>${esc(titleName(look))}<small>Records ›</small></em></button>
     </div>
     <section class="ps-look" aria-label="Look">
       <h3>Look <i>changes nothing but looks</i></h3>
@@ -416,6 +420,8 @@ export interface PreHooks {
   onRefused(): void;
   onStart(): void;
   onPass(): void;
+  /** Open the profile: the records, and the titles to choose from. */
+  onProfile(): void;
   /** The ship is being turned by a finger, by this much; undefined when it is let go. */
   onTurn(by: number | undefined): void;
 }
@@ -496,6 +502,7 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
     else if (what === 'pickleague') hooks.onLeague(key);
     else if (what === 'start') hooks.onStart();
     else if (what === 'pass') hooks.onPass();
+    else if (what === 'profile') hooks.onProfile();
     else if (what === 'look') wear(key);
     else if (what === 'number') {
       state = { tab: state.tab };

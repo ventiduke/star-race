@@ -38,11 +38,13 @@ import {
   contractOf,
   contractsFrom,
   finishedBy,
+  fitFor,
   NEW_CONTRACTS,
   progressOf,
   replaceDone,
   swapContract,
   winRun,
+  type Change,
   type Contract,
   type ContractState,
   type Progress,
@@ -61,6 +63,7 @@ import {
   type TitleKey,
   type UnlockId,
 } from './cosmetics';
+import { CONTRACT } from './numbers';
 import { passOf, rewardsBetween, type PassState } from './pass';
 import { renownOf, type Renown } from './renown';
 
@@ -288,7 +291,9 @@ export interface Receipt {
   /** The titles it earned. */
   readonly titles: readonly TitleKey[];
   /** The contracts it finished, and what took each one's place. */
-  readonly contracts: readonly { readonly id: string; readonly by: string }[];
+  readonly contracts: readonly Change[];
+  /** The contracts it held for the last season they are given without finishing them: back in the deck, and what took each one's place. */
+  readonly rested: readonly Change[];
 }
 
 export interface Profile {
@@ -448,9 +453,18 @@ export interface Applied {
   readonly titles: readonly TitleKey[];
   /** The contracts it finished, with what each paid, and the contract that took its place. */
   readonly contractsDone: readonly { readonly contract: Contract; readonly by: Contract }[];
+  /** The contracts it did not finish in the seasons each is given: back in the deck, and the contract that took each one's place. */
+  readonly contractsRested: readonly { readonly contract: Contract; readonly by: Contract }[];
 }
 
 const NOTHING = (summary: SeasonSummary): Renown => ({ items: [], raw: 0, league: summary.league, times: LEAGUES[summary.league]?.renown ?? 1, bonus: 0, total: 0 });
+
+const changes = (list: readonly Change[]): { readonly contract: Contract; readonly by: Contract }[] =>
+  list.flatMap(({ id, by }) => {
+    const contract = contractOf(id);
+    const next = contractOf(by);
+    return contract === undefined || next === undefined ? [] : [{ contract, by: next }];
+  });
 
 function appliedFrom(profile: Profile, receipt: Receipt, paid: boolean): Applied {
   return {
@@ -461,11 +475,8 @@ function appliedFrom(profile: Profile, receipt: Receipt, paid: boolean): Applied
     after: passOf(receipt.after),
     unlocked: receipt.unlocked,
     titles: receipt.titles,
-    contractsDone: receipt.contracts.flatMap(({ id, by }) => {
-      const contract = contractOf(id);
-      const next = contractOf(by);
-      return contract === undefined || next === undefined ? [] : [{ contract, by: next }];
-    }),
+    contractsDone: changes(receipt.contracts),
+    contractsRested: changes(receipt.rested),
   };
 }
 
@@ -483,10 +494,12 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
     const receipt: Receipt =
       profile.last !== undefined && profile.last.id === id
         ? profile.last
-        : { id, earned: NOTHING(summary), before: profile.renown, after: profile.renown, unlocked: [], titles: [], contracts: [] };
+        : { id, earned: NOTHING(summary), before: profile.renown, after: profile.renown, unlocked: [], titles: [], contracts: [], rested: [] };
     return appliedFrom(profile, receipt, false);
   }
-  const done = finishedBy(profile.contracts, summary);
+  // The three the season was flown for: any it could not finish were set aside before it began.
+  const fitted = fitFor(profile.contracts, summary);
+  const done = finishedBy(fitted, summary);
   const earned = renownOf(summary, {
     firstOnHull: (profile.records.flownOn[summary.hull] ?? 0) === 0,
     contracts: done.map((contract) => ({ id: contract.id, name: contract.name, renown: contract.renown })),
@@ -494,10 +507,11 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
   const doneIds = done.map((contract) => contract.id);
   const records = recordSeason(profile.records, summary, doneIds);
   const newTitles = titlesEarned(records).filter((key) => key !== 'rookie' && !profile.titles.includes(key));
-  const contracts = replaceDone(profile.contracts, doneIds);
+  // A season in which no round was flown does not count against a contract's seasons.
+  const contracts = replaceDone(fitted, doneIds, summary.races > 0 || summary.soloRuns > 0);
   const before = profile.renown;
   const after = before + earned.total;
-  const receipt: Receipt = { id, earned, before, after, unlocked: rewardsBetween(before, after), titles: newTitles, contracts: contracts.replaced };
+  const receipt: Receipt = { id, earned, before, after, unlocked: rewardsBetween(before, after), titles: newTitles, contracts: contracts.replaced, rested: contracts.rested };
   const next: Profile = {
     ...profile,
     renown: after,
@@ -510,17 +524,40 @@ export function applySeason(profile: Profile, summary: SeasonSummary, id: number
   return appliedFrom(next, receipt, true);
 }
 
+/** A contract on the board, as a season stands with it. */
+export interface ContractNow {
+  readonly contract: Contract;
+  readonly progress: Progress;
+  readonly slot: number;
+  /** Seasons it has already been held without being done; it goes back in the deck after `CONTRACT.seasons`. */
+  readonly held: number;
+  /** Whether this is the last season it is given. */
+  readonly last: boolean;
+}
+
 /**
- * The three contracts, each with how far a season has got with it: what a
- * pass sheet lists. `summary` is the season being played — or, between
- * seasons, a season nothing has been flown in, which says what each wants.
+ * The three contracts a season is flown for, each with how far it has got:
+ * what the pass, the garage and every results sheet list. `summary` is the
+ * season being played — or, between seasons, a season nothing has been flown
+ * in, on the hull and in the league picked, which says what each wants. A
+ * contract that season cannot finish has been set aside for one that can
+ * (`fitFor`): so the garage and the pay read the same three.
  */
-export function contractsNow(profile: Profile, summary: SeasonSummary): readonly { readonly contract: Contract; readonly progress: Progress; readonly slot: number }[] {
-  return profile.contracts.active.flatMap((id, slot) => {
+export function contractsNow(profile: Profile, summary: SeasonSummary): readonly ContractNow[] {
+  const state = fitFor(profile.contracts, summary);
+  return state.active.flatMap((id, slot) => {
     const contract = contractOf(id);
-    return contract === undefined ? [] : [{ contract, slot, progress: progressOf(contract, summary) }];
+    const held = state.held[slot] ?? 0;
+    return contract === undefined ? [] : [{ contract, slot, progress: progressOf(contract, summary), held, last: held + 1 >= CONTRACT.seasons }];
   });
 }
+
+/** The contracts set aside for a season that can finish them, as this season sees them: oldest first. */
+export const contractsAside = (profile: Profile, summary: SeasonSummary): readonly Contract[] =>
+  fitFor(profile.contracts, summary).aside.flatMap((id) => {
+    const contract = contractOf(id);
+    return contract === undefined ? [] : [contract];
+  });
 
 /**
  * The contracts a round finished: done by the season after it and not by the
@@ -528,19 +565,30 @@ export function contractsNow(profile: Profile, summary: SeasonSummary): readonly
  * paid when the season is.
  */
 export const contractsFinishedBy = (profile: Profile, before: SeasonSummary, after: SeasonSummary): readonly Contract[] =>
-  finishedBy(profile.contracts, after).filter((contract) => !progressOf(contract, before).done);
+  finishedBy(fitFor(profile.contracts, after), after).filter((contract) => !progressOf(contract, before).done);
+
+/** Whether a season has flown anything that counts: a race or a solo run. Pacing laps are a warm-up. */
+export const hasBegun = (summary: SeasonSummary): boolean => summary.races > 0 || summary.soloRuns > 0;
 
 /**
- * Use this season's free swap on the contract in a place. The same profile
- * back if it has been used — or, given the season being played, if that
- * season has already done the contract: swapped, it would not be paid.
+ * Use the free swap on the contract in a place, for the season `upcoming` —
+ * the hull and league picked, nothing flown yet. **The swap is made between
+ * seasons**: once a round of the season has been flown, it is refused, as it
+ * is if it has been used, or if the season has already done the contract
+ * (swapped, it would go unpaid). Why between seasons: a swap deals the next
+ * contract blind, and in the middle of a season that can be one the season
+ * has already done — Renown for a coin toss, not for a choice. Made before,
+ * it is a choice of what the season is to be flown for. The same profile back
+ * when it is refused. The new contract is one `upcoming` can finish.
  */
-export function withSwap(profile: Profile, slot: number, season?: SeasonSummary): Profile {
-  const id = profile.contracts.active[slot];
+export function withSwap(profile: Profile, slot: number, upcoming: SeasonSummary): Profile {
+  if (hasBegun(upcoming)) return profile;
+  const fitted = fitFor(profile.contracts, upcoming);
+  const id = fitted.active[slot];
   const contract = id === undefined ? undefined : contractOf(id);
-  if (season !== undefined && contract !== undefined && progressOf(contract, season).done) return profile;
-  const contracts = swapContract(profile.contracts, slot);
-  return contracts === profile.contracts ? profile : { ...profile, contracts };
+  if (contract !== undefined && progressOf(contract, upcoming).done) return profile;
+  const contracts = swapContract(fitted, slot, upcoming);
+  return contracts === fitted ? profile : { ...profile, contracts };
 }
 
 // ---------------------------------------------------------------------------
@@ -617,6 +665,14 @@ function recordsFrom(value: unknown): Records {
 
 const TITLE_KEYS: readonly string[] = TITLES.map((title) => title.key);
 
+/** Places on the board that changed hands, out of anything: pairs of contracts this game has. */
+const changesFrom = (value: unknown): Change[] =>
+  (Array.isArray(value) ? (value as unknown[]) : []).flatMap((pair) =>
+    isRecord(pair) && typeof pair['id'] === 'string' && typeof pair['by'] === 'string' && contractOf(pair['id']) !== undefined && contractOf(pair['by']) !== undefined
+      ? [{ id: pair['id'], by: pair['by'] }]
+      : [],
+  );
+
 /** The last receipt, if what is stored is one that can be shown; otherwise none, and nothing is lost but a sheet. */
 function receiptFrom(value: unknown): Receipt | undefined {
   if (!isRecord(value) || typeof value['id'] !== 'number' || !isRecord(value['earned'])) return undefined;
@@ -625,7 +681,6 @@ function receiptFrom(value: unknown): Receipt | undefined {
   const league = oneOf(LEAGUE_IDS, earned['league'], DEFAULT_LEAGUE);
   const unlocked = Array.isArray(value['unlocked']) ? (value['unlocked'] as unknown[]) : [];
   const titles = Array.isArray(value['titles']) ? (value['titles'] as unknown[]) : [];
-  const contracts = Array.isArray(value['contracts']) ? (value['contracts'] as unknown[]) : [];
   return {
     id: count(value['id']),
     earned: {
@@ -648,11 +703,8 @@ function receiptFrom(value: unknown): Receipt | undefined {
         : [],
     ),
     titles: titles.filter((key): key is TitleKey => typeof key === 'string' && TITLE_KEYS.includes(key)),
-    contracts: contracts.flatMap((pair) =>
-      isRecord(pair) && typeof pair['id'] === 'string' && typeof pair['by'] === 'string' && contractOf(pair['id']) !== undefined && contractOf(pair['by']) !== undefined
-        ? [{ id: pair['id'], by: pair['by'] }]
-        : [],
-    ),
+    contracts: changesFrom(value['contracts']),
+    rested: changesFrom(value['rested']),
   };
 }
 
