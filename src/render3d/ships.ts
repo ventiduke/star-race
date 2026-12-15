@@ -1170,12 +1170,15 @@ export function buildShip(look: ShipLook, build: readonly KitItem[], slots: numb
       plates.push(sheetPlate(SHEET.emblem, 0.4, 0.4, [1.3, 0.36, -1.18], flat));
     }
   }
+  // The sheet is drawn in white and takes its colour here: white, unless the look says what it is written in.
+  const ink = look.ink ?? 0xffffff;
   const lettering = new THREE.MeshStandardMaterial({
     map: sheet,
+    color: ink,
     transparent: true,
     roughness: 0.5,
     metalness: 0.1,
-    emissive: 0xffffff,
+    emissive: ink,
     emissiveMap: sheet,
     emissiveIntensity: 0.25,
     depthWrite: false,

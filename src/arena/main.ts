@@ -14,6 +14,7 @@ import './ui/tokens.css';
 import './ui/arena.css';
 import './ui/sheets.css';
 import './ui/shop.css';
+import './ui/preseason.css';
 
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
@@ -23,8 +24,11 @@ import {
   beginSeason as countSeason,
   choiceFrom,
   hasSeen,
+  passFor,
   RATES,
+  unlocksOf,
   VIEWS,
+  withLook,
   withSeen,
   withSettings,
   STOCK_CHOICE,
@@ -74,19 +78,20 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, HULL_TRAITS, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, START_SLOTS, TICK_HZ } from './sim/tuning';
 import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
-import { liveryOf } from './meta/cosmetics';
+import { liveryOf, type Look } from './meta/cosmetics';
+import { nextReward } from './meta/pass';
 import { summaryOf } from './sim/summary';
 import { lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, overSheet, resultSheet } from './ui/results';
 import { STRETCH_NAME } from './ui/route';
-import { setupSheet } from './ui/setup';
+import { mountPreseason, passStubSheet, type LookTab } from './ui/preseason';
 import { mountSheets } from './ui/sheet';
 
 /**
@@ -113,6 +118,8 @@ const WELL_SCALE = 3.4;
  */
 const FINISH_BEFORE = 2.2;
 const FINISH_AFTER = 0.9;
+/** On the screen a season starts from: how much of its window, each side, the turntable is told it has to spare. */
+const STAND_FILL = 0.12;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const app = $('app');
 const view = $('view');
@@ -335,6 +342,9 @@ const TAP: Record<string, UiSound> = {
   augment: 'pick',
   pickhull: 'pick',
   pickleague: 'pick',
+  look: 'pick',
+  pass: 'open',
+  start: 'race',
   hull: 'pick',
 };
 /**
@@ -550,36 +560,94 @@ function finishSeason(): void {
 }
 
 /**
- * Before a season: the sheet that asks for a hull and a league. Nothing is
- * begun, and nothing saved, until Start. The one way into a new season that
- * was not asked for by its seed — whatever replaces this sheet replaces it
- * here.
+ * The screen a season starts from (`ui/preseason.ts`): the hull, the league
+ * and what the ship looks like, with the ship turning in the middle of it.
+ * What is worn is kept in the profile the instant it is put on; the hull and
+ * the league are kept when the season is started.
+ */
+const pre = mountPreseason($('pre'), {
+  onHull: (hull) => choose({ hull }),
+  onLeague: (league) => choose({ league }),
+  onLook: (change) => wear(change),
+  onRefused: () => say('no'),
+  onStart: () => beginSeason(),
+  onPass: () => {
+    // The pass has a sheet of its own coming; until it does, this says where it stands.
+    sheets.open(passStubSheet(passFor(store.profile), unlocksOf(store.profile)), (act) => {
+      if (act === 'close') sheets.close();
+    });
+  },
+  onTurn: (by) => {
+    if (by === undefined) stage?.poseStudio();
+    else stage?.turnStudio(by);
+  },
+});
+
+/** The screen again, with what is chosen now: after every pick, and when the turntable arrives. */
+function showSetup(): void {
+  if (mode !== 'setup') return;
+  // The ship on the stand is the hull that is picked, in what the profile wears.
+  setPlayerLook(lookFor(choice.hull, paint ?? liveryOf(store.profile.look)));
+  turntable = {
+    // As a season starts it: three slots and nothing in them. The Lantern has its shield up — its rule is in the picture.
+    spec: { id: 'player', isPlayer: true, build: [], shieldMax: choice.hull === 'lantern' ? HULL_TRAITS.lantern.shield : 0, slots: START_SLOTS },
+    inset: { top: 0, right: 0, bottom: 0, left: 0 },
+  };
+  const staged = stage !== undefined;
+  app.classList.toggle('staged', staged);
+  pre.show({
+    choice,
+    look: store.profile.look,
+    unlocks: unlocksOf(store.profile),
+    pass: passFor(store.profile),
+    next: nextReward(store.profile.renown),
+    staged,
+  });
+}
+
+/** Put something on: kept in the profile at once. A thing that is not owned is not put on (`withLook`). */
+function wear(change: Partial<Look>): void {
+  if (mode !== 'setup') return;
+  store.update((profile) => withLook(profile, change));
+  showSetup();
+}
+
+/**
+ * Before a season: the screen that asks for a hull, a league and a look.
+ * Nothing is begun, and no season saved, until Start. The one way into a new
+ * season that was not asked for by its seed.
  */
 function askSetup(): void {
   mode = 'setup';
   hud.stop();
   setScreen('garage');
   garage.clear();
-  const show = (): void =>
-    sheets.open(setupSheet(choice), (act, key) => {
-      if (act === 'start') beginSeason();
-      else if (act === 'pickhull' || act === 'pickleague') choose(act === 'pickhull' ? { hull: key } : { league: key });
-    });
-  /** A hull or a league picked: the sheet again, with it lit. Anything that is not one changes nothing. */
+  app.classList.add('pre');
+  /** A hull or a league picked: the screen again, with it lit. Anything that is not one changes nothing. */
   choose = (pick) => {
     if (mode !== 'setup') return;
     choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice);
-    show();
+    showSetup();
   };
-  show();
+  showSetup();
+  // The turntable is the 3D stage: asked for now, and the drawing stands in until it is here.
+  void wantStage().then(showSetup);
 }
 let choose: (pick: { hull?: string; league?: string }) => void = () => undefined;
+
+/** The screen a season starts from is put away: the season has begun, or a script has put another in its place. */
+function leaveSetup(): void {
+  pre.hide();
+  turntable = undefined;
+  app.classList.remove('pre', 'staged');
+}
 
 /** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
 function beginSeason(seed: number = freshSeed()): void {
   if (mode !== 'setup') return;
   store.update((profile) => withSetup(profile, choice));
   sheets.close();
+  leaveSetup();
   season = startSeason(seed, choice);
   toGarage();
 }
@@ -1078,6 +1146,20 @@ function frame(now: number): void {
   }
   if (turntable !== undefined && stage !== undefined && mode !== 'race') {
     const size = canvas.getBoundingClientRect();
+    // On the screen a season starts from, the ship stands in the window that screen leaves for it.
+    const window_ = mode === 'setup' ? pre.stand() : undefined;
+    if (window_ !== undefined && size.width > 0 && size.height > 0) {
+      // The stage leaves a third of the room it is given round the ship, for a ship seen alone. Here the
+      // window has panels for a frame, so it is told the window is a little bigger than it is: the ship fills it.
+      const wide = (window_.right - window_.left) * STAND_FILL;
+      const high = (window_.bottom - window_.top) * STAND_FILL;
+      turntable.inset = {
+        top: Math.max(0, (window_.top - high - size.top) / size.height),
+        right: Math.max(0, (size.right - window_.right - wide) / size.width),
+        bottom: Math.max(0, (size.bottom - window_.bottom - high) / size.height),
+        left: Math.max(0, (window_.left - wide - size.left) / size.width),
+      };
+    }
     stage.setStudio(turntable.spec);
     stage.frame({
       ships: [],
@@ -1140,6 +1222,10 @@ window.__arena = {
     hull: hullFrom(playerOf(season).garage.augments),
     league: season.league,
     choice,
+    /** What the player's ship wears (the profile's look, as keys), where the pass stands, and on the screen a season starts from, the group of looks that is open. */
+    look: store.profile.look,
+    pass: passFor(store.profile),
+    lookTab: mode === 'setup' ? pre.tab : undefined,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
     nav: garageStats(playerOf(season).garage).nav,
@@ -1162,6 +1248,7 @@ window.__arena = {
   /** Put a season in place of the one being played, as if it had been saved here: for a script that wants a particular screen. */
   open: (next: Season) => {
     sheets.close();
+    leaveSetup();
     hud.stop();
     dashHud.stop();
     app.classList.remove('dashing', 'loading');
@@ -1175,7 +1262,7 @@ window.__arena = {
     if (season.over) finishSeason();
     else toGarage();
   },
-  /** The sheet a season starts from, as "New season" puts it up. Nothing is begun until `start`. */
+  /** The screen a season starts from, as "New season" puts it up. Nothing is begun until `start`. */
   setup: () => {
     sheets.close();
     dashHud.stop();
@@ -1186,9 +1273,25 @@ window.__arena = {
     dashEnded = undefined;
     askSetup();
   },
-  /** On that sheet: pick a hull, a league, or both — by id, as `state().choice` gives them. */
+  /** On that screen: pick a hull, a league, or both — by id, as `state().choice` gives them. */
   choose: (pick: { hull?: string; league?: string }) => choose(pick),
-  /** On that sheet: Start. A seed makes it a known season. */
+  /**
+   * On that screen: wear something, as a tap on it would — by its id
+   * (`'paint:sky'`, `'emblem:spark'`, `'plate:block'`), or a number
+   * (`{ number: '42' }`). True if it is now worn; false, and nothing changed,
+   * for a thing that is not owned. `state().look` says what is worn.
+   */
+  wear: (what: string | { number: string | number }) => {
+    if (mode !== 'setup') return false;
+    if (typeof what === 'string') return pre.wear(what);
+    wear({ number: String(what.number) });
+    return store.profile.look.number === String(what.number).padStart(2, '0');
+  },
+  /** On that screen: open one of the five groups of looks (`paint`, `trim`, `coat`, `badge`, `number`). */
+  lookTab: (tab: LookTab) => pre.open(tab),
+  /** On that screen: hold the ship on its turntable at an angle, in radians; with none, let it turn by itself again. */
+  turn: (angle?: number) => stage?.poseStudio(angle),
+  /** On that screen: Start. A seed makes it a known season. */
   start: (seed?: number) => beginSeason(seed === undefined ? undefined : seed >>> 0),
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>

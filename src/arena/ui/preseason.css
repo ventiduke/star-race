@@ -1,0 +1,852 @@
+/* The screen a season starts from (preseason.ts), written on tokens.css.
+
+   A phone on its side, 640 by 340 upward. Three columns and two bars: what
+   changes play on the left (the hull) and along the bottom (the league), the
+   ship in the middle, what only changes its looks on the right, and the one
+   button that starts in the corner the thumb is already in. Nothing scrolls
+   but a row of things to wear, sideways.
+
+   The ship in the middle is the 3D stage, which lies under this whole screen
+   (`#app.staged`): the panels are opaque and the middle column is a window.
+   Until the stage has arrived the page is its own backdrop and the ship is a
+   drawing. */
+
+#pre {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  padding: max(var(--s2), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s2), var(--safe-b)) max(var(--s3), var(--safe-l));
+  background: var(--space);
+}
+#pre.on {
+  display: block;
+}
+/* The turntable: the stage under the whole screen, and this screen a frame round it. */
+#app.pre.staged #stage {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+}
+#app.staged #pre {
+  background: none;
+}
+
+.ps {
+  height: 100%;
+  display: grid;
+  grid-template-columns: clamp(188px, 27vw, 236px) minmax(0, 1fr) clamp(240px, 35vw, 304px);
+  grid-template-rows: var(--tap) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top top top'
+    'hulls stand look'
+    'foot foot foot';
+  gap: var(--s2) var(--s3);
+}
+.ps-defs {
+  position: absolute;
+}
+
+/* A heading of a part of the screen: what it is, and what choosing there does. */
+.ps h3 {
+  flex: none;
+  margin: 0;
+  font: 600 var(--t-label) / 16px var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+.ps h3 i {
+  margin-left: var(--s2);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  color: var(--dim);
+}
+
+/* A number as a hull letters it: slanted, upright, or its outline alone. */
+.num {
+  font-family: var(--display);
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.num.plate-slant {
+  font-style: italic;
+}
+.num.plate-outline {
+  color: transparent !important;
+  -webkit-text-stroke: 1.1px var(--pc, var(--ink));
+}
+
+/* --- Along the top: what this is, who is on the grid, the pass ------------ */
+
+.ps-top {
+  grid-area: top;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s4);
+  min-width: 0;
+}
+.ps-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.ps-brand b {
+  font: 700 var(--t-head) / 1 var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ps-grid {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+}
+.ps-grid em {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.ps-gg {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ps-gg .ps-hi {
+  width: 21px;
+  height: 14px;
+  margin-right: 1px;
+  fill: var(--soft);
+}
+.ps-gg i {
+  padding: 2px 2px 1px;
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  border-bottom: 3px solid var(--c);
+}
+.ps-pass {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  height: var(--tap);
+  padding: 0 var(--s4);
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-bottom: 2px solid var(--amber);
+  text-align: left;
+}
+.pp-t {
+  display: grid;
+  gap: 2px;
+}
+.pp-t i {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.pp-t b {
+  font: 700 var(--t-title) / 1 var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.pp-b {
+  display: grid;
+  gap: var(--s2);
+  min-width: 96px;
+}
+.pp-b u {
+  display: block;
+  height: 5px;
+  background: var(--rule);
+  text-decoration: none;
+}
+.pp-b s {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--amber);
+}
+.pp-b em {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.pp-pip {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  fill: var(--ink);
+}
+.pp-pip.plain {
+  border: 1px solid var(--dim);
+}
+.ps-pass:active,
+.ps-hull:active,
+.ps-league:active,
+.ps-tab:active,
+.ps-step:active,
+.sw:active {
+  filter: brightness(1.2);
+}
+
+/* --- The hull: three cards, each with its rule on it ---------------------- */
+
+.ps-hulls {
+  grid-area: hulls;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 0;
+}
+.ps-hull {
+  flex: 1 1 0;
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px var(--s3);
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule);
+  text-align: left;
+}
+.ph-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.ph-h .ps-hi {
+  flex: none;
+  width: 30px;
+  height: 20px;
+  fill: var(--dim);
+}
+.ph-h b {
+  font: 700 var(--t-title) / 1 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.ph-h i {
+  margin-left: auto;
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ps-hull em {
+  font: 400 var(--t-body) / 1.15 var(--body);
+  font-style: normal;
+  color: var(--soft);
+}
+.ps-hull.on,
+.ps-league.on {
+  background: color-mix(in srgb, var(--cyan) 13%, var(--plate));
+  border-color: var(--cyan);
+}
+.ps-hull.on b,
+.ps-league.on b {
+  color: var(--ink);
+}
+.ps-hull.on .ps-hi {
+  fill: var(--cyan);
+}
+.ps-hull.on i {
+  color: var(--cyan);
+}
+.ps-hull.on em,
+.ps-league.on em {
+  color: var(--ink);
+}
+
+/* --- The ship ------------------------------------------------------------- */
+
+.ps-stand {
+  grid-area: stand;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+  touch-action: none;
+  cursor: grab;
+  /* A stand to be on, while the real one is on its way. */
+  background:
+    radial-gradient(ellipse 46% 13% at 50% 70%, transparent 0 86%, color-mix(in srgb, var(--cyan) 55%, transparent) 88% 92%, transparent 94%),
+    radial-gradient(ellipse 60% 44% at 50% 52%, color-mix(in srgb, var(--p) 16%, transparent), transparent 70%);
+}
+.ps.staged .ps-stand {
+  background: none;
+}
+.ps-flat {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(88%, 300px);
+  height: auto;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+  animation: ps-idle 3.6s ease-in-out infinite alternate;
+}
+.ps-flat .edge {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 0.6;
+}
+.ps-flat text {
+  font-family: var(--display);
+  font-weight: 700;
+}
+.ps.staged .ps-flat {
+  visibility: hidden;
+  animation: none;
+}
+@keyframes ps-idle {
+  from {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+/* What the ship is, under it: its number as it is lettered, its badge, its hull and that hull's rule. */
+.ps-plate {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  max-width: 100%;
+  padding: var(--s2) var(--s4);
+  background: var(--panel);
+  border-bottom: 2px solid var(--p);
+  white-space: nowrap;
+}
+.ps-plate .num {
+  --pc: var(--p);
+  font-size: var(--t-head);
+  color: var(--p);
+}
+.ps-plate .ps-badge {
+  width: 15px;
+  height: 15px;
+  fill: var(--ink);
+}
+.ps-plate span {
+  font: 700 var(--t-title) / 1 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+}
+.ps-plate i {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* --- The look: five groups, one open, each tab showing what is worn -------- */
+
+.ps-look {
+  grid-area: look;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 0;
+}
+.ps-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s1);
+}
+.ps-tab {
+  height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-bottom: 2px solid var(--rule);
+}
+.ps-tab i {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ps-tab.on {
+  background: var(--carbon);
+  border-color: var(--cyan);
+  border-bottom-color: var(--carbon);
+}
+.ps-tab.on i {
+  color: var(--cyan);
+}
+.tw {
+  height: 19px;
+  display: grid;
+  place-items: center;
+}
+.tw.dab {
+  width: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.tw .ps-coat {
+  width: 28px;
+  height: 19px;
+}
+.tw .ps-badge {
+  width: 19px;
+  height: 19px;
+  fill: var(--ink);
+}
+.tw .num {
+  font-size: 19px;
+  color: var(--ink);
+}
+.ps-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2) 3px;
+  background: var(--carbon);
+  border: 1px solid var(--cyan);
+  margin-top: calc(-1 * var(--s2) - 1px);
+  /* What it shows is fitted to its own height, whatever phone and whatever notch gave it that height. */
+  container-type: size;
+}
+.ps-kind {
+  flex: none;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: 0 var(--s2);
+  font: 600 var(--t-label) / 15px var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ps-kind span {
+  color: var(--dim);
+}
+.ps-kind b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.ps-kind i {
+  font-style: normal;
+  color: var(--dim);
+}
+.ps-kind .warn {
+  color: var(--amber);
+}
+/* A sentence under the things to choose from, where the panel has the height for it (see Sizes). */
+.ps-say {
+  display: none;
+  margin: var(--s2) var(--s2) 0;
+  font: 400 var(--t-label) / 15px var(--body);
+  color: var(--dim);
+}
+.ps-strip {
+  --cols: var(--cs);
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(var(--tap), 1fr));
+  grid-auto-rows: var(--tap);
+  gap: var(--s1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+}
+.ps-strip::-webkit-scrollbar {
+  display: none;
+}
+/* More of it to one side: that edge fades. */
+.ps-strip.more-r {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+}
+.ps-strip.more-l {
+  mask-image: linear-gradient(270deg, #000 calc(100% - 26px), transparent);
+}
+.ps-strip.more-l.more-r {
+  mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+}
+/* One thing to wear: a picture of it, a ring round the one that is worn, a padlock and a tier on one that is not owned. */
+.sw {
+  position: relative;
+  min-width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+.sw .chip {
+  position: absolute;
+  inset: 3px;
+}
+.sw .ps-coat {
+  width: 36px;
+  height: 24px;
+}
+.sw .ps-badge {
+  width: 26px;
+  height: 26px;
+  fill: var(--ink);
+}
+.ps-badge.none {
+  color: var(--dim);
+}
+.sw .num {
+  font-size: 23px;
+  color: var(--ink);
+}
+.sw.on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--plate-2);
+}
+.sw.on .chip {
+  inset: 5px;
+}
+.sw.locked {
+  cursor: default;
+}
+.sw.locked .ps-coat,
+.sw.locked .ps-badge,
+.sw.locked .num {
+  opacity: 0.5;
+}
+/* A colour that is not owned is still shown as the colour it is. */
+.sw.locked .chip {
+  opacity: 0.8;
+}
+.sw .lk {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 3px 2px;
+  background: linear-gradient(transparent 52%, rgba(6, 9, 15, 0.82) 70%);
+  pointer-events: none;
+}
+.ps-lock {
+  width: 13px;
+  height: 13px;
+  fill: #fff;
+  filter: drop-shadow(0 0 2px #000);
+}
+.sw .lk i {
+  align-self: stretch;
+  text-align: center;
+  font: 700 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  text-transform: uppercase;
+  color: #fff;
+  white-space: nowrap;
+}
+.ps-stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.ps-step {
+  flex: 1 1 var(--tap);
+  min-width: var(--tap);
+  height: var(--tap);
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  font: 700 var(--t-title) / 1 var(--display);
+  color: var(--cyan);
+}
+.ps-stepper > .num {
+  flex: 0 0 42px;
+  text-align: center;
+  font-size: 26px;
+  color: var(--ink);
+}
+
+/* --- Along the bottom: the league, three abreast, and the way on ----------- */
+
+.ps-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s3);
+  min-width: 0;
+}
+.ps-leagues {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+/* The two rows of every league's button, named once at the left: which league, and what its rivals do. */
+.ps-leagues h3 {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px var(--s1) 7px 0;
+  letter-spacing: var(--ls-label);
+}
+.ps-leagues h3 i {
+  margin: 0;
+}
+.ps-league {
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: var(--s2) var(--s3);
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-bottom: 3px solid var(--rule);
+  text-align: left;
+}
+.lg-h {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+}
+.lg-h b {
+  font: 700 var(--t-title) / 1 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.lg-h i {
+  margin-left: auto;
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.ps-league em {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font: 600 var(--t-micro) / 13px var(--display);
+  font-style: normal;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ps-league em span {
+  white-space: nowrap;
+}
+.ps-league em span:not(:last-child)::after {
+  content: ' ·';
+  color: var(--faint);
+}
+.ps-start {
+  flex: none;
+  width: clamp(150px, 22vw, 220px);
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  background: var(--cyan);
+  color: var(--on-accent);
+}
+.ps-start b {
+  font: 700 var(--t-head) / 1 var(--display);
+  letter-spacing: var(--ls-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ps-start i {
+  font: 600 var(--t-micro) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.ps-start:active {
+  filter: brightness(1.12);
+}
+
+/* --- What the pass chip opens, until the pass has a sheet of its own ------- */
+
+.ps-passlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.ps-passlist li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 28px;
+  padding: var(--s1) var(--s3);
+  background: var(--plate);
+  font-size: var(--t-body);
+}
+.ps-passlist li i {
+  flex: none;
+  width: 54px;
+  font: 600 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.ps-passlist li em {
+  margin-left: auto;
+  font: 500 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ps-passnone {
+  margin: 0;
+  font-size: var(--t-body);
+  color: var(--soft);
+}
+
+/* --- Sizes ---------------------------------------------------------------- */
+
+/* A panel with the height for three rows shows every paint and every badge at once, and nothing slides:
+   a heading (15) and three rows of 44 with two gaps of 2 is 153. */
+@container (min-height: 153px) {
+  .ps-strip {
+    --cols: var(--ct);
+  }
+}
+/* The sentence under them, where there are 21 px to spare: under two rows, or under three; and under one row always. */
+@container (min-height: 128px) and (max-height: 152.9px) {
+  .ps-say {
+    display: block;
+  }
+}
+@container (min-height: 176px) {
+  .ps-say {
+    display: block;
+  }
+}
+@container (min-height: 84px) {
+  .ps-say.one {
+    display: block;
+  }
+}
+/* A short screen gives the heading over the looks to the looks themselves: the tabs say what they are. */
+@media (max-height: 359px) {
+  .ps-look > h3 {
+    display: none;
+  }
+}
+/* A narrow one says less along the top: the nine tags are the nine rivals. */
+@media (max-width: 720px) {
+  .ps-grid em {
+    display: none;
+  }
+  .ps-grid {
+    gap: var(--s3);
+  }
+  .ps-top {
+    gap: var(--s3);
+  }
+  .ps-pass {
+    gap: var(--s3);
+    padding: 0 var(--s3);
+  }
+  /* And the league has the width the way on can spare. */
+  .ps-start {
+    width: 132px;
+  }
+  .ps-start b {
+    letter-spacing: 0.07em;
+  }
+  .ps-league {
+    padding: var(--s2) 6px;
+  }
+}
+
+/* Upright: one column, and the page slides. The game is made to be held on its side; this is so it is not broken the other way up. */
+@media (max-aspect-ratio: 1/1) {
+  #pre {
+    overflow-y: auto;
+  }
+  .ps {
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: 'top' 'stand' 'hulls' 'look' 'foot';
+  }
+  .ps-top,
+  .ps-foot,
+  .ps-leagues {
+    flex-wrap: wrap;
+  }
+  .ps-top {
+    align-items: center;
+  }
+  .ps-stand {
+    height: 30vh;
+  }
+  .ps-hull,
+  .ps-panel {
+    flex: none;
+  }
+  .ps-leagues {
+    flex: 1 1 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ps-leagues h3 {
+    flex-direction: row;
+    gap: var(--s3);
+  }
+  .ps-start {
+    flex: 1 1 100%;
+  }
+}

@@ -729,6 +729,15 @@ export class Stage {
     if (angle !== undefined) this.studioSpin = angle;
   }
 
+  /**
+   * Turn the turntable by an angle from where it is, and hold it: a finger
+   * dragging the ship round. `poseStudio()` lets it go.
+   */
+  turnStudio(by: number): void {
+    this.studioHeld = true;
+    this.studioSpin += by;
+  }
+
   private studioHeld = false;
 
   /**

@@ -45,6 +45,8 @@ export interface ShipLook {
   readonly mark?: string;
   /** How the number is lettered. Slanted, if not said. */
   readonly plate?: Plate;
+  /** The colour of everything written on the hull — number, mark, name. White, if not said: a pale hull wants it dark. */
+  readonly ink?: number;
 }
 
 const LOOKS: Record<string, ShipLook> = {
@@ -214,6 +216,7 @@ export function lookKey(look: ShipLook): string {
     look.team,
     look.mark ?? '',
     look.plate ?? 'slant',
+    (look.ink ?? 0xffffff).toString(16),
   ].join('|');
 }
 

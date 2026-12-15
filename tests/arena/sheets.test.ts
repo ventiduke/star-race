@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { runRound } from '../../src/arena/app/run';
 import type { DashTake } from '../../src/arena/sim/dash';
 import { debriefOf } from '../../src/arena/sim/debrief';
-import { handicapOf, LEAGUE_IDS, type League } from '../../src/arena/sim/brain';
+import { handicapOf, LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { benchUsed, gain, newGarage, type Garage } from '../../src/arena/sim/garage';
-import { HULL_IDS, HULL_NAME, type HullId } from '../../src/arena/sim/hulls';
 import {
   dashDue,
   endStage,
@@ -17,10 +16,10 @@ import {
   type RoundResult,
   type Season,
 } from '../../src/arena/sim/season';
-import { COPIES_FOR, HULL_TRAITS, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
+import { COPIES_FOR, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
 import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
-import { handicapLine, handicapText, leagueLine, setupSheet } from '../../src/arena/ui/setup';
+import { handicapLine, handicapText, leagueFacts, leagueLine } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 
 /** Play a season on from where it is — a person who never buys anything — until `stop` says to. */
@@ -187,41 +186,7 @@ describe('what a race said', () => {
   });
 });
 
-describe('the sheet a season starts from', () => {
-  const page = (html: string): HTMLElement => {
-    const root = document.createElement('div');
-    root.innerHTML = html;
-    return root;
-  };
-
-  it('offers every hull with its one rule and every league with one honest line, and one Start', () => {
-    const sheet = setupSheet({ hull: 'lantern', league: 'rookie' });
-    const root = page(sheetHtml(sheet));
-    const hulls = [...root.querySelectorAll<HTMLElement>('[data-do="pickhull"]')];
-    expect(hulls.map((hull) => hull.dataset['k'])).toEqual([...HULL_IDS]);
-    for (const hull of hulls) {
-      const id = hull.dataset['k'] as HullId;
-      expect(hull.querySelector('b')?.textContent).toBe(HULL_NAME[id]);
-      expect(hull.querySelector('em')?.textContent).toBe(HULL_TRAITS[id].text);
-      expect(hull.getAttribute('aria-pressed')).toBe(String(id === 'lantern'));
-    }
-    const leagues = [...root.querySelectorAll<HTMLElement>('[data-do="pickleague"]')];
-    expect(leagues.map((league) => league.dataset['k'])).toEqual([...LEAGUE_IDS]);
-    for (const league of leagues) {
-      const id = league.dataset['k'] as League;
-      expect(league.querySelector('b')?.textContent).toBe(LEAGUES[id].name);
-      expect(league.querySelector('em')?.textContent).toContain(leagueLine(id));
-      // A league that holds the rivals' pace back says so on its card, and one that does not says nothing of it.
-      expect(league.textContent?.includes('held to')).toBe(handicapOf(id) !== undefined);
-      expect(handicapLine(id) === '').toBe(handicapOf(id) === undefined);
-      expect(league.classList.contains('on')).toBe(id === 'rookie');
-    }
-    // One way on, and it says what is about to be started.
-    expect(sheet.actions).toEqual([{ act: 'start', label: `Start · ${HULL_NAME.lantern} · ${LEAGUES.rookie.name}` }]);
-    expect(root.querySelectorAll('[data-primary]')).toHaveLength(1);
-    expect(sheet.detail).toMatch(/same pay and the same parts/);
-  });
-
+describe('what a league is, in words', () => {
   it('makes a league\'s line from its numbers, so that a league retuned says so', () => {
     for (const id of LEAGUE_IDS) {
       const def = LEAGUES[id];
@@ -235,7 +200,21 @@ describe('the sheet a season starts from', () => {
       expect(line.includes('fly parts they overrate')).toBe(def.fancy > 0);
       // Two lines beside the league's name on the narrowest phone.
       expect(line.length).toBeLessThanOrEqual(100);
+      // The same ways, as the few words each a button has room for: one for one, and in the same order.
+      const facts = leagueFacts(id);
+      expect(facts.length).toBe(line.split(/, | and /).length + (handicapLine(id) === '' ? 0 : 1));
+      expect(facts.includes('no rerolls')).toBe(def.rerolls === 0);
+      if (def.rerolls > 0) expect(facts[0]).toBe(`${def.rerolls} rerolls`);
+      expect(facts.includes('swap weak mods')).toBe(def.sells > 0);
+      expect(facts.includes('pet parts')).toBe(def.fancy > 0);
+      if (def.idle > 0) expect(facts).toContain(`◈ ${def.idle} unspent`);
+      // A league that holds the rivals' pace back says so wherever it is described, and one that does not says nothing of it.
+      expect(facts.some((fact) => fact.includes('pace'))).toBe(handicapOf(id) !== undefined);
+      expect(handicapLine(id) === '').toBe(handicapOf(id) === undefined);
+      // Short enough to be a line of a button on a phone.
+      for (const fact of facts) expect(fact.length, fact).toBeLessThanOrEqual(18);
     }
+    expect(new Set(LEAGUE_IDS.map((id) => leagueFacts(id).join())).size).toBe(LEAGUE_IDS.length);
     // No two leagues are described alike.
     expect(new Set(LEAGUE_IDS.map(leagueLine)).size).toBe(LEAGUE_IDS.length);
     // A pace handicap is printed as what it is.

@@ -27,7 +27,7 @@
 // this existed — cobalt, an ice stripe, a star, 07 — so nobody's ship changes
 // the day the pass arrives.
 
-import { distance } from './colour';
+import { contrast, distance } from './colour';
 import { PASS } from './numbers';
 
 export const KINDS = ['paint', 'trim', 'finish', 'pattern', 'emblem', 'plate', 'title'] as const;
@@ -409,8 +409,8 @@ export const trimShows = (paint: PaintKey, trim: TrimKey): boolean => distance(c
  * `ui/looks.ts`. `primary`, `accent`, `body`, `pattern` and `number` are
  * fields `ShipLook` has today. `emblem` is set only for a badge the renderer
  * has a glyph of its own for; every badge's path is in `mark` (empty for
- * none), and `plate` is how the number is lettered — two fields the renderer
- * does not read yet.
+ * none), `plate` is how the number is lettered and `ink` what it is all
+ * written in.
  */
 export interface Livery {
   readonly primary: number;
@@ -421,7 +421,13 @@ export interface Livery {
   readonly emblem?: 'none' | 'star' | 'chevron';
   readonly mark: string;
   readonly plate: PlateKey;
+  /** What the number, the badge and the name are written in on the hull: white, or dark on a paint too pale for white. */
+  readonly ink: number;
 }
+
+/** What is written on a hull is white, as it always was — unless white on the paint has less contrast than this. */
+export const INK_FLIPS = 2.2;
+export const INK = { light: 0xffffff, dark: 0x10141a } as const;
 
 export function liveryOf(look: Look): Livery {
   const known = (RENDERER_EMBLEMS as readonly string[]).includes(look.emblem) ? (look.emblem as 'none' | 'star' | 'chevron') : undefined;
@@ -434,6 +440,7 @@ export function liveryOf(look: Look): Livery {
     ...(known === undefined ? {} : { emblem: known }),
     mark: itemOf(idOf('emblem', look.emblem))?.path ?? '',
     plate: look.plate,
+    ink: contrast(INK.light, colourOf('paint', look.paint)) < INK_FLIPS ? INK.dark : INK.light,
   };
 }
 
