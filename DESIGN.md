@@ -1400,8 +1400,21 @@ chosen, the records (seasons, finals and titles by league and hull, best
 place, races, wins, podiums, the longest run of wins, wrecks, the quickest
 race of each stage, the faction whose set of four is raced most often,
 contracts done), the titles earned, the three contracts and where the deck
-stands, and which seasons have been paid. It is version 2; a version 1 profile
-keeps its settings, hints and setup, and gains the rest from nothing.
+stands, and which seasons have been paid. The settings are sound, the picture
+(Auto, Low, High), the camera a race starts on, the speed a film starts at,
+and whether Race asks first with credits unspent; the hints put away include
+the first season's five coach marks. It is version 3. A version 1 profile
+keeps its settings, hints and setup, and gains the rest from nothing; a
+profile written before version 3 that has flown a season has the coach marks
+put away — they are for somebody new — and one of version 3 that has asked
+for them again keeps asking.
+
+**A profile can be reset**, from the settings, and only after a sheet that
+says what goes in numbers: the Renown and the tier, the things the tiers gave,
+the titles and the look worn, the records (when there are any), the three
+contracts, and the season being played, at its race, unpaid. The settings and
+the note about this browser's full screen stay. Then the game is as it was the
+first time: the screen a season starts from, on the stock hull in Rookie.
 
 **A season is paid once** (`applySeason(profile, summary, id)`). What
 identifies a season is not its seed — the same seed can be played twice — but
@@ -1613,10 +1626,11 @@ and is seen only on the stage. Rivals are painted as they always were.
   tall as what it has to say — it used to stand always, at a height that cut
   its own last line off. With nothing picked the ship has the room; the one
   exception is **a hint**, said once and put away with a tap: how the screen
-  works, the first time — ending in the rule, _Buy a part and it fits. Three
-  spares add a star._; that a season could not be carried over, when the
-  game has changed under it; and, where a browser has no full screen, that
-  the Home Screen has.
+  works — _Tap anything to see what it is. Tap a part, then where it should
+  go._ — once the first season's coach marks have shown the way to a race
+  (the rule of buying is theirs to say, and they have said it); that a season
+  could not be carried over, when the game has changed under it; and, where a
+  browser has no full screen, that the Home Screen has.
 
 **A level waiting to be spent says so**: the strip under the ship reads
 _Level 2 — unlock one_, with a button for a ship slot and a button for a
@@ -1857,6 +1871,53 @@ the rest padlocked with how each is earned, and **a title not earned cannot be
 worn**. The one worn heads the sheet and stands after _You_ on every sheet
 that lists the field — all but Rookie, the one everybody starts with, which
 stands nowhere: "You ROOKIE" in a Rookie season's table read as the league.
+
+**Settings are a sheet behind a gear** (`ui/settings.ts`), in the garage's top
+bar — where a link to the classic game was, so the bar is no fuller — and at
+the end of the top of the screen a season starts from. Every switch shows all
+its choices with the one in force lit, and a line on what it does: sound,
+picture, camera (_Top down_ or _Follow_, as the race screen says them), film
+speed, _Ask before racing_, full screen where the browser has one, _Show
+again_ for the first-season tips, _Reset…_, and the classic game. A choice is
+in force at once — but _Auto_, which is the stage's own judgement as it
+starts, and takes effect the next time the game is opened. None changes a race.
+
+**The codex is every word the game uses for its own things** (`ui/codex.ts`),
+in four groups — the ship, money, the season, the pass — a sentence or two
+each, the word first, read row by row: part, mod, spare, star, kit, slot,
+bench, type, faction, set, set step, hull; credits, interest, reroll, XP and
+level, sell; pacing lap, points, stage, solo run, dash, cut, augment, emblem,
+fork, league; Renown, tier, contract. **Every number in it is the rules' own**,
+read from where they keep it, as a card's are (`describe.ts`): retune the
+interest or the cut and the codex says the new one. It is reached from the
+settings, from a _Codex_ button in the shop's bar, and from the pass, where it
+opens at _Renown_ with the word lit. (There is no entry for _component_: the
+game no longer says it anywhere. A copy is a part, and the first copy a mod.)
+
+**The first season teaches, in five coach marks** (`ui/coach.ts`), each said
+once, beside the thing it is about: the Shop button (_Parts are bought here:
+five on offer, new after every race_), a Buy (_One copy of a part is a ★ mod
+and fits at once. Three more copies add a star_), the set step on a card once
+something has been bought (_Two mods of one faction make a set. This counts
+yours, and says what the set gives_), Race once the shop has been seen, and a
+race's _+N Renown_ (_Renown goes to the pass when the season ends. Its tiers
+give things to wear, never speed_). **A mark never stands in the way**: it is
+laid beside its thing, never over it, a finger goes through it to whatever is
+under it, and only its own _Got it_ can be pressed. It is put away for good —
+in the profile — when its thing is done, when _Got it_ is pressed, or when its
+screen is left while it shows: said once means once. A pacing lap's sheet has
+no Renown, so the last mark waits for the first race that scores. The
+warm-ups praise nothing: their sheet is titled _Warm-up_, says the two pace
+ships are slow on purpose, and leaves out every finding that is good news.
+
+**Race asks first when credits are unspent** and the shop has not been opened
+since the last race, if there is something in it the credits would buy: how
+many credits, how many parts they would buy, and what holding them pays —
+_every ◈ 5 held earns 1 more when a race pays, up to 3. These would earn +1_
+(the cap is the ship's own, with an augment that raises it), or before a solo
+run that it pays no interest. _Shop_ opens the shop; _Race_ races; _Don't ask
+again_ races and turns the question off, as the settings can. Saving is a
+choice, so it is asked, not told, and only when the shop has gone unseen.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the
