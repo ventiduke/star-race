@@ -1133,7 +1133,7 @@ was simply given more could not be learned from.
 | Paid rerolls a visit, at most | 0 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
-| How much of what a lap does not show it believes (`spread`) | all of it | 0.8 | 0.3 |
+| How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
 | Sells and swaps | no | yes | yes |
 | Spends down before the end | no, and leaves 4 in its pocket | yes | yes |
@@ -1141,14 +1141,18 @@ was simply given more could not be learned from.
 | Held to a share of its pace | **no** | no | no |
 | Renown multiplied by | 1 | 1.5 | 2 |
 
-A Rookie rival buys what it fancies, never looks again, hoards, and **never
-buys experience**: its ship grows as fast as racing grows it — a sixth slot by
-race eight, a seventh by the end. A Club rival is a character who shops
-properly, is sometimes wrong about a part, and believes everything it has
-been told about armour and gadgets. A Works rival is the same character with
-nothing wrong: it sees every shop it can pay for, misjudges nothing, and
-spends on guns what a Club rival spends on armour — which is what is hard on
-a player who builds for pace. **No league has a pace handicap**: the Rookie target was reached by
+A Rookie rival buys from the first shop it sees, never looks again, hoards,
+and **never buys experience**: its ship grows as fast as racing grows it — a
+sixth slot by race eight, a seventh by the end. A Club rival is a character
+who shops properly and **has favourites**: each season it believes a few
+parts are worth what they are not, flies them and keeps them, and it believes
+everything it has been told about armour and gadgets. A Works rival is the
+same character with nothing wrong: it sees every shop it can pay for, has no
+favourites, and spends on guns what a Club rival spends on armour — which is
+what is hard on a player who builds for pace. The sheet a season starts from
+says each of these in a line made from the numbers (`leagueLine` in
+`src/arena/ui/setup.ts`); Club's ends "and fly parts they overrate".
+**No league has a pace handicap**: the Rookie target was reached by
 shopping alone. The table has a place for one (`pace`, and `handicapOf` for
 the card to print) because the plan allowed it if shopping could not get
 there; it is 1 in all three, and a league that ever sets it below 1 must say

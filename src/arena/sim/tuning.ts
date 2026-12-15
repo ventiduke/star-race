@@ -994,22 +994,24 @@ export const RIVAL_MINDS: Record<
 //             whole table. While three alike made a mod, believing it was
 //             the worse shopping — a rival that wanted everything collected
 //             eight things on a bench with room for five and finished few.
-//             Now there is nothing to finish, and it cuts both ways: a Works
-//             field at 1 wins its races 0.78 ±0.09 s sooner than the same
-//             field at 0 (100 seasons, seeds 1000 on) — and is *easier* for
-//             a player who buys for pace alone, because it has spent on
-//             armour what it would have spent on the guns that slow that
-//             player down (half the wrecks). That was the difference
-//             between Club and Works when it was measured (2026-12-14): the
-//             pace-per-credit searcher took 14% of titles from a field at
-//             0.3, 15% at 0.6 and 28% at 1 (100 to 200 seasons each) — where
-//             three rerolls for thirty, or Rookie-sized misjudgement, hardly
-//             moved it. Club is at 0.8, not 1, because of the same trade
-//             (2026-12-15, 200 seasons each, seeds 1000 on, Club rivals with
-//             `fancy` 0.7): at 0.5 the searcher takes 33% ±3.3 of titles and
-//             a ship is wrecked 0.93 times a race; at 0.8, 37% ±3.4 and 0.79.
-//             Fewer guns is an easier field for a ship built for pace and a
-//             quieter race; 0.8 is where the wrecks are under 0.8.
+//             Now there is nothing to finish, and it cuts both ways: a
+//             field that believes all of it wins its own races sooner, and
+//             has spent on armour what it would have spent on guns. When
+//             that was first measured (2026-12-14) it was the difference
+//             between Club and Works: the pace-per-credit searcher took 14%
+//             of titles from a field at 0.3, 15% at 0.6 and 28% at 1. **It
+//             is not any more** (2026-12-15, the code as it is, 100 seasons
+//             each, seeds 1000 on): from a Works field at 0.3, 0.6 and
+//             1 the searcher takes 13%, 14% and 15% (±3.5), and the field at
+//             1 wins its races 0.43 ±0.09 s sooner than at 0.3 (at 0, 0.26
+//             ±0.10 s later) with 0.59 wrecks a ship a race for 0.83. Works
+//             was left at 0.3: its acceptance holds, and the guns are what
+//             a Works race looks like. What separates Club from Works
+//             is `fancy`, below. In Club, with its favourites, 200 seasons
+//             each at 0.5, 0.8 and 1: the searcher takes 33%, 37% and 35%
+//             (±3.4, so nothing), and a ship is wrecked 0.93, 0.79 and 0.72
+//             times a race — a rival that believes less of the table buys
+//             less armour. Club stays at 1: nothing was gained by moving it.
 //   pride     seconds a race a **signature** mod is worth to its rival on top
 //             of what it does, for each star: how far it will go to be itself.
 //             A rival with none is nine of the same shopper; one with a lot
@@ -1023,9 +1025,9 @@ export const RIVAL_MINDS: Record<
 //             was being raised to 1.1 when three alike made a mod and a
 //             signature was hard to come by; one copy a mod made it easy,
 //             and 1.1 is now only more guns. All of that was measured before
-//             Club's rivals had favourites and with `spread` at 1: as Club is
-//             now a ship is wrecked 0.79 times a race at 0.7, and has two
-//             signature mods by race six 79% of the time.)
+//             Club's rivals had favourites: as Club is now a ship is wrecked
+//             0.72 times a race at 0.7, and a rival has two signature mods
+//             by race six 79% of the time.)
 //   misjudge  how wrong it is about what things are worth: each rival, each
 //             season, likes each part more or less than it should by a factor
 //             drawn from its own dice, e^(misjudge × a normal draw). It only
@@ -1048,14 +1050,17 @@ export const RIVAL_MINDS: Record<
 //             70% of titles where it had 22% (100 seasons each); never
 //             rerolling left the regular where it was. This moves the
 //             regular and leaves a field to beat. 200 seasons each (seeds 1000 on, `arena:ladder
-//             --league club`), Club without it (`fancy` 0, `spread` 1) and
-//             as it is (0.7 and 0.8): the casual who rerolls reaches race
-//             nine 25% and 45% of the time; the regular, who also buys
-//             experience, 40% and 62%, for 1% ±0.7 and 3% ±1.1 of titles;
-//             the searcher takes 23% ±3.0 and 37% ±3.4. And the field is
-//             more level for it: the rivals' average ranks run from 3.83 to
-//             7.68 without, 4.31 to 6.21 with, and the winner of race one
-//             takes the title 26% and 20% of the time (`arena:census`).
+//             --league club`), Club at 0 and at 0.7, as it is: the casual
+//             who rerolls reaches race nine 25% and 52% of the time; the
+//             regular, who also buys experience, 40% and 65%, for 1% ±0.7
+//             and 2% ±1.0 of titles; the searcher takes 23% ±3.0 and 35%
+//             ±3.4 — and 38% ±3.4 at 0.5, so past a half it is the regular
+//             that moves and not the searcher. A Works field given the same
+//             0.7 gives the searcher 35% ±4.8 where it had 13% (100
+//             seasons): this number is the whole step from Works to Club.
+//             And the field is more level for it: the rivals' average ranks
+//             run from 3.83 to 7.68 without and 4.43 to 6.44 with, and a
+//             ship is wrecked 0.57 and 0.72 times a race (`arena:census`).
 //   sells     1: a weak mod is swapped out for a better one and sold.
 //   spends    1: it spends down before the end; 0: it banks to the last.
 //   idle      credits it leaves in its pocket every visit and never spends.
@@ -1090,7 +1095,7 @@ export interface LeagueDef {
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
   rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 0.8, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
   works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
 };
 
@@ -1104,11 +1109,11 @@ export const DEFAULT_LEAGUE: 'rookie' | 'club' | 'works' = 'club';
  * script that fits what is new, pace first, collects spares, and never
  * rerolls or buys experience (`casual`) should reach race nine at least half
  * the time. Measured on 200 seasons a script (seeds 1000 on, 2026-12-15,
- * `npm run arena:ladder -- --league L`): in Rookie it does 76% of the time,
- * in Club 16%; one that buys the leftmost thing it can afford (`novice`)
+ * `npm run arena:ladder -- --league L`): in Rookie it does 77% of the time,
+ * in Club 15%; one that buys the leftmost thing it can afford (`novice`)
  * does 21% and 1%. Club is a middle league now and not a wall — the same
- * player who has found rerolls reaches race nine in 45% of Club seasons, and
- * with experience too in 62% — but it is the second league, not the first.
+ * player who has found rerolls reaches race nine in 52% of Club seasons, and
+ * with experience too in 65% — but it is the second league, not the first.
  * (Rookie is gentle to the point of a walkover for that player: 63% of
  * titles with rerolls alone.) Club and Works are on the same sheet, and what
  * was last chosen is remembered.
