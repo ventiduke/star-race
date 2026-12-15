@@ -1066,7 +1066,7 @@ export interface LeagueDef {
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
   rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.5, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
+  club: { name: 'Club', rerolls: 3, spread: 0.8, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.5 },
   works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 2 },
 };
 

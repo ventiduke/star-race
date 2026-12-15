@@ -1132,8 +1132,8 @@ was simply given more could not be learned from.
 | Buys experience (`levels`) | **never** | yes, the moment its ship is full | yes |
 | Paid rerolls a visit, at most | 0 | 3 | 30 |
 | How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
-| What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.5 | 0 |
-| How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
+| What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
+| How much of what a lap does not show it believes (`spread`) | all of it | 0.8 | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
 | Sells and swaps | no | yes | yes |
 | Spends down before the end | no, and leaves 4 in its pocket | yes | yes |

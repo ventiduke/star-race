@@ -231,6 +231,8 @@ describe('the sheet a season starts from', () => {
       if (def.rerolls > 0) expect(line).toContain(`reroll up to ${def.rerolls} times a visit`);
       expect(line.includes('swap weak mods out')).toBe(def.sells > 0);
       if (def.idle > 0) expect(line).toContain(`leave ◈ ${def.idle} unspent`);
+      // A league whose rivals have favourites says they fly them, and no other league does.
+      expect(line.includes('fly parts they overrate')).toBe(def.fancy > 0);
       // Two lines beside the league's name on the narrowest phone.
       expect(line.length).toBeLessThanOrEqual(100);
     }
