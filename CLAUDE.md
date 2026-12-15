@@ -67,20 +67,29 @@ src/arena/     THE GAME.
                door to meta/profile.ts;
                run.ts is pure, and so are venue.ts, which names where each stage
                of a season is flown, and roadside.ts, which says where each stretch
-               is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is a
-               race to watch and not before (stageKit.ts is the only file that
+               is and where a gravity well's hole stands; stageLoader.ts fetches the 3D stage when there is
+               something to watch on it and not before — a race, or the turntable of
+               the screen a season starts from (stageKit.ts is the only file that
                names three.js); device.ts is full screen, the
                home screen and the wake lock.
   ui/          The one-screen garage, shop.ts (five whole cards side by side, a Buy
                button on each: nothing about an offer is said only in a panel),
                the route screen, the race HUD, sheet.ts (the one thing laid over
-               the game: results.ts, dash.ts and setup.ts describe their sheets as
-               data — setup.ts is the sheet a season starts from: three hulls,
-               three leagues, Start, every word of it the sim's), dash.ts (the
+               the game: results.ts and dash.ts describe their sheets as data),
+               preseason.ts (the screen a season starts from, in `#pre`: three
+               hulls, three leagues, the look — paint, trim, coat, badge, number —
+               with what is locked shown locked, the pass as a chip, Start; the
+               ship in its middle is the 3D turntable under the screen, and a
+               drawing until that arrives; `passStubSheet` there is a stand-in for
+               the pass's own sheet), setup.ts (a league in words: `leagueLine`
+               the sentence, `leagueFacts` the few words a button has room for),
+               looks.ts (the player's `ShipLook` from a hull and the profile's
+               look; `badgeOf(id)` for a list), dash.ts (the
                dash, drawn flat on a canvas of its own), and audio.ts: every sound,
                synthesised, no files. tokens.css holds every size, gap and colour;
-               sheets.css and shop.css are written on it, arena.css is the rest.
-  main.ts      New-season sheet → garage → race → results, and a cursor through a
+               sheets.css, shop.css and preseason.css are written on it, arena.css
+               is the rest.
+  main.ts      New-season screen → garage → race → results, and a cursor through a
                film. Imports nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
@@ -213,16 +222,30 @@ right)` and `release()` hold its two buttons for a script; `open(season)` puts a
 whole season in place, which is how a script reaches a particular screen;
 `sound().heard` is the last few sounds a tap made; `state()` also says whether
 the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
-being kept `awake`. A season starts from a sheet, and `state().mode` is
+being kept `awake`. A season starts from a screen of its own
+(`ui/preseason.ts`), and `state().mode` is
 `'setup'` while it is up: `setup()` puts it up as "New season" does,
 `choose({ hull, league })` picks either or both by id, and `start(seed?)` is
 its Start button — with a seed, a known season; `state().hull` and `.league`
 are what the season being played was started with, and `.choice` what the
-sheet has picked (it opens on the profile's `setup`, and on Rookie the first
-time). `state()` has the player's `credits` and fitted `parts` and no more of
+screen has picked (it opens on the profile's `setup`, and on Rookie the first
+time). The look: `state().look` is what the player's ship wears, as the
+profile keeps it (`{ paint, trim, finish, pattern, emblem, plate, number,
+title }`, all keys of `meta/cosmetics.ts`), in any mode; on that screen
+`wear('paint:sky')` puts a thing on by its id as a tap on it would — `true` if
+it is now worn, `false` and nothing changed if it is not owned — and
+`wear({ number: 42 })` sets the number; `lookTab('paint' | 'trim' | 'coat' |
+'badge' | 'number')` opens a group of looks and `state().lookTab` says which is
+open; `turn(angle)` holds the ship on its turntable at an angle in radians
+and `turn()` lets it go; `state().pass` is where the pass stands. To open the
+game on a particular profile — some tiers reached, a look worn — a script
+writes `localStorage['star-race.profile.v1']` before the page loads
+(`{ v: 2, renown: 3300, look: {…}, setup: {…} }`: anything missing takes its
+default, and a look that is not owned at that Renown is not worn), which is
+how `arena-ui-check`'s `looks` scene does it. `state()` has the player's `credits` and fitted `parts` and no more of
 the garage: the bench and the spares are read from the run the page keeps
 (`localStorage['star-race.run']`). `?seed=7` starts a known season with no
-sheet, on the stock hull and league whoever opens it
+screen before it, on the stock hull and league whoever opens it
 (`?seed=7&hull=anvil&league=works` names them), or picks it up where it was
 left. The classic page has `window.__race` with `state()`,
 `setCamera(mode)`, `seek(share)` and `hold(bool)`. `?track=halo` flies the pacing lap on any circuit
@@ -230,7 +253,10 @@ whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
 
 **Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
-new-season sheet (and starts a season from it), the garage, the shop in every
+screen a season starts from (every group of looks, a locked thing tapped, the
+drawing that stands in for the turntable, a season started from it — and, in
+the `looks` scene, a profile at tier eleven, the pass chip, and that look
+followed into the garage, a race and its results), the garage, the shop in every
 state a card can be in — fits now, to the bench, a spare, the spare that adds
 a star, no room and its way out, every star, cannot be afforded, all sold —
 and one purchase from the card to the slot it took, the route sheet, a race,

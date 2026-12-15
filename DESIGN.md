@@ -1380,29 +1380,86 @@ season pays before the hull's first season and before any contract.
 
 ## What the player sees
 
-**A season starts from a sheet.** With no season to pick up, and from _New
-season_ when one has ended, the game asks the two things that are chosen once
-and kept: **the hull** — three, each with its name and its one rule, as
-`HULL_TRAITS` has it — and **the league** — three, each with one line made
-from the numbers that league is (Club's: _Rivals reroll up to 3 times a visit,
-swap weak mods out, spend it all and fly parts they overrate_), so a league
-that is retuned says so without
-anybody rewriting it. The sheet's header says what does not change between
-leagues: the pay and the parts. A league that also held the rivals' pace back
-would print that on its card, in amber; none does today. One button, _Start_,
-with what is about to be started written on it. What was chosen is remembered
-with the player's settings and is what the sheet opens on next time. **The
-first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the league the
-balance tools fly: a first season has to be one that somebody who has not
-found the reroll button can survive. Measured on 200 seasons a script, a
-player who fits what is new, pace first, collects spares and never rerolls or
-buys experience reaches race nine in 77% of Rookie seasons and
-15% of Club ones. Club is the second league. An
-address that names a seed (`?seed=7`) skips the sheet — a seed is one season,
-on the usual hull in the usual league, unless the address names those too
-(`&hull=anvil&league=works`). It is a plain sheet on purpose: the pre-season
-screen with the ship on a turntable replaces it, and is handed the same
-choice.
+**A season starts from a screen of its own.** With no season to pick up, and
+from _New season_ when one has ended, the game shows one screen, made for a
+phone on its side from 640 by 340 upward, on which three things are chosen and
+one button starts. Two of them change play and are kept for the whole season;
+the third changes nothing but what the ship looks like.
+
+- **Left, the hull** — headed _Hull · changes how it flies_: three cards, each
+  with the hull seen from above, its name, the name of its rule and the rule
+  itself as `HULL_TRAITS` has it. All three are on screen at once and none is
+  ever locked.
+- **Along the bottom, the league** — three buttons side by side, each with its
+  name, what it pays in Renown (_×1.4 Renown_) and what its rivals do, said in
+  two or three words a fact under the one word _Rivals_ at the left: _no
+  rerolls · keep first fit · ◈ 4 unspent · often misjudge_ against _30 rerolls
+  · swap weak mods · spend all · rarely misjudge_. The words are made from the
+  numbers the league is (`leagueFacts` in `ui/setup.ts`, from the same table
+  as the sentence `leagueLine` makes, which is what a screen reader is given),
+  so a league that is retuned says so without anybody rewriting it. **Facts,
+  not three sentences**: a sentence a league is 95 letters, three of them do
+  not fit a phone at a size that can be read, and the choice is a comparison —
+  so every league's facts are on screen together and nothing is behind a tap.
+  A league that also held the rivals' pace back would say _held to 95% pace_
+  among them; none does today.
+- **In the middle, the ship**, on a turntable, wearing what is chosen: the 3D
+  stage, fetched as the screen opens, with the ship fitted to the window the
+  panels leave. It turns by itself and under a finger. A Lantern stands there
+  with its shield up — its rule is in the picture. **Until the stage has
+  arrived, and for good where there is no WebGL, the ship is a drawing** —
+  the hull from above in the paint, the trim laid on by the pattern, the badge
+  and the number — so the screen is whole from its first frame and nothing
+  waits on three.js. Under the ship, a plate: its number as it is lettered,
+  its badge, its hull and that hull's rule.
+- **Right, the look** — headed _Look · changes nothing but looks_: five tabs,
+  **each showing what is worn in it** (the paint, the trim, the coat as a
+  small panel of the hull, the badge, the number as it is lettered), so the
+  whole look is read off the tabs and off the ship with nothing opened. One
+  is open at a time: _Paint_ (twelve), _Trim_ (five), _Coat_ (the five
+  patterns and the four finishes), _Badge_ (twelve and none) and _Number_
+  (the three plates, and the number stepped by one or by ten past every
+  number a rival flies). Each thing is a picture of itself at least 44 px
+  square. **A thing that has to be earned is shown, as the colour or the shape
+  it is, with a padlock and the tier that gives it (_Tier 7_), and cannot be
+  put on**: a tap on it sounds the refusal and its heading says _Bronze ·
+  unlocks at Tier 1_. From 320 px of height every paint and every badge is on
+  screen at once in three rows; under that there are two rows, which slide
+  sideways and fade at the edge that has more. A trim that cannot be seen —
+  no pattern to lay it, or a paint too near it — says so beside its name.
+- **Along the top**: _New season_; **who is on the grid** — the nine rivals'
+  tags under the hull each flies, three and three and three, each underlined
+  in its colour; and **the pass as a chip** — the tier, a bar toward the next
+  and what the next gives (_Next · Bronze paint_). The chip opens the pass.
+  (Today that is a stand-in on the ordinary sheet — where the pass stands and
+  the next five things it gives; the pass's own sheet takes its place.)
+- **Bottom right, _Start season_**, always on the screen, with what is about
+  to be started written under it (_Anvil · Works_).
+
+What is worn is kept in the profile the instant it is put on; the hull and the
+league are kept when the season is started, and are what the screen opens on
+next time. **The first time, it opens on Rookie** (`FIRST_LEAGUE`), not on the
+league the balance tools fly: measured on 200 seasons a script, a player who
+fits what is new, pace first, collects spares and never rerolls or buys
+experience reaches race nine in 77% of Rookie seasons and 15% of Club ones,
+and a first season has to be one that somebody who has not found the reroll
+button can survive. Club is the second league. An address that names a seed (`?seed=7`) skips
+the screen — a seed is one season, on the usual hull in the usual league,
+unless the address names those too (`&hull=anvil&league=works`) — and that
+season is flown in the look the profile holds.
+
+**The look goes where the ship goes.** On the stage the player's hull is the
+paint, with the trim laid on by the pattern, in the finish, carrying the badge
+and the number as its plate letters it. On a paint too pale for white — Sky,
+Orchid, Coral — what is written on the hull is dark (`ShipLook.ink`; white
+wherever white has a contrast of 2.2 or more on the paint, which is every
+other paint and every rival). Off the stage the paint is the colour of the
+player's row and marker everywhere, as it always was, and **the badge stands
+before _You_ wherever the player is named**: the order in a race, the field
+beside the garage, a race's results, the season's table, what the dash gave.
+The garage heads the ship with its number as the hull letters it, and the
+player's marker in the dash wears its trim down the middle. A finish is light
+and is seen only on the stage. Rivals are painted as they always were.
 
 **The garage is one pane, held on its side.**
 
@@ -1704,8 +1761,9 @@ barrel is a Pulse Laser and a drum at the tail a Mine Layer; a dish, a whip,
 a dome and a probe are the four navigators. Two stars and three are a size
 bigger and a pip of the same light. A part with no shape yet — one a later
 faction brings — is drawn as its type's plain one, in the right colour and
-the right place. A look can also carry a finish and a mark beside the number;
-nothing chooses either yet. Which of this a pattern, a mark or a part shows
+the right place. A look also carries a finish, a mark beside the number and
+the way the number is lettered: the player's are chosen on the screen a
+season starts from. Which of this a pattern, a mark or a part shows
 from the height the race is watched from is limited: colour and silhouette
 carry; the rest is for the finish, the Follow camera and the turntable.
 
