@@ -20,7 +20,6 @@ import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery'
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
 import { canFullscreen, createWake, isInstalled, isTouch, toggleFullscreen } from './app/device';
 import {
-  applySeason,
   beginSeason as countSeason,
   choiceFrom,
   hasSeen,
@@ -33,7 +32,6 @@ import {
   withSettings,
   STOCK_CHOICE,
   withSetup,
-  type Applied,
   type Hint,
   type SeasonChoice,
   type View,
@@ -68,7 +66,6 @@ import {
   circuitOf,
   dashDue,
   endStage,
-  finishSeason as runToTheEnd,
   newDash,
   newSeason,
   playerOf,
@@ -85,7 +82,7 @@ import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
 import { liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
-import { summaryOf } from './sim/summary';
+import { endSeason, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor } from './ui/looks';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
@@ -287,21 +284,13 @@ function keep(stand?: Stand): void {
 
 /**
  * Pay a season into the profile: Renown, records, titles, contracts
- * (`applySeason`). A season the player was cut from is run to its end without
- * them first, so that it has a final place to be paid for — a few races with
- * no film, on this thread, as the season ends. Paid once, however often this
- * is called for the same number; a season with no number is not paid.
- *
- * What comes back is what the season's own sheet will want to say: what was
- * paid and for what, the tiers reached, the titles, the contracts. Nothing
- * shows it yet.
+ * (`app/seasonEnd.ts`). A season the player was cut from is run to its end
+ * without them first — a few races with no film, on this thread — so that it
+ * has a champion and a final place. Paid once, however often this is called
+ * for the same number; a season with no number is not paid. What comes back
+ * is what the season's sheet says.
  */
-function paySeason(of: Season, id: number): Applied | undefined {
-  if (id <= 0) return undefined;
-  const applied = applySeason(store.profile, summaryOf(runToTheEnd(of, { film: false })), id);
-  store.update(() => applied.profile);
-  return applied;
-}
+const paySeason = (of: Season, id: number): SeasonEnd => endSeason(store, of, id);
 
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
 function startSeason(seed: number, setup: SeasonChoice): Season {
@@ -550,10 +539,11 @@ function finishSeason(): void {
   hud.stop();
   setScreen('garage');
   garage.clear();
-  paySeason(season, seasonId);
-  store.clearRun();
-  sheets.open(overSheet(season), (act) => {
+  // The season stays kept until New season: a reload here comes back to this sheet, and pays nothing twice.
+  const end = paySeason(season, seasonId);
+  sheets.open(overSheet(end.final), (act) => {
     if (act !== 'new') return;
+    store.clearRun();
     sheets.close();
     askSetup();
   });
@@ -1181,11 +1171,13 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-// Pick up where it was left: on a sheet if a race or a dash had been run, in the garage if not —
-// and with nothing to pick up, at the sheet a season starts from.
+// Pick up where it was left: on a sheet if a race or a dash had been run, on the season's own sheet if it
+// had ended, in the garage if not — and with nothing to pick up, at the sheet a season starts from.
 const moment = resumed === undefined ? undefined : momentOf(resumed);
 if (asking) {
   askSetup();
+} else if (season.over) {
+  finishSeason();
 } else if (moment?.at === 'results') {
   resumeResults(moment.result);
 } else if (moment?.at === 'dashdone') {
@@ -1272,6 +1264,8 @@ window.__arena = {
     reel = undefined;
     dash = undefined;
     dashEnded = undefined;
+    // As New season would: a season that had ended is let go.
+    if (season.over) store.clearRun();
     askSetup();
   },
   /** On that screen: pick a hull, a league, or both — by id, as `state().choice` gives them. */

@@ -17,6 +17,7 @@ import {
 } from '../../src/arena/app/profile';
 import { momentOf, runRound } from '../../src/arena/app/run';
 import { createStore, isSeason, PROFILE_KEY, RUN_KEY, RUN_VERSION, type Backend } from '../../src/arena/app/store';
+import { endSeason } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { DEFAULT_HULL, HULL_IDS } from '../../src/arena/sim/hulls';
 import { dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
@@ -127,9 +128,57 @@ describe('the season, kept', () => {
     }
   });
 
-  it('does not call a finished season lost', () => {
-    const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season: { ...newSeason(3), over: true } }) });
+  it('keeps a finished season, for its sheet, until it is cleared — standing nowhere but there', () => {
+    const over = { ...newSeason(3), over: true };
+    const backend = memory({ [RUN_KEY]: JSON.stringify({ v: RUN_VERSION, season: over, id: 4, stand: { kind: 'results' } }) });
+    expect(createStore(backend).loadRun()).toEqual({ run: { season: over, id: 4 }, lost: false });
+    createStore(backend).clearRun();
     expect(createStore(backend).loadRun()).toEqual({ run: undefined, lost: false });
+  });
+
+  it('shows the end of a season again after a reload on its sheet, and pays it once', () => {
+    const backend = memory();
+    const first = createStore(backend);
+    const begun = beginSeason(first.profile);
+    first.update(() => begun.profile);
+    // A season the player is cut from: nothing fitted and no points, so the first cut takes them.
+    let season = newSeason(21, { league: 'club' });
+    season = { ...season, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, style: undefined } : racer)) };
+    first.saveRun({ season, id: begun.id });
+    while (!season.over) {
+      season = playRound(season, undefined, false, { film: false }).season;
+      first.saveRun({ season, id: begun.id });
+    }
+    const cut = season.racers.find((racer) => racer.isPlayer)?.out === true;
+    // The season's sheet goes up: run to its end, and paid.
+    const shown = endSeason(first, season, begun.id);
+    expect(shown.applied?.paid).toBe(true);
+    const renown = first.profile.renown;
+    expect(renown).toBe(shown.applied?.earned.total);
+    // The player was cut; the season it shows has still been flown to its last race, and somebody won it.
+    expect(summaryOf(shown.final).complete).toBe(true);
+    expect(summaryOf(shown.final).championName).toBeTruthy();
+    expect(cut).toBe(true);
+    expect(shown.final.racers.find((racer) => racer.isPlayer)?.out).toBe(true);
+
+    // A reload on the sheet: the finished season is there to show again, under its number.
+    const second = createStore(backend);
+    const back = second.loadRun().run;
+    expect(back?.season.over).toBe(true);
+    expect(back?.id).toBe(begun.id);
+    const again = endSeason(second, back?.season as Season, back?.id as number);
+    // The same sheet: the same table, the same earnings, the same tiers — and nothing paid twice.
+    expect(again.applied?.paid).toBe(false);
+    expect(again.applied?.earned).toEqual(shown.applied?.earned);
+    expect(again.applied?.unlocked).toEqual(shown.applied?.unlocked);
+    expect(summaryOf(again.final).table).toEqual(summaryOf(shown.final).table);
+    expect(second.profile.renown).toBe(renown);
+    expect(createStore(backend).profile.renown).toBe(renown);
+
+    // New season is pressed: the finished season is let go, and a reload finds nothing to show.
+    second.clearRun();
+    expect(createStore(backend).loadRun().run).toBeUndefined();
+    expect(createStore(backend).profile.renown).toBe(renown);
   });
 
   it('is gone when it is cleared', () => {

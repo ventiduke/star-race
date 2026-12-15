@@ -18,6 +18,9 @@
 //                          the season does can drop it.
 //
 // A run is written the moment a season is made, and again whenever it moves.
+// A season that has ended is kept too, until the player presses New season:
+// coming back on the season's own sheet finds that sheet again (the pass pays
+// a season by its number, once, so showing it again pays nothing twice).
 // It also says where the season *stands* when that is not "in the garage": a
 // race is committed when it is run, not when its sheet is closed, so a reload
 // on the results cannot be used to take the same race again on the same dice
@@ -80,7 +83,7 @@ export interface Loaded {
 export interface Store {
   loadRun(): Loaded;
   saveRun(run: Run): void;
-  /** The season is over: there is nothing to come back to. */
+  /** The season is over and its sheet has been left: there is nothing to come back to. */
   clearRun(): void;
   readonly profile: Profile;
   /** Change the profile and keep it. */
@@ -217,12 +220,8 @@ export function createStore(backend: Backend | undefined): Store {
         return { run: undefined, lost: true };
       }
       const season = stored['season'];
-      // A season that had ended is not one that was lost.
-      if (season.over) {
-        drop(RUN_KEY);
-        return { run: undefined, lost };
-      }
-      const stand = standOf(stored['stand'], season);
+      // A season that had ended is kept, for its sheet, until New season is pressed; it stands nowhere but there.
+      const stand = season.over ? undefined : standOf(stored['stand'], season);
       const id = stored['id'];
       const numbered = typeof id === 'number' && Number.isInteger(id) && id > 0 ? { id } : {};
       return { run: { season, ...(stand === undefined ? {} : { stand }), ...numbered }, lost };
