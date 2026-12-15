@@ -186,32 +186,6 @@ export function resultSheet(result: RoundResult, renown?: RoundRenown): SheetSpe
   };
 }
 
-/** The season is over: where it ended, and the table. */
-export function overSheet(season: Season): SheetSpec {
-  const me = playerOf(season);
-  const table = standings(season);
-  const rank = table.findIndex((racer) => racer.isPlayer) + 1;
-  const won = rank === 1 && !me.out;
-  const rows = table
-    .map((racer, i) => {
-      const look = lookOf(racer.id);
-      return `<li class="${racer.isPlayer ? 'me' : ''} ${racer.out ? 'out' : ''}" style="--c:${cssOf(look.primary)}">
-        <i>${i + 1}</i><span>${badgeOf(racer.id)}${racer.isPlayer ? 'You' : racer.name}</span>
-        <em>${racer.out ? 'cut' : ''}</em><b>${racer.points}</b>
-      </li>`;
-    })
-    .join('');
-  return {
-    kind: 'over',
-    ...(won ? { tone: 'won' as const } : me.out ? { tone: 'lost' as const } : {}),
-    title: me.out ? `Cut — ${ordinal(rank)}` : won ? 'Champion' : `${ordinal(rank)} in the championship`,
-    label: 'Season over',
-    detail: count(me.points, 'point'),
-    body: `<ol class="res-order">${rows}</ol>`,
-    actions: [{ act: 'new', label: 'New season' }],
-  };
-}
-
 const AUGMENT_KIND: Record<string, string> = {
   ship: 'The ship',
   money: 'The money',

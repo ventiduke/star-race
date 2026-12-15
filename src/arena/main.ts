@@ -15,6 +15,7 @@ import './ui/arena.css';
 import './ui/sheets.css';
 import './ui/shop.css';
 import './ui/preseason.css';
+import './ui/pass.css';
 
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
@@ -88,7 +89,8 @@ import { roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
 import { RULE_LINE } from './ui/partText';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
-import { augmentSheet, overSheet, resultSheet } from './ui/results';
+import { augmentSheet, resultSheet } from './ui/results';
+import { seasonSheet } from './ui/summary';
 import { STRETCH_NAME } from './ui/route';
 import { mountPreseason, passStubSheet, type LookTab } from './ui/preseason';
 import { mountSheets } from './ui/sheet';
@@ -548,12 +550,30 @@ function finishSeason(): void {
   garage.clear();
   // The season stays kept until New season: a reload here comes back to this sheet, and pays nothing twice.
   const end = paySeason(season, seasonId);
-  sheets.open(overSheet(end.final), (act) => {
-    if (act !== 'new') return;
-    store.clearRun();
-    sheets.close();
-    askSetup();
-  });
+  const show = (animate: boolean): void =>
+    sheets.open(seasonSheet({ final: end.final, applied: end.applied, look: store.profile.look, animate }), (act, key) => {
+      if (act === 'wearit') {
+        // One tap to wear a thing the season gave: kept at once, and the sheet says it is worn.
+        const next = putOn(key);
+        if (next) say('pick');
+        else say('no');
+        show(false);
+      } else if (act === 'new') {
+        store.clearRun();
+        sheets.close();
+        askSetup();
+      }
+    });
+  show(true);
+}
+
+/** Wear a thing by its id (`paint:bronze`, `title:club`): kept in the profile, and on the ship. False, and nothing changed, for a thing not owned. */
+function putOn(id: string): boolean {
+  const item = itemOf(id);
+  if (item === undefined) return false;
+  store.update((profile) => withLook(profile, { [item.kind]: item.key }));
+  dress(season);
+  return (store.profile.look as unknown as Record<string, string>)[item.kind] === item.key;
 }
 
 /**

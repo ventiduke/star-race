@@ -23,7 +23,7 @@
 // depend on (a global install is found by itself), so it is not part of
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
-// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, fresh,
+// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, end, fresh,
 // nine, levelup, shops, late, cut, out, solo, dash): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
@@ -605,6 +605,74 @@ for (const phone of PHONES) {
       await staged(page);
       await snap(page, 'new-season-again');
       await page.close();
+    },
+    // The season's own sheet: as champion with two tiers and more gained, a thing worn from it, a reload on it (the
+    // same sheet, nothing paid twice), New season wearing it; as a player cut at the first cut, the champion named;
+    // and a first season that ended somewhere in the table.
+    async end() {
+      const page = await open('endchamp', { v: 2, renown: saves._pass.nearTwo });
+      await until(page, ['over']);
+      const read = () =>
+        page.evaluate(() => ({
+          title: (document.querySelector('#modal .sh-title')?.textContent ?? '').trim(),
+          say: (document.querySelector('#modal .sh-say')?.textContent ?? '').replace(/\s+/g, ' '),
+          cards: [...document.querySelectorAll('#modal .pr-card [data-do=wearit]')].map((button) => button.getAttribute('data-k')),
+          crowned: document.querySelectorAll('#modal .ss-table li.champ').length,
+          pass: window.__arena.state().pass,
+          look: window.__arena.state().look,
+        }));
+      const first = await read();
+      const tiers = first.cards.filter((id) => !id.startsWith('title:')).length;
+      if (first.title !== 'Champion' || first.crowned !== 1 || tiers < 2) {
+        errors.push(`${phone.name} end: the champion's sheet says "${first.title}", crowns ${first.crowned} rows and pictures ${tiers} tiers (wanted two at least)`);
+      }
+      await snap(page, 'season-champion');
+      // One tap to wear the first thing it gave.
+      const id = first.cards[0];
+      await tap(page, '#modal .pr-card [data-do=wearit]');
+      const worn = await read();
+      const [kind, key] = id.split(':');
+      if (worn.look[kind] !== key) errors.push(`${phone.name} end: Wear on ${id} left ${kind} as ${worn.look[kind]}`);
+      await snap(page, 'season-worn');
+      await page.evaluate(() => {
+        const body = document.querySelector('#modal .sh-body');
+        if (body !== null) body.scrollTop = body.scrollHeight;
+      });
+      await snap(page, 'season-champion-end');
+      // A reload on the sheet: the same sheet, and the pass where it was.
+      await page.reload();
+      await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
+      await until(page, ['over']);
+      await page.waitForTimeout(700);
+      const again = await read();
+      if (again.title !== first.title || JSON.stringify(again.pass) !== JSON.stringify(worn.pass) || again.look[kind] !== key) {
+        errors.push(`${phone.name} end: after a reload the sheet says "${again.title}" at ${JSON.stringify(again.pass)}, not "${first.title}" at ${JSON.stringify(worn.pass)}, wearing ${again.look[kind]}`);
+      }
+      await tap(page, '[data-do=new]');
+      await until(page, ['setup']);
+      await staged(page);
+      const next = await page.evaluate(() => window.__arena.state().look);
+      if (next[kind] !== key) errors.push(`${phone.name} end: the next season's screen opened wearing ${kind} ${next[kind]}, not the ${key} put on`);
+      await snap(page, 'new-season-worn');
+      await page.close();
+
+      const cut = await open('endcut');
+      await until(cut, ['over']);
+      const told = await cut.evaluate(() => ({
+        title: (document.querySelector('#modal .sh-title')?.textContent ?? '').trim(),
+        say: (document.querySelector('#modal .sh-say')?.textContent ?? '').replace(/\s+/g, ' '),
+        crowned: (document.querySelector('#modal .ss-table li.champ')?.textContent ?? '').replace(/\s+/g, ' '),
+      }));
+      if (!/^Cut/.test(told.title) || !/won it/.test(told.say) || !/Champion/.test(told.crowned)) {
+        errors.push(`${phone.name} end: a cut player's sheet says "${told.title}" / "${told.say}", and crowns "${told.crowned}"`);
+      }
+      await snap(cut, 'season-cut');
+      await cut.close();
+
+      const mid = await open('endmid');
+      await until(mid, ['over']);
+      await snap(mid, 'season-first');
+      await mid.close();
     },
     async cut() {
       const page = await open('r7');

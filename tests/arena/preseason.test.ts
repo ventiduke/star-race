@@ -31,7 +31,7 @@ import {
   type LookTab,
   type PreFace,
 } from '../../src/arena/ui/preseason';
-import { overSheet } from '../../src/arena/ui/results';
+import { seasonSheet } from '../../src/arena/ui/summary';
 import { leagueFacts } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { lookKey, lookOf, setPlayerLook } from '../../src/render3d/livery';
@@ -373,7 +373,7 @@ describe('the look, wherever the player is named', () => {
   it('is in the table a season ends on, and in the field beside the garage', () => {
     setPlayerLook(lookFor('anvil', liveryOf({ ...DEFAULT_LOOK, paint: 'heather', emblem: 'chevron', plate: 'slant', number: '42' })));
     const table = document.createElement('div');
-    table.innerHTML = sheetHtml(overSheet(newSeason(5)));
+    table.innerHTML = sheetHtml(seasonSheet({ final: newSeason(5), applied: undefined, look: DEFAULT_LOOK, animate: false }));
     const rows = [...table.querySelectorAll<HTMLElement>('.res-order li')];
     expect(rows).toHaveLength(RIVALS.length + 1);
     expect(rows.filter((row) => row.querySelector('.bdg') !== null).map((row) => row.className.trim())).toEqual(['me']);

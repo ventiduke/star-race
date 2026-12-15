@@ -98,8 +98,19 @@ export function mountSheets(root: HTMLElement): Sheets {
 
   return {
     open(spec, handler) {
+      // The same sheet drawn again — something on it was tapped and it says so now — stays where it was scrolled to.
+      const was = on !== undefined ? root.querySelector<HTMLElement>(`.sh-${spec.kind} .sh-body`) : null;
       on = handler;
+      const kept = was?.scrollTop ?? 0;
+      const slid = [...root.querySelectorAll<HTMLElement>('.sh-body [data-slide]')].map((el) => el.scrollLeft);
       root.innerHTML = sheetHtml(spec);
+      if (was !== null) {
+        const body = root.querySelector<HTMLElement>('.sh-body');
+        if (body !== null) body.scrollTop = kept;
+        root.querySelectorAll<HTMLElement>('.sh-body [data-slide]').forEach((el, i) => {
+          el.scrollLeft = slid[i] ?? el.scrollLeft;
+        });
+      }
       root.classList.add('on');
       edges();
       // And once more when it has been laid out with its fonts.

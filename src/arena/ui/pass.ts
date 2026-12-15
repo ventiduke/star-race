@@ -11,10 +11,13 @@
 // draws nothing itself; the shell (`main.ts`) hands in the profile.
 
 import type { Contract } from '../meta/contracts';
+import type { Item, Look } from '../meta/cosmetics';
 import { contractsFinishedBy, type Profile } from '../meta/profile';
 import { leagueTimes, renownGain } from '../meta/renown';
 import type { SeasonSummary } from '../sim/summary';
 import type { League } from '../sim/brain';
+import type { HullId } from '../sim/hulls';
+import { badgeSvg, flatShip, rewardName } from './preseason';
 
 const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -56,4 +59,48 @@ export function contractsDoneHtml(round: RoundRenown | undefined): string {
       </div>`,
     )
     .join('');
+}
+
+// ---------------------------------------------------------------------------
+// A reward, as it will look
+// ---------------------------------------------------------------------------
+
+/**
+ * A thing to wear, pictured as it will look: a paint, a trim, a pattern or a
+ * finish on the player's own ship, in the rest of what they wear; a badge as
+ * its glyph; a number plate as their number lettered that way; a title as its
+ * words. A trim is laid on by a pattern, so on a ship with none it is shown on
+ * the plain stripe, and `note` says so.
+ */
+export function rewardPicture(item: Item, look: Look, hull: HullId): { readonly html: string; readonly note: string } {
+  switch (item.kind) {
+    case 'emblem':
+      return { html: `<span class="pr-pic pr-glyph">${badgeSvg(item.path ?? '')}</span>`, note: '' };
+    case 'plate':
+      return { html: `<span class="pr-pic pr-plate"><b class="num plate-${item.key}">${esc(look.number)}</b></span>`, note: '' };
+    case 'title':
+      return { html: `<span class="pr-pic pr-title"><b>${esc(item.name)}</b></span>`, note: '' };
+    default: {
+      const solid = item.kind === 'trim' && look.pattern === 'solid';
+      const worn: Look = { ...look, [item.kind]: item.key, ...(solid ? { pattern: 'stripe' as const } : {}) };
+      return { html: `<span class="pr-pic pr-ship">${flatShip(hull, worn)}</span>`, note: solid ? 'shows with a pattern' : '' };
+    }
+  }
+}
+
+/** Whether a thing is what the profile wears now. */
+export const isWorn = (item: Item, look: Look): boolean => (look as unknown as Record<string, string>)[item.kind] === item.key;
+
+/**
+ * A reward as a card: its picture, its name, where it came from, and one tap
+ * to wear it now — or that it is worn. `from` is a word or two: "Tier 4".
+ */
+export function rewardCard(item: Item, look: Look, hull: HullId, from: string): string {
+  const picture = rewardPicture(item, look, hull);
+  const worn = isWorn(item, look);
+  return `<div class="pr-card${worn ? ' worn' : ''}">
+    ${picture.html}
+    <span class="pr-name"><b>${esc(rewardName(item))}</b><i>${esc(from)}${picture.note === '' ? '' : ` · ${picture.note}`}</i></span>
+    <button class="pr-wear" data-do="wearit" data-k="${item.id}"${worn ? ' aria-pressed="true"' : ''} aria-label="${worn ? 'Worn' : 'Wear'}: ${esc(rewardName(item))}">${worn ? 'Worn' : 'Wear'}</button>
+  </div>`;
 }

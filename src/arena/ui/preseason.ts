@@ -76,8 +76,11 @@ export const hullIcon = (hull: HullId): string =>
 const LOCK =
   '<svg class="ps-lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h1.500v11h-13V10zm2.500 0h5V8a2.500 2.500 0 0 0-5 0z"/></svg>';
 
-/** How each finish takes the light, as a wash laid over whatever colour is under it. Defined once on the screen, by id. */
-const SHEENS = `<svg class="ps-defs" width="0" height="0" aria-hidden="true"><defs>
+/**
+ * How each finish takes the light, as a wash laid over whatever colour is under it. Defined once on the screen, by id —
+ * and once on any sheet that pictures a hull without this screen under it (`ui/pass.ts`): the same ids, the same washes.
+ */
+export const SHEENS = `<svg class="ps-defs" width="0" height="0" aria-hidden="true"><defs>
   <linearGradient id="ps-sheen-satin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.18"/></linearGradient>
   <linearGradient id="ps-sheen-matte" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.1"/><stop offset="1" stop-color="#000" stop-opacity="0.14"/></linearGradient>
   <linearGradient id="ps-sheen-gloss" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.1"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.72"/><stop offset="0.32" stop-color="#fff" stop-opacity="0.05"/><stop offset="1" stop-color="#000" stop-opacity="0.3"/></linearGradient>
@@ -116,14 +119,14 @@ function coatShapes(pattern: PatternKey, w: number, h: number, twin = false): st
 }
 
 /** A small panel of the hull's coat: this paint, this trim laid on it this way, taking the light this way. */
-function coatSwatch(paint: string, trim: string, pattern: PatternKey, finish: string): string {
+export function coatSwatch(paint: string, trim: string, pattern: PatternKey, finish: string): string {
   const w = 36;
   const h = 24;
   return `<svg class="ps-coat" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="${paint}"/><g fill="${trim}">${coatShapes(pattern, w, h)}</g><rect width="${w}" height="${h}" fill="url(#ps-sheen-${finish})"/></svg>`;
 }
 
 /** A badge, as a picture the colour of the words round it. Nothing for "no badge" but a struck circle. */
-function badgeSvg(path: string, cls = 'ps-badge'): string {
+export function badgeSvg(path: string, cls = 'ps-badge'): string {
   return path === ''
     ? `<svg class="${cls} none" viewBox="0 0 ${EMBLEM_BOX} ${EMBLEM_BOX}" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.300 17.700L17.700 6.300" stroke="currentColor" stroke-width="2"/></svg>`
     : `<svg class="${cls}" viewBox="0 0 ${EMBLEM_BOX} ${EMBLEM_BOX}" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -156,8 +159,8 @@ export function flatShip(hull: HullId, look: Look): string {
       ? ''
       : `<g transform="translate(${badge[0]} ${badge[1]}) scale(${(badge[2] / EMBLEM_BOX).toFixed(3)})" fill="${ink}"><path d="${livery.mark}"/></g>`;
   return `<svg class="ps-flat" viewBox="0 0 ${SHIP.w} ${SHIP.h}" role="img" aria-label="Your ship: ${HULL_NAME[hull]}, number ${look.number}">
-    <defs><clipPath id="ps-cut"><path d="${shape}"/></clipPath></defs>
-    <g clip-path="url(#ps-cut)">
+    <defs><clipPath id="ps-cut-${hull}"><path d="${shape}"/></clipPath></defs>
+    <g clip-path="url(#ps-cut-${hull})">
       <rect width="${SHIP.w}" height="${SHIP.h}" fill="${cssOf(livery.primary)}"/>
       <g fill="${cssOf(livery.accent)}">${coatShapes(look.pattern, SHIP.w, SHIP.h, hull === 'anvil')}</g>
       <rect width="${SHIP.w}" height="${SHIP.h}" fill="url(#ps-sheen-${look.finish})"/>

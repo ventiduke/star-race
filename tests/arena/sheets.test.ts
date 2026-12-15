@@ -18,7 +18,9 @@ import {
 } from '../../src/arena/sim/season';
 import { COPIES_FOR, KIT, LEAGUES, PACING_LAPS, SOLO_PRIZE } from '../../src/arena/sim/tuning';
 import { dashDoneSheet, prizeLanding } from '../../src/arena/ui/dash';
-import { augmentSheet, count, ordinal, overSheet, resultSheet, shipNote } from '../../src/arena/ui/results';
+import { augmentSheet, count, ordinal, resultSheet, shipNote } from '../../src/arena/ui/results';
+import { seasonSheet } from '../../src/arena/ui/summary';
+import { DEFAULT_LOOK } from '../../src/arena/meta/cosmetics';
 import { handicapLine, handicapText, leagueFacts, leagueLine } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 
@@ -172,11 +174,13 @@ describe('what a race said', () => {
 
   it('says one point as one point when the season ends', () => {
     const season = newSeason(7);
-    const one: Season = { ...season, over: true, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, points: 1, out: true } : { ...racer, points: 5 })) };
-    const sheet = overSheet(one);
-    expect(sheet.detail).toBe('1 point');
-    expect(sheet.title).toMatch(/^Cut — /);
-    expect(sheet.actions).toEqual([{ act: 'new', label: 'New season' }]);
+    const one: Season = { ...season, over: true, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, points: 1 } : { ...racer, points: 5 })) };
+    const sheet = seasonSheet({ final: one, applied: undefined, look: DEFAULT_LOOK, animate: false });
+    expect(sheet.detail).toContain('You: 1 point.');
+    expect(sheet.detail).not.toContain('1 points');
+    const cut = seasonSheet({ final: { ...one, racers: one.racers.map((racer) => (racer.isPlayer ? { ...racer, out: true } : racer)) }, applied: undefined, look: DEFAULT_LOOK, animate: false });
+    expect(cut.title).toMatch(/^Cut · /);
+    expect(cut.actions).toEqual([{ act: 'new', label: 'New season' }]);
   });
 
   it('offers the augments as three buttons and no footer', () => {

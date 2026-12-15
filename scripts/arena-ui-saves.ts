@@ -12,6 +12,8 @@ import { finishDash, takesOf } from '../src/arena/sim/dash';
 import { partById } from '../src/arena/sim/parts';
 import { endStage, newDash, newSeason, playRound, soloDue, type Racer, type Season } from '../src/arena/sim/season';
 import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT } from '../src/arena/sim/tuning';
+import type { League } from '../src/arena/sim/brain';
+import { renownFor } from '../src/arena/meta/pass';
 
 type Hand = Partial<Racer['garage']>;
 
@@ -134,6 +136,29 @@ function augmentDue(): Season {
   return endStage(raced, takesOf(finishDash(newDash(raced)))).season;
 }
 
+/**
+ * A whole season flown to its end — by a scripted racer in the player's seat,
+ * or (`person`) by nobody, so that nothing is bought and the first cut takes
+ * the player — handed back with the player a person again: what the season's
+ * own sheet opens on.
+ */
+function flown(from: number, league: League, person = false): Season {
+  for (let seed = from; seed < from + 200; seed += 1) {
+    let season: Season = newSeason(seed, person ? { league } : { league, style: 'racer' });
+    while (!season.over) season = playRound(season, undefined, false, { film: false }).season;
+    // A scripted racer's season is wanted to the last race with the player in it; a person's, cut.
+    if (season.racers.some((racer) => racer.isPlayer && racer.out) !== person) continue;
+    return { ...season, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, style: undefined } : racer)) };
+  }
+  throw new Error(`no season from seed ${from} ends as wanted`);
+}
+
+/** The same season with the player's points put at the top of the table: a champion's season. */
+function crowned(season: Season): Season {
+  const most = Math.max(...season.racers.filter((racer) => !racer.isPlayer).map((racer) => racer.points));
+  return { ...season, racers: season.racers.map((racer) => (racer.isPlayer ? { ...racer, points: most + 12 } : racer)) };
+}
+
 const rich = (season: Season): Season => hand(season, (racer) => ({ credits: racer.garage.credits + 9 }));
 
 const saves: Record<string, Season> = {
@@ -148,6 +173,17 @@ const saves: Record<string, Season> = {
   r7out: hand(at(7), () => ({ parts: [] }), { points: 0 }),
   r15: rich(at(15)),
   augment: augmentDue(),
+  /** The end of a season: as champion (Club), cut at the first cut (Club), and somewhere in the middle (Rookie). */
+  endchamp: crowned(flown(41, 'club')),
+  endcut: flown(42, 'club', true),
+  endmid: flown(43, 'rookie'),
 };
 
-process.stdout.write(JSON.stringify(saves));
+/**
+ * Not a season: Renown for a profile the end-of-season scenes open with. `nearTwo`
+ * is twenty short of tier two, so a season that pays more than tier three costs
+ * plus twenty reaches two tiers at least.
+ */
+const pass = { nearTwo: renownFor(2) - 20 };
+
+process.stdout.write(JSON.stringify({ ...saves, _pass: pass }));
