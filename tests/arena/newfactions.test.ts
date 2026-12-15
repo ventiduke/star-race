@@ -6,7 +6,7 @@ import { creditsOf } from '../../src/arena/sim/grant';
 import { describeText } from '../../src/arena/sim/describe';
 import { CLASSES, FACTIONS, PARTS, partById, type Faction } from '../../src/arena/sim/parts';
 import { FLAG, runRace, type Entrant, type Race } from '../../src/arena/sim/race';
-import { newSeason, playRound, playerOf, withPlayerGarage } from '../../src/arena/sim/season';
+import { circuitOf, entrantOf, newSeason, playRound, playerOf, withPlayerGarage } from '../../src/arena/sim/season';
 import { FACTION_SETS, INTEREST_MOST, INTEREST_PER, MOST_SLOTS, SET_ADDS, SET_SIZES, TEMPO_HIT_KEEP, XP_PER_RACE } from '../../src/arena/sim/tuning';
 
 /**
@@ -165,6 +165,17 @@ describe('Tempo: momentum', () => {
     const four: Garage = { ...six, parts: own(...of('tempo').slice(0, 4)) };
     const not = playerOf(playRound(withPlayerGarage(season, four), undefined, true, { film: false }).season);
     expect(not.garage.momentum).toBeUndefined();
+  });
+
+  it('carries nothing into a race once the six is broken up in the garage', () => {
+    // A six's momentum is kept on the garage after a race; sold down to a four before the next, it is not raced on.
+    const season = newSeason(4242);
+    const me = playerOf(season);
+    const kept: Garage = { ...me.garage, slots: MOST_SLOTS, parts: own(...of('tempo')), bench: [], loose: [], momentum: 1 };
+    const enter = (garage: Garage) =>
+      entrantOf(withPlayerGarage(season, garage), playerOf(withPlayerGarage(season, garage)), circuitOf(season));
+    expect(enter(kept).momentum).toBe(1);
+    expect(enter({ ...kept, parts: own(...of('tempo').slice(0, 4)) }).momentum).toBeUndefined();
   });
 });
 

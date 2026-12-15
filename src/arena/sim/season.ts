@@ -476,11 +476,16 @@ export function entrantOf(season: Season, racer: Racer, layout: Layout, brains: 
   };
 }
 
-/** What a racer takes into a race from the garage beyond its ship: the money it holds (a hoard is paid on it), and any momentum carried. */
+/**
+ * What a racer takes into a race from the garage beyond its ship: the money it
+ * holds (a hoard is paid on it), and any momentum carried — only while the
+ * ship still carries it: a six sold down in the garage after a race does not
+ * race on the momentum that race left.
+ */
 function carried(garage: Garage): Pick<Entrant, 'purse' | 'momentum'> {
   return {
     purse: garage.credits + (garage.vault ?? 0),
-    ...(garage.momentum === undefined ? {} : { momentum: garage.momentum }),
+    ...(garage.momentum === undefined || !garageStats(garage).carry ? {} : { momentum: garage.momentum }),
   };
 }
 
