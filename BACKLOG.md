@@ -3170,3 +3170,65 @@ What landed:
   high quality the glow washes a well's hole dark purple, not black.
 - Not judged: motion, frame rate, feel, a real phone. The well's sliding
   lines and spinning disc were checked as stills and by reading the shader.
+
+## A20 — Club is a middle league: its rivals have favourites
+
+_Landed 2026-12-15._ A18 found no middle league: a scripted player who did
+everything the game teaches (fits what is new, collects spares, rerolls, buys
+experience when full) took a third of Rookie's titles and none of Club's.
+
+What landed:
+
+1. **A Club rival has favourites** (`LEAGUES.club.fancy` 0.7, a new league
+   number): each season it believes some parts are worth what they are not, a
+   normal draw from its own dice, the same all season, never about its three
+   signature parts. It flies them, and keeps them. Rookie and Works have none
+   (0 adds exactly nothing: 30 census seasons of each byte-identical with and
+   without the code). The new-season sheet says it: "…and fly parts they
+   overrate".
+2. **The ladder's scripts read the cards**: of two things they would buy as
+   soon, and of the augments offered, they take the one whose card says
+   Speed, Accel or Grip. A script that took the leftmost card was most of what
+   the ladder measured.
+3. From the copy-rule review (nothing in `garage.ts` broke under an oracle of
+   31,200 random actions, every part probed at every state;
+   `tests/arena/copy-rule.test.ts`): a dash part paid out in credits is now
+   counted in what the season earned; a rival with a free slot spends a level
+   on the slot, not the sixth bench place; a three-star mod says so whatever
+   the money; the brain's inline numbers are named in `RIVAL_BRAIN`.
+4. `arena:check` holds a share to the error of both runs together: it called
+   a style with none of the first 40 titles 3.9 standard errors off.
+
+### Measured (200 seasons a script, seeds 1000 + 7919·i)
+
+| Reaches race 9 · titles | Rookie | Club | Works |
+| --- | --- | --- | --- |
+| novice | 21% · 0% | 1% · 0% | — |
+| casual | 77% · 12% | 15% · 0% | — |
+| casual-rerolls | 94% · 63% | 52% · 6% | 24% · 1% |
+| regular | 100% · 70% | 65% · 2% ±1.0 | 32% · 1% |
+| searcher | 100% · 100% | 92% · 35% ±3.4 | 82% · 14% ±2.4 |
+
+Club before (no favourites, same scripts): regular reaches race 9 in 40%,
+casual-rerolls 25%, searcher 23% of titles. Club's field: two signature mods
+by race six 79%, 0.72 wrecks a ship a race, the race-one winner takes the
+title 24% ±3.0, rivals' average ranks 4.43 to 6.44 (were 3.83 to 7.68).
+`FIRST_LEAGUE` stays Rookie: the casual script reaches race 9 in 77% of
+Rookie seasons and 15% of Club's.
+
+### Found, not fixed
+
+- **Rookie is a walkover for anyone who rerolls** (63% of titles) and a dull
+  race (0.07 wrecks a ship a race; the final four end on 152 credits: Rookie
+  rivals hoard, 61% of visits end with a full bench and an affordable offer
+  refused).
+- **The hulls are probably not level in Club**: the seat's average rank is
+  Needle 5.72, Lantern 6.11, Anvil 5.32 (±0.19 each).
+- The regular script's Club titles are 2% ±1.0 against a 3% aim; lowering
+  what a rival believes of the worth table lifts it but puts wrecks over 0.9.
+- A rival near the cut now wants the dash's two points above any part (10
+  against 7.8 for the dearest copy); `DASH_WORTH_AT_RISK` was set when a part
+  prize was a whole mod.
+- Works' `spread` of 0.3 no longer has a measured reason.
+- Nobody has watched a Club rival carry a part it should not: whether it
+  reads as character or as a stupid rival needs a person.
