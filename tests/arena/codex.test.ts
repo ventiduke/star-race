@@ -38,6 +38,10 @@ describe('the codex', () => {
     expect(entry('solo')?.text).toContain(SOLO_PRIZE.join(', '));
     expect(entry('tier')?.text).toContain(`has ${PASS.tiers}`);
     expect(entry('renown')?.text).toContain(`${RENOWN.race[0]} for a win`);
+    // Found in review: the first season on a hull pays too, and the entry left it out.
+    expect(entry('renown')?.text).toContain(`first season on a hull (${RENOWN.hull})`);
+    // And an augment raises the cap on interest: the entry's cap is not the whole story.
+    expect(entry('interest')?.text).toMatch(/augment can raise/);
     expect(entry('pacing')?.text.toLowerCase()).toContain(['no', 'one', 'two', 'three', 'four'][PACING_LAPS] ?? String(PACING_LAPS));
   });
 });

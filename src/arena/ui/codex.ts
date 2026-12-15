@@ -176,7 +176,7 @@ export function codex(): readonly CodexGroup[] {
         {
           id: 'interest',
           word: 'Interest',
-          text: `Every ${CREDIT} ${INTEREST_PER} held when a race is paid earns 1 more, up to ${INTEREST_MOST}. Saving is a choice, not a mistake.`,
+          text: `Every ${CREDIT} ${INTEREST_PER} held when a race is paid earns 1 more, up to ${INTEREST_MOST} (an augment can raise that). Saving is a choice, not a mistake.`,
         },
         {
           id: 'reroll',
@@ -256,7 +256,7 @@ export function codex(): readonly CodexGroup[] {
         {
           id: 'renown',
           word: 'Renown',
-          text: `Earned by every race (${raceRenown[0]} for a win), solo run, dash reward, cut survived (${RENOWN.cut}), final place and contract, times the league, and paid into the pass when the season ends. It never changes a race.`,
+          text: `Earned by every race (${raceRenown[0]} for a win), solo run, dash reward, cut survived (${RENOWN.cut}), final place, contract and first season on a hull (${RENOWN.hull}), times the league, and paid into the pass when the season ends. It never changes a race.`,
         },
         {
           id: 'tier',
