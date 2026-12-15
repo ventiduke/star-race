@@ -91,7 +91,7 @@ export interface Effect {
   readonly slipstream?: boolean;
   /**
    * Tempo: momentum. Top speed, as a share, at full momentum. Momentum builds
-   * over clean running and is lost to a wide, a wreck and, by half, a hit to the hull.
+   * over clean running and is lost to a wide, a wreck and, in part (`TEMPO_HIT_KEEP`), a hit to the hull.
    */
   readonly tempo?: number;
   /** Momentum builds this much faster, as a share. */

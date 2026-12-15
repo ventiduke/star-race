@@ -3,10 +3,11 @@ import { setsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import { ARENA } from '../../src/arena/sim/circuit';
 import { applyGrant, interestOn, newGarage, payoutFor, type Garage, type RaceFacts } from '../../src/arena/sim/garage';
 import { creditsOf } from '../../src/arena/sim/grant';
+import { describeText } from '../../src/arena/sim/describe';
 import { CLASSES, FACTIONS, PARTS, partById, type Faction } from '../../src/arena/sim/parts';
 import { FLAG, runRace, type Entrant, type Race } from '../../src/arena/sim/race';
 import { newSeason, playRound, playerOf, withPlayerGarage } from '../../src/arena/sim/season';
-import { FACTION_SETS, INTEREST_MOST, INTEREST_PER, MOST_SLOTS, SET_ADDS, SET_SIZES, XP_PER_RACE } from '../../src/arena/sim/tuning';
+import { FACTION_SETS, INTEREST_MOST, INTEREST_PER, MOST_SLOTS, SET_ADDS, SET_SIZES, TEMPO_HIT_KEEP, XP_PER_RACE } from '../../src/arena/sim/tuning';
 
 /**
  * The six factions and the six-piece set (2026-12-15). Each new rule has a test
@@ -121,6 +122,14 @@ describe('Tempo: momentum', () => {
     expect(plain.every((full) => !full)).toBe(true);
     expect(braced.length).toBeGreaterThan(0);
     expect(braced.every((full) => full)).toBe(true);
+  });
+
+  it('says what a hull hit takes of it by the number the race takes it by', () => {
+    // A hit that reaches the hull keeps TEMPO_HIT_KEEP of it (race.ts `hurt`). The card once said it halved it
+    // after the number had become 0.7: the words are written from the number now.
+    const said = describeText({ tempo: 0.1 });
+    expect(said).toContain(`a hull hit takes ${Math.round((1 - TEMPO_HIT_KEEP) * 100)}% of it`);
+    expect(said).not.toContain('halves');
   });
 
   it('starts a race with what a Pace Clock builds, or what a Tempo six carried in', () => {

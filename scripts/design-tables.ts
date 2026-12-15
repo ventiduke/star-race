@@ -97,6 +97,25 @@ function partsTable(): string {
   ].join('\n');
 }
 
+/**
+ * The six navigation parts, each with its one thing more: the same words as
+ * their rows in the parts table, here beside the prose that says what a
+ * navigator is. It was written by hand, and three of its six rows had kept a
+ * part's old speed after the balance pass changed it.
+ */
+function navTable(): string {
+  const rows = PARTS.filter((part) => part.cls === 'nav').map((part) => [
+    `**${part.name}**`,
+    FACTION_NAME[part.faction],
+    `${part.tier}`,
+    `${CREDIT} ${TIER_COST[part.tier - 1] ?? 0}`,
+    partAt(part, 1),
+    partAt(part, 2),
+    partAt(part, 3),
+  ]);
+  return table(['Part', 'Faction', 'Tier', 'A copy', '★', '★★', '★★★'], rows);
+}
+
 function abilitiesTable(): string {
   const rows = PARTS.filter((part) => part.ability !== undefined).map((part) => {
     const ability = part.ability as NonNullable<PartDef['ability']>;
@@ -216,6 +235,7 @@ function leaguesTable(): string {
 export function renderTables(): Readonly<Record<string, string>> {
   return {
     parts: partsTable(),
+    nav: navTable(),
     abilities: abilitiesTable(),
     sets: setsTable(),
     hulls: hullsTable(),

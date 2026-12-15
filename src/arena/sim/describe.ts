@@ -142,7 +142,7 @@ export const PHRASE: { readonly [K in SaidKey]: Phrase } = {
   slipstream: () => ({ long: 'towed through corners as well as on straights', short: 'tow holds through corners' }),
   // --- Tempo ---
   tempo: (v) => ({
-    long: `momentum: up to +${pct(v)}% top speed, built over ${TEMPO_BUILD}s of clean running; a wide or a wreck loses it, a hull hit halves it`,
+    long: `momentum: up to +${pct(v)}% top speed, built over ${TEMPO_BUILD}s of clean running; a wide or a wreck loses it, a hull hit takes ${pct(1 - TEMPO_HIT_KEEP)}% of it`,
     short: `+${pct(v)}% speed at full momentum, built in ${TEMPO_BUILD}s`,
   }),
   build: (v) => ({ long: `momentum builds ${pct(v)}% faster`, short: `momentum builds ${pct(v)}% faster` }),

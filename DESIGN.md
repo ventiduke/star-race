@@ -407,14 +407,16 @@ other, **it takes a slot**, it is worth nothing on the bench, and it has stars
 and a faction like any other. There are six, one from each faction, and
 **each does one thing more**, because a slot is a lot to pay for a map:
 
-| Part                | Faction | Cost | The one thing more                                                                                         |
-| ------------------- | ------- | ---- | ---------------------------------------------------------------------------------------------------------- |
-| **Debris Scanner**  | Drift   | 2    | **A chance at missing debris**: it threads 40 / 60 / 80% of the debris fields it enters, untouched.        |
-| **Race Uplink**     | Helix   | **4** | +20 / 36 / 64 Reactor; **the route screen shows which way every rival is going**; and **the simulator**.   |
-| **Evasion Plotter** | Aegis   | 3    | **A chance at missing enemy fire**: 18 / 28 / 42% of everything sent at it misses — mines and pulses too.  |
-| **Prospector**      | Forge   | 2    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
-| **Tollgate**        | Vault   | 4    | +8 / 14 / 26 Speed; **paid for places made up**: +1 credit for every 3 / 2 / 1 places gained from the grid. |
-| **Racing Line**     | Tempo   | 4    | +8 / 14 / 26 Speed; **momentum builds 50 / 80 / 120% faster**.                                            |
+<!-- table:nav -->
+| Part | Faction | Tier | A copy | ★ | ★★ | ★★★ |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Debris Scanner** | Drift | 1 | ◈ 2 | +6 Grip · Threads 40% of debris fields | +11 Grip · Threads 60% of debris fields | +20 Grip · Threads 80% of debris fields |
+| **Race Uplink** | Helix | 3 | ◈ 4 | +18 Speed · +20 Reactor · Shows rivals' roads · simulates the race | +32 Speed · +36 Reactor · Shows rivals' roads · simulates the race | +58 Speed · +64 Reactor · Shows rivals' roads · simulates the race |
+| **Evasion Plotter** | Aegis | 2 | ◈ 3 | +30 Hull · 18% of all enemy fire misses | +55 Hull · 28% of all enemy fire misses | +100 Hull · 42% of all enemy fire misses |
+| **Prospector** | Forge | 1 | ◈ 2 | +30 Hull · Outings give ×1.5 · salvage pays double | +55 Hull · Outings give ×1.75 · salvage pays double | +100 Hull · Outings give ×2 · salvage pays double |
+| **Tollgate** | Vault | 3 | ◈ 4 | +20 Speed · +1 ◈ per 3 places gained | +36 Speed · +1 ◈ per 2 places gained | +64 Speed · +1 ◈ per place gained |
+| **Racing Line** | Tempo | 3 | ◈ 4 | +20 Speed · Momentum builds 50% faster | +36 Speed · Momentum builds 80% faster | +64 Speed · Momentum builds 120% faster |
+<!-- /table:nav -->
 
 One fitted is all the steering there is: a second adds only its one thing
 more. The threading is decided once for each field, on the way in, and the
@@ -435,7 +437,7 @@ races using existing choices and info on track and other ships. Adjust your
 route, simulate again. It's another planning action in between races, but
 costly._
 
-**The Race Uplink is the high-end one**: five credits, the only navigation
+**The Race Uplink is the high-end one**: the one at tier three, the only navigation
 that knows anything about anybody else. With it fitted the route screen has a
 **Simulate** button. **One credit** runs the race the season is waiting on
 **ten times** — this ship as it is fitted now, this route as it is chosen
@@ -1088,7 +1090,7 @@ racer, and it is where a build gets its odd corner.
 | **Supply Line** | money | A free copy of the mod nearest its next star, now and at every stage end. |
 | **Scholar** | money | +2 experience after every race. |
 | **Strongroom** | build | 2 ◈ of every race's pay go into the vault, which pays back ×2 at each stage end — not in the final stage, and not to a ship that is cut. |
-| **Cadence** | build | Momentum: up to +5% top speed, built over 6s of clean running; a wide or a wreck loses it, a hull hit halves it. The momentum a race ends with starts the next. |
+| **Cadence** | build | Momentum: up to +5% top speed, built over 6s of clean running; a wide or a wreck loses it, a hull hit takes 30% of it. The momentum a race ends with starts the next. |
 | **Helix Emblem** | emblem | Counts as one more Helix part toward its set. |
 | **Forge Emblem** | emblem | Counts as one more Forge part toward its set. |
 | **Aegis Emblem** | emblem | Counts as one more Aegis part toward its set. |
