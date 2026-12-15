@@ -87,6 +87,12 @@ export default tseslint.config(
               group: ['vite', 'vite/*'],
               message: 'src/sim must not depend on the build tool.',
             },
+            {
+              // Nothing the pass holds — a look, a tier, a title, a contract — may reach a race. meta reads the
+              // sim; the sim never reads meta. (meta's own files import each other as ./name, which this leaves alone.)
+              group: ['**/meta', '**/meta/**'],
+              message: 'The pass is never power: the simulation must not import src/arena/meta.',
+            },
           ],
         },
       ],
