@@ -16,8 +16,10 @@
  *             so the set it may complete is in both and only the part differs.
  *             Tried only on ships that do not have it.
  *   a star    one more star on a mod the ship flies, against the ship as it is.
- *   a set     emblems enough to reach the two-set, or to go from two to four,
- *             against the ship as it is. Said separately for ships that can
+ *   a set     each step it has not reached — the two, two to four, four to
+ *             six — as emblems enough to reach the step against emblems
+ *             enough to reach the one below (or the ship as it is, where it
+ *             stands there already). Said separately for ships that can
  *             use the bonus and ships that cannot (a Forge set with no
  *             weapon, a Helix set with no ability).
  *   an augment  taken, against not taken. Money augments are not here: what
@@ -58,7 +60,7 @@ export const WORTH_DEFAULTS: WorthParams = { reps: 4, at: [1, 5, 9, 13] };
 
 export interface WorthSample {
   readonly kind: 'part' | 'star' | 'set' | 'augment';
-  /** A part or augment id; for a set, `faction:2` or `faction:4`. */
+  /** A part or augment id; for a set, `faction:2`, `faction:4` or `faction:6`: the step to that size. */
   readonly id: string;
   readonly round: number;
   /** Places gained and seconds a race gained by having it: positive is better. */
@@ -134,11 +136,21 @@ function measureAt(season: Season, index: number, params: WorthParams, samples: 
   for (const faction of FACTIONS) {
     const count = stats.leagues.find((league) => league.key === faction)?.count ?? 0;
     const usable = faction === 'forge' ? armed : faction === 'helix' ? charged : true;
-    const target = count < SET_SIZES[0] ? SET_SIZES[0] : count < SET_SIZES[1] ? SET_SIZES[1] : undefined;
-    if (target === undefined) continue;
-    const short = target - count;
-    const having = short === 1 ? (withEmblem.get(faction) as Flown) : fly(own, emblem(faction, short));
-    say('set', `${faction}:${target}`, asIs, having, usable);
+    // The ship with emblems enough to stand at each size, flown once each.
+    const at = new Map<number, Flown>([[count, asIs], [count + 1, withEmblem.get(faction) as Flown]]);
+    const standing = (size: number): Flown => {
+      const to = Math.max(size, count);
+      let flown = at.get(to);
+      if (flown === undefined) {
+        flown = fly(own, emblem(faction, to - count));
+        at.set(to, flown);
+      }
+      return flown;
+    };
+    SET_SIZES.forEach((size, k) => {
+      if (count >= size) return;
+      say('set', `${faction}:${size}`, standing(k === 0 ? count : (SET_SIZES[k - 1] as number)), standing(size), usable);
+    });
   }
 
   for (const augment of AUGMENTS) {

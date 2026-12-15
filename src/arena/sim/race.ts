@@ -528,7 +528,8 @@ export function runRace(
       slowing: false,
       momentum: stats.tempo > 0 ? Math.min(1, Math.max(stats.launch, entrant.momentum ?? 0)) : 0,
       braced: stats.brace,
-      fullOn: 0,
+      // Already at full on the grid, it is full on the first lap.
+      fullOn: stats.tempo > 0 && Math.max(stats.launch, entrant.momentum ?? 0) >= TEMPO_FULL ? 1 : 0,
       momentumLost: 0,
       shocked: false,
       hoarded: stats.hoard * Math.min(HOARD_MOST, Math.max(0, entrant.purse ?? 0)),
@@ -625,8 +626,9 @@ export function runRace(
     target.hull -= through;
     target.lastHit = tick;
     target.taken[what] += amount;
-    // Tempo: a hit that reaches the hull costs momentum. Debris grinds, and is the road's, not a hit.
-    if (through > 0 && what !== 'debris') knock(target, Math.max(target.stats.keep, TEMPO_HIT_KEEP));
+    // Tempo: a hit that reaches the hull costs momentum — one that wrecks it is a wreck, below. Debris
+    // grinds, and is the road's, not a hit.
+    if (through > 0 && what !== 'debris' && target.hull > 0) knock(target, Math.max(target.stats.keep, TEMPO_HIT_KEEP));
     if (sender !== undefined) sender.dealt += amount;
     if (!quiet) events.push({ tick, kind: 'hit', ship: target.index, other: from, what, amount });
 
