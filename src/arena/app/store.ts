@@ -31,7 +31,7 @@
 import type { DashTake } from '../sim/dash';
 import type { Season } from '../sim/season';
 import { FIELD } from '../sim/tuning';
-import { defaultProfile, migrateProfile, withSettings, type Profile } from './profile';
+import { defaultProfile, isSeasonId, migrateProfile, withSettings, type Profile } from './profile';
 
 export const RUN_KEY = 'star-race.run';
 export const PROFILE_KEY = 'star-race.profile.v1';
@@ -223,7 +223,7 @@ export function createStore(backend: Backend | undefined): Store {
       // A season that had ended is kept, for its sheet, until New season is pressed; it stands nowhere but there.
       const stand = season.over ? undefined : standOf(stored['stand'], season);
       const id = stored['id'];
-      const numbered = typeof id === 'number' && Number.isInteger(id) && id > 0 ? { id } : {};
+      const numbered = isSeasonId(id) ? { id } : {};
       return { run: { season, ...(stand === undefined ? {} : { stand }), ...numbered }, lost };
     },
 

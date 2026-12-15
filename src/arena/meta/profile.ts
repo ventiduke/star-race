@@ -322,6 +322,19 @@ export interface Profile {
  */
 export const PAID_KEPT = 12;
 
+/**
+ * The highest number a season can have. Nobody plays a billion seasons; a
+ * number past this is a profile or a run written wrong, and is read as none.
+ * Without a ceiling a corrupt count near the edge of what a float holds
+ * exactly would hand every later season the same number — paid once, and
+ * then never again.
+ */
+export const SEASONS_MOST = 1_000_000_000;
+
+/** Whether something is a season's number: a whole number from 1 to `SEASONS_MOST`. */
+export const isSeasonId = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= SEASONS_MOST;
+
 export const DEFAULT_SETTINGS: Settings = { sound: true, rate: 1, camera: 'pack', quality: 'auto' };
 
 export const defaultProfile = (): Profile => ({
@@ -664,6 +677,7 @@ export function migrateProfile(stored: unknown): Profile {
   const paid = (Array.isArray(stored['paid']) ? (stored['paid'] as unknown[]) : [])
     .filter((id): id is number => typeof id === 'number' && Number.isFinite(id) && id >= 0)
     .map((id) => Math.floor(id))
+    .filter(isSeasonId)
     .slice(-PAID_KEPT);
   const last = receiptFrom(stored['last']);
   return {
@@ -682,7 +696,8 @@ export function migrateProfile(stored: unknown): Profile {
     titles,
     contracts: contractsFrom(stored['contracts']),
     // A season's number is never given twice: the count is never behind a season that has been paid.
-    counters: { seasons: Math.max(count(counters['seasons']), ...paid, 0) },
+    // And never past the ceiling, where adding one would stop making a new number.
+    counters: { seasons: Math.max(Math.min(count(counters['seasons']), SEASONS_MOST - PAID_KEPT), ...paid, 0) },
     paid,
     ...(last === undefined ? {} : { last }),
   };

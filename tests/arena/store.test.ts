@@ -71,7 +71,7 @@ describe('the season, kept', () => {
     expect(createStore(backend).loadRun().run).toEqual({ season });
     expect(createStore(backend).loadRun().run?.id).toBeUndefined();
     // A number that is not one is no number.
-    for (const id of [0, -2, 1.5, '3', null]) {
+    for (const id of [0, -2, 1.5, '3', null, 2 ** 53, 1e308]) {
       backend.data.set(RUN_KEY, JSON.stringify({ v: RUN_VERSION, season, id }));
       expect(createStore(backend).loadRun().run).toEqual({ season });
     }

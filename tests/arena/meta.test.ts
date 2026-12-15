@@ -932,6 +932,24 @@ describe('a stored profile', () => {
     expect(beginSeason(odd).id).toBe(10);
   });
 
+  it('keeps paying seasons after a count written wrong near the edge of what a number holds', () => {
+    // Found in review: paid [2^53] made the next number 2^53 + 1, which is 2^53 — already paid — and so on for ever.
+    for (const stored of [{ paid: [1e308] }, { paid: [2 ** 53] }, { paid: [Number.MAX_SAFE_INTEGER] }, { counters: { seasons: 1e308 } }, { counters: { seasons: 2 ** 53 }, paid: [3] }]) {
+      let profile = migrateProfile(stored);
+      const ids: number[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        const begun = beginSeason(profile);
+        ids.push(begun.id);
+        const applied = applySeason(begun.profile, sweep(), begun.id);
+        expect(applied.paid, JSON.stringify(stored)).toBe(true);
+        // And it survives being stored: read back, the season is still paid.
+        profile = migrateProfile(JSON.parse(JSON.stringify(applied.profile)));
+        expect(isPaid(profile, begun.id), JSON.stringify(stored)).toBe(true);
+      }
+      expect(new Set(ids).size).toBe(3);
+    }
+  });
+
   it('makes a whole profile of anything at all, and never throws', () => {
     const rng = makeRng(20261215);
     const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.unitInterval() * list.length)] as T;
