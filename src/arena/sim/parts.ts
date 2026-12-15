@@ -320,8 +320,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'arms',
     faction: 'tempo',
     tier: 2,
-    gives: { accel: [8, 14, 26] },
-    ability: { id: 'shock', charge: 5, power: [14, 25, 44], range: 90 },
+    gives: { keep: [0.3, 0.45, 0.6] },
+    ability: { id: 'shock', charge: 5, power: [18, 32, 56], range: 90 },
   },
   // --- Tech ----------------------------------------------------------------
   {

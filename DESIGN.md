@@ -742,7 +742,7 @@ The charge is a bar; the player watches it fill.
 | **Missile Rack** | 6.5s | It hits the nearest ship ahead within reach, down any road | 56 / 100 / 175 | 56 damage every 6.5s · reach 238 |
 | **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 28 / 50 / 88 | 28 damage to all nearby every 9s · reach 100 |
 | **Bounty Hook** | 2.6s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.6s · reach 100 |
-| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
+| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 18 / 32 / 56 | 18 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
 
 Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 15% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too).
 <!-- /table:abilities -->
@@ -846,7 +846,7 @@ This is where one mod is a reason to want another:
 | **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
 | **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
 | **Vault** | Money held is power later | +2% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +3% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
-| **Tempo** | Momentum from clean running | +8% speed at full momentum, built in 8s · Keeps 60% momentum when wide | +14% speed at full momentum, built in 8s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
+| **Tempo** | Momentum from clean running | +10% speed at full momentum, built in 8s · Keeps 60% momentum when wide | +14% speed at full momentum, built in 8s · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
 <!-- /table:sets -->
 
 The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **Ward**, Drift's **Slipstream**, Vault's **Uncapped** and Tempo's **Carry**.
@@ -1009,7 +1009,7 @@ mod at two stars is four times it, and at three stars seven times.
 | **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 56 damage every 6.5s · reach 238 | 100 damage every 6.5s · reach 238 | 175 damage every 6.5s · reach 238 |
 | **EMP** | Arms | Aegis | 3 | ◈ 4 | 28 damage to all within 100 every 9s | 50 damage to all within 100 every 9s | 88 damage to all within 100 every 9s |
 | **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 14 damage every 2.6s · reach 100 · +2 ◈ per wreck caused | 25 damage every 2.6s · reach 100 · +3 ◈ per wreck caused | 44 damage every 2.6s · reach 100 · +4 ◈ per wreck caused |
-| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | +8 Accel · 14 dmg + forces a wide, every 5s | +14 Accel · 25 dmg + forces a wide, every 5s | +26 Accel · 44 dmg + forces a wide, every 5s |
+| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 18 dmg + forces a wide, every 5s · Keeps 30% momentum when wide | 32 dmg + forces a wide, every 5s · Keeps 45% momentum when wide | 56 dmg + forces a wide, every 5s · Keeps 60% momentum when wide |
 | **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
 | **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
 | **Jammer** | Tech | Aegis | 2 | ◈ 3 | +20 Shield · +12 Reactor · 35% of shots at it miss | +36 Shield · +22 Reactor · 50% of shots at it miss | +64 Shield · +40 Reactor · 70% of shots at it miss |

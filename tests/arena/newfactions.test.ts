@@ -110,7 +110,8 @@ describe('Tempo: momentum', () => {
     };
     const plain: boolean[] = [];
     const braced: boolean[] = [];
-    for (const seed of SEEDS) {
+    // Forty races: a hit now costs momentum too, so a wreck from full is rarer than it was and eight races saw none.
+    for (const seed of Array.from({ length: 40 }, (_, i) => i * 37 + 3)) {
       plain.push(...kept(runRace(ARENA, pack(tempo), seed, { grid: [0, 1, 2, 3] }), 99));
       const cage = partById('crash-cage').gives.brace?.[2] ?? 0;
       braced.push(...kept(runRace(ARENA, pack([...tempo, { id: 'crash-cage', copies: 9 }]), seed, { grid: [0, 1, 2, 3] }), cage));

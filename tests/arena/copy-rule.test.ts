@@ -738,7 +738,10 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // a racer lasts the season in about one in four, and the first to win a part with a slot free is season 13
     // (103947); season 72 still lasts. With the eight augments of 2026-12-15 season 72 no longer does; 103947 still
     // lasts and wins one, and so does season 34 (270246), the next that both lasts and wins a part with a slot free.
-    for (const [seed, person] of [[103947, true], [270246, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // With weapons that slow and a Forge and Helix set for every ship (2026-12-15, later), 103947 is cut at race
+    // twelve: of the first hundred seasons the racer lasts seventeen, and four of them win a part with a slot free —
+    // seasons 38 and 44 (301922, 349436) are the first two.
+    for (const [seed, person] of [[301922, true], [349436, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);

@@ -280,7 +280,7 @@ export const SPARK_EVERY = 6;
  */
 export const TEMPO_BUILD = 8;
 /** What a hit that reaches the hull leaves of a ship's momentum, at least. */
-export const TEMPO_HIT_KEEP = 0.5;
+export const TEMPO_HIT_KEEP = 0.7;
 /** Momentum counts as full from here: what the film flags, and the debrief counts. */
 export const TEMPO_FULL = 0.98;
 /**
@@ -366,7 +366,7 @@ export const FACTION_SETS = {
   // Tempo: momentum, built by running clean and lost by not. The fastest ship
   // left alone, and an ordinary one harassed.
   tempo: [
-    { tempo: 0.08, keep: 0.6 },
+    { tempo: 0.1, keep: 0.6 },
     { tempo: 0.14, keep: 0.8 },
     // Carry: the momentum a race ends with is where the next race starts.
     { carry: true },
@@ -1026,12 +1026,12 @@ export const RIVAL_WORTH = {
    * at what a one-star Pace Clock's launch is worth (0.44 s) over its four.
    */
   sets: {
-    helix: [0.15, 0.4, 1.03],
-    forge: [0.19, 0.46, 0.48],
-    aegis: [0.52, 0.87, 0.91],
+    helix: [0.2, 0.55, 1.0],
+    forge: [0.18, 0.5, 0.55],
+    aegis: [0.7, 1.3, 1.36],
     drift: [0.57, 0.91, 0.96],
-    vault: [0.2, 0.55, 0.6],
-    tempo: [0.15, 0.3, 0.74],
+    vault: [0.3, 0.75, 0.8],
+    tempo: [0.28, 0.4, 0.85],
   },
   /**
    * An augment that changes the ship. Four were cut on 2026-12-15 (+18 Grip
@@ -1147,7 +1147,7 @@ export const RIVAL_BRAIN = {
    */
   housePride: 0.4,
   /** A works team values its own set this much more than it is worth. */
-  houseSet: 2.5,
+  houseSet: 3.5,
   /**
    * What an augment's money is worth to a rival choosing one. Credits a race (`income`), a free reroll
    * a shop (`rerolls`) and a higher cap on interest (`interest`) pay once for every `perRace` races

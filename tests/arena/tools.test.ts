@@ -282,28 +282,29 @@ describe('the balance tools: the ladder’s scripted players', () => {
     // What a card says: a stat chip of the three that are pace, and nothing cleverer than that.
     expect(PART_LIST.filter((part) => saysPace(part.id)).map((part) => part.id).sort()).toEqual(
       [
-        'afterburner', 'air-brake', 'flywheel', 'fusion-drive', 'governor', 'ground-effect', 'gyro', 'ion-thruster', 'keel',
-        'pace-clock', 'racing-line', 'tollgate', 'torque-coil', 'tow-scoop', 'trim-vanes', 'winglets',
+        'afterburner', 'air-brake', 'capacitor', 'debris-scanner', 'flywheel', 'fusion-drive', 'governor', 'ground-effect', 'gyro',
+        'ion-thruster', 'keel', 'ledger', 'mine-layer', 'pace-clock', 'race-uplink', 'racing-line', 'salvage-rig', 'tollgate',
+        'torque-coil', 'tow-scoop', 'trim-vanes', 'winglets',
       ],
     );
-    const cheap = costOf('capacitor');
-    expect([costOf('ion-thruster'), costOf('debris-scanner'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);
+    const cheap = costOf('hull-plating');
+    expect([costOf('ion-thruster'), costOf('strongbox'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);
     for (const script of ['casual', 'casual-rerolls', 'regular'] as const) {
       // One slot free and the money for one copy: the thruster, though it is the last card of the five.
-      const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+      const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
       expect(ladderShop(script, season, one).parts.map((part) => part.id), script).toEqual(['ion-thruster']);
       // It is a preference between equals and not a refusal: with nothing of the kind in the window, the slot is filled.
-      const none = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', null, null, null] });
-      expect(ladderShop(script, season, none).parts.map((part) => part.id), script).toEqual(['capacitor']);
+      const none = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', null, null, null] });
+      expect(ladderShop(script, season, none).parts.map((part) => part.id), script).toEqual(['hull-plating']);
       // The spare that adds a star still comes before anything new, whatever either card says.
-      const star = garage({ credits: cheap, slots: 2, parts: [mod('capacitor')], loose: ['capacitor', 'capacitor'], shop: ['ion-thruster', 'capacitor', null, null, null] });
-      expect(builtOf(ladderShop(script, season, star), 'capacitor')?.copies, script).toBe(COPIES_FOR[1]);
+      const star = garage({ credits: cheap, slots: 2, parts: [mod('hull-plating')], loose: ['hull-plating', 'hull-plating'], shop: ['ion-thruster', 'hull-plating', null, null, null] });
+      expect(builtOf(ladderShop(script, season, star), 'hull-plating')?.copies, script).toBe(COPIES_FOR[1]);
       // And something new for a free slot still comes before a spare that only waits.
-      const fresh = garage({ credits: cheap, slots: 2, parts: [mod('winglets')], loose: ['winglets'], shop: ['winglets', 'capacitor', null, null, null] });
-      expect(ladderShop(script, season, fresh).parts.map((part) => part.id), script).toEqual(['winglets', 'capacitor']);
+      const fresh = garage({ credits: cheap, slots: 2, parts: [mod('winglets')], loose: ['winglets'], shop: ['winglets', 'hull-plating', null, null, null] });
+      expect(ladderShop(script, season, fresh).parts.map((part) => part.id), script).toEqual(['winglets', 'hull-plating']);
       // Of two spares of the same standing, the one that is pace.
-      const flown = [mod('capacitor'), mod('winglets')];
-      const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['capacitor', 'winglets'], shop: ['capacitor', 'winglets', null, null, null] });
+      const flown = [mod('hull-plating'), mod('winglets')];
+      const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['hull-plating', 'winglets'], shop: ['hull-plating', 'winglets', null, null, null] });
       expect(waitingOf(ladderShop(script, season, spare), 'winglets'), script).toBe(2);
       // An augment: the first that says one of the three, and the leftmost when none does.
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'downforce']), script).toBe('downforce');
@@ -311,8 +312,8 @@ describe('the balance tools: the ladder’s scripted players', () => {
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'emblem-helix']), script).toBe('sponsor');
     }
     // The novice reads nothing: the leftmost it can pay for, of parts and of augments.
-    const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
-    expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['capacitor']);
+    const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+    expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['hull-plating']);
     expect(ladderAugment('novice', season, one, ['sponsor', 'reinforced', 'downforce'])).toBe('sponsor');
   });
 });
