@@ -3232,3 +3232,93 @@ Rookie seasons and 15% of Club's.
 - Works' `spread` of 0.3 no longer has a measured reason.
 - Nobody has watched a Club rival carry a part it should not: whether it
   reads as character or as a stupid rival needs a person.
+
+## A21 — one framework under every card; the set on the card; a season starts from a screen of its own; the Pass
+
+_Landed 2026-12-15._ Two lanes, merged and reviewed together.
+
+What landed:
+
+1. **One framework** (no race result moved: `arena:digest` lean `7d35458d…575b`,
+   full `2fc18450…2d2f` at every commit after the digest's own change, below).
+   - `Effect` (`sim/effect.ts`): a part at each star, a set at each level, an
+     augment and a hull give in one schema; `COMBINE` says how each field
+     meets itself; `foldEffects` is the only fold.
+   - `describe.ts` writes every card, chip, set line, augment, hull and the
+     debrief's Gyro advice from the numbers; no blurb is typed any more.
+   - `STAGES` in `tuning.ts` is the season's shape, one row a stage; `ROUNDS`,
+     `CUT_AFTER`, `FORKS_BY_STAGE` and the rest are worked out from it, and
+     `phaseOf` says what a season waits on. `--set` refuses a derived name.
+   - `Grant` (`sim/grant.ts`): everything a racer is given goes through
+     `garage.applyGrant`.
+   - `arena:digest` now hashes a fitted part by id and a set by its state: it
+     hashed the whole catalogue entry and each set's sentence, so a change of
+     wording moved it.
+2. **Every shop card says its set's step** — _Helix 2/4 +30 Reactor · Ability
+   fired: +20% speed 2.5s · …_ — lit green with _set bonus_ when this copy
+   completes it. The outcome (_Fits now_, _Spare 2 of 3_) moved into the Buy
+   button to make the room. A step's words are its whole bonus; above the
+   first, the set's sentences end _In place of the 2-piece bonus_, and the
+   strip says a step replaces the one before.
+3. **A season starts from a screen of its own** (`ui/preseason.ts`): the three
+   hulls with their rules, the three leagues with what their rivals do and
+   their Renown, the ship on a 3D turntable (a drawing until it arrives), and
+   paint, trim, pattern, finish, badge and number, locked ones padlocked with
+   their tier.
+4. **The Pass** (`src/arena/meta`, `ui/pass.ts`, `ui/summary.ts`): Renown for
+   what a season did (a place in every race 19 down to 5, a cut survived 40,
+   solo runs, dash rewards, the league ×1 / ×1.4 / ×1.7), 30 tiers of looks,
+   three contracts with one free swap, records and 11 titles. Every round's
+   sheet says _+N Renown_; a season ends on a sheet of its own (table, the bar
+   filling, each unlock pictured with Wear, the pay itemised), kept through a
+   reload until New season and paid once. Nothing in it is power: lint stops
+   the sim importing `meta`, and `power.test.ts` flies the same seasons under
+   a bare and a fully unlocked profile, to the last number.
+5. From the reviews, fixed: a corrupt season count near 2^53 stopped all pay;
+   the game open twice numbered both seasons 1; a done contract could be
+   swapped away unpaid; Constellation promised pay it could lose; _You
+   ROOKIE_ read as the league; the pass hid its contracts below the fold at
+   320 px; a season given up through `?seed` was paid without the race on its
+   sheet; a reload of a `?seed` address after New season threw the new season
+   away; with storage refusing writes, a second profile change undid the
+   first; a maxed mod said _Need ◈ 4 more_.
+
+### Measured
+
+- `arena:check`: nothing moved, 59 numbers. Tests 1191 in 64 files.
+- `arena-ui-check`: 264 screens on four phones, no failure (pre-season, every
+  look, the pass, the profile, three season ends, every shop state).
+- Renown (`npm run arena:renown`, 100 seasons a script a league): a player in
+  the top four most seasons reaches tier 30 in 17–23 seasons; a first
+  mid-table season reaches tier 2–3 in Club, 1–2 in Rookie; the dearest
+  contract is under a fifth of the middle Club player's season.
+- Weight: main script 177 → 227 kB (gzip 65 → 83), CSS 53 → 74 kB, the stage
+  732 kB as it was. three.js loads on the pre-season screen (the turntable),
+  not in the garage.
+- Opening shops (100,000 windows): at three slots only the nine tier-1 parts
+  are dealt, so 25.5% show five different parts and about one in four three
+  or fewer; from four slots, 55–64% show five.
+
+### Found, not fixed
+
+- **Contracts cannot be followed in a season**: the pass opens only from the
+  pre-season screen; the garage's top bar has no room for its chip at 667 px.
+- **Without swaps the contract deck clogs** (other hulls' hours, Works papers):
+  0.06 contracts finished a season, tier 30 in 27 seasons against 22 with one
+  swap a season. A rule change: the owner's call. _Full ship_ also comes back
+  as the second contract dealt.
+- Two visits each playing a season: the one that saves last keeps the run, and
+  the other's season is paid only if flown to its end there.
+- A full bench and too few credits: the card says _Need ◈ N more_ and drops
+  the way out, even where the sale would pay for it (as before this change).
+- At 640x340 (the size `tokens.css` designs for, not one of the check's
+  phones) the fullest card is cut by 13–26 px.
+- On the turntable the Lantern nearly meets the top bar at 740x320, the ship
+  sits over the back of the disc, and the ring shows between the hull cards.
+- The league lines are terse for a first season (_◆ 4 UNSPENT_, _PET PARTS_).
+- A big season's sheet scrolls about 1,000 px; matte and gloss are hard to
+  tell apart at 76 px; the garage's _Your ship_ box cuts its number plate.
+- Two money fields remain (`salvage` from parts, `income` from augments);
+  `effect.ts` says so and a test holds the tables to it.
+- Software GL cannot judge the turntable under a finger, the bar's fill, or
+  bloom on a real GPU; nobody has played the Pass but scripts.
