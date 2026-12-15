@@ -233,7 +233,9 @@ function asideLine(face: PassFace): string {
 
 /**
  * The three contracts as the garage's strip says them: each with what it
- * wants, how far it has got, and how long it has left. `league` is the
+ * wants, how far it has got, how long it has left, and what it pays — done
+ * or not, as the pass says it: what a contract is worth is what decides
+ * whether to go after it. `league` is the
  * season's, for what each pays; `after` is said under them.
  */
 export function contractsStrip(rows: readonly ContractNow[], league: League, after = ''): string {
@@ -243,7 +245,7 @@ export function contractsStrip(rows: readonly ContractNow[], league: League, aft
       const share = progress.need > 0 ? progress.have / progress.need : 0;
       return `<li class="${progress.done ? 'done' : ''}${!progress.done && row.last ? ' last' : ''}">
         <span><b>${progress.done ? '✓ ' : ''}${esc(contract.name)}</b> ${esc(contract.text)}${progress.done ? '' : row.last ? ' · last season' : ''}</span>
-        <u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.done ? `+${contractPay(contract, league)}` : `${progress.have}/${progress.need}`}</em>
+        <u style="--fill:${(share * 100).toFixed(0)}%"></u><em>${progress.done ? '✓' : `${progress.have}/${progress.need}`}</em><i class="gp-pay">+${contractPay(contract, league)}</i>
       </li>`;
     })
     .join('');

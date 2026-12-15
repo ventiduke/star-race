@@ -283,7 +283,10 @@ describe('the pass sheet', () => {
     const box = document.createElement('div');
     box.innerHTML = contractsStrip(contractsNow(profile, progress), 'club');
     const rows = [...box.querySelectorAll('.gp-list li')];
-    expect(rows.map((li) => li.querySelector('em')?.textContent)).toEqual(['0/1', `+${Math.round(40 * 1.4)}`, '5/8']);
+    expect(rows.map((li) => li.querySelector('em')?.textContent)).toEqual(['0/1', '✓', '5/8']);
+    // Found in review: the strip said what a contract paid only once it was done; what it is worth is what decides
+    // whether to go after it, and the pass says it for every one. Club pays ×1.4.
+    expect(rows.map((li) => li.querySelector('.gp-pay')?.textContent)).toEqual(['+56', '+56', '+56']);
     expect(rows[1]?.classList.contains('done')).toBe(true);
     expect(rows[0]?.textContent).toContain('Survive the first cut');
     expect(box.querySelector('[data-do="pass"]')).not.toBeNull();

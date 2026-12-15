@@ -568,7 +568,7 @@
 }
 .gp-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px auto;
+  grid-template-columns: minmax(0, 1fr) 48px auto auto;
   align-items: center;
   gap: var(--s3);
   padding: 1px 0;
@@ -602,6 +602,18 @@
   white-space: nowrap;
 }
 .gp-list li.done em {
+  color: var(--gold);
+}
+/* What it pays in this league, done or not: gold once it is done, quieter until then. */
+.gp-list .gp-pay {
+  min-width: 2.2em;
+  text-align: right;
+  font: 700 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.gp-list li.done .gp-pay {
   color: var(--gold);
 }
 /* A phone 320 px tall: the three contracts are all seen and the ship keeps its size; the hull and the league under
