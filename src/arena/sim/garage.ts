@@ -20,6 +20,7 @@
 import { makeRng, type Rng } from '../../sim/rng';
 import { augmentById, perksOf } from './augments';
 import { effectOf, statsOf, type Owned, type ShipStats } from './build';
+import { augmentGrant, type Grant } from './grant';
 import { traitOf, type HullId } from './hulls';
 import { partById, partsOfTier, type PartDef } from './parts';
 import {
@@ -493,15 +494,48 @@ export function reroll(garage: Garage, seed: number, fresh = false): Garage {
 /** Take an augment: it is kept for the season, and anything it hands over is handed over now. */
 export function takeAugment(garage: Garage, id: string): Garage {
   if (garage.augments.includes(id)) return garage;
-  const augment = augmentById(id);
-  // A slot handed over may be the one a level was waiting to open: see `settled`.
-  return settled({
-    ...garage,
-    augments: [...garage.augments, id],
-    credits: garage.credits + (augment.credits ?? 0),
-    slots: Math.min(MOST_SLOTS, garage.slots + (augment.slot === true ? 1 : 0)),
-    freeRolls: garage.freeRolls + (augment.gives?.rerolls ?? 0),
-  });
+  // What it hands over now, by the one rule for handing things over; a slot may be the one a level was waiting to open: see `settled`.
+  return settled(applyGrant({ ...garage, augments: [...garage.augments, id] }, augmentGrant(augmentById(id))).garage);
+}
+
+/**
+ * Hand a grant over, line by line in order: the one function everything a
+ * racer is given goes through (grant.ts). Points are not the garage's and are
+ * handed back to be added to the racer; so are the credits it came to — paid
+ * as credits, or a copy of a part with nowhere to go, paid out instead (`gain`).
+ */
+export function applyGrant(garage: Garage, grant: Grant): { garage: Garage; points: number; earned: number } {
+  let now = garage;
+  let points = 0;
+  let earned = 0;
+  for (const line of grant) {
+    switch (line.gives) {
+      case 'credits':
+        now = { ...now, credits: now.credits + line.amount };
+        earned += line.amount;
+        break;
+      case 'points':
+        points += line.amount;
+        break;
+      case 'xp':
+        now = gainXp(now, line.amount);
+        break;
+      case 'mod': {
+        if (line.mod === undefined) break;
+        const before = now.credits;
+        now = gain(now, line.mod);
+        earned += now.credits - before;
+        break;
+      }
+      case 'slot':
+        now = { ...now, slots: Math.min(MOST_SLOTS, now.slots + line.amount) };
+        break;
+      case 'rerolls':
+        now = { ...now, freeRolls: now.freeRolls + line.amount };
+        break;
+    }
+  }
+  return { garage: now, points, earned };
 }
 
 /** The interest the bank will pay on what is held right now. `more` raises the cap. */

@@ -13,6 +13,7 @@
 
 import type { AugmentDef } from './augments';
 import { COMBINE, effectAt, type Effect, type EffectKey } from './effect';
+import { augmentGrant } from './grant';
 import {
   CLASS_NAME,
   FACTION_NAME,
@@ -239,10 +240,15 @@ export function augmentFacts(augment: AugmentDef): Fact[] {
     const long = `counts as one more ${FACTION_NAME[augment.emblem]} part toward its set`;
     facts.push({ key: 'emblem', long, short: capital(long) });
   }
-  if (augment.credits !== undefined) {
-    facts.push({ key: 'gift', long: `+${augment.credits} ${CREDIT}, now`, short: `+${augment.credits} ${CREDIT}, now` });
+  // What it hands over the moment it is taken, as the grant that hands it over says. A free reroll is
+  // already said by what it gives every shop.
+  for (const line of augmentGrant(augment)) {
+    if (line.gives === 'credits') facts.push({ key: 'gift', long: `+${line.amount} ${CREDIT}, now`, short: `+${line.amount} ${CREDIT}, now` });
+    if (line.gives === 'slot') {
+      const long = line.amount === 1 ? 'one more slot, now, for nothing' : `${line.amount} more slots, now, for nothing`;
+      facts.push({ key: 'gift', long, short: capital(long) });
+    }
   }
-  if (augment.slot === true) facts.push({ key: 'gift', long: 'one more slot, now, for nothing', short: 'One more slot, now' });
   return facts;
 }
 

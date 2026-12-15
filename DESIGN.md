@@ -905,6 +905,14 @@ of its own that is never dealt: see _The hull_.
 
 ## The money
 
+**Everything a racer is given is one shape**, a grant (`sim/grant.ts`): lines,
+each one thing given — credits, points, experience, a copy of a part, a slot, a
+free reroll — how much, and what gave it, by name. A race's pay, a solo run's
+prize, a dash reward and what an augment hands over when it is taken are all
+grants, and all are handed over by one function (`applyGrant`), which is also
+what counts every credit a racer ends up with as earned — a copy of a part
+paid out for want of room included.
+
 | What                         | How much                                             |
 | ---------------------------- | ---------------------------------------------------- |
 | Start                        | 6 credits, 3 slots, 5 bench places                   |

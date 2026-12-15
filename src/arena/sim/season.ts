@@ -31,8 +31,7 @@ import { DEFAULT_HULL, type HullId } from './hulls';
 import { FACTIONS, type Faction } from './parts';
 import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
-  gain,
-  gainXp,
+  applyGrant,
   garageStats,
   newGarage,
   NO_PAYOUT,
@@ -46,6 +45,7 @@ import {
   type Garage,
   type Payout,
 } from './garage';
+import { augmentGrant, creditsIn, creditsOf, dashGrant, type Grant, type GrantLine } from './grant';
 import { dealRewards, finishDash, startDash, takesOf, type Dash, type DashTake, type PrizeKind, type Reward } from './dash';
 import { runRace, type Entrant, type Race, type RaceEvent, type ShipFrame } from './race';
 import { stripFor, type Strip } from './strip';
@@ -525,12 +525,8 @@ function playPacing(season: Season, layout: Layout, options: RoundOptions): Roun
   const racers = season.racers.map((racer, index) => {
     const pay = racer.isPlayer ? (payouts[0] as Payout) : payoutFor(racer.garage, 1);
     // Paid, and a little more experienced: a pacing lap counts for that as a race does.
-    const paid = gainXp({ ...racer.garage, credits: racer.garage.credits + pay.total }, XP_PER_RACE);
-    return {
-      ...racer,
-      garage: reroll(paid, racerSeed(season.seed, index), true),
-      ledger: { ...racer.ledger, earned: racer.ledger.earned + pay.total },
-    };
+    const paid = give(racer, [...creditsOf(pay), raceXp]);
+    return { ...paid, garage: reroll(paid.garage, racerSeed(season.seed, index), true) };
   });
 
   const next: Season = { ...season, racers, pacing: season.pacing - 1 };
@@ -630,16 +626,9 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
   const racers = season.racers.map((racer, index) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
-    const paid = { ...racer.garage, credits: racer.garage.credits + prize(ship) };
-    return {
-      ...racer,
-      garage: reroll(paid, racerSeed(season.seed, index), true),
-      ledger: {
-        ...racer.ledger,
-        solos: [...racer.ledger.solos, race.reports[ship]?.place ?? entrants.length],
-        earned: racer.ledger.earned + prize(ship),
-      },
-    };
+    const flown = { ...racer, ledger: { ...racer.ledger, solos: [...racer.ledger.solos, race.reports[ship]?.place ?? entrants.length] } };
+    const paid = give(flown, creditsOf(payouts[ship] as Payout));
+    return { ...paid, garage: reroll(paid.garage, racerSeed(season.seed, index), true) };
   });
   const next: Season = { ...season, racers, solos: season.solos + 1 };
   return {
@@ -798,13 +787,8 @@ export function playRound(
     const points = (POINTS[place - 1] ?? 0) * weight;
     payouts[ship] = payout;
     scored[ship] = points;
-    return {
-      ...racer,
-      points: racer.points + points,
-      places: [...racer.places, place],
-      garage: gainXp({ ...racer.garage, credits: racer.garage.credits + payout.total }, XP_PER_RACE),
-      ledger: raced(racer, place, payout.total, race.reports[ship]),
-    };
+    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, race.reports[ship]) };
+    return give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp]);
   });
 
   const round = season.round + 1;
@@ -856,8 +840,8 @@ export function playRound(
   return { ...result, season: over ? next : visitShop(next, brains) };
 }
 
-/** A racer's ledger with one more race in it. */
-function raced(racer: Racer, place: number, paid: number, report: Race['reports'][number] | undefined): Ledger {
+/** A racer's ledger with one more race in it: what it did. What it was paid is counted as it is given (`give`). */
+function raced(racer: Racer, place: number, report: Race['reports'][number] | undefined): Ledger {
   const was = racer.ledger;
   const { parts, augments } = racer.garage;
   const dealt = report?.wrecksCaused ?? 0;
@@ -873,7 +857,6 @@ function raced(racer: Racer, place: number, paid: number, report: Race['reports'
     cleanRaces: was.cleanRaces + (dealt === 0 && taken === 0 ? 1 : 0),
     passes: was.passes + (report?.passes ?? 0),
     times: [...was.times, report?.time ?? 0],
-    earned: was.earned + paid,
     mods: Math.max(was.mods, parts.length),
     threeStars: Math.max(was.threeStars, parts.filter((part) => starsOf(part.copies) === 3).length),
     sets,
@@ -1026,22 +1009,7 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
       ...(take.part === undefined ? {} : { part: take.part }),
     };
     // A copy with nowhere to go is paid out (`gain`): credits, from the dash, like any it hands over as credits.
-    const given = take.kind === 'part' && take.part !== undefined ? gain(taker.garage, take.part) : undefined;
-    const paid = take.kind === 'credits' ? take.amount : given === undefined ? 0 : given.credits - taker.garage.credits;
-    const racer: Racer = {
-      ...taker,
-      ledger: {
-        ...taker.ledger,
-        dashes: [...taker.ledger.dashes, prize],
-        earned: taker.ledger.earned + paid,
-      },
-    };
-    if (take.kind === 'part') return given === undefined ? racer : { ...racer, garage: given };
-    if (take.kind === 'points') return { ...racer, points: racer.points + take.amount };
-    if (take.kind === 'credits') {
-      return { ...racer, garage: { ...racer.garage, credits: racer.garage.credits + take.amount } };
-    }
-    return { ...racer, garage: gainXp(racer.garage, take.amount) };
+    return give({ ...taker, ledger: { ...taker.ledger, dashes: [...taker.ledger.dashes, prize] } }, [dashGrant(take)]);
   });
 
   // The circuit is dealt again for the new stage: a plan made for the old one is a plan for nothing.
@@ -1092,14 +1060,29 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
   return { season: over ? next : visitShop(next, brains), takes };
 }
 
-/** A racer with an augment taken: whatever it hands over is handed over, and money it hands over is money earned. */
-const withAugment = (racer: Racer, id: string): Racer => ({
-  ...racer,
-  garage: takeAugment(racer.garage, id),
-  ledger: racer.garage.augments.includes(id)
-    ? racer.ledger
-    : { ...racer.ledger, earned: racer.ledger.earned + (augmentById(id).credits ?? 0) },
-});
+/** A racer with an augment taken: whatever it hands over is handed over (`takeAugment`), and money it hands over is money earned. */
+const withAugment = (racer: Racer, id: string): Racer =>
+  racer.garage.augments.includes(id)
+    ? racer
+    : {
+        ...racer,
+        garage: takeAugment(racer.garage, id),
+        ledger: { ...racer.ledger, earned: racer.ledger.earned + creditsIn(augmentGrant(augmentById(id))) },
+      };
+
+/** The experience a race or a pacing lap is worth. */
+const raceXp: GrantLine = { gives: 'xp', from: 'race', label: 'race', amount: XP_PER_RACE };
+
+/**
+ * Hand a racer what it is given (grant.ts), by the one rule `applyGrant`
+ * keeps: the garage takes what is the garage's, the points go on the table,
+ * and every credit it came to is counted as earned.
+ */
+export function give(racer: Racer, grant: Grant): Racer {
+  if (grant.length === 0) return racer;
+  const { garage, points, earned } = applyGrant(racer.garage, grant);
+  return { ...racer, points: racer.points + points, garage, ledger: { ...racer.ledger, earned: racer.ledger.earned + earned } };
+}
 
 /** The player takes one of the augments on offer, and the season moves on. */
 export function chooseAugment(season: Season, id: string): Season {
