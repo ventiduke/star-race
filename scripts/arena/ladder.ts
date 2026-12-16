@@ -31,7 +31,7 @@
  *   rival           Flat out's brain as it is today, in the league being
  *                   flown: one of the field, in the seat.
  *   reader          the regular, who also reads the line every weapon card
- *                   now carries — "Hull hit: it −15%, you +20% for 1s" —
+ *                   now carries — "Hull hit: it −20%, you +30% for 1s" (it read −15% and +20% until 2026-12-16) —
  *                   and the shield and hull chips: a weapon while it has
  *                   none, and one thing that keeps hits off the hull (a
  *                   Shield, Hull, Jam or Dodge chip) while it has none, come

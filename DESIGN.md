@@ -864,7 +864,7 @@ worth about as much as an ordinary pace part per credit (Ion Thruster, Gyro).
 Most of what a weapon is worth is still what it costs the ships it hits, not
 seconds to its own. **And a hit is more of a weapon than a wreck is**
 (2026-12-16): every weapon does a quarter less damage than it did (a Pulse
-Laser 10 / 19 / 33, a Missile Rack 42 / 75 / 131), and the jolt went from
+Laser 14 / 25 / 44 to 10 / 19 / 33; the Missile Rack, which lands seldom, a seventh less, 56 / 100 / 175 to 48 / 86 / 150), and the jolt went from
 15% and 20% to 20% and 30%. A ship was wrecked about once a race in Club,
 nine wrecks in ten by a weapon, and a wreck is three seconds in a race won
 by five: the race was the wrecks. It is about 0.6 a race now, and a weapon
@@ -1216,7 +1216,8 @@ Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
 or **buy experience** so the ship is bigger sooner than it would be anyway. A
 season earns about a hundred and fifty credits. Nine mods are about
-twenty-five of them and the experience to carry nine about twenty; the rest
+twenty-five of them and the experience to carry nine about twenty-five (it was
+about twenty when experience was four credits); the rest
 is stars, at six to twelve credits each and the rerolls it takes to find the
 spares — a rival ends a season on sixteen stars across nine mods, two or
 three of them at three. Nobody gets everything.

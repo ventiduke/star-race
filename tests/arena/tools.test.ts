@@ -9,7 +9,7 @@ import { newSeason, RIVALS } from '../../src/arena/sim/season';
 import { COPIES_FOR, FIELD, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
 import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
 import { censusSeason, summariseCensus } from '../../scripts/arena/census';
-import { LADDER, ladderAugment, ladderShop, saysPace, type LadderRecord } from '../../scripts/arena/ladder';
+import { LADDER, ladderAugment, ladderSeason, ladderShop, saysPace, summariseLadder, type LadderRecord } from '../../scripts/arena/ladder';
 import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
 import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
 import { renderPage } from '../../scripts/arena/page';
@@ -324,10 +324,44 @@ describe('the balance tools: the ladder’s scripted players', () => {
     expect(ladderShop('reader', season, bare).parts.map((part) => part.id)).toEqual(['shield-cell']);
     const guarded = garage({ credits: cheap, slots: 2, parts: [mod('hull-plating')], shop: ['shield-cell', 'winglets', null, null, null] });
     expect(ladderShop('reader', season, guarded).parts.map((part) => part.id)).toEqual(['hull-plating', 'winglets']);
+    // At a fair price only: a third-tier weapon comes first when it leaves as much again, and not when it would
+    // take every credit (then the thruster, the pace card, does).
+    const dear = costOf('emp');
+    expect(dear).toBeGreaterThan(costOf('ion-thruster'));
+    const short = garage({ credits: dear, slots: 1, shop: ['ion-thruster', 'emp', null, null, null] });
+    expect(ladderShop('reader', season, short).parts.map((part) => part.id)).toEqual(['ion-thruster']);
+    const flush = garage({ credits: 2 * dear, slots: 1, shop: ['ion-thruster', 'emp', null, null, null] });
+    expect(ladderShop('reader', season, flush).parts.map((part) => part.id)).toEqual(['emp']);
+    // And it buys experience when its ship is full, as the regular does.
+    const full = garage({ credits: 40, slots: 1, parts: [mod('winglets')], shop: [null, null, null, null, null] });
+    expect(ladderShop('reader', season, full).xp).toBeGreaterThan(full.xp);
     // The novice reads nothing: the leftmost it can pay for, of parts and of augments.
     const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
     expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['hull-plating']);
     expect(ladderAugment('novice', season, one, ['sponsor', 'reinforced', 'downforce'])).toBe('sponsor');
+  });
+
+  it("says where the seat's races went, the same every time, and adds up with the race's own reports", () => {
+    for (const script of ['reader', 'regular'] as const) {
+      const a = ladderSeason(1000, 0, { script });
+      const b = ladderSeason(1000, 0, { script });
+      expect(b, script).toEqual(a);
+      const t = a.tally;
+      // Every race the seat flew is counted once, and no pacing lap or solo run is.
+      expect(t.races, script).toBe(a.places.length);
+      // A wreck the report counts is one the events tell the cause of: a weapon's, or the debris'.
+      expect(t.wreckedByWeapon + t.wreckedByDebris, script).toBe(t.wrecks);
+      expect(t.fieldByWeapon, script).toBeLessThanOrEqual(t.fieldWrecks);
+      // The field around it is nine ships until a cut and fewer after.
+      expect(t.fieldRaces, script).toBeLessThanOrEqual(t.races * (FIELD - 1));
+      expect(t.fieldRaces, script).toBeGreaterThan(t.races * (FIELD - 1) / 2);
+      expect(t.wideLost + t.wreckLost, script).toBeGreaterThan(0);
+      const row = summariseLadder(script, [a, b]);
+      expect(row.perRace?.wrecks.mean, script).toBeCloseTo(t.wrecks / t.races, 9);
+      expect(row.perRace?.fieldWrecks.mean, script).toBeCloseTo(t.fieldWrecks / t.fieldRaces, 9);
+    }
+    // The reader, who reads the hull-hit line, flies a weapon.
+    expect(ladderSeason(1000, 0, { script: 'reader' }).tally.armed).toBeGreaterThan(0);
   });
 });
 
