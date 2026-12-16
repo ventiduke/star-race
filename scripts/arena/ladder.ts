@@ -33,10 +33,10 @@
  *   reader          the regular, who also reads the line every weapon card
  *                   now carries — "Hull hit: it −15%, you +20% for 1s" —
  *                   and the shield and hull chips: a weapon while it has
- *                   fewer than two, and one thing that keeps hits off the
- *                   hull (a Shield, Hull, Jam or Dodge chip) while it has
- *                   none, come before a pace part when one is offered at a
- *                   fair price (`answerOf`). Otherwise the regular.
+ *                   none, and one thing that keeps hits off the hull (a
+ *                   Shield, Hull, Jam or Dodge chip) while it has none, come
+ *                   before a pace part when one is offered at a fair price
+ *                   (`answerOf`). Otherwise the regular.
  *   searcher        values every offer by the seconds a lap it buys per
  *                   credit (`estimateLap`), rerolls while it has money, sells
  *                   and swaps. Never buys a weapon: nothing in a lap estimate
@@ -104,7 +104,7 @@ export const SCRIPT_SAYS: Record<Script, string> = {
   casual: 'Fits what is new — what says Speed, Accel or Grip first, the bigger number first — collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
   regular: 'The same again, and buys experience whenever its ship is full',
-  reader: 'The regular, who reads the hull-hit line: two weapons and one shield or hull part before pace, at a fair price',
+  reader: 'The regular, who reads the hull-hit line: a weapon and a shield or hull part before pace, at a fair price',
   stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
   'stock-flatout': 'Flat out, of the same vintage',
   rival: "Flat out's brain as it is today, in this league",
@@ -177,7 +177,7 @@ const PACE_SIZE = 0.001;
  * arms card says a hull hit slows its target and speeds its shooter), and something that keeps hits
  * off the hull — a card with a Shield, Hull, Jam or Dodge chip.
  */
-const ANSWERS = { arms: 2, guard: 1 } as const;
+const ANSWERS = { arms: 1, guard: 1 } as const;
 const GUARD_STATS = ['shield', 'hull', 'jam', 'dodge'] as const;
 export const saysGuard = (id: string): boolean => {
   const part = partById(id);
