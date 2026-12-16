@@ -30,7 +30,7 @@
 // depend on (a global install is found by itself), so it is not part of
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
-// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, home, end, fresh,
+// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, home, homeover, end, fresh,
 // augments, nine, levelup, shops, vault, late, cut, out, solo, dash, settings, coach): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
@@ -272,6 +272,12 @@ const WAIT = 90000;
  */
 const COACHED = { v: 3, seen: ['shop', 'buy', 'step', 'race', 'renown'], settings: { nudge: false } };
 
+/** A save as the game keeps it: a season, or (`_stands`) a season kept standing on a sheet. */
+const runOf = (save) => {
+  const kept = saves._stands?.[save];
+  return kept === undefined ? { season: saves[save] } : { season: saves[kept.save], stand: kept.stand };
+};
+
 for (const phone of PHONES) {
   const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -311,7 +317,7 @@ for (const phone of PHONES) {
           localStorage.setItem('star-race.run', text);
           sessionStorage.setItem('ran', '1');
         }
-      }, JSON.stringify({ ...saves._run, season: saves[save] }));
+      }, JSON.stringify({ ...saves._run, ...runOf(save) }));
     }
     // A profile to open with: put where the game keeps it, once, before the game reads it.
     if (!LEGACY) {
@@ -330,7 +336,7 @@ for (const phone of PHONES) {
     await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
     if (!LEGACY && save !== undefined) {
       // Every load opens on the home screen; a season that has ended opens on its sheet.
-      const over = saves[save].over === true;
+      const over = runOf(save).season.over === true;
       await until(page, [over ? 'over' : 'setup']);
       if (!over) {
         const said = await page.evaluate(() => ({
@@ -663,6 +669,24 @@ for (const phone of PHONES) {
       }));
       if (!(given.renown > renown) || given.round !== 0) errors.push(`${phone.name} home: given up, Renown went ${renown} -> ${given.renown} and the new season is at round ${given.round}`);
       await snap(page, 'garage-after-giveup');
+      await page.close();
+    },
+    // A season whose last race was run, kept on its results: the home screen continues it, and New season says it is
+    // over — paid its final place, nothing given up — not that it is given up.
+    async homeover() {
+      const page = await open('sprintlast', undefined, { home: true });
+      const home = await page.evaluate(() => window.__arena.state().home);
+      if (home?.over !== true || home?.at !== 'results') errors.push(`${phone.name} homeover: the home screen says ${JSON.stringify(home)}`);
+      await snap(page, 'homeover');
+      await tap(page, '#pre .ps-alt');
+      const asked = await page.evaluate(() => (document.querySelector('#modal .sh-giveup')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/This season is over/.test(asked) || /no final place|still to run/.test(asked) || !/\+[\d,]+ Renown/.test(asked)) {
+        errors.push(`${phone.name} homeover: New season on a season that has ended says "${asked.slice(0, 200)}"`);
+      }
+      await snap(page, 'homeover-sheet');
+      await tap(page, '#modal [data-do=back]');
+      await tap(page, '#pre [data-primary][data-do=resume]');
+      await until(page, ['results']);
       await page.close();
     },
     // The augment choice with the newest augments on it: three cards, each with its words whole.

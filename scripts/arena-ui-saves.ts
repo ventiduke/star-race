@@ -230,4 +230,10 @@ const pass = { nearTwo: renownFor(2) - 20 };
  */
 const run = { v: RUN_VERSION };
 
-process.stdout.write(JSON.stringify({ ...saves, _pass: pass, _run: run }));
+/**
+ * Where a season was kept standing, for the saves that were not in the garage: `sprintfinal` with its last race run
+ * and its results up — a season that has ended as far as it got, though the run keeps the season from before it.
+ */
+const stands = { sprintlast: { save: 'sprintfinal', stand: { kind: 'results' } } };
+
+process.stdout.write(JSON.stringify({ ...saves, _pass: pass, _run: run, _stands: stands }));
