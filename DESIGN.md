@@ -2464,6 +2464,71 @@ in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
 `--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
 no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
+### Club again: fewer wrecks, a hit that is pace, dearer experience (2026-12-16)
+
+Lane `sim7`. The balance pass below left Club, the default league, much
+harder and a ship wrecked about once a race. **What was found first**
+(200 Club seasons, seeds 0 to 199, the ladder's new per-race table): every
+seat lost 3.3 to 5 seconds a race to wrecks and 0.3 to wides, in races won in
+42 s with 5.2 s from first to last, so wrecks were the race; nine wrecks in
+ten were a weapon's. The seat was wrecked 1.2 to 1.75 times a race against
+0.7 to 0.9 for the rivals round it, who carry more armour. A new script, the
+_reader_, who buys a weapon and a shield or hull part before pace at a fair
+price, landed four times the hits and was wrecked less, and did no better
+than the regular (37% to race nine against 39%): a gun did not pay the seat
+for its slot. And about half of the casual's fall was the script, not the
+game: six weak parts had been given small pace chips, and a casual who reads
+only the word Speed, Accel or Grip bought them (with the old list of pace
+cards it reached race nine 33% of the time). The casual scripts now read the
+size of the number as well as its name, as a person would.
+
+**What changed**: every weapon does a quarter less damage (the Missile Rack,
+which lands seldom, a seventh less) and a hull hit costs more time — the
+target −20%, the shooter +30%, for a second (15% and 20%) — so a weapon is
+paid in the places it takes on the road more than in wrecks; the Missile
+Rack charges in 6s and the Bounty Hook in 2.2s; experience costs 6 credits
+for 4 (it was 4): a full ship is dearer to grow, for the rivals as for the
+player, which closes the gap to a player who never buys it; Club's rivals
+misjudge 1 (it was 0.5), which pulled their ranks together, and Rookie's
+1.2 (0.9), to stay the league that misjudges most; the Air Brake brakes a little less, the Governor gives more
+speed and the Vault set counts held money for more. No rule changed.
+
+Targets written before tuning; 200 Club seasons on each of seeds 0 to 199 and
+200 to 399 (`--from 200`), ± one standard error, the census with the
+All-rounder's brain in the seat, the worth of a part 60 seasons:
+
+| Asked | Before | After (0–199 / 200–399) | Met? |
+| --- | --- | --- | --- |
+| Club: the casual who rerolls reaches race 9 at least 40% | 16% (23% on 100 seasons with the casual reading size) | 47% ±3.5 / 45% ±3.5 | yes |
+| Club: the regular reaches race 9 at least 55% | 39% | 56% ±3.5 / 61% ±3.4 | yes |
+| Club: the reader at least as far as the regular | 37% (two guns and a guard, as it was first written) | 57% ±3.5 / 51% ±3.5 | **on 0–199, not on 200–399** |
+| Club: the searcher takes 20 to 35% of titles | 11% ±2.2 | 26% ±3.1 / 31% ±3.3 | yes |
+| A ship wrecked 0.4 to 0.8 times a race in Club | 0.99 | 0.62 / 0.66 | yes |
+| Every weapon at least a quarter of the best part's worth per 100 credits; the Pulse Laser over 18 | bar 11.7: Pulse 27, EMP 29, Shock 17, Bounty 16, Missile 15, **Mine 9.4** | bar 13.4 (Torque Coil 53.6): EMP 33.3, Pulse 22.3, Shock 20.4, Mine 18.3, Bounty 15.1, Missile 14.4 | yes |
+| Rivals' average ranks within 2.5 of each other | 2.42 / 2.54 | 2.00 (Helix works 4.74 to Unbreakable 6.74) / 2.47 (Late braker 4.36 to Vault works 6.83) | yes, the second by a hair |
+| No style over 20% of titles | Late braker 21% | 18% / 18% | yes |
+| Rookie: the casual who rerolls takes at most half the titles | 56% ±3.5 | 62% ±3.4 | **no** |
+| Rookie: the casual reaches race 9 at least 60% | 67% | 76% (cut at 8 24% ±3.0) | yes |
+| Works: the searcher under 20% of titles | 3% | 5% ±1.5 | yes |
+| Stretch: Vault and Tempo sets at four on 8% of ships at the end | 6%, 5% | Vault 6% / 5%, Tempo 5% / 5% | **no** |
+| Stretch: Mine Layer over the bar | 9.4 under 11.7 | 18.3 over 13.4 | yes |
+
+**What is still wrong.** The seat is still wrecked about once a race (0.8
+to 1.3 by script) against 0.4 to 0.5 for the field round it: a ship built
+for pace in Club carries less armour than the rivals do, and the reader, who
+fits a shield or hull part, is wrecked least (0.83 to 0.86). Whether the
+reader beats the regular is inside the noise (+1 on one range, −10 on the
+other): reading the hull-hit line does not cost a player, and does not yet
+win much. **Rookie is still a walkover for a player who rerolls** — no lever
+tried moved it (misjudging 0.5, rivals that spend all, a nav part from race
+2, three rerolls: 62 to 66% of titles; rivals that sell made it a wall, the
+casual reaching race 9 34% of the time). The Vault works is still last in
+Club on the second range (6.83): it spends, so its set's money-held pace
+does little for it, and counting held money for more again (0.008 / 0.011)
+brought it to 6.76 at the price of a four that is +44% speed on 40 credits
+held, which was not taken. Crash Cage is under the bar (10.9). The sets'
+fours at the end: Helix 20 to 22%, Drift 11%, Forge 9%, Aegis 7 to 8%.
+
 ### The balance pass: a hit is pace, every set for any ship, the hulls level again (2026-12-15, later)
 
 Lane `sim6`, Club and the Needle unless it says, season _i_ is seed 1000 +
