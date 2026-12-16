@@ -62,7 +62,7 @@ import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
 import { RIVALS, type Rival } from '../sim/season';
 import { hullText } from '../sim/describe';
 import { HULL_TRAITS, LEAGUES, SEASON_LENGTHS, SEASON_SHAPES, type SeasonLength } from '../sim/tuning';
-import { leagueFacts, leagueLine, ordinal, seasonWords, whereWords } from './setup';
+import { leagueFacts, leagueLine, placeWords, seasonWords, whereWords } from './setup';
 import { GEAR } from './icons';
 
 // ---------------------------------------------------------------------------
@@ -440,7 +440,7 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
   const { running } = face;
   const same = running !== undefined && running.hull === choice.hull && running.league === choice.league && running.length === choice.length;
   const where = running === undefined ? '' : whereWords(running);
-  const onAbout = running === undefined ? '' : `Continue your season: ${where}, ${seasonWords(running)}, ${ordinal(running.place)} in the table`;
+  const onAbout = running === undefined ? '' : `Continue your season: ${[where, seasonWords(running), placeWords(running)].filter((part) => part !== '').join(', ')}`;
   const corner =
     running === undefined
       ? `<div class="ps-brand"><b>New season</b></div>`

@@ -14,7 +14,7 @@ import { passOf } from '../meta/pass';
 import { INTEREST_PER, ROUNDS } from '../sim/tuning';
 import { codex } from './codex';
 import { rewardName } from './preseason';
-import { ordinal, seasonWords, whereWords } from './setup';
+import { placeWords, seasonWords, whereWords } from './setup';
 import { CREDIT } from './icons';
 import type { SheetSpec } from './sheet';
 
@@ -192,7 +192,7 @@ export function giveUpSheet(face: GiveUpFace): SheetSpec {
     tone: 'lost',
     title: home.over ? 'This season is over' : 'Give up this season?',
     label: 'New season',
-    detail: `${esc(seasonWords(home))} · ${esc(whereWords(home))} · ${ordinal(home.place)} in the table.`,
+    detail: `${[seasonWords(home), whereWords(home), placeWords(home)].filter((part) => part !== '').map(esc).join(' · ')}.`,
     body: `<ul class="st-lost">${lost.map((line) => `<li>${line}</li>`).join('')}</ul>
       <p class="st-kept">Paid now, once, for ${home.over ? 'the season' : 'what was done'}: <b>+${plural(total, 'Renown', 'Renown')}</b> — ${pass}.</p>
       <p class="st-say dim">Then a new season starts: ${esc(seasonWords(face.next))}.</p>`,

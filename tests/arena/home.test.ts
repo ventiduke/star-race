@@ -13,7 +13,7 @@ import { dashDue, fieldOf, newDash, newSeason, playRound, type Season, type Seas
 import { PACING_LAPS, SEASON_SHAPES } from '../../src/arena/sim/tuning';
 import { lookShown, mountPreseason, type PreFace } from '../../src/arena/ui/preseason';
 import { giveUpSheet } from '../../src/arena/ui/settings';
-import { seasonWords, whereWords } from '../../src/arena/ui/setup';
+import { placeWords, seasonWords, whereWords } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
 import { lookFor } from '../../src/arena/ui/looks';
 import { setPlayerLook } from '../../src/render3d/livery';
@@ -336,5 +336,17 @@ describe('the game open twice: Continue and Give it up read what is stored now',
     expect(sameRun(kept, { ...kept, id: 5 })).toBe(false);
     expect(sameRun(kept, { ...kept, stand: { kind: 'results' } })).toBe(false);
     expect(sameRun(kept, { season: playRound(kept.season, undefined, false, { film: false }).season, id: 4 })).toBe(false);
+  });
+});
+
+describe('the place in the table', () => {
+  it('is said once a race has been run, and not before: no "1st in the table" on a pacing lap', () => {
+    const fresh = homeOf({ season: newSeason(7), id: 1 });
+    expect(placeWords(fresh)).toBe('');
+    const sheet = giveUpSheet({ home: fresh, paid: previewEnd(defaultProfile(), newSeason(7), 1), open: [], next: { hull: 'needle', league: 'club', length: 'full' } });
+    expect(sheet.detail).not.toContain('in the table');
+    expect(sheet.detail).toBe(`Needle · Club · Pacing lap 1 of ${PACING_LAPS}.`);
+    const raced = homeOf({ season: midway(3), id: 1 });
+    expect(placeWords(raced)).toMatch(/^\d+(st|nd|rd|th) in the table$/);
   });
 });

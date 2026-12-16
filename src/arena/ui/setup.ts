@@ -128,3 +128,6 @@ export function whereWords(home: Home): string {
 /** What a season is flown on, in a few words: "Needle · Club", "Anvil · Works · Sprint". */
 export const seasonWords = (choice: SeasonChoice): string =>
   `${HULL_NAME[choice.hull]} · ${LEAGUES[choice.league].name}${choice.length === 'sprint' ? ' · Sprint' : ''}`;
+
+/** Where the player is in the table, as a phrase — "4th in the table" — or nothing before a race has been run. */
+export const placeWords = (home: Home): string => (home.left >= home.rounds ? '' : `${ordinal(home.place)} in the table`);
