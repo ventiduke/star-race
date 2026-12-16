@@ -741,14 +741,14 @@ The charge is a bar; the player watches it fill.
 | --- | --- | --- | --- | --- |
 | **Afterburner** | 8s | It burns on a straight it can take at 98% of its top speed | 1.2 / 1.8 / 2.8 | 1.2s burn of +20% top speed and +60% acceleration every 8s |
 | **Repair Drone** | 6s | It mends once the hull is down half what it mends | 28 / 50 / 90 | 28 hull every 6s |
-| **Pulse Laser** | 2.2s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.2s · reach 110 |
-| **Mine Layer** | 6s | It drops a mine when somebody is within 160 behind | 46 / 82 / 145 | 46 damage every 6s |
-| **Missile Rack** | 6.5s | It hits the nearest ship ahead within reach, down any road | 56 / 100 / 175 | 56 damage every 6.5s · reach 238 |
-| **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 28 / 50 / 88 | 28 damage to all nearby every 9s · reach 100 |
-| **Bounty Hook** | 2.6s | It shoots the nearest ship ahead within reach | 14 / 25 / 44 | 14 damage every 2.6s · reach 100 |
-| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 18 / 32 / 56 | 18 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
+| **Pulse Laser** | 2.2s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.2s · reach 110 |
+| **Mine Layer** | 6s | It drops a mine when somebody is within 160 behind | 34 / 62 / 109 | 34 damage every 6s |
+| **Missile Rack** | 6s | It hits the nearest ship ahead within reach, down any road | 42 / 75 / 131 | 42 damage every 6s · reach 238 |
+| **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 21 / 38 / 66 | 21 damage to all nearby every 9s · reach 100 |
+| **Bounty Hook** | 2.4s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.4s · reach 100 |
+| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 14 / 24 / 42 | 14 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
 
-Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 15% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +20% top speed for as long.
+Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 20% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +30% top speed for as long.
 <!-- /table:abilities -->
 
 Weapons shoot **forwards**, mines catch what is **behind**. A gunship has to
@@ -856,14 +856,19 @@ race each to a ship with no ability; Forge's are under _What has been
 measured_.
 
 **A hit is pace for the shooter.** A weapon hit that reaches the hull slows
-its target by 15% for a second — and gives the ship that landed it +20% top
+its target by 20% for a second — and gives the ship that landed it +30% top
 speed for as long. Slowing the ship ahead alone was measured to gain the
 shooter nothing (it lost the tow of the ship it slowed), and a weapon was
 worth a third of a pace part to its owner. With the gain, a Pulse Laser is
-worth about as much as an ordinary pace part per credit (Ion Thruster, Gyro),
-and every weapon but the Mine Layer more than a quarter of the best part's
-worth (_What has been measured_). Most of what a weapon is worth is still
-what it costs the ships it hits, not seconds to its own.
+worth about as much as an ordinary pace part per credit (Ion Thruster, Gyro).
+Most of what a weapon is worth is still what it costs the ships it hits, not
+seconds to its own. **And a hit is more of a weapon than a wreck is**
+(2026-12-16): every weapon does a quarter less damage than it did (a Pulse
+Laser 10 / 19 / 33, a Missile Rack 42 / 75 / 131), and the jolt went from
+15% and 20% to 20% and 30%. A ship was wrecked about once a race in Club,
+nine wrecks in ten by a weapon, and a wreck is three seconds in a race won
+by five: the race was the wrecks. It is about 0.6 a race now, and a weapon
+is still worth its slot (_What has been measured_).
 
 **A faction's bonus is a rule that ties different kinds of part together.**
 This is where one mod is a reason to want another:
@@ -875,7 +880,7 @@ This is where one mod is a reason to want another:
 | **Forge** | Hits that slow | +15 Hull · Hits slow 25% for 1.5s · +20% weapon damage | +30 Hull · Hits slow 40% for 2.5s · +55% weapon damage | 4-set + weapons go through shields |
 | **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
 | **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
-| **Vault** | Money held is power later | +3% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +4% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
+| **Vault** | Money held is power later | +5% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +7% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
 | **Tempo** | Momentum from clean running | +12% speed, full momentum in 6s; hull hit −30% · Keeps 60% momentum when wide | +20% speed, full momentum in 6s; hull hit −30% · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
 <!-- /table:sets -->
 
@@ -992,7 +997,9 @@ above.) Every race and every pacing lap is worth **2 experience**,
 to everybody. Enough of it is a level — 4 for the first, then 6, 8, 10, 12,
 14, 16 — and **a level unlocks one thing: another slot on the ship, or
 another place on the bench. The racer chooses.** Experience can also be bought, 4 for
-4 credits. **A ship slot cannot be bought any other way**: the old price list
+6 credits (it was 4 for 4 until 2026-12-16: dearer, so that a ship that
+levels by buying is less far ahead of one that only races — _What has been
+measured_). **A ship slot cannot be bought any other way**: the old price list
 for slots is gone, and what used to be "buy a slot" is "buy the experience
 that earns one" — which also earns it for nothing, slowly, if left alone.
 Nineteen outings is 38 experience, which is four levels and most of a fifth
@@ -1021,10 +1028,10 @@ mod at two stars is four times it, and at three stars seven times.
 | **Torque Coil** | Drive | Drift | 1 | ◈ 2 | +15 Accel | +28 Accel | +50 Accel |
 | **Afterburner** | Drive | Helix | 2 | ◈ 3 | +6 Speed · Burns +20% speed 1.2s every 8s | +11 Speed · Burns +20% speed 1.8s every 8s | +20 Speed · Burns +20% speed 2.8s every 8s |
 | **Fusion Drive** | Drive | Forge | 3 | ◈ 4 | +22 Speed · +16 Accel | +40 Speed · +28 Accel | +72 Speed · +50 Accel |
-| **Governor** | Drive | Vault | 1 | ◈ 2 | +10 Speed · +4% speed, last lap | +19 Speed · +6% speed, last lap | +34 Speed · +10% speed, last lap |
+| **Governor** | Drive | Vault | 1 | ◈ 2 | +16 Speed · +4% speed, last lap | +29 Speed · +6% speed, last lap | +52 Speed · +10% speed, last lap |
 | **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed, full momentum in 6s; hull hit −30% | +22 Speed · +9% speed, full momentum in 6s; hull hit −30% | +40 Speed · +15% speed, full momentum in 6s; hull hit −30% |
 | **Winglets** | Aero | Aegis | 1 | ◈ 2 | +13 Grip | +24 Grip | +45 Grip |
-| **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 30% harder | +11 Grip · Brakes 55% harder | +20 Grip · Brakes 90% harder |
+| **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 24% harder | +11 Grip · Brakes 44% harder | +20 Grip · Brakes 72% harder |
 | **Gyro** | Aero | Helix | 1 | ◈ 2 | +6 Grip · Runs wide 50% less | +12 Grip · Runs wide 75% less | +24 Grip · Your ship never runs wide |
 | **Ground Effect** | Aero | Drift | 3 | ◈ 4 | +8 Speed · +20 Grip | +14 Speed · +36 Grip | +26 Speed · +66 Grip |
 | **Keel** | Aero | Vault | 1 | ◈ 2 | +10 Grip · +1% speed per 10 ◈ held, to 40 | +18 Grip · +2% speed per 10 ◈ held, to 40 | +34 Grip · +3% speed per 10 ◈ held, to 40 |
@@ -1035,12 +1042,12 @@ mod at two stars is four times it, and at three stars seven times.
 | **Reactive Armor** | Bulwark | Forge | 2 | ◈ 3 | +60 Hull · Throws back 40% of weapon damage | +110 Hull · Throws back 60% of weapon damage | +200 Hull · Throws back 90% of weapon damage |
 | **Strongbox** | Bulwark | Vault | 1 | ◈ 2 | +40 Hull · +2 ◈ per wreck suffered | +72 Hull · +3 ◈ per wreck suffered | +130 Hull · +4 ◈ per wreck suffered |
 | **Crash Cage** | Bulwark | Tempo | 2 | ◈ 3 | +50 Hull · First wreck keeps momentum | +90 Hull · 2 wrecks keep momentum | +160 Hull · 3 wrecks keep momentum |
-| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 14 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s | 25 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s | 44 damage every 2.2s · reach 110 · Hull hit: it −15%, you +20% for 1s |
-| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 46 damage every 6s · Hull hit: it −15%, you +20% for 1s | +14 Speed · Mine: 82 damage every 6s · Hull hit: it −15%, you +20% for 1s | +26 Speed · Mine: 145 damage every 6s · Hull hit: it −15%, you +20% for 1s |
-| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 56 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s | 100 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s | 175 damage every 6.5s · reach 238 · Hull hit: it −15%, you +20% for 1s |
-| **EMP** | Arms | Aegis | 3 | ◈ 4 | 28 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s | 50 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s | 88 damage to all within 100 every 9s · Hull hit: it −15%, you +20% for 1s |
-| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 14 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +2 ◈ per wreck caused | 25 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +3 ◈ per wreck caused | 44 damage every 2.6s · reach 100 · Hull hit: it −15%, you +20% for 1s · +4 ◈ per wreck caused |
-| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 18 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 30% momentum when wide | 32 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 45% momentum when wide | 56 dmg + forces a wide, every 5s · Hull hit: it −15%, you +20% for 1s · Keeps 60% momentum when wide |
+| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 10 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 19 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 33 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s |
+| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 34 damage every 6s · Hull hit: it −20%, you +30% for 1s | +14 Speed · Mine: 62 damage every 6s · Hull hit: it −20%, you +30% for 1s | +26 Speed · Mine: 109 damage every 6s · Hull hit: it −20%, you +30% for 1s |
+| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 42 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 75 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 131 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s |
+| **EMP** | Arms | Aegis | 3 | ◈ 4 | 21 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 38 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 66 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s |
+| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 10 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +2 ◈ per wreck caused | 19 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +3 ◈ per wreck caused | 33 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +4 ◈ per wreck caused |
+| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 14 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 30% momentum when wide | 24 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 45% momentum when wide | 42 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 60% momentum when wide |
 | **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
 | **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
 | **Jammer** | Tech | Aegis | 2 | ◈ 3 | +20 Shield · +12 Reactor · 35% of shots at it miss | +36 Shield · +22 Reactor · 50% of shots at it miss | +64 Shield · +40 Reactor · 70% of shots at it miss |
@@ -1176,7 +1183,7 @@ paid out for want of room included.
 | A mod at ★★ / ★★★, in all | ◈ 8 / 14, ◈ 12 / 21, ◈ 16 / 28 |
 | A reroll of the shop | ◈ 1, 5 cards |
 | Selling a mod | what its copies cost, less 1; a spare sells for what it cost |
-| Experience | 2 a race; 4 for ◈ 4 |
+| Experience | 2 a race; 4 for ◈ 6 |
 | Experience for each slot after the first three | 4, 6, 8, 10, 12, 14, 16 |
 | Slots | 3 to start, 9 at most |
 | The bench | 5 places to start, 6 at most; one more for ◈ 3 |
@@ -1451,7 +1458,7 @@ was simply given more could not be learned from.
 | --- | --- | --- | --- |
 | Buys experience (`levels`) | **never** | yes | yes |
 | Paid rerolls a visit, at most (`rerolls`) | 1 | 3 | 30 |
-| How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
+| How wrong it is about a part (`misjudge`) | 0.9 | 1 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |

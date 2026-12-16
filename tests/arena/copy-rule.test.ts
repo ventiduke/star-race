@@ -743,8 +743,10 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // seasons 38 and 44 (301922, 349436) are the first two. With Tempo's and Vault's sets raised and the Vault works
     // spending, it lasts nineteen and only season 99 (784981) wins one; 38 still lasts. With the Forge set made plating
     // and Rookie retuned, of the first 160 it lasts 37, and seasons 39 and 69 (309841, 547411) are the first two
-    // that also win a part with a slot free.
-    for (const [seed, person] of [[309841, true], [547411, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // that also win a part with a slot free. With a quarter off every weapon's damage and experience at six credits
+    // (2026-12-16), 547411 is cut at race eight; of the first 200 the racer lasts 39, and seasons 29, 81 and 135
+    // (230651, 642439, 1070065) are the first three that also win a part with a slot free; 309841 still lasts.
+    for (const [seed, person] of [[309841, true], [230651, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);

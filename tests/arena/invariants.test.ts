@@ -60,6 +60,7 @@ import {
   ROUNDS,
   SHOP_SIZE,
   STAGE_END,
+  XP_COST,
   START_SLOTS,
   TICK_HZ,
 } from '../../src/arena/sim/tuning';
@@ -115,7 +116,8 @@ describe('a garage, whatever is pressed', () => {
   function walk(seed: number, check: (garage: Garage, before: Garage, free: boolean, step: number) => void): Garage {
     const rng = makeRng(seed * 977);
     const pick = (n: number): number => Math.floor(rng.unitInterval() * n);
-    let garage: Garage = { ...newGarage(seed), credits: 60 };
+    // Sixty credits when experience was four for four: as much experience to buy, whatever it costs.
+    let garage: Garage = { ...newGarage(seed), credits: 15 * XP_COST };
     for (let step = 0; step < STEPS; step += 1) {
       const before = garage;
       const act = pick(14);
@@ -137,7 +139,8 @@ describe('a garage, whatever is pressed', () => {
         if (gift === 0) garage = gain(garage, (PARTS[pick(PARTS.length)] as (typeof PARTS)[number]).id);
         else if (gift === 1) garage = takeAugment(garage, (AUGMENTS[pick(AUGMENTS.length)] as (typeof AUGMENTS)[number]).id);
         else if (gift === 2) garage = gainXp(garage, 2);
-        else garage = { ...reroll(garage, seed, true), credits: garage.credits + 6 };
+        // A race's pay, counted in experience bought: six credits when experience was four, and as much more as it costs.
+        else garage = { ...reroll(garage, seed, true), credits: garage.credits + 2 + XP_COST };
       }
       check(garage, before, free, step);
     }

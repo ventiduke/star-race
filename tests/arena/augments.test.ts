@@ -374,13 +374,30 @@ describe('the augments that change a build or a season (since twenty-three)', ()
   };
 
   it('restarts a wreck at full speed with Hot Restart: less lost to it, race for race', () => {
+    // A field late in a season, where the guns have stars: since 2026-12-16 the field at race seven above is
+    // wrecked too seldom to find five races where a ship wrecks as often either way.
+    const late = (() => {
+      let season = newSeason(1, 'allrounder', 0);
+      while (season.round < 13) {
+        season = playRound(season).season;
+        if (season.offer !== undefined) season = chooseAugment(season, season.offer[0] as string);
+      }
+      const layout = circuitOf(season);
+      const entrants = activeRacers(season).map((r) => entrantOf(season, r, layout));
+      const grid = gridOf(season).map((id) => entrants.findIndex((e) => e.id === id));
+      return { entrants, layout, grid };
+    })();
+    const raceLate = (who: number, extra: readonly string[], dice: number) => {
+      const field: Entrant[] = late.entrants.map((e, i) => (i === who ? { ...e, augments: [...(e.augments ?? []), ...extra] } : e));
+      return runRace(late.layout, field, dice, { grid: late.grid, film: false }).reports[who];
+    };
     let pairs = 0;
     let plain = 0;
     let hot = 0;
     for (let k = 0; k < 80; k += 1) {
-      const who = k % 10;
-      const a = raceWith(who, [], 1000 + k);
-      const b = raceWith(who, ['hot-restart'], 1000 + k);
+      const who = k % late.entrants.length;
+      const a = raceLate(who, [], 1000 + k);
+      const b = raceLate(who, ['hot-restart'], 1000 + k);
       // The same race until the first restart: where it wrecked as often either way, what each wreck cost.
       if (a === undefined || b === undefined || a.wrecks === 0 || a.wrecks !== b.wrecks) continue;
       pairs += 1;

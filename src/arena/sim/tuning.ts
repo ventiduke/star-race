@@ -253,8 +253,17 @@ export const EMP_DRAIN = 0.6;
  * built it; a Forge set's scorch is the same thing made stronger and longer,
  * and lands even on a shield. Until 2026-12-15 a hit cost only hull, and a
  * weapon was worth a third of a pace part a credit (`arena:worth`).
+ *
+ * 0.15 and 0.2 (HIT_GAIN) until 2026-12-16, with every weapon a third
+ * stronger: a ship was wrecked 0.98 times a race in Club, nine in ten by a
+ * weapon, three seconds each in a race won by five, and a player who bought
+ * pace was wrecked twice as often as the field around it. With the weapons'
+ * damage cut by a quarter (parts.ts) and the jolt raised to 0.2 and 0.3 it is
+ * 0.61 to 0.63 a race, and the weapons are worth what they were per credit
+ * because a place is cheaper in a field that is closer (`arena:ladder`,
+ * `arena:census`, `arena:worth`; DESIGN.md, _What has been measured_).
  */
-export const HIT_SLOW = 0.15;
+export const HIT_SLOW = 0.2;
 export const HIT_SLOW_TIME = 1;
 /**
  * And the shooter takes it: a hit that reaches the hull gives the ship that
@@ -264,7 +273,7 @@ export const HIT_SLOW_TIME = 1;
  * the target and a third of a pace part to its owner; a hit that is pace for
  * the shooter is a weapon worth its slot.
  */
-export const HIT_GAIN = 0.2;
+export const HIT_GAIN = 0.3;
 /**
  * Helix: a ship with a Helix set that has not surged for this many seconds
  * surges anyway, so the set does something for a ship with no ability aboard;
@@ -363,9 +372,11 @@ export const FACTION_SETS = {
   // vault and comes back with more at the stage's end — if the ship is still in
   // the season when it does: the vault is a bet on surviving the cut. What is
   // held, in hand and in the vault, is also pace.
+  // The hoard was 0.003 and 0.004 until 2026-12-16; the Vault works, which spends, was last in Club
+  // whatever it was given. At 0.005 and 0.007 forty credits held with a four is +28% top speed.
   vault: [
-    { bank: 2, bankBack: 1.5, hoard: 0.003 },
-    { bank: 3, bankBack: 2, hoard: 0.004 },
+    { bank: 2, bankBack: 1.5, hoard: 0.005 },
+    { bank: 3, bankBack: 2, hoard: 0.007 },
     // Uncapped: interest has no ceiling. A Vault six stops buying and races on its money.
     { uncapped: true },
   ],
@@ -433,7 +444,15 @@ export const XP_PER_RACE = 2;
 export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
 /** Bought: this much experience, for this many credits. */
 export const XP_BUY = 4;
-export const XP_COST = 4;
+/**
+ * 4 until 2026-12-16. At 6 a ship that buys its slots is less far ahead of one
+ * that only races (two experience an outing, a sixth slot by race eight): in
+ * Club the casual buyer who rerolls and never buys experience reaches race
+ * nine in 47% of seasons where, with every other change of that day, it was
+ * 28% at 4 and 40% at 5; the regular, who buys, 55% (63% and 62%), and the
+ * searcher's titles 28% (21%, 29%); 100 seasons each, the last 200.
+ */
+export const XP_COST = 6;
 
 /**
  * **One copy is a mod; a star takes three spares.** The owner's rule,
@@ -1310,7 +1329,12 @@ export const RIVAL_MINDS: Record<
 //             season, likes each part more or less than it should by a factor
 //             drawn from its own dice, e^(misjudge × a normal draw). It only
 //             reorders what the rival buys first: the ship it ends with is
-//             nearly the same ship.
+//             nearly the same ship. Club's was 0.5 until 2026-12-16; at 1 the
+//             twelve rivals are more alike, because each one's dice say more
+//             about its ship than its style does: with that day's other
+//             changes, their average ranks ran 2.59 best to worst at 0.5 and
+//             1.89 at 1 (100 seasons), and the scripted players were where
+//             they were. It is how Club's rivals shop worse than Works'.
 //   fancy     what it **believes** a part is worth that it is not, in seconds
 //             a race for each star: each rival, each season, a normal draw
 //             from its own dice times this, for every part but the three it
@@ -1377,8 +1401,8 @@ export interface LeagueDef {
 }
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
-  rookie: { name: 'Rookie', rerolls: 1, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 0, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
+  rookie: { name: 'Rookie', rerolls: 1, spread: 1, pride: 0.8, misjudge: 1.2, fancy: 0, sells: 0, spends: 0, idle: 0, levels: 0, navFrom: 8, pace: 1, renown: 1 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 1, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
   works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 1.7 },
 };
 

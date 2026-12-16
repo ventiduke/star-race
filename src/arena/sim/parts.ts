@@ -154,7 +154,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'drive',
     faction: 'vault',
     tier: 1,
-    gives: { speed: [10, 19, 34], reserve: [0.04, 0.06, 0.1] },
+    // +10 / 19 / 34 Speed until 2026-12-16, under the bar on its own and the Vault works' signature.
+    gives: { speed: [16, 29, 52], reserve: [0.04, 0.06, 0.1] },
   },
   {
     // Tempo: pace that is built, not fitted.
@@ -180,7 +181,8 @@ export const PARTS: readonly PartDef[] = [
     cls: 'aero',
     faction: 'forge',
     tier: 1,
-    gives: { grip: [6, 11, 20], brake: [0.3, 0.55, 0.9] },
+    // Brakes 30% / 55% / 90% harder until 2026-12-16: the best part a credit buys, by half again.
+    gives: { grip: [6, 11, 20], brake: [0.24, 0.44, 0.72] },
   },
   {
     id: 'gyro',
@@ -267,6 +269,10 @@ export const PARTS: readonly PartDef[] = [
     gives: { hull: [50, 90, 160], brace: [1, 2, 3] },
   },
   // --- Arms ----------------------------------------------------------------
+  // Every weapon's damage is a quarter under what it was until 2026-12-16 (a Pulse Laser was 14 / 25 / 44),
+  // and a hull hit's jolt is stronger (HIT_SLOW, HIT_GAIN): a weapon is worth what it costs the ships it
+  // hits on the road more than the wrecks it causes. The Missile Rack charges in 6s (6.5) and the Bounty
+  // Hook in 2.4s (2.6), which kept them near the bar of a quarter of the best part's worth.
   {
     id: 'pulse-laser',
     name: 'Pulse Laser',
@@ -274,7 +280,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'helix',
     tier: 1,
     gives: {},
-    ability: { id: 'laser', charge: 2.2, power: [14, 25, 44], range: 110 },
+    ability: { id: 'laser', charge: 2.2, power: [10, 19, 33], range: 110 },
   },
   {
     id: 'mine-layer',
@@ -283,7 +289,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'drift',
     tier: 2,
     gives: { speed: [8, 14, 26] },
-    ability: { id: 'mine', charge: 6, power: [46, 82, 145] },
+    ability: { id: 'mine', charge: 6, power: [34, 62, 109] },
   },
   {
     id: 'missile-rack',
@@ -292,7 +298,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'forge',
     tier: 2,
     gives: {},
-    ability: { id: 'missile', charge: 6.5, power: [56, 100, 175], range: 238 },
+    ability: { id: 'missile', charge: 6, power: [42, 75, 131], range: 238 },
   },
   {
     id: 'emp',
@@ -301,7 +307,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'aegis',
     tier: 3,
     gives: {},
-    ability: { id: 'emp', charge: 9, power: [28, 50, 88], range: 100 },
+    ability: { id: 'emp', charge: 9, power: [21, 38, 66], range: 100 },
   },
   {
     // A light gun that is paid for what it finishes.
@@ -311,7 +317,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'vault',
     tier: 2,
     gives: { bounty: [2, 3, 4] },
-    ability: { id: 'laser', charge: 2.6, power: [14, 25, 44], range: 100 },
+    ability: { id: 'laser', charge: 2.4, power: [10, 19, 33], range: 100 },
   },
   {
     // Hardly hurts. It breaks a run: the ship it lands on runs wide at its next tight corner.
@@ -321,7 +327,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'tempo',
     tier: 2,
     gives: { keep: [0.3, 0.45, 0.6] },
-    ability: { id: 'shock', charge: 5, power: [18, 32, 56], range: 90 },
+    ability: { id: 'shock', charge: 5, power: [14, 24, 42], range: 90 },
   },
   // --- Tech ----------------------------------------------------------------
   {
