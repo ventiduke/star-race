@@ -1458,7 +1458,7 @@ was simply given more could not be learned from.
 | --- | --- | --- | --- |
 | Buys experience (`levels`) | **never** | yes | yes |
 | Paid rerolls a visit, at most (`rerolls`) | 1 | 3 | 30 |
-| How wrong it is about a part (`misjudge`) | 0.9 | 1 | 0.05 |
+| How wrong it is about a part (`misjudge`) | 1.2 | 1 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
