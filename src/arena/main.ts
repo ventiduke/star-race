@@ -93,7 +93,7 @@ import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
 import { itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
-import { endSeason, numberSeason as countSeason, previewEnd, type SeasonEnd } from './app/seasonEnd';
+import { endSeason, giveUp, numberSeason as countSeason, previewEnd, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor, setPlayerTitle, titleShown } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
@@ -998,8 +998,8 @@ function askGiveUp(seed: number): void {
       return;
     }
     if (act !== 'giveup' || held !== run) return;
-    paySeason(reached, id);
-    store.clearRun();
+    // Paid once, by its number, what the sheet said; and let go.
+    giveUp(store, run, id);
     held = undefined;
     say('sell');
     sheets.close();
