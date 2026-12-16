@@ -1775,6 +1775,23 @@ seasons, so `meta/numbers.ts` was not touched; the casual buyer in Club,
 who is in the top four three seasons in a hundred now, takes 38 (see _The
 balance pass_ under _What has been measured_).
 
+**Measured again after Club's retune** (2026-12-16, same seeds, 100 seasons
+a row; top four, then _seasons to tier 30_ with two contracts, then never
+swapping): Rookie — casual with rerolls 87%, 23, 22; the regular 93%, 22, 21;
+a rival's brain 51%, 31, 35; the searcher 100%, 20, 20. Club — casual with
+rerolls 20%, 28, 32; the regular 18%, 27, 30; the old All-rounder 44%, 22,
+23; a rival's brain 51%, 22, 26; the searcher 62%, 21, 21. Works — a rival's
+brain 46%, 19, 19; the searcher 27%, 22, 22. A player in the top four about
+half the seasons or more still walks the pass in 19 to 23 with two contracts,
+so `meta/numbers.ts` was not touched. What moved is the career that never
+swaps in the middle of Club: 26 seasons (1.42 contracts a season), where it
+was 23 — it is paid 464 a season before contracts and finishes fewer of them. The casual in Club
+is in the top four 20 seasons in a hundred again (it was 3) and walks it in
+28, where it was 38. The pacing test's twelve seasons (six in the top
+four), three times over, are on the target's edge: 24, at 1.36 contracts a
+season. They were 27 before the Missile Rack and the Bounty Hook were put
+back near the bar — that edge moves with any change to how a season goes.
+
 - **A player in the top four most seasons, doing two contracts a season,
   walks the pass in 17 to 21 seasons** in any league; the middle of a Club
   field (a rival's brain, top four 45 seasons in a hundred) in 23. Doing
