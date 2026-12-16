@@ -84,9 +84,11 @@ src/arena/     THE GAME.
                button on each: nothing about an offer is said only in a panel),
                the route screen, the race HUD, sheet.ts (the one thing laid over
                the game: results.ts and dash.ts describe their sheets as data),
-               preseason.ts (the screen a season starts from, in `#pre`: three
-               hulls, three leagues, the look — paint, trim, coat, badge, number —
-               with what is locked shown locked, the pass as a chip, Start; the
+               preseason.ts (the home screen, which is the screen a season starts
+               from, in `#pre`: three hulls, three leagues, the look — paint,
+               trim, coat, badge, number — with what is locked shown locked and
+               previewed on a tap, the pass as a chip, Start, or Continue and
+               New season with a season in progress; the
                ship in its middle is the 3D turntable under the screen, and a
                drawing until that arrives), pass.ts (the pass on sheets: the
                "+N Renown" of a round, a reward pictured as it will look with a
@@ -100,7 +102,8 @@ src/arena/     THE GAME.
                synthesised, no files. tokens.css holds every size, gap and colour;
                sheets.css, shop.css, preseason.css and pass.css are written on it,
                arena.css is the rest.
-  main.ts      New-season screen → garage → race → results → the season's sheet,
+  main.ts      Home screen (the new-season screen; Continue with a season in
+               progress) → garage → race → results → the season's sheet,
                and a cursor through a film. Imports nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
@@ -247,18 +250,30 @@ right)` and `release()` hold its two buttons for a script; `open(season)` puts a
 whole season in place, which is how a script reaches a particular screen;
 `sound().heard` is the last few sounds a tap made; `state()` also says whether
 the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
-being kept `awake`. A season starts from a screen of its own
-(`ui/preseason.ts`), and `state().mode` is
-`'setup'` while it is up: `setup()` puts it up as "New season" does,
+being kept `awake`. **Every load opens on the home screen** — the screen a
+season starts from (`ui/preseason.ts`) — unless the season saved has ended (its
+sheet) or the address names a seed; `app/run.ts`'s `bootOf` decides. `state().mode` is
+`'setup'` while it is up: `setup()` puts it up as "New season" does (a season
+in progress is kept, to continue, as the garage's Home keeps it),
 `choose({ hull, league })` picks either or both by id, and `start(seed?)` is
-its Start button — with a seed, a known season; `state().hull` and `.league`
+its Start button — with a seed, a known season; with a season in progress it is
+New season, which asks first on a sheet (`#modal [data-do=giveup]` gives it up
+and pays it, once; `[data-do=back]` keeps it). With a season in progress
+`state().home` says where it stands (`{ at, race, rounds, lap, hull, league,
+length, place, left }`, `Home` in `app/run.ts`; null with none), the big button
+is `#pre [data-primary][data-do=resume]` and `continue()` is it, picking the
+season up exactly where it was left; `home()` is the garage's Home
+(`#top [data-do=home]`). `state().hull` and `.league`
 are what the season being played was started with, and `.choice` what the
 screen has picked (it opens on the profile's `setup`, and on Rookie the first
 time). The look: `state().look` is what the player's ship wears, as the
 profile keeps it (`{ paint, trim, finish, pattern, emblem, plate, number,
 title }`, all keys of `meta/cosmetics.ts`), in any mode; on that screen
 `wear('paint:sky')` puts a thing on by its id as a tap on it would — `true` if
-it is now worn, `false` and nothing changed if it is not owned — and
+it is now worn, `false` and nothing worn changed if it is not owned, which is
+then previewed on the ship as a tap on it does (`state().preview` is the id
+previewed, or null; `#pre [data-do=unpreview]` is Back to yours; a tier tapped
+on the pass from that screen, `#modal [data-do=preview]`, previews too) — and
 `wear({ number: 42 })` sets the number; `lookTab('paint' | 'trim' | 'coat' |
 'badge' | 'number')` opens a group of looks and `state().lookTab` says which is
 open; `turn(angle)` holds the ship on its turntable at an angle in radians
@@ -274,7 +289,10 @@ writes `localStorage['star-race.profile.v1']` before the page loads
 default, and a look that is not owned at that Renown is not worn), which is
 how `arena-ui-check`'s `looks` scene does it. `state()` has the player's `credits` and fitted `parts` and no more of
 the garage: the bench and the spares are read from the run the page keeps
-(`localStorage['star-race.run']`). `?seed=7` starts a known season with no
+(`localStorage['star-race.run']`). To open the game on a saved season as a
+player would, a script writes that key before the page loads (`{ v, season }`,
+`v` being `RUN_VERSION`, which `arena-ui-saves.ts` prints as `_run`) and taps
+Continue — which is how `arena-ui-check` opens every save. `?seed=7` starts a known season with no
 screen before it, on the stock hull and league whoever opens it
 (`?seed=7&hull=anvil&league=works` names them), or picks it up where it was
 left. The classic page has `window.__race` with `state()`,
@@ -282,9 +300,14 @@ left. The classic page has `window.__race` with `state()`,
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
 
-**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
-screen a season starts from (every group of looks, a locked thing tapped, the
-drawing that stands in for the turntable, a season started from it — and, in
+**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` opens every
+saved season as a player does (the home screen, then Continue) and drives the
+home screen (every group of looks, a locked thing tapped and previewed, the
+drawing that stands in for the turntable, a season started from it — in the
+`home` scene, a season in progress: Continue, a locked paint, badge and plate
+previewed, a tier of the pass tried on, the pickers made the next season's, the
+sheet that asks before giving a season up, kept and then given up, the
+garage's Home and back, a reload on it — and, in
 the `looks` scene, a profile at tier eleven, the pass — thirty tiers, one next,
 the swap — and the profile, and that look followed into the garage, a race and
 its results), the end of a season (the `end` scene: as champion with two tiers
