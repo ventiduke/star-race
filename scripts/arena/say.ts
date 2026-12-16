@@ -117,6 +117,18 @@ export function sayLadder(rows: readonly LadderRow[], length: SeasonLength = 'fu
     'average place in each of the first eight races (of ten ships)',
     table(['in the seat', ...rows[0]!.early.map((_, i) => `r${i + 1}`)], rows.map((r) => [r.script, ...r.early.map((p) => num(p, 1))])),
     '',
+    'a race in the seat, on average: wrecks (by a weapon, by debris), weapon hits taken and landed, runs wide, seconds lost to wides and to wrecks, weapons fitted; and a wreck a ship a race in the rest of the field (by a weapon)',
+    table(
+      ['in the seat', 'wrecks', 'by weapon', 'by debris', 'hits taken', 'hits landed', 'wide', 'lost wide, s', 'lost wrecked, s', 'weapons', 'field wrecks', 'by weapon'],
+      rows.filter((r) => r.perRace !== undefined).map((r) => {
+        const t = r.perRace!;
+        return [
+          r.script, pm(t.wrecks), num(t.byWeapon.mean), num(t.byDebris.mean), pm(t.hits, 1), num(t.landed.mean, 1), num(t.wide.mean, 1),
+          num(t.wideLost.mean, 1), num(t.wreckLost.mean, 1), num(t.armed.mean, 1), pm(t.fieldWrecks), num(t.fieldByWeapon.mean),
+        ];
+      }),
+    ),
+    '',
     ...rows.map((r) => `  ${r.script}: ${r.says}.`),
   ].join('\n');
 }

@@ -29,6 +29,13 @@
  *   stock-flatout   Flat out's, of the same vintage.
  *   rival           Flat out's brain as it is today, in the league being
  *                   flown: one of the field, in the seat.
+ *   reader          the regular, who also reads the line every weapon card
+ *                   now carries — "Hull hit: it −15%, you +20% for 1s" —
+ *                   and the shield and hull chips: a weapon while it has
+ *                   fewer than two, and one thing that keeps hits off the
+ *                   hull (a Shield, Hull, Jam or Dodge chip) while it has
+ *                   none, come before a pace part when one is offered at a
+ *                   fair price (`answerOf`). Otherwise the regular.
  *   searcher        values every offer by the seconds a lap it buys per
  *                   credit (`estimateLap`), rerolls while it has money, sells
  *                   and swaps. Never buys a weapon: nothing in a lap estimate
@@ -84,11 +91,11 @@ import {
   withPlayerGarage,
   type Season,
 } from '../../src/arena/sim/season';
-import { BENCH_MOST, COPIES_FOR, KIT, MOST_SLOTS, REROLL_COST, SEASON_SHAPES, XP_COST, type SeasonLength } from '../../src/arena/sim/tuning';
+import { BENCH_MOST, COPIES_FOR, KIT, MOST_SLOTS, REROLL_COST, SEASON_SHAPES, TIER_COST, XP_COST, type SeasonLength } from '../../src/arena/sim/tuning';
 import { hullAsked, leagueAsked, lengthAsked } from './census';
 import { meanSe, share, type Est } from './stats';
 
-export const LADDER = ['novice', 'casual', 'casual-rerolls', 'regular', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
+export const LADDER = ['novice', 'casual', 'casual-rerolls', 'regular', 'reader', 'stock', 'stock-flatout', 'rival', 'searcher'] as const;
 export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
@@ -96,6 +103,7 @@ export const SCRIPT_SAYS: Record<Script, string> = {
   casual: 'Fits what is new — what says Speed, Accel or Grip first — collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
   regular: 'The same again, and buys experience whenever its ship is full',
+  reader: 'The regular, who reads the hull-hit line: two weapons and one shield or hull part before pace, at a fair price',
   stock: 'The All-rounder as the rivals shopped until 2026-12-14, in the seat',
   'stock-flatout': 'Flat out, of the same vintage',
   rival: "Flat out's brain as it is today, in this league",
@@ -151,7 +159,33 @@ const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augme
  */
 const PACE_FIRST = { fresh: 0.5, spare: 0.25 } as const;
 
-const casual = (rolls: number, levels = false): Policy => ({
+/**
+ * What the reader looks for besides pace, and how many of each it wants on the ship: a weapon (every
+ * arms card says a hull hit slows its target and speeds its shooter), and something that keeps hits
+ * off the hull — a card with a Shield, Hull, Jam or Dodge chip.
+ */
+const ANSWERS = { arms: 2, guard: 1 } as const;
+const GUARD_STATS = ['shield', 'hull', 'jam', 'dodge'] as const;
+export const saysGuard = (id: string): boolean => {
+  const part = partById(id);
+  return part.cls !== 'arms' && GUARD_STATS.some((stat) => part.gives[stat] !== undefined);
+};
+/**
+ * A fair price, to somebody who reads the price on the card: the cheap two tiers always, and the dear
+ * one when it leaves as much again.
+ */
+const fairPrice = (g: Garage, id: string): boolean => costOf(id) <= (TIER_COST[1] as number) || g.credits >= 2 * costOf(id);
+/** Whether a new part is an answer the reader is still short of: ranked above a pace part, below the star. */
+export function answerOf(g: Garage, id: string): boolean {
+  if (!fairPrice(g, id)) return false;
+  const mine = [...g.parts, ...g.bench].map((p) => p.id);
+  if (partById(id).cls === 'arms') return mine.filter((held) => partById(held).cls === 'arms').length < ANSWERS.arms;
+  if (saysGuard(id)) return mine.filter(saysGuard).length < ANSWERS.guard;
+  return false;
+}
+const ANSWER_FIRST = 0.75;
+
+const casual = (rolls: number, levels = false, answers = false): Policy => ({
   shop: (_season, garage, _round, seed) => {
     let g = settle(garage);
     let rolled = 0;
@@ -169,7 +203,7 @@ const casual = (rolls: number, levels = false): Policy => ({
         // kind, the one whose card says it makes the ship quicker.
         const pace = saysPace(id);
         const r = !owned
-          ? g.parts.length < g.slots ? 3 + (pace ? PACE_FIRST.fresh : 0) : 0
+          ? g.parts.length < g.slots ? 3 + (answers && answerOf(g, id) ? ANSWER_FIRST : pace ? PACE_FIRST.fresh : 0) : 0
           : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 + (pace ? PACE_FIRST.spare : 0) : benchUsed(g) + 2 <= g.benchSlots ? 1 + (pace ? PACE_FIRST.spare : 0) : 0;
         if (r > rank) {
           rank = r;
@@ -428,6 +462,7 @@ const POLICY: Record<Script, Policy> = {
   casual: casual(0),
   'casual-rerolls': casual(6),
   regular: casual(6, true),
+  reader: casual(6, true, true),
   stock: stock('allrounder'),
   'stock-flatout': stock('racer'),
   rival: rival('racer'),
@@ -467,6 +502,8 @@ export interface LadderRecord {
   readonly slots: number;
   readonly mods: number;
   readonly stars: number;
+  /** Where its races' time went. */
+  readonly tally: SeatTally;
 }
 
 /** The seat's own dice: the ones the season deals its shops from. */
@@ -477,7 +514,82 @@ const seatSeed = (seed: number): number => (seed ^ Math.imul(1, 0x85ebca6b)) >>>
  * to the last race, or to the cut that took it. The season as it then stands,
  * and the race after which the script was cut (0 if it never was).
  */
-export function ladderFly(seed: number, params: LadderParams): { readonly season: Season; readonly cutAt: number } {
+/**
+ * Where a race's time went, for the seat and for the field around it, added up over the races the seat
+ * flew. A hit is a weapon's shot, missile, mine, pulse or lance landing on the ship, on its shield or its
+ * hull; a wreck is told by what finished it.
+ */
+export interface SeatTally {
+  readonly races: number;
+  readonly wrecks: number;
+  /** Wrecks finished by a weapon, and by the road's debris (a thrown-back hit counts as a weapon). */
+  readonly wreckedByWeapon: number;
+  readonly wreckedByDebris: number;
+  readonly hits: number;
+  /** Times it ran wide, and seconds lost to it; seconds lost to wrecks. */
+  readonly wide: number;
+  readonly wideLost: number;
+  readonly wreckLost: number;
+  /** Weapons it had fitted, added up over its races; hits it landed. */
+  readonly armed: number;
+  readonly landed: number;
+  /** The rest of the field in the same races: ship-races, wrecks, those finished by a weapon. */
+  readonly fieldRaces: number;
+  readonly fieldWrecks: number;
+  readonly fieldByWeapon: number;
+}
+
+const ARMS: readonly string[] = ['laser', 'missile', 'mine', 'emp', 'shock'];
+
+function tallyRace(was: SeatTally, result: ReturnType<typeof playRound>): SeatTally {
+  const seat = result.entrants.findIndex((entrant) => entrant.id === 'player');
+  const report = result.race.reports[seat];
+  if (seat < 0 || report === undefined) return was;
+  let hits = 0;
+  let landed = 0;
+  let byWeapon = 0;
+  let byDebris = 0;
+  let fieldWrecks = 0;
+  let fieldByWeapon = 0;
+  for (const event of result.race.events) {
+    if (event.kind === 'hit' && ARMS.includes(event.what)) {
+      if (event.ship === seat) hits += 1;
+      if (event.other === seat) landed += 1;
+    }
+    if (event.kind !== 'wreck') continue;
+    const weapon = event.what !== 'debris';
+    if (event.ship === seat) {
+      if (weapon) byWeapon += 1;
+      else byDebris += 1;
+    } else {
+      fieldWrecks += 1;
+      if (weapon) fieldByWeapon += 1;
+    }
+  }
+  const armed = (result.entrants[seat]?.parts ?? []).filter((part) => partById(part.id).cls === 'arms').length;
+  return {
+    races: was.races + 1,
+    wrecks: was.wrecks + report.wrecks,
+    wreckedByWeapon: was.wreckedByWeapon + byWeapon,
+    wreckedByDebris: was.wreckedByDebris + byDebris,
+    hits: was.hits + hits,
+    wide: was.wide + report.wide,
+    wideLost: was.wideLost + report.wideLost,
+    wreckLost: was.wreckLost + report.wreckLost,
+    armed: was.armed + armed,
+    landed: was.landed + landed,
+    fieldRaces: was.fieldRaces + result.entrants.length - 1,
+    fieldWrecks: was.fieldWrecks + fieldWrecks,
+    fieldByWeapon: was.fieldByWeapon + fieldByWeapon,
+  };
+}
+
+const NO_TALLY: SeatTally = {
+  races: 0, wrecks: 0, wreckedByWeapon: 0, wreckedByDebris: 0, hits: 0, wide: 0, wideLost: 0, wreckLost: 0,
+  armed: 0, landed: 0, fieldRaces: 0, fieldWrecks: 0, fieldByWeapon: 0,
+};
+
+export function ladderFly(seed: number, params: LadderParams): { readonly season: Season; readonly cutAt: number; readonly tally: SeatTally } {
   const policy = POLICY[params.script as Script];
   if (policy === undefined) throw new Error(`No such script: ${params.script}. There are: ${LADDER.join(', ')}`);
   const hull = hullAsked(params.hull);
@@ -489,6 +601,7 @@ export function ladderFly(seed: number, params: LadderParams): { readonly season
     ...(length === undefined ? {} : { length }),
   });
   let cutAt = 0;
+  let tally = NO_TALLY;
   for (let guard = 0; guard < 80 && !season.over; guard += 1) {
     if (season.offer !== undefined) {
       const chosen = policy.augment(season, playerOf(season).garage, season.offer, season.round);
@@ -501,13 +614,14 @@ export function ladderFly(seed: number, params: LadderParams): { readonly season
     // The dash is flown for it, as it is for a person who touches nothing.
     const result = playRound(season, undefined, false, { film: false });
     if (result.cuts.includes('player')) cutAt = result.round + 1;
+    if (result.pacing === undefined && result.solo === undefined) tally = tallyRace(tally, result);
     season = result.season;
   }
-  return { season, cutAt };
+  return { season, cutAt, tally };
 }
 
 export function ladderSeason(seed: number, _index: number, params: LadderParams): LadderRecord {
-  const { season, cutAt } = ladderFly(seed, params);
+  const { season, cutAt, tally } = ladderFly(seed, params);
   const me = playerOf(season);
   return {
     rank: standings(season).findIndex((r) => r.isPlayer) + 1,
@@ -518,6 +632,7 @@ export function ladderSeason(seed: number, _index: number, params: LadderParams)
     slots: me.garage.slots,
     mods: me.garage.parts.length,
     stars: me.garage.parts.reduce((sum, p) => sum + starsOf(p.copies), 0),
+    tally,
   };
 }
 
@@ -539,6 +654,30 @@ export interface LadderRow {
   readonly stars: number;
   /** Its average place in each of the first eight races: everybody flies those. */
   readonly early: readonly number[];
+  /** A race, on average over its seasons: where the seat's time went, and the field's wrecks beside it (`SeatTally`). */
+  readonly perRace?: Readonly<Record<RaceKey, Est>>;
+}
+
+export const RACE_KEYS = ['wrecks', 'byWeapon', 'byDebris', 'hits', 'wide', 'wideLost', 'wreckLost', 'armed', 'landed', 'fieldWrecks', 'fieldByWeapon'] as const;
+export type RaceKey = (typeof RACE_KEYS)[number];
+
+function perRaceOf(records: readonly LadderRecord[]): Record<RaceKey, Est> {
+  const flown = records.filter((r) => r.tally !== undefined && r.tally.races > 0);
+  const rate = (f: (t: SeatTally) => number, per: (t: SeatTally) => number = (t) => t.races): Est =>
+    meanSe(flown.map((r) => f(r.tally) / Math.max(1, per(r.tally))));
+  return {
+    wrecks: rate((t) => t.wrecks),
+    byWeapon: rate((t) => t.wreckedByWeapon),
+    byDebris: rate((t) => t.wreckedByDebris),
+    hits: rate((t) => t.hits),
+    wide: rate((t) => t.wide),
+    wideLost: rate((t) => t.wideLost),
+    wreckLost: rate((t) => t.wreckLost),
+    armed: rate((t) => t.armed),
+    landed: rate((t) => t.landed),
+    fieldWrecks: rate((t) => t.fieldWrecks, (t) => t.fieldRaces),
+    fieldByWeapon: rate((t) => t.fieldByWeapon, (t) => t.fieldRaces),
+  };
 }
 
 export function summariseLadder(script: string, records: readonly LadderRecord[], length: SeasonLength = 'full'): LadderRow {
@@ -560,5 +699,6 @@ export function summariseLadder(script: string, records: readonly LadderRecord[]
     mods: mean((r) => r.mods),
     stars: mean((r) => r.stars),
     early: Array.from({ length: (cuts[0] as number) }, (_, i) => mean((r) => r.places[i] ?? NaN)),
+    perRace: perRaceOf(records),
   };
 }

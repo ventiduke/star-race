@@ -311,6 +311,16 @@ describe('the balance tools: the ladder’s scripted players', () => {
       expect(ladderAugment(script, season, one, ['overclock', 'launch-control', 'overtuned']), script).toBe('launch-control');
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'emblem-helix']), script).toBe('sponsor');
     }
+    // The reader reads the hull-hit line: a weapon before a pace part while it has fewer than two, and one
+    // part that keeps hits off the hull while it has none; then it is the regular again.
+    const slot = garage({ credits: cheap, slots: 1, shop: ['ion-thruster', 'pulse-laser', null, null, null] });
+    expect(ladderShop('reader', season, slot).parts.map((part) => part.id)).toEqual(['pulse-laser']);
+    const armed = garage({ credits: cheap, slots: 3, parts: [mod('pulse-laser'), mod('bounty-hook')], shop: ['ion-thruster', 'missile-rack', null, null, null] });
+    expect(ladderShop('reader', season, armed).parts.map((part) => part.id)).toContain('ion-thruster');
+    const bare = garage({ credits: cheap, slots: 1, shop: ['winglets', 'shield-cell', null, null, null] });
+    expect(ladderShop('reader', season, bare).parts.map((part) => part.id)).toEqual(['shield-cell']);
+    const guarded = garage({ credits: cheap, slots: 2, parts: [mod('hull-plating')], shop: ['shield-cell', 'winglets', null, null, null] });
+    expect(ladderShop('reader', season, guarded).parts.map((part) => part.id)).toEqual(['hull-plating', 'winglets']);
     // The novice reads nothing: the leftmost it can pay for, of parts and of augments.
     const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
     expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['hull-plating']);
