@@ -745,8 +745,11 @@ describe('a part won in the dash is one copy, by the rule', () => {
     // and Rookie retuned, of the first 160 it lasts 37, and seasons 39 and 69 (309841, 547411) are the first two
     // that also win a part with a slot free. With a quarter off every weapon's damage and experience at six credits
     // (2026-12-16), 547411 is cut at race eight; of the first 200 the racer lasts 39, and seasons 29, 81 and 135
-    // (230651, 642439, 1070065) are the first three that also win a part with a slot free; 309841 still lasts.
-    for (const [seed, person] of [[309841, true], [230651, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // (230651, 642439, 1070065) are the first three that also win a part with a slot free; 309841 still lasts. With the
+    // Missile Rack's damage back up a little and the Bounty Hook quicker, 230651 is cut at race twelve; of the first
+    // 183 the racer lasts 49, and seasons 105, 135 and 182 (832495, 1070065, 1442258) are the first three that also
+    // win a part with a slot free; 309841 still lasts.
+    for (const [seed, person] of [[309841, true], [1070065, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);
