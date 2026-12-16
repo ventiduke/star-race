@@ -96,6 +96,11 @@ export interface Home {
   readonly place: number;
   /** Races not yet run, as far as the season has really got. */
   readonly left: number;
+  /**
+   * Whether the season has ended as far as it has really got: the race whose results are up was its last, or cut the
+   * player. Nothing is then given up by leaving it — it is paid as a season that has ended, its final place with it.
+   */
+  readonly over: boolean;
 }
 
 export function homeOf(run: Run): Home {
@@ -116,6 +121,7 @@ export function homeOf(run: Run): Home {
     length: lengthOf(season),
     place,
     left: Math.max(0, rounds - reached.round),
+    over: reached.over,
   };
 }
 
@@ -125,3 +131,22 @@ export const choiceOf = (season: Season): SeasonChoice => ({
   league: season.league,
   length: lengthOf(season),
 });
+
+/**
+ * What Continue goes on with, read against what is stored now: the game may be open twice, and the other visit may
+ * have flown the season on, given it up for another, or ended it. The stored season if it is this one (`go`), however
+ * far on; else what a load would open on — never a season that was given up, flown again from where this visit last saw
+ * it and saved over the one in its place.
+ */
+export function continueOf(held: Run, stored: Run | undefined): { readonly at: 'go'; readonly run: Run } | Exclude<Boot, { at: 'resume' | 'seed' }> {
+  if (stored !== undefined && !stored.season.over && held.id !== undefined && stored.id === held.id) return { at: 'go', run: stored };
+  if (stored === undefined) return { at: 'home' };
+  return stored.season.over ? { at: 'over', run: stored } : { at: 'home', run: stored };
+}
+
+/** Whether two runs are the same season at the same moment: what a sheet said about one is still true of the other. */
+export const sameRun = (a: Run, b: Run | undefined): boolean =>
+  b !== undefined &&
+  a.id === b.id &&
+  JSON.stringify(a.stand ?? null) === JSON.stringify(b.stand ?? null) &&
+  JSON.stringify(a.season) === JSON.stringify(b.season);

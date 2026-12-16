@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PASS_TIERS, liveryOf } from '../../src/arena/meta/cosmetics';
 import { passOf, renownFor } from '../../src/arena/meta/pass';
 import { beginSeason as numberIn, defaultProfile, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
-import { bootOf, choiceOf, homeOf, momentOf, reachedOf, runRound, type Home } from '../../src/arena/app/run';
+import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, runRound, sameRun, type Home } from '../../src/arena/app/run';
 import { createStore, type Backend, type Run } from '../../src/arena/app/store';
 import { giveUp, previewEnd } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
@@ -271,5 +271,70 @@ describe('the home screen', () => {
     expect(text('.ps-peek b')).toBe('Orchid paint');
     expect(text('.ps-peek i')).toBe(`${unlocksOf({ ...defaultProfile(), renown: renownFor(3) }).hint('paint:orchid')} of the pass`);
     expect(text('.ps-peek [data-do="unpreview"]')).toBe('Back to yours');
+  });
+});
+
+describe('a season whose last race, or whose cut, is on the sheet that was up', () => {
+  /** A sprint run to just before the race that ends it for the player: the last race, or the cut. */
+  function endingOn(cut: boolean): Run {
+    for (let seed = 1; seed < 400; seed += 1) {
+      let season: Season = newSeason(seed, { style: 'racer', league: 'club', length: 'sprint' });
+      for (let guard = 0; guard < 80 && !season.over; guard += 1) {
+        const next = runRound(season).season;
+        if (next.over) {
+          if ((next.racers.find((racer) => racer.isPlayer)?.out === true) === cut) return { season, stand: { kind: 'results' }, id: 1 };
+          break;
+        }
+        season = next;
+      }
+    }
+    throw new Error('no such season');
+  }
+
+  for (const cut of [false, true]) {
+    it(`is said to be over, not given up, and paid its final place (${cut ? 'cut' : 'the last race'})`, () => {
+      const run = endingOn(cut);
+      const home = homeOf(run);
+      expect(home.over).toBe(true);
+      const said = previewEnd(numberIn(defaultProfile()).profile, reachedOf(run), 1);
+      // What it is paid includes where it finished: it is no season given up.
+      expect(said.earned.items.some((item) => item.key === 'final')).toBe(true);
+      const sheet = giveUpSheet({ home, paid: said, open: ['Podium habit'], next: { hull: 'anvil', league: 'works', length: 'full' } });
+      const html = sheetHtml(sheet).replace(/\s+/g, ' ');
+      expect(html).not.toContain('paid no final place');
+      expect(html).not.toContain('still to run');
+      expect(html).not.toContain('not done');
+      expect(sheet.title).toBe('This season is over');
+      expect(html).toContain(`+${said.earned.total.toLocaleString('en-GB')} Renown`);
+    });
+  }
+
+  it('is not over while races are left for the player', () => {
+    expect(homeOf({ season: midway(3), id: 4 }).over).toBe(false);
+  });
+});
+
+describe('the game open twice: Continue and Give it up read what is stored now', () => {
+  const kept: Run = { season: midway(3), id: 4 };
+  it('goes on from the stored season when it is this one, however far the other visit took it', () => {
+    const further: Run = { season: playRound(kept.season, undefined, false, { film: false }).season, id: 4 };
+    expect(continueOf(kept, kept)).toEqual({ at: 'go', run: kept });
+    expect(continueOf(kept, further)).toEqual({ at: 'go', run: further });
+  });
+
+  it('never brings back a season the other visit gave up or ended: the home screen, or its sheet, as a load would', () => {
+    const other: Run = { season: midway(2, 47), id: 5 };
+    expect(continueOf(kept, undefined)).toEqual({ at: 'home' });
+    expect(continueOf(kept, other)).toEqual({ at: 'home', run: other });
+    const ended: Run = { season: { ...kept.season, over: true }, id: 4 };
+    expect(continueOf(kept, ended)).toEqual({ at: 'over', run: ended });
+  });
+
+  it('gives up only the season the sheet was about, as it was when the sheet said what it pays', () => {
+    expect(sameRun(kept, { season: JSON.parse(JSON.stringify(kept.season)) as Season, id: 4 })).toBe(true);
+    expect(sameRun(kept, undefined)).toBe(false);
+    expect(sameRun(kept, { ...kept, id: 5 })).toBe(false);
+    expect(sameRun(kept, { ...kept, stand: { kind: 'results' } })).toBe(false);
+    expect(sameRun(kept, { season: playRound(kept.season, undefined, false, { film: false }).season, id: 4 })).toBe(false);
   });
 });

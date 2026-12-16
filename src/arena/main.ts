@@ -42,7 +42,7 @@ import {
   type SeasonChoice,
   type View,
 } from './app/profile';
-import { bootOf, choiceOf, homeOf, momentOf, reachedOf, runRound } from './app/run';
+import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, runRound, sameRun } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
@@ -1002,6 +1002,13 @@ function askGiveUp(seed: number): void {
       return;
     }
     if (act !== 'giveup' || held !== run) return;
+    // The game may be open twice: if the season stored is no longer the one this sheet was about, as it was when the
+    // sheet said what it pays, nothing is given up — the screen is put right instead, and the player asked again.
+    if (!sameRun(run, store.loadRun().run)) {
+      sheets.close();
+      settle(continueOf(run, store.loadRun().run));
+      return;
+    }
     // Paid once, by its number, what the sheet said; and let go.
     giveUp(store, run, id);
     held = undefined;
@@ -1013,8 +1020,14 @@ function askGiveUp(seed: number): void {
 
 /** The home screen's Continue: the season in progress, picked up exactly where it was left, in the look worn now. */
 function carryOn(): void {
-  const run = held;
-  if (mode !== 'setup' || run === undefined) return;
+  if (mode !== 'setup' || held === undefined) return;
+  // What is stored now, not what this visit last saw: another visit may have flown it on, given it up or ended it.
+  const now = continueOf(held, store.loadRun().run);
+  if (now.at !== 'go') {
+    settle(now);
+    return;
+  }
+  const run = now.run;
   held = undefined;
   sheets.close();
   leaveSetup();
@@ -1022,6 +1035,28 @@ function carryOn(): void {
   seasonId = run.id ?? seasonId;
   dress(season);
   pickUp(run);
+}
+
+/**
+ * Continue found the season it was about gone from the store — given up, or ended, in another visit: the screen is put
+ * right as a load would put it, and nothing is saved over the season that is there now.
+ */
+function settle(now: ReturnType<typeof continueOf>): void {
+  say('no');
+  if (now.at === 'over') {
+    held = undefined;
+    sheets.close();
+    leaveSetup();
+    season = now.run.season;
+    seasonId = now.run.id ?? 0;
+    dress(season);
+    finishSeason();
+    return;
+  }
+  held = now.at === 'home' ? now.run : undefined;
+  if (held !== undefined) choice = choiceOf(held.season);
+  if (held?.id !== undefined) seasonId = held.id;
+  showSetup();
 }
 
 /** A season picked up as it was saved: on a sheet if a race or a dash had been run, else in the garage (or what it waits on). */

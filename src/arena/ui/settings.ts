@@ -171,12 +171,16 @@ export function giveUpSheet(face: GiveUpFace): SheetSpec {
   const { home, paid } = face;
   const total = paid.earned.total;
   const unlocked = paid.unlocked.map((reward) => itemOf(reward.id)).filter((item) => item !== undefined);
-  const lost = [
-    ...(home.left > 0
-      ? [`<b>${plural(home.left, 'race')} still to run</b>, and the championship: a season given up is paid no final place`]
-      : [`<b>The championship</b>: a season given up is paid no final place`]),
-    ...(face.open.length > 0 ? [`<b>${plural(face.open.length, 'contract')} not done</b>: ${face.open.map(esc).join(', ')}`] : []),
-  ];
+  // A season that has ended as far as it got (its last race, or the cut, on the sheet that was up) gives nothing up: it
+  // is paid as ended, its final place with it, and only its last sheets go unseen.
+  const lost = home.over
+    ? [`<b>Its last results and its own sheet</b>: not seen. Continue shows them`]
+    : [
+        ...(home.left > 0
+          ? [`<b>${plural(home.left, 'race')} still to run</b>, and the championship: a season given up is paid no final place`]
+          : [`<b>The championship</b>: a season given up is paid no final place`]),
+        ...(face.open.length > 0 ? [`<b>${plural(face.open.length, 'contract')} not done</b>: ${face.open.map(esc).join(', ')}`] : []),
+      ];
   const pass =
     paid.after.tier > paid.before.tier
       ? `the pass goes from tier ${paid.before.tier} to <b>tier ${paid.after.tier}</b>${unlocked.length === 0 ? '' : `: ${unlocked.map((item) => esc(rewardName(item))).join(', ')}`}`
@@ -186,15 +190,15 @@ export function giveUpSheet(face: GiveUpFace): SheetSpec {
   return {
     kind: 'giveup',
     tone: 'lost',
-    title: 'Give up this season?',
+    title: home.over ? 'This season is over' : 'Give up this season?',
     label: 'New season',
     detail: `${esc(seasonWords(home))} · ${esc(whereWords(home))} · ${ordinal(home.place)} in the table.`,
     body: `<ul class="st-lost">${lost.map((line) => `<li>${line}</li>`).join('')}</ul>
-      <p class="st-kept">Paid now, once, for what was done: <b>+${plural(total, 'Renown', 'Renown')}</b> — ${pass}.</p>
+      <p class="st-kept">Paid now, once, for ${home.over ? 'the season' : 'what was done'}: <b>+${plural(total, 'Renown', 'Renown')}</b> — ${pass}.</p>
       <p class="st-say dim">Then a new season starts: ${esc(seasonWords(face.next))}.</p>`,
     actions: [
-      { act: 'giveup', label: 'Give it up', quiet: true },
-      { act: 'back', label: 'Keep it' },
+      { act: 'giveup', label: home.over ? 'New season' : 'Give it up', quiet: true },
+      { act: 'back', label: home.over ? 'Back' : 'Keep it' },
     ],
   };
 }
