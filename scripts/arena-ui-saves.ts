@@ -4,7 +4,8 @@
 //
 //   npx tsx scripts/arena-ui-saves.ts > saves.json
 //
-// Prints one JSON object: a name, and the season under it. Every count of
+// Prints one JSON object: a name, and the season under it (and, under names that start with `_`, what is not a
+// season: Renown for a profile, and the version a kept season carries). Every count of
 // copies is the sim's (`COPIES_FOR`, `KIT`, `BENCH_START`), so a change to the
 // rule that makes a mod changes these with it.
 
@@ -14,6 +15,7 @@ import { endStage, newDash, newSeason, playRound, soloDue, type Racer, type Seas
 import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, type SeasonLength } from '../src/arena/sim/tuning';
 import type { League } from '../src/arena/sim/brain';
 import { renownFor } from '../src/arena/meta/pass';
+import { RUN_VERSION } from '../src/arena/app/store';
 
 type Hand = Partial<Racer['garage']>;
 
@@ -222,4 +224,10 @@ const saves: Record<string, Season> = {
  */
 const pass = { nearTwo: renownFor(2) - 20 };
 
-process.stdout.write(JSON.stringify({ ...saves, _pass: pass }));
+/**
+ * Not a season either: the shape a season is kept in (`star-race.run`), so that the check can put one where the game
+ * keeps it and load the page on it — which opens on the home screen, whose Continue picks it up.
+ */
+const run = { v: RUN_VERSION };
+
+process.stdout.write(JSON.stringify({ ...saves, _pass: pass, _run: run }));
