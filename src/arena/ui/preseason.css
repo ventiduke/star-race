@@ -417,15 +417,16 @@ span.pp-pip {
 }
 .pk-back {
   flex: none;
+  /* Two short lines rather than one long one: the stand is narrow, and the name and tier beside it want the width. */
+  width: 76px;
   min-height: var(--tap);
-  padding: 0 var(--s3);
+  padding: var(--s1) var(--s2);
   cursor: pointer;
   border: 1px solid var(--rule);
   background: var(--plate-2);
-  font: 600 var(--t-label) / 1 var(--display);
+  font: 600 var(--t-label) / 1.15 var(--display);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
-  white-space: nowrap;
   color: var(--ink);
 }
 .pk-back:active {
