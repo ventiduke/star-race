@@ -271,8 +271,9 @@ export const PARTS: readonly PartDef[] = [
   // --- Arms ----------------------------------------------------------------
   // Every weapon's damage is a quarter under what it was until 2026-12-16 (a Pulse Laser was 14 / 25 / 44),
   // and a hull hit's jolt is stronger (HIT_SLOW, HIT_GAIN): a weapon is worth what it costs the ships it
-  // hits on the road more than the wrecks it causes. The Missile Rack charges in 6s (6.5) and the Bounty
-  // Hook in 2.4s (2.6), which kept them near the bar of a quarter of the best part's worth.
+  // hits on the road more than the wrecks it causes. The Missile Rack, which lands seldom, lost less (56 / 100 /
+  // 175 to 48 / 86 / 150) and charges in 6s (6.5), and the Bounty Hook charges in 2.2s (2.6): at a quarter off
+  // and 2.4s they measured 12.6 and 14.6 places a race per 100 credits against a bar of 14.9 (60 seasons).
   {
     id: 'pulse-laser',
     name: 'Pulse Laser',
@@ -298,7 +299,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'forge',
     tier: 2,
     gives: {},
-    ability: { id: 'missile', charge: 6, power: [42, 75, 131], range: 238 },
+    ability: { id: 'missile', charge: 6, power: [48, 86, 150], range: 238 },
   },
   {
     id: 'emp',
@@ -317,7 +318,7 @@ export const PARTS: readonly PartDef[] = [
     faction: 'vault',
     tier: 2,
     gives: { bounty: [2, 3, 4] },
-    ability: { id: 'laser', charge: 2.4, power: [10, 19, 33], range: 100 },
+    ability: { id: 'laser', charge: 2.2, power: [10, 19, 33], range: 100 },
   },
   {
     // Hardly hurts. It breaks a run: the ship it lands on runs wide at its next tight corner.

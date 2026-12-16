@@ -743,9 +743,9 @@ The charge is a bar; the player watches it fill.
 | **Repair Drone** | 6s | It mends once the hull is down half what it mends | 28 / 50 / 90 | 28 hull every 6s |
 | **Pulse Laser** | 2.2s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.2s · reach 110 |
 | **Mine Layer** | 6s | It drops a mine when somebody is within 160 behind | 34 / 62 / 109 | 34 damage every 6s |
-| **Missile Rack** | 6s | It hits the nearest ship ahead within reach, down any road | 42 / 75 / 131 | 42 damage every 6s · reach 238 |
+| **Missile Rack** | 6s | It hits the nearest ship ahead within reach, down any road | 48 / 86 / 150 | 48 damage every 6s · reach 238 |
 | **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 21 / 38 / 66 | 21 damage to all nearby every 9s · reach 100 |
-| **Bounty Hook** | 2.4s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.4s · reach 100 |
+| **Bounty Hook** | 2.2s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.2s · reach 100 |
 | **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 14 / 24 / 42 | 14 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
 
 Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 20% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +30% top speed for as long.
@@ -1044,9 +1044,9 @@ mod at two stars is four times it, and at three stars seven times.
 | **Crash Cage** | Bulwark | Tempo | 2 | ◈ 3 | +50 Hull · First wreck keeps momentum | +90 Hull · 2 wrecks keep momentum | +160 Hull · 3 wrecks keep momentum |
 | **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 10 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 19 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 33 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s |
 | **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 34 damage every 6s · Hull hit: it −20%, you +30% for 1s | +14 Speed · Mine: 62 damage every 6s · Hull hit: it −20%, you +30% for 1s | +26 Speed · Mine: 109 damage every 6s · Hull hit: it −20%, you +30% for 1s |
-| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 42 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 75 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 131 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s |
+| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 48 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 86 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 150 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s |
 | **EMP** | Arms | Aegis | 3 | ◈ 4 | 21 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 38 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 66 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s |
-| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 10 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +2 ◈ per wreck caused | 19 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +3 ◈ per wreck caused | 33 damage every 2.4s · reach 100 · Hull hit: it −20%, you +30% for 1s · +4 ◈ per wreck caused |
+| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 10 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +2 ◈ per wreck caused | 19 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +3 ◈ per wreck caused | 33 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +4 ◈ per wreck caused |
 | **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 14 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 30% momentum when wide | 24 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 45% momentum when wide | 42 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 60% momentum when wide |
 | **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
 | **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
