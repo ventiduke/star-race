@@ -356,7 +356,7 @@ describe('what the ship wears', () => {
     const peek = root.querySelector('.ps-stand .ps-peek');
     expect(peek?.querySelector('.ps-lock')).not.toBeNull();
     expect(peek?.querySelector('b')?.textContent).toBe('Bronze paint');
-    expect(peek?.querySelector('i')?.textContent).toBe('Tier 1 of the pass · you: tier 0');
+    expect(peek?.querySelector('i')?.textContent).toBe('Tier 1 of the pass');
     // The ship in the middle wears it: the drawing is in bronze.
     const bronze = cssOfPaint('bronze');
     expect(root.querySelector('.ps-flat rect')?.getAttribute('fill')).toBe(bronze);

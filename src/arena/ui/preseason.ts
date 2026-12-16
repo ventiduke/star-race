@@ -274,7 +274,7 @@ function peekHtml(face: PreFace): string {
   const item = face.preview === undefined ? undefined : itemOf(face.preview);
   if (item === undefined) return '';
   const hint = face.unlocks.hint(item.id);
-  const how = hint === '' ? 'Not yours yet' : `${hint} of the pass${face.pass.full ? '' : ` · you: tier ${face.pass.tier}`}`;
+  const how = hint === '' ? 'Not yours yet' : `${hint} of the pass`;
   return `<div class="ps-peek" role="status" aria-label="Preview: ${esc(rewardName(item))}, locked. ${esc(how)}.">
       <span class="pk-t">${LOCK}<b>${esc(rewardName(item))}</b><i>${esc(how)}</i></span>
       <button class="pk-back" data-do="unpreview">Back to yours</button>
@@ -668,11 +668,11 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
       if (stand === null) return undefined;
       const box = stand.getBoundingClientRect();
       const plate = root.querySelector<HTMLElement>('.ps-plate')?.getBoundingClientRect();
-      // A preview is said over the top of the stand: the ship stands under it.
-      const peek = root.querySelector<HTMLElement>('.ps-peek')?.getBoundingClientRect();
+      // A preview is said in the stand's top corners, over the ship: the ship is let down a little, not shrunk.
+      const peek = root.querySelector<HTMLElement>('.pk-t')?.getBoundingClientRect();
       return {
         left: box.left,
-        top: peek === undefined ? box.top : Math.max(box.top, peek.bottom),
+        top: peek === undefined ? box.top : Math.max(box.top, box.top + (peek.bottom - box.top) * 0.5),
         right: box.right,
         bottom: plate === undefined ? box.bottom : Math.min(box.bottom, plate.top),
       };

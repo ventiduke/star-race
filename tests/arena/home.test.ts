@@ -248,7 +248,7 @@ describe('the home screen', () => {
       expect(held.preview).toBe(id);
       expect(held.profile).toBe(owned);
       expect(root.querySelector('.ps-peek')).not.toBeNull();
-      expect(text('.ps-peek i')).toMatch(/^Tier \d+ of the pass · you: tier 0$/);
+      expect(text('.ps-peek i')).toMatch(/^Tier \d+ of the pass$/);
     }
     // The plate under the ship letters the number as the previewed plate does.
     expect(root.querySelector('.ps-plate .num')?.classList.contains('plate-outline')).toBe(true);
@@ -262,14 +262,14 @@ describe('the home screen', () => {
     expect(lookFor('needle', liveryOf(held.profile.look)).primary).toBe(liveryOf(defaultProfile().look).primary);
   });
 
-  it('reaches what unlocks a thing in words: a tier, and where the pass stands now', () => {
+  it('says what unlocks a thing in words: the tier of the pass that gives it', () => {
     const { tap, text } = home(undefined, { ...defaultProfile(), renown: renownFor(3) });
     tap('[data-do="look"][data-k="paint:bronze"]');
     // Bronze is tier one: owned at tier three, so a tap wears it and there is nothing to preview.
     expect(text('.ps-peek')).toBe('');
     tap('[data-do="look"][data-k="paint:orchid"]');
     expect(text('.ps-peek b')).toBe('Orchid paint');
-    expect(text('.ps-peek i')).toBe(`${unlocksOf({ ...defaultProfile(), renown: renownFor(3) }).hint('paint:orchid')} of the pass · you: tier 3`);
+    expect(text('.ps-peek i')).toBe(`${unlocksOf({ ...defaultProfile(), renown: renownFor(3) }).hint('paint:orchid')} of the pass`);
     expect(text('.ps-peek [data-do="unpreview"]')).toBe('Back to yours');
   });
 });

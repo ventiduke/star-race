@@ -365,26 +365,30 @@ span.pp-pip {
 .ps.staged .ps-stand {
   background: none;
 }
-/* A thing not owned, on the ship as a preview: said over the ship, which stands under it, with the way back. */
+/* A thing not owned, on the ship as a preview: said in the stand's top corners — what it is on the left, the way back
+   on the right — over the ship rather than above it, so that on a phone 320 px tall the ship keeps the room it is
+   looked at in. */
 .ps-peek {
-  order: -1;
-  flex: none;
-  align-self: stretch;
-  position: relative;
+  position: absolute;
   z-index: 1;
+  top: var(--s1);
+  left: var(--s1);
+  right: var(--s1);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--s2) var(--s3);
-  margin: var(--s2) var(--s2) 0;
-  padding: var(--s1) var(--s1) var(--s1) var(--s3);
-  border: 1px dashed var(--amber);
-  background: rgba(6, 9, 15, 0.86);
+  gap: var(--s2);
+  pointer-events: none;
+}
+.ps-peek > * {
+  pointer-events: auto;
   cursor: default;
 }
 .pk-t {
   min-width: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px dashed var(--amber);
+  background: rgba(6, 9, 15, 0.8);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -415,6 +419,7 @@ span.pp-pip {
   flex: none;
   min-height: var(--tap);
   padding: 0 var(--s3);
+  cursor: pointer;
   border: 1px solid var(--rule);
   background: var(--plate-2);
   font: 600 var(--t-label) / 1 var(--display);

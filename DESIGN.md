@@ -1866,9 +1866,11 @@ did; and an address that names a seed (below) goes straight into that season.
   put on — but it can be looked at** (owner, 2026-12-15: "Cosmetics that are
   locked should be viewable, just not equippable"): a tap on it puts it on the
   ship in the middle — the turntable, and the drawing that stands in for it,
-  and the plate under it — as a **preview**. Over the ship a box says so: a
-  padlock, its name, what unlocks it and where the pass stands (_Bronze paint ·
-  Tier 1 of the pass · you: tier 0_), and _Back to yours_. The swatch is lit in
+  and the plate under it — as a **preview**. In the stand's top corners, over
+  the ship rather than above it (above it, on a phone 320 px tall, the ship
+  was left a thumbnail), a box says so — a padlock, its name and what unlocks
+  it (_Bronze paint · Tier 1 of the pass_; the chip along the top says where
+  the pass stands) — and _Back to yours_ is on the other side. The swatch is lit in
   amber beside the white of the one worn, and its heading names it padlocked,
   _preview_. A second tap on it, _Back to yours_, or a tap on anything owned
   ends it. **A preview is never kept**: not in the profile, never on the ship
