@@ -160,3 +160,9 @@ export const refreshOf = (held: Run, stored: Run | undefined): Exclude<Boot, { a
   const now = continueOf(held, stored);
   return now.at === 'go' ? { at: 'home', run: now.run } : now;
 };
+
+/**
+ * A season in progress in the store when the home screen thought there was none — begun in another visit: Start then
+ * puts it on the home screen, to continue or to give up by asking, and begins nothing over it.
+ */
+export const inProgress = (stored: Run | undefined): Run | undefined => (stored !== undefined && !stored.season.over ? stored : undefined);

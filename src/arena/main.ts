@@ -42,7 +42,7 @@ import {
   type SeasonChoice,
   type View,
 } from './app/profile';
-import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, refreshOf, runRound, sameRun } from './app/run';
+import { bootOf, choiceOf, continueOf, homeOf, inProgress, momentOf, reachedOf, refreshOf, runRound, sameRun } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
@@ -971,6 +971,12 @@ let nextSeed = freshSeed();
 /** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
 function beginSeason(seed: number = nextSeed): void {
   if (mode !== 'setup') return;
+  // A season begun in another visit while this one showed nothing to continue: put on the screen, not begun over.
+  const other = held === undefined ? inProgress(store.loadRun().run) : undefined;
+  if (other !== undefined) {
+    settle({ at: 'home', run: other });
+    return;
+  }
   // A season in progress is never given up by accident: asked first, in numbers.
   if (held !== undefined) {
     askGiveUp(seed);

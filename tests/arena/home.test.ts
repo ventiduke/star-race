@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PASS_TIERS, liveryOf } from '../../src/arena/meta/cosmetics';
 import { passOf, renownFor } from '../../src/arena/meta/pass';
 import { beginSeason as numberIn, defaultProfile, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
-import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, refreshOf, runRound, sameRun, type Home } from '../../src/arena/app/run';
+import { bootOf, choiceOf, continueOf, homeOf, inProgress, momentOf, reachedOf, refreshOf, runRound, sameRun, type Home } from '../../src/arena/app/run';
 import { createStore, type Backend, type Run } from '../../src/arena/app/store';
 import { giveUp, previewEnd } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
@@ -339,6 +339,13 @@ describe('the game open twice: Continue and Give it up read what is stored now',
     expect(refreshOf(kept, undefined)).toEqual({ at: 'home' });
     const ended: Run = { season: { ...kept.season, over: true }, id: 4 };
     expect(refreshOf(kept, ended)).toEqual({ at: 'over', run: ended });
+  });
+
+  it('never begins a season over one begun in the other visit: Start finds it in progress and puts it on the screen', () => {
+    expect(inProgress(kept)).toBe(kept);
+    expect(inProgress(undefined)).toBeUndefined();
+    // One that has ended was paid on its sheet; New season there is what lets it go.
+    expect(inProgress({ season: { ...kept.season, over: true }, id: 4 })).toBeUndefined();
   });
 
   it('gives up only the season the sheet was about, as it was when the sheet said what it pays', () => {
