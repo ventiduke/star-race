@@ -3322,3 +3322,95 @@ What landed:
   `effect.ts` says so and a test holds the tables to it.
 - Software GL cannot judge the turntable under a finger, the bar's fill, or
   bloom on a real GPU; nobody has played the Pass but scripts.
+
+## A22 — two new factions and six-piece sets; a pool of rivals; a sprint; contracts in the season; settings, a codex, a first season that teaches; a home screen on every load
+
+_Landed 2026-12-16._ Four lanes in two rounds, each reviewed adversarially, merged and checked together.
+
+What landed:
+
+1. **Vault and Tempo**: six factions, 36 parts, one in every type-by-faction
+   square, every faction three tier-1, two tier-2, one tier-3 (Gyro, Salvage
+   Rig and Prospector moved to tier 1, Reactive Armor to tier 2, numbers
+   kept). Vault locks part of a race's pay in a vault paid back at the stage
+   end and turns money held into pace; Tempo builds momentum on clean running
+   and loses it to a wide or a wreck. Both are film flags with a ring on the
+   stage and a debrief line. Every faction has a **six-piece set** on top of
+   the four.
+2. **Augments 15 → 23** (Keystone, Reserves, Supply Line, Scholar, Strongroom,
+   Cadence, Hot Restart, Underdog), all valued over whole seasons
+   (`arena:worth -- --season`); Downforce, Launch Control, Reinforced and
+   Second Wind cut to under about twice the median.
+3. **A pool of twelve rivals**, nine drawn a season by the seed, three a hull
+   (Pell Garrow, Lio Sendra, Wren Halloway are new); the pre-season screen
+   shows the season's nine.
+4. **A sprint**: 9 races, one cut, one dash, chosen beside the league and kept
+   in the profile; a contract a sprint seldom finishes says so.
+5. **Balance**: a hull hit slows its target 20% and speeds its shooter 30% for
+   1 s (every weapon card says so); weapons do a quarter less damage; Forge's
+   set is plating; Helix surges with no ability aboard; hulls re-levelled;
+   experience 6 credits for 4. Wrecks in Club 0.99 → 0.62 a race.
+6. **Documents that cannot drift**: `npm run design-tables` writes eleven
+   DESIGN.md tables from the code and `design-tables.test.ts` fails on a
+   difference. CLAUDE.md corrected; README.md new.
+7. **Contracts in the season**: on the garage's _Your ship_ button (_Contracts
+   1/3_, a bar each) and one line on every sheet; a contract only one hull or
+   league can finish waits for a season that can; one not done in two
+   seasons goes back in the deck; the swap is between seasons only.
+8. **Settings** (a gear on the home screen and in the garage), **a codex** (30
+   entries, numbers from the code), **five coach marks** in a first season,
+   and **Race asks first** when money is unspent and the shop was not opened.
+9. **A home screen on every load** (the owner's note): the screen a season
+   starts from, with **Continue · Race 6 of 16 · Needle · Club** when a season
+   is in progress and **New season** beside it, which asks first and says in
+   numbers what is given up and paid. A **Home** button in the garage bar.
+   `?seed=` still goes straight in. **Locked looks can be previewed** (the
+   owner's note): a tap puts it on the turntable ship with its name, a padlock
+   and its tier, and _Back to yours_; never saved, never raced. A tier on the
+   pass sheet previews its reward from the home screen.
+10. From the reviews, fixed: the game open twice could bring back a season
+   already given up and paid, or start one over a season begun in the other
+   visit, unpaid; a reset numbered seasons from one again and lost a season's
+   pay; Picture _High_ fell back to _Low_; a coach mark's button sat over the
+   field's rows; the Tempo card said _halves_ where the race keeps 70%; a
+   sprint's final said _Race_; carried momentum outlived a sold-down six; the
+   shop's set rule was false for the six and for Reserves; the home screen
+   re-ran a whole race on every tap.
+
+### Measured
+
+- Tests 1295 in 70 files. `arena:digest` lean `41b8b6a1…4430`.
+- Club, 200 seasons, seeds 0–199 / 200–399 (out of sample 600–799 in
+  brackets): rerolling casual reaches race 9 47 / 45% (45%), was 16%; regular
+  56 / 61% (64%), was 39%; searcher titles 26 / 31% (22%); rivals' rank
+  spread 2.00 / 2.47 (1.81); no style over 18% of titles; every weapon over a
+  quarter of the best part per credit (Bounty Hook on the bar out of sample).
+- The pass: tier 30 in 19–23 seasons for a player in the top four about half
+  the time; a Club player who never swaps 23.0 ±1.6 seasons, careers started
+  at every one of 200 seasons. `pacing.test.ts` sits on its edge (24).
+- Six-piece sets: no six completed by any script in any season; the best six
+  and a two (1.99 places a race) is below four and four (2.37).
+
+### Found, not fixed
+
+- **Rookie is still a walkover for a player who rerolls**: 62–69% of titles
+  against 50%. Six levers tried.
+- **Forge's, Aegis's and Drift's sixes are near worthless** (0.05–0.08 places a
+  race, Helix's 0.80); nobody completes a six.
+- **Vault and Tempo fours on 5% of ships** at the last race, against 8%; the
+  Vault and Tempo works rivals sit at the bottom of the field; Strongroom and
+  the Vault emblem measure about nothing; Overclock is never taken.
+- The player's ship in Club is wrecked about twice as often as the rivals
+  around it (0.84–1.17 against 0.42–0.53): pace builds carry less armour.
+- Sprints pay more Renown a race, and some contracts are easier in a sprint.
+- With 36 parts a shop is thinner: Constellation (15 stars) fell from 44% to
+  23% of seasons for the middle of Club; _two fours_ is nearly out of reach.
+- The game open twice: a visit mid-season still saves over the store after
+  the other gave its season up (last to save keeps the run). A reload during
+  the dash lets it be flown again. A lost save is said only in the garage.
+- Each load fetches the 3D stage for the home screen's turntable, even to
+  Continue into the garage; not measured on a phone.
+- A coach mark hides what is under it until dismissed; on a 320 px tall phone
+  the contracts strip scrolls to the hull and league lines.
+- Software GL cannot judge the momentum and vault rings in motion, the
+  turntable with a preview up, frame rate or feel.
