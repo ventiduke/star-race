@@ -15,7 +15,8 @@
  *                   then something new while it has a slot for it, then a
  *                   second spare, then a first while two bench places are
  *                   free — and of two things it would buy as soon, the one
- *                   whose card says Speed, Accel or Grip (`saysPace`), as of
+ *                   whose card says Speed, Accel or Grip (`saysPace`) — and
+ *                   of two such, the bigger number (`paceSize`) — as of
  *                   the augments it is offered. Never rerolls, never buys
  *                   experience.
  *   casual-rerolls  the same, and rerolls up to six times a visit.
@@ -100,7 +101,7 @@ export type Script = (typeof LADDER)[number];
 
 export const SCRIPT_SAYS: Record<Script, string> = {
   novice: 'Buys the leftmost thing it can afford, never rerolls',
-  casual: 'Fits what is new — what says Speed, Accel or Grip first — collects spares for stars (a third, a second, then a first), never rerolls',
+  casual: 'Fits what is new — what says Speed, Accel or Grip first, the bigger number first — collects spares for stars (a third, a second, then a first), never rerolls',
   'casual-rerolls': 'The same, and rerolls up to six times a visit',
   regular: 'The same again, and buys experience whenever its ship is full',
   reader: 'The regular, who reads the hull-hit line: two weapons and one shield or hull part before pace, at a fair price',
@@ -149,6 +150,9 @@ const PACE_STATS = ['speed', 'accel', 'grip'] as const;
 /** Whether a part's card shows Speed, Accel or Grip: all the judgement a casual has. */
 export const saysPace = (id: string): boolean => PACE_STATS.some((stat) => partById(id).gives[stat] !== undefined);
 
+/** How much Speed, Accel and Grip a card shows at one star, added up as the numbers read. */
+export const paceSize = (id: string): number => PACE_STATS.reduce((sum, stat) => sum + ((partById(id).gives[stat]?.[0] as number | undefined) ?? 0), 0);
+
 /** And an augment's. */
 const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augmentById(id).gives?.[stat] !== undefined);
 
@@ -158,6 +162,15 @@ const augmentSaysPace = (id: string): boolean => PACE_STATS.some((stat) => augme
  * star, or a spare ahead of a new part. Less than one step of its ranks, and less again between spares.
  */
 const PACE_FIRST = { fresh: 0.5, spare: 0.25 } as const;
+/**
+ * And between two pace cards, the bigger number: what the chips add up to at one star, read as they
+ * are printed. Since 2026-12-15 six parts that are something else first carry a small pace chip as a
+ * second job (Mine Layer +8 Speed, Salvage Rig +8 Accel, Debris Scanner +6 Grip…), so 22 of the 36
+ * cards say Speed, Accel or Grip; a casual who took the leftmost of them reached race nine in 17% of
+ * Club seasons, and one who reads the number 23% (and the regular 40% and 47%; 100 seasons each,
+ * seeds 1000 on). A tie-break only: it never lifts a card past the next step of the ranks.
+ */
+const PACE_SIZE = 0.001;
 
 /**
  * What the reader looks for besides pace, and how many of each it wants on the ship: a weapon (every
@@ -202,10 +215,10 @@ const casual = (rolls: number, levels = false, answers = false): Policy => ({
         // the first spare of a star while there is room on the bench to collect it. Between two of a
         // kind, the one whose card says it makes the ship quicker.
         const pace = saysPace(id);
-        const r = !owned
+        const r = (pace ? paceSize(id) * PACE_SIZE : 0) + (!owned
           ? g.parts.length < g.slots ? 3 + (answers && answerOf(g, id) ? ANSWER_FIRST : pace ? PACE_FIRST.fresh : 0) : 0
-          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 + (pace ? PACE_FIRST.spare : 0) : benchUsed(g) + 2 <= g.benchSlots ? 1 + (pace ? PACE_FIRST.spare : 0) : 0;
-        if (r > rank) {
+          : waiting === KIT - 1 ? 4 : waiting > 0 ? 2 + (pace ? PACE_FIRST.spare : 0) : benchUsed(g) + 2 <= g.benchSlots ? 1 + (pace ? PACE_FIRST.spare : 0) : 0);
+        if (r > rank && r >= 1) {
           rank = r;
           best = i;
         }

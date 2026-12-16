@@ -306,6 +306,9 @@ describe('the balance tools: the ladder’s scripted players', () => {
       const flown = [mod('hull-plating'), mod('winglets')];
       const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['hull-plating', 'winglets'], shop: ['hull-plating', 'winglets', null, null, null] });
       expect(waitingOf(ladderShop(script, season, spare), 'winglets'), script).toBe(2);
+      // Of two pace cards, the bigger number: Winglets' +13 Grip before the Debris Scanner's +6, wherever they lie.
+      const sized = garage({ credits: cheap, slots: 1, shop: ['debris-scanner', 'winglets', null, null, null] });
+      expect(ladderShop(script, season, sized).parts.map((part) => part.id), script).toEqual(['winglets']);
       // An augment: the first that says one of the three, and the leftmost when none does.
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'downforce']), script).toBe('downforce');
       expect(ladderAugment(script, season, one, ['overclock', 'launch-control', 'overtuned']), script).toBe('launch-control');
