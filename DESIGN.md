@@ -1876,6 +1876,10 @@ did; and an address that names a seed (below) goes straight into that season.
   ends it. **A preview is never kept**: not in the profile, never on the ship
   in the garage or a race; Start and Continue use what is owned and worn, and
   leaving the screen ends it. A title is not previewed: it is not on the ship.
+  A preview that would change nothing on the ship lays on what it needs to be
+  seen, and its heading says so: a trim over a solid coat is shown striped
+  (_preview, striped_), a pattern over a trim too near its paint is shown in a
+  free trim that can be seen (_preview, white trim_).
   From 320 px of height every paint and every badge is on
   screen at once in three rows; under that there are two rows, which slide
   sideways and fade at the edge that has more. A trim that cannot be seen —
@@ -1914,7 +1918,23 @@ was done: _+216 Renown — the pass goes from tier 0 to tier 1: Bronze paint_,
 worked out by the same call that pays it (`previewEnd`, then `giveUp` in
 `app/seasonEnd.ts`), as far as the season has really got (a race whose results
 were up counts). _Keep it_ is the way on; _Give it up_ pays it — once, by its
-number — and starts the new season on what is picked.
+number — and starts the new season on what is picked. The table place is said
+once a race has been run, never on a pacing lap. **A season whose last race,
+or whose cut, is on the sheet that was up has ended** as far as it got: the
+sheet then says _This season is over_ — its last results and its own sheet go
+unseen, nothing is given up, and it is paid as a season that has ended, final
+place and all — with _New season_ and _Back_.
+
+**The game open twice** (a tab and the Home Screen) reads what is stored at the
+tap: Continue goes on from the stored season if it is the same one, however far
+the other visit flew it; if the other visit gave it up or ended it, Continue
+puts the home screen right as a load would (or opens the ended season's sheet)
+and never flies a season that was given up again over the one in its place.
+_Give it up_ gives up only the season the sheet was about, as it was when the
+sheet said what it pays; otherwise the screen is put right and nothing is paid.
+A visit that is in the middle of a season when the other gives it up still
+saves over the store when it next moves: the last visit to save keeps its run,
+as before.
 
 **The garage's bar has a Home button**, a house, first in the bar: the season
 is kept as it is, and Continue on the home screen comes back to it with
