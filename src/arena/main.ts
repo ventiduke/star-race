@@ -42,7 +42,7 @@ import {
   type SeasonChoice,
   type View,
 } from './app/profile';
-import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, runRound, sameRun } from './app/run';
+import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, refreshOf, runRound, sameRun } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
@@ -1006,7 +1006,7 @@ function askGiveUp(seed: number): void {
     // sheet said what it pays, nothing is given up — the screen is put right instead, and the player asked again.
     if (!sameRun(run, store.loadRun().run)) {
       sheets.close();
-      settle(continueOf(run, store.loadRun().run));
+      settle(refreshOf(run, store.loadRun().run));
       return;
     }
     // Paid once, by its number, what the sheet said; and let go.
@@ -1041,7 +1041,7 @@ function carryOn(): void {
  * Continue found the season it was about gone from the store — given up, or ended, in another visit: the screen is put
  * right as a load would put it, and nothing is saved over the season that is there now.
  */
-function settle(now: ReturnType<typeof continueOf>): void {
+function settle(now: ReturnType<typeof refreshOf>): void {
   say('no');
   if (now.at === 'over') {
     held = undefined;

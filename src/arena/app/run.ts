@@ -150,3 +150,13 @@ export const sameRun = (a: Run, b: Run | undefined): boolean =>
   a.id === b.id &&
   JSON.stringify(a.stand ?? null) === JSON.stringify(b.stand ?? null) &&
   JSON.stringify(a.season) === JSON.stringify(b.season);
+
+/**
+ * The home screen put right against what is stored now, when a tap found the store moved on (`continueOf`, `sameRun`):
+ * the season stored, to continue — this one flown on elsewhere, or another — or its sheet if it has ended, or nothing.
+ * Never nothing while a season is stored and not over: a Start pressed then would begin a season over it, unpaid.
+ */
+export const refreshOf = (held: Run, stored: Run | undefined): Exclude<Boot, { at: 'resume' | 'seed' }> => {
+  const now = continueOf(held, stored);
+  return now.at === 'go' ? { at: 'home', run: now.run } : now;
+};

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PASS_TIERS, liveryOf } from '../../src/arena/meta/cosmetics';
 import { passOf, renownFor } from '../../src/arena/meta/pass';
 import { beginSeason as numberIn, defaultProfile, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
-import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, runRound, sameRun, type Home } from '../../src/arena/app/run';
+import { bootOf, choiceOf, continueOf, homeOf, momentOf, reachedOf, refreshOf, runRound, sameRun, type Home } from '../../src/arena/app/run';
 import { createStore, type Backend, type Run } from '../../src/arena/app/store';
 import { giveUp, previewEnd } from '../../src/arena/app/seasonEnd';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
@@ -328,6 +328,17 @@ describe('the game open twice: Continue and Give it up read what is stored now',
     expect(continueOf(kept, other)).toEqual({ at: 'home', run: other });
     const ended: Run = { season: { ...kept.season, over: true }, id: 4 };
     expect(continueOf(kept, ended)).toEqual({ at: 'over', run: ended });
+  });
+
+  it('puts the home screen right after a Give it up that found the store moved on: never with no season while one is stored', () => {
+    const further: Run = { season: playRound(kept.season, undefined, false, { film: false }).season, id: 4 };
+    // Flown on in the other visit: the same season, further on, to continue — not nothing, which would let Start begin a season over it unpaid.
+    expect(refreshOf(kept, further)).toEqual({ at: 'home', run: further });
+    const other: Run = { season: midway(2, 47), id: 5 };
+    expect(refreshOf(kept, other)).toEqual({ at: 'home', run: other });
+    expect(refreshOf(kept, undefined)).toEqual({ at: 'home' });
+    const ended: Run = { season: { ...kept.season, over: true }, id: 4 };
+    expect(refreshOf(kept, ended)).toEqual({ at: 'over', run: ended });
   });
 
   it('gives up only the season the sheet was about, as it was when the sheet said what it pays', () => {
