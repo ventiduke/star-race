@@ -68,6 +68,15 @@ describe('what a load opens on', () => {
     expect(bootOf(garage, garage.season.seed + 1)).toEqual({ at: 'seed', seed: garage.season.seed + 1, giveUp: garage });
   });
 
+  it('runs a race whose results were up once, not on every tap of the home screen that asks where the season stands', () => {
+    const first = reachedOf(results);
+    expect(reachedOf(results)).toBe(first);
+    expect(homeOf(results).left).toBe(16 - first.round);
+    // Another run of the same season is worked out afresh, and comes to the same thing.
+    expect(reachedOf({ ...results })).not.toBe(first);
+    expect(reachedOf({ ...results }).round).toBe(first.round);
+  });
+
   it('continues exactly where it was left: the garage, a race whose results were up, the dash whose sheet was up', () => {
     expect(momentOf(garage).at).toBe('garage');
     expect(momentOf(results).at).toBe('results');

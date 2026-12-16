@@ -44,9 +44,17 @@ export function momentOf(run: Run): Moment {
  * What a season given up is paid for.
  */
 export function reachedOf(run: Run): Season {
+  // A race whose results were up is run again to know it — a whole race, film and all — and the home screen asks on
+  // every tap (`homeOf`): asked of the same run, the answer is the one worked out the first time.
+  const known = reached.get(run);
+  if (known !== undefined) return known;
   const moment = momentOf(run);
-  return moment.at === 'results' ? moment.result.season : moment.at === 'dashdone' ? moment.end.season : moment.season;
+  const season = moment.at === 'results' ? moment.result.season : moment.at === 'dashdone' ? moment.end.season : moment.season;
+  reached.set(run, season);
+  return season;
 }
+/** What `reachedOf` has worked out, by the run it was asked of: a run is never changed, only replaced. */
+const reached = new WeakMap<Run, Season>();
 
 // ---------------------------------------------------------------------------
 // The home screen: what a load opens on, and what Continue goes back to
