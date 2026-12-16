@@ -1784,9 +1784,12 @@ rerolls 20%, 28, 32; the regular 18%, 27, 30; the old All-rounder 44%, 22,
 23; a rival's brain 51%, 22, 26; the searcher 62%, 21, 21. Works — a rival's
 brain 46%, 19, 19; the searcher 27%, 22, 22. A player in the top four about
 half the seasons or more still walks the pass in 19 to 23 with two contracts,
-so `meta/numbers.ts` was not touched. What moved is the career that never
+so `meta/numbers.ts` was not touched. What looked to move is the career that never
 swaps in the middle of Club: 26 seasons (1.42 contracts a season), where it
-was 23 — it is paid 464 a season before contracts and finishes fewer of them. The casual in Club
+was 23 — it is paid 464 a season before contracts and finishes fewer of them.
+That is one career, and one career's order of seasons moves it by three
+either way: started at every one of 200 other seasons in turn it is 23.0
+±1.6, where it was 23.6 ±2.1 (_Club again_, under _What has been measured_). The casual in Club
 is in the top four 20 seasons in a hundred again (it was 3) and walks it in
 28, where it was 38. The pacing test's twelve seasons (six in the top
 four), three times over, are on the target's edge: 24, at 1.36 contracts a
@@ -2546,6 +2549,35 @@ does little for it, and counting held money for more again (0.008 / 0.011)
 brought it to 6.76 at the price of a four that is +44% speed on 40 credits
 held, which was not taken. Crash Cage is under the bar (10.9). The sets'
 fours at the end: Helix 20 to 22%, Drift 11%, Forge 9%, Aegis 7 to 8%.
+
+**Checked again on seeds nobody tuned on** (the same day, a review; seasons
+600 to 799, `--from 600`, 200 seasons a row, the worth 60; _before_ is the code
+this lane started from, flown on the same seeds). Club: the casual who
+rerolls reaches race nine 18% → 45% ±3.5, the regular 41% → 64% ±3.4, the
+reader 62% ±3.4 (level with the regular, not ahead of it), the searcher's
+titles 16% → 22% ±2.9. With the casual scripts reading only the word, as they
+did before, on the new numbers: 42% and 58% — the targets are met by the
+game's numbers, not by the script reading the size. A ship wrecked 0.96 →
+0.61 times a race; the rivals' average ranks 2.61 → 1.81 best to worst; no
+style over 18% of titles; Vault and Tempo fours 5% and 5%. The sprint is
+better for it too (wrecks 1.04 → 0.67 a ship a race, ranks 2.53 → 1.93 best to worst, Vault and Tempo fours
+6% and 6%). Works: the searcher 5% → 4% of titles. **Rookie moved the wrong
+way**: the casual who rerolls takes 63% → 69% ±3.3 of titles, of which the
+numbers are 2 points (65% with the old script) and the script's new reading
+4; the casual reaches race nine 69% → 79%. The worth of a part per 100
+credits (bar 13.4, Ground Effect 53.5): EMP 31.6, Shock Lance 21.5, Pulse
+Laser 18.9, Missile Rack 16.9, Mine Layer 14.1, **Bounty Hook 13.2** — on
+the bar, inside its error of about ±2.7, as Crash Cage (14.0) now is. **The
+pass did not slow.** The middle of a Club field (a rival's brain in the
+seat), never swapping, flown as a career started at every one of the 200
+seasons in turn: 23.0 ±1.6 seasons to tier 30 (19% of starts over 24),
+where it was 23.6 ±2.1 (35% over 24), at 571 Renown a season (560). The 26 given for it in the pass's section
+above, and the 20 it was on these seeds, are one career each: one career's
+order of seasons moves it by three either way. What did move is which
+contracts that player finishes: _Constellation_ (15 stars) 44% → 23% and
+_Nine slots_ 99% → 83% of seasons (experience is dearer), _And again_
+41% → 24%; _Clean hands_ 37% → 44%; _Wrecking crew_ 47% → 46% (the regular
+23% → 12%).
 
 ### The balance pass: a hit is pace, every set for any ship, the hulls level again (2026-12-15, later)
 
