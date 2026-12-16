@@ -38,6 +38,7 @@ import { cssOf, lookOf } from '../../render3d/livery';
 import type { SeasonChoice } from '../app/profile';
 import type { Home } from '../app/run';
 import {
+  DEFAULT_LOOK,
   EMBLEM_BOX,
   KIND_NAME,
   idOf,
@@ -237,10 +238,25 @@ export const rewardName = (item: Item): string => (item.kind === 'emblem' && ite
 
 const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/**
+ * What a preview puts on the ship, and what it had to lay on with it to be seen: a trim over a solid coat is not on the
+ * ship at all, so it is shown with the stripe everyone owns; a pattern lays on a trim too near its paint to be told from
+ * it, so it is shown with a free trim that can be. A preview that changed nothing on the ship would show nothing.
+ */
+function peekOf(look: Look, item: Item): { readonly look: Look; readonly note: string } {
+  const on = { ...look, [item.kind]: item.key } as Look;
+  if (item.kind === 'trim' && look.pattern === 'solid') return { look: { ...on, pattern: DEFAULT_LOOK.pattern }, note: 'striped' };
+  if (item.kind === 'pattern' && item.key !== 'solid' && !trimShows(look.paint, look.trim)) {
+    const seen = itemsOf('trim').find((trim) => trim.free && trimShows(look.paint, trim.key as Look['trim']));
+    if (seen !== undefined) return { look: { ...on, trim: seen.key as Look['trim'] }, note: `${seen.name.toLowerCase()} trim` };
+  }
+  return { look: on, note: '' };
+}
+
 /** The look with the thing being previewed put on it: what the ship in the middle shows. The look itself, with none. */
 export function lookShown(look: Look, preview: string | undefined): Look {
   const item = preview === undefined ? undefined : itemOf(preview);
-  return item === undefined || item.kind === 'title' ? look : { ...look, [item.kind]: item.key };
+  return item === undefined || item.kind === 'title' ? look : peekOf(look, item).look;
 }
 
 /**
@@ -261,7 +277,7 @@ function kindHead(kind: Kind, face: PreFace, note = ''): string {
   const peek = face.preview === undefined ? undefined : itemOf(face.preview);
   const say =
     peek !== undefined && peek.kind === kind
-      ? `<b class="pv">${LOCK}${esc(peek.name)}</b><i>preview</i>`
+      ? `<b class="pv">${LOCK}${esc(peek.name)}</b><i>${['preview', peekOf(face.look, peek).note].filter((part) => part !== '').join(', ')}</i>`
       : `<b>${esc(worn?.name ?? '')}</b>${note === '' ? '' : `<i>${esc(note)}</i>`}`;
   return `<h4 class="ps-kind" data-kind="${kind}"><span>${KIND_NAME[kind]}</span>${say}</h4>`;
 }

@@ -350,3 +350,35 @@ describe('the place in the table', () => {
     expect(placeWords(raced)).toMatch(/^\d+(st|nd|rd|th) in the table$/);
   });
 });
+
+describe('a trim previewed over a solid coat', () => {
+  it('is shown laid on by the stripe everyone owns — over solid it would change nothing on the ship — and says so', () => {
+    const solid = withLook(defaultProfile(), { pattern: 'solid' });
+    expect(solid.look.pattern).toBe('solid');
+    const shown = lookShown(solid.look, 'trim:ink');
+    expect(shown).toMatchObject({ trim: 'ink', pattern: 'stripe' });
+    // With a pattern worn, only the trim changes.
+    expect(lookShown(defaultProfile().look, 'trim:ink')).toEqual({ ...defaultProfile().look, trim: 'ink' });
+    const { tap, text, held } = home(undefined, solid);
+    tap('[data-do="looktab"][data-k="trim"]');
+    tap('[data-do="look"][data-k="trim:ink"]');
+    expect(held.preview).toBe('trim:ink');
+    expect(held.profile.look.pattern).toBe('solid');
+    expect(text('.ps-kind[data-kind="trim"] i')).toBe('preview, striped');
+  });
+});
+
+describe('a pattern previewed over a trim too near its paint to be seen', () => {
+  it('is shown with a free trim that can be seen, and says which', () => {
+    const near = withLook(defaultProfile(), { paint: 'sky', trim: 'ice' });
+    expect(near.look).toMatchObject({ paint: 'sky', trim: 'ice' });
+    const shown = lookShown(near.look, 'pattern:split');
+    expect(shown.pattern).toBe('split');
+    expect(shown.trim).toBe('white');
+    const { tap, text, held } = home(undefined, near);
+    tap('[data-do="looktab"][data-k="coat"]');
+    tap('[data-do="look"][data-k="pattern:split"]');
+    expect(held.profile.look.trim).toBe('ice');
+    expect(text('.ps-kind[data-kind="pattern"] i')).toBe('preview, white trim');
+  });
+});
