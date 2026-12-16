@@ -1844,11 +1844,15 @@ back near the bar — that edge moves with any change to how a season goes.
 
 ## What the player sees
 
-**A season starts from a screen of its own.** With no season to pick up, and
-from _New season_ when one has ended, the game shows one screen, made for a
-phone on its side from 640 by 340 upward, on which three things are chosen and
-one button starts. Two of them change play and are kept for the whole season;
-the third changes nothing but what the ship looks like.
+**Every load opens on the home screen, which is the screen a season starts
+from** (owner, 2026-12-15: "When i load the game, there should be a home
+screen, for now this can be the ship cosmetic screen"). Whatever was saved, the
+game shows one screen, made for a phone on its side from 640 by 340 upward, on
+which three things are chosen and one button moves on. Two of them change play
+and are kept for the whole season; the third changes nothing but what the ship
+looks like. It is also where _New season_ leads when a season has ended. Two
+things skip it: a season that has ended opens on its own sheet, as it always
+did; and an address that names a seed (below) goes straight into that season.
 
 - **Left, the hull** — headed _Hull · changes how it flies_: three cards, each
   with the hull seen from above, its name, the name of its rule and the rule
@@ -1887,18 +1891,88 @@ the third changes nothing but what the ship looks like.
   number a rival flies). Each thing is a picture of itself at least 44 px
   square. **A thing that has to be earned is shown, as the colour or the shape
   it is, with a padlock and the tier that gives it (_Tier 7_), and cannot be
-  put on**: a tap on it sounds the refusal and its heading says _Bronze ·
-  unlocks at Tier 1_. From 320 px of height every paint and every badge is on
+  put on — but it can be looked at** (owner, 2026-12-15: "Cosmetics that are
+  locked should be viewable, just not equippable"): a tap on it puts it on the
+  ship in the middle — the turntable, and the drawing that stands in for it,
+  and the plate under it — as a **preview**. In the stand's top corners, over
+  the ship rather than above it (above it, on a phone 320 px tall, the ship
+  was left a thumbnail), a box says so — a padlock, its name and what unlocks
+  it (_Bronze paint · Tier 1 of the pass_; the chip along the top says where
+  the pass stands) — and _Back to yours_ is on the other side. The swatch is lit in
+  amber beside the white of the one worn, and its heading names it padlocked,
+  _preview_. A second tap on it, _Back to yours_, or a tap on anything owned
+  ends it. **A preview is never kept**: not in the profile, never on the ship
+  in the garage or a race; Start and Continue use what is owned and worn, and
+  leaving the screen ends it. A title is not previewed: it is not on the ship.
+  A preview that would change nothing on the ship lays on what it needs to be
+  seen, and its heading says so: a trim over a solid coat is shown striped
+  (_preview, striped_), a pattern over a trim too near its paint is shown in a
+  free trim that can be seen (_preview, white trim_).
+  From 320 px of height every paint and every badge is on
   screen at once in three rows; under that there are two rows, which slide
   sideways and fade at the edge that has more. A trim that cannot be seen —
   no pattern to lay it, or a paint too near it — says so beside its name.
-- **Along the top**: _New season_; **who is on the grid** — the nine rivals'
+- **Along the top**: _New season_ (with a season in progress, a button: see
+  below); **who is on the grid** — the nine rivals'
   tags under the hull each flies, three and three and three, each underlined
   in its colour; and **the pass as a chip** — the tier, a bar toward the next
   and what the next gives (_Next · Bronze paint_). The chip opens the pass
   (below).
 - **Bottom right, _Start season_**, always on the screen, with what is about
   to be started written under it (_Anvil · Works_).
+
+**With a season in progress the home screen continues it.** The big button is
+**_Continue_**, with where the season stands under it and what it is flown on
+(_Continue · Race 7 of 16 · Needle · Club_; or _Pacing lap 2 of 3_, _Solo run
+· before race 5_, _Augment to pick_, _The dash_, _Race 7 of 16 · results_,
+_The dash · results_). It picks the season up exactly where it was left — the
+garage, the augment to pick, the dash, or the sheet of a race or a dash that
+was up — as a reload always did. **_New season_ is the top-left corner**, a
+button where the title was, and it asks first. The grid along the top is that
+season's rivals. **The hull, league and length pickers are lit with the
+season's own**, and the hull's heading says _yours this season_. They are
+for the next season: picking another hull, league or length makes them the
+next season's — the heading says _for a new season_, **the big button becomes
+_New season_** with what it would start (_Anvil · Club_), and _Continue_, with
+where the season stands, moves to the corner. Picking the season's own again
+puts Continue back. (Chosen over two fixed buttons because the big button then
+always says what the pickers are for.)
+
+**New season never gives up a season in progress by accident.** It opens a
+sheet, _Give up this season?_, that says in numbers what is given up — the
+races still to run and the championship (a season given up is paid no final
+place), and the contracts not done, by name — and what it is paid now for what
+was done: _+216 Renown — the pass goes from tier 0 to tier 1: Bronze paint_,
+worked out by the same call that pays it (`previewEnd`, then `giveUp` in
+`app/seasonEnd.ts`), as far as the season has really got (a race whose results
+were up counts). _Keep it_ is the way on; _Give it up_ pays it — once, by its
+number — and starts the new season on what is picked. The table place is said
+once a race has been run, never on a pacing lap. **A season whose last race,
+or whose cut, is on the sheet that was up has ended** as far as it got: the
+sheet then says _This season is over_ — its last results and its own sheet go
+unseen, nothing is given up, and it is paid as a season that has ended, final
+place and all — with _New season_ and _Back_.
+
+**The game open twice** (a tab and the Home Screen) reads what is stored at the
+tap: Continue goes on from the stored season if it is the same one, however far
+the other visit flew it; if the other visit gave it up or ended it, Continue
+puts the home screen right as a load would (or opens the ended season's sheet)
+and never flies a season that was given up again over the one in its place.
+_Give it up_ gives up only the season the sheet was about, as it was when the
+sheet said what it pays; otherwise the screen is put right — with Continue, if
+a season is stored — and nothing is paid. _Start season_ on a home screen that
+showed nothing to continue begins nothing over a season the other visit began:
+that season is put on the screen, to continue or to give up by asking.
+A visit that is in the middle of a season when the other gives it up still
+saves over the store when it next moves: the last visit to save keeps its run,
+as before.
+
+**The garage's bar has a Home button**, a house, first in the bar: the season
+is kept as it is, and Continue on the home screen comes back to it with
+nothing lost. It is in the garage only — never in a race, a dash or on a sheet.
+Measured on the 667 px bar: with it, the line about the next race still fits
+in two lines between the race's number and the gear. Looks changed on the home
+screen are on the season's ship when it continues; they never change a race.
 
 What is worn is kept in the profile the instant it is put on; the hull and the
 league are kept when the season is started, and are what the screen opens on
@@ -1910,7 +1984,10 @@ and a first season has to be one that somebody who has not found the reroll
 button can survive. Club is the second league. An address that names a seed (`?seed=7`) skips
 the screen — a seed is one season, on the usual hull in the usual league,
 unless the address names those too (`&hull=anvil&league=works`) — and that
-season is flown in the look the profile holds.
+season is flown in the look the profile holds. If that season is the one
+saved, it is picked up where it was; if another is saved, that one is given up
+and paid for what was done in it, without asking (an address is for a script
+or a shared link, and the screen check depends on it).
 
 **The look goes where the ship goes.** On the stage the player's hull is the
 paint, with the trim laid on by the pattern, in the finish, carrying the badge
@@ -2202,13 +2279,18 @@ there was no honest place for one.
   reward pictured as above, its tier, and where it stands — _Yours_ (or
   _Worn_), **exactly one _next_** with how much Renown is left to it and a bar
   along its foot, or padlocked with the Renown it is reached at (_at 2,140_).
-  The strip opens with the next tier in its middle.
+  The strip opens with the next tier in its middle. **From the home screen a
+  tier not reached is a button**: a tap closes the sheet and puts that reward
+  on the ship as a preview, as a tap on it in the look does (the heading says
+  _tap one to try it on_). From the garage there is no turntable, and a tier
+  is only a picture.
 - Under it, **the three contracts**: what each wants, how far along it is
   (_0 / 8_) and which of its two seasons this is (_season 1 of 2_, _last
   season of 2_ in amber), what it pays in the league picked (_56_, _40
   ×1.4_), and — between seasons only — a **Swap** on each not done while the
   one free swap is unused; it counts for the season about to start. During a
-  season the pass says why there is none. Under them, any set aside and what
+  season the pass says why there is none — and that includes the home screen
+  with a season in progress, where the pass is about that season. Under them, any set aside and what
   each wants (_Lantern hours (fly the Lantern)_).
 - **How it is walked**, in a sentence, and once, plainly: _Nothing here is
   power, nothing has a timer, nothing is bought._

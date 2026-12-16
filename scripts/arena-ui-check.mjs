@@ -4,9 +4,12 @@
 //   node scripts/arena-ui-check.mjs [--url http://localhost:5191/star-race/] [--shots <dir>] [--json <file>]
 //                                   [--only 844x390,667x375] [--scenes shops,dash] [--any-face] [--legacy]
 //
-// Drives the screen a season starts from (every group of looks, a thing that is
-// locked, the drawing that stands in for the turntable, and a profile part-way
-// along the pass), the garage, the shop in every state a
+// Opens every saved season as a player does: the page loads on the home screen,
+// and its Continue is tapped. Drives the home screen (every group of looks, a
+// thing that is locked and previewed, the drawing that stands in for the
+// turntable, and a profile part-way along the pass; with a season in progress,
+// Continue, previews of a paint, a badge, a plate and a tier of the pass, the
+// sheet that asks before a season is given up, and the garage's Home and back), the garage, the shop in every state a
 // card can be in, the route sheet, a race, its results, the dash's result, the
 // augment choice (the newest augments offered too), the pass and the profile (from the screen a season starts from, and the
 // contracts and the pass from the garage during a season), and the end of a season (as champion,
@@ -27,7 +30,7 @@
 // depend on (a global install is found by itself), so it is not part of
 // `npm test`. Software GL draws the race slowly: nothing here judges motion.
 //
-// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, end, fresh,
+// `--only` is the phones to look at and `--scenes` the scenes (setup, looks, home, homeover, end, fresh,
 // augments, nine, levelup, shops, vault, late, cut, out, solo, dash, settings, coach): one phone at a time is
 // how to run it on a slow machine. It stops at once, measuring nothing, when
 // the game's own type has not loaded — a box that fits a fallback face says
@@ -269,12 +272,24 @@ const WAIT = 90000;
  */
 const COACHED = { v: 3, seen: ['shop', 'buy', 'step', 'race', 'renown'], settings: { nudge: false } };
 
+/** A save as the game keeps it: a season, or (`_stands`) a season kept standing on a sheet. */
+const runOf = (save) => {
+  const kept = saves._stands?.[save];
+  return kept === undefined ? { season: saves[save] } : { season: saves[kept.save], stand: kept.stand };
+};
+
 for (const phone of PHONES) {
   const inset = phone.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
 
   /** Every browser context a scene has opened: shut when the scene ends, however it ends. */
   const opened = [];
-  const open = async (save, profile) => {
+  /**
+   * A page on a phone, opened as a player opens the game. With a save, the season is put where the game keeps it
+   * before the page loads, so the page opens on the home screen with Continue — which is tapped, and the scene starts
+   * where the season stands (the garage, or what it waits on) — or, for a season that has ended, on its own sheet.
+   * `home: true` stays on the home screen instead.
+   */
+  const open = async (save, profile, { home: home_ = false } = {}) => {
     const context = await browser.newContext({
       viewport: { width: phone.width, height: phone.height },
       deviceScaleFactor: 2,
@@ -295,6 +310,15 @@ for (const phone of PHONES) {
         }
       }, JSON.stringify(saves[save]));
     }
+    // A season to open on, as the game keeps it: once, before the game reads it (a reload later finds what the game kept).
+    if (!LEGACY && save !== undefined) {
+      await page.addInitScript((text) => {
+        if (sessionStorage.getItem('ran') === null) {
+          localStorage.setItem('star-race.run', text);
+          sessionStorage.setItem('ran', '1');
+        }
+      }, JSON.stringify({ ...saves._run, ...runOf(save) }));
+    }
     // A profile to open with: put where the game keeps it, once, before the game reads it.
     if (!LEGACY) {
       await page.addInitScript((text) => {
@@ -310,7 +334,23 @@ for (const phone of PHONES) {
     }
     await page.goto(`${URL_BASE}?q=low`);
     await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
-    if (!LEGACY && save !== undefined) await page.evaluate((season) => window.__arena.open(season), saves[save]);
+    if (!LEGACY && save !== undefined) {
+      // Every load opens on the home screen; a season that has ended opens on its sheet.
+      const over = runOf(save).season.over === true;
+      await until(page, [over ? 'over' : 'setup']);
+      if (!over) {
+        const said = await page.evaluate(() => ({
+          home: window.__arena.state().home,
+          go: document.querySelector('#pre [data-primary]')?.getAttribute('data-do') ?? 'none',
+        }));
+        if (said.home === null || said.go !== 'resume') {
+          errors.push(`${phone.name} ${save}: the home screen opened with ${said.home === null ? 'no season to continue' : 'a season'} and its big button is ${said.go}, not Continue`);
+        } else if (!home_) {
+          await page.locator('#pre [data-primary][data-do=resume]').click({ timeout: 10000 });
+          await until(page, ['garage', 'dash', 'results', 'dashdone']);
+        }
+      }
+    }
     // Nothing is measured in a fallback face: a box that fits Arial says nothing about one that has to fit Barlow.
     const missing = await page.evaluate(async (faces) => {
       const out = [];
@@ -422,18 +462,20 @@ for (const phone of PHONES) {
         await tap(page, `[data-do=looktab][data-k=${tab}]`);
         await snap(page, `new-season-${tab}`);
       }
-      // A thing that has to be earned is there, and is not put on.
+      // A thing that has to be earned is there, and is not put on: a tap previews it on the ship, and keeps nothing.
       await tap(page, '[data-do=looktab][data-k=paint]');
-      await tap(page, '.sw.locked', 0, true);
+      await tap(page, '.sw.locked');
       const refused = await page.evaluate(() => ({
         paint: window.__arena.state().look.paint,
-        heard: window.__arena.sound().heard.slice(-1)[0],
-        said: (document.querySelector('#pre .ps-kind .warn')?.textContent ?? '').trim(),
+        preview: window.__arena.state().preview,
+        kept: JSON.parse(localStorage.getItem('star-race.profile.v1') ?? '{}').look?.paint ?? 'cobalt',
+        said: (document.querySelector('#pre .ps-peek')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
       }));
-      if (refused.paint !== 'cobalt' || refused.heard !== 'no' || !/unlocks at Tier \d+/.test(refused.said)) {
-        errors.push(`${phone.name} setup: a locked paint was tapped and the ship wears ${refused.paint}, the tap sounded ${refused.heard}, and the screen says "${refused.said}"`);
+      if (refused.paint !== 'cobalt' || refused.kept !== 'cobalt' || refused.preview === null || !/Tier \d+ of the pass/.test(refused.said)) {
+        errors.push(`${phone.name} setup: a locked paint was tapped and the ship wears ${refused.paint} (kept: ${refused.kept}), the preview is ${refused.preview}, and beside the ship it says "${refused.said}"`);
       }
       await snap(page, 'new-season-locked');
+      await tap(page, '#pre [data-do=unpreview]');
       await tap(page, '[data-do=pickhull]', 2);
       await tap(page, '[data-do=pickleague]', 2);
       // A sprint, and the pass while it is picked: its contracts are measured against a sprint.
@@ -528,6 +570,123 @@ for (const phone of PHONES) {
       await page.evaluate(() => window.__arena.hold(false));
       await skip(page);
       await snap(page, 'results-looked');
+      await page.close();
+    },
+    // The home screen with a season in progress: Continue saying where it stands, a locked paint, badge and plate
+    // previewed on the ship, a tier of the pass tried on from its sheet, the pickers made the next season's, the sheet
+    // that asks before a season is given up (kept, then given up: paid once), the garage's Home and back with nothing
+    // lost, and a reload on the home screen.
+    async home() {
+      const page = await open('nine', undefined, { home: true });
+      await staged(page);
+      // What a button says, its lines apart.
+      const at = await page.evaluate(() => {
+        const lines = (el) => (el === null ? '' : [...el.children].map((line) => line.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim());
+        return { home: window.__arena.state().home, go: lines(document.querySelector('#pre [data-primary]')), corner: lines(document.querySelector('#pre .ps-alt')) };
+      });
+      if (!/^Continue (Race|Solo run|Pacing lap)/.test(at.go) || !/Needle · Club/.test(at.go) || !/^New season/.test(at.corner)) {
+        errors.push(`${phone.name} home: the big button says "${at.go}" and the corner "${at.corner}"`);
+      }
+      await snap(page, 'home-continue');
+      // Locked looks, looked at: a paint, a badge and a plate, each on the ship, none worn.
+      const worn = await page.evaluate(() => window.__arena.state().look);
+      for (const [tab, state] of [['paint', 'home-preview-paint'], ['badge', 'home-preview-badge'], ['number', 'home-preview-plate']]) {
+        await tap(page, `[data-do=looktab][data-k=${tab}]`);
+        await tap(page, '#pre .sw.locked');
+        const seen = await page.evaluate(() => ({ preview: window.__arena.state().preview, look: window.__arena.state().look, banner: document.querySelector('#pre .ps-peek') !== null }));
+        if (seen.preview === null || !seen.banner || JSON.stringify(seen.look) !== JSON.stringify(worn)) {
+          errors.push(`${phone.name} home: a locked ${tab} tapped: preview ${seen.preview}, said beside the ship ${seen.banner}, and the look ${JSON.stringify(seen.look)}`);
+        }
+        await snap(page, state);
+      }
+      // Without the turntable, the drawing wears the preview.
+      await page.evaluate(() => {
+        document.querySelector('#app')?.classList.remove('staged');
+        document.querySelector('#pre .ps')?.classList.remove('staged');
+      });
+      await snap(page, 'home-preview-drawn');
+      await page.evaluate(() => {
+        document.querySelector('#app')?.classList.add('staged');
+        document.querySelector('#pre .ps')?.classList.add('staged');
+      });
+      await tap(page, '#pre [data-do=unpreview]');
+      // A tier of the pass not reached, tried on from the pass's sheet.
+      await tap(page, '#pre [data-do=pass]');
+      await tap(page, '#modal [data-do=preview]', 2);
+      const tried = await page.evaluate(() => ({ preview: window.__arena.state().preview, sheet: window.__arena.state().sheet }));
+      if (tried.preview === null || tried.sheet) errors.push(`${phone.name} home: a tier tapped on the pass left preview ${tried.preview} and the sheet ${tried.sheet ? 'up' : 'down'}`);
+      await snap(page, 'home-preview-pass');
+      // Another hull: the pickers are the next season's, the big button New season, and Continue in the corner.
+      await tap(page, '[data-do=pickhull][data-k=anvil]');
+      const next = await page.evaluate(() => ({
+        go: document.querySelector('#pre [data-primary]')?.getAttribute('data-do'),
+        corner: document.querySelector('#pre .ps-alt')?.getAttribute('data-do'),
+        preview: window.__arena.state().preview,
+      }));
+      if (next.go !== 'start' || next.corner !== 'resume') errors.push(`${phone.name} home: another hull picked, and the big button is ${next.go} and the corner ${next.corner}`);
+      await snap(page, 'home-next');
+      // New season asks first, in numbers; Keep it changes nothing.
+      const renown = await page.evaluate(() => JSON.parse(localStorage.getItem('star-race.profile.v1') ?? '{}').renown ?? 0);
+      await tap(page, '#pre [data-primary]');
+      const asked = await page.evaluate(() => (document.querySelector('#modal .sh-giveup')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/still to run/.test(asked) || !/\+[\d,]+ Renown/.test(asked)) errors.push(`${phone.name} home: New season over a season in progress says "${asked.slice(0, 200)}"`);
+      await snap(page, 'home-giveup');
+      await tap(page, '#modal [data-do=back]');
+      // Continue from the corner: the season, where it was, in the look that is worn (the preview is gone).
+      const kept = await page.evaluate(() => localStorage.getItem('star-race.run'));
+      await tap(page, '#pre .ps-alt');
+      await until(page, ['garage']);
+      const back = await page.evaluate(() => ({ run: localStorage.getItem('star-race.run'), look: window.__arena.state().look, preview: window.__arena.state().preview, hull: window.__arena.state().hull }));
+      if (back.run !== kept || back.preview !== null || back.hull !== 'needle' || JSON.stringify(back.look) !== JSON.stringify(worn)) {
+        errors.push(`${phone.name} home: Continue came back to ${back.run === kept ? 'the same season' : 'another season'} on the ${back.hull}, preview ${back.preview}`);
+      }
+      // Home from the garage's bar, and back: nothing lost.
+      const before = await page.evaluate(() => ({ round: window.__arena.state().round, credits: window.__arena.state().credits, parts: JSON.stringify(window.__arena.state().parts) }));
+      await tap(page, '#top [data-do=home]');
+      await until(page, ['setup']);
+      await snap(page, 'home-from-garage');
+      // A reload on the home screen comes back to it, with the season still to continue.
+      await page.reload();
+      await page.waitForFunction(() => window.__arena !== undefined, undefined, { timeout: WAIT });
+      await until(page, ['setup']);
+      const reloaded = await page.evaluate(() => window.__arena.state().home);
+      if (reloaded === null) errors.push(`${phone.name} home: a reload on the home screen lost the season`);
+      await tap(page, '#pre [data-primary][data-do=resume]');
+      await until(page, ['garage']);
+      const after = await page.evaluate(() => ({ round: window.__arena.state().round, credits: window.__arena.state().credits, parts: JSON.stringify(window.__arena.state().parts) }));
+      if (JSON.stringify(after) !== JSON.stringify(before)) errors.push(`${phone.name} home: home and back changed the season: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+      await snap(page, 'garage-continued');
+      // Given up for real: paid once, and a new season on what is picked.
+      await tap(page, '#top [data-do=home]');
+      await until(page, ['setup']);
+      await tap(page, '#pre .ps-alt');
+      await tap(page, '#modal [data-do=giveup]');
+      await until(page, ['garage']);
+      const given = await page.evaluate(() => ({
+        renown: JSON.parse(localStorage.getItem('star-race.profile.v1') ?? '{}').renown ?? 0,
+        round: window.__arena.state().round,
+        credits: window.__arena.state().credits,
+      }));
+      if (!(given.renown > renown) || given.round !== 0) errors.push(`${phone.name} home: given up, Renown went ${renown} -> ${given.renown} and the new season is at round ${given.round}`);
+      await snap(page, 'garage-after-giveup');
+      await page.close();
+    },
+    // A season whose last race was run, kept on its results: the home screen continues it, and New season says it is
+    // over — paid its final place, nothing given up — not that it is given up.
+    async homeover() {
+      const page = await open('sprintlast', undefined, { home: true });
+      const home = await page.evaluate(() => window.__arena.state().home);
+      if (home?.over !== true || home?.at !== 'results') errors.push(`${phone.name} homeover: the home screen says ${JSON.stringify(home)}`);
+      await snap(page, 'homeover');
+      await tap(page, '#pre .ps-alt');
+      const asked = await page.evaluate(() => (document.querySelector('#modal .sh-giveup')?.textContent ?? '').replace(/\s+/g, ' '));
+      if (!/This season is over/.test(asked) || /no final place|still to run/.test(asked) || !/\+[\d,]+ Renown/.test(asked)) {
+        errors.push(`${phone.name} homeover: New season on a season that has ended says "${asked.slice(0, 200)}"`);
+      }
+      await snap(page, 'homeover-sheet');
+      await tap(page, '#modal [data-do=back]');
+      await tap(page, '#pre [data-primary][data-do=resume]');
+      await until(page, ['results']);
       await page.close();
     },
     // The augment choice with the newest augments on it: three cards, each with its words whole.

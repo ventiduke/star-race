@@ -697,3 +697,11 @@
   color: var(--gold);
   border: 1px solid var(--gold);
 }
+
+/* From the home screen a tier not reached is a button: a tap tries it on the ship there. */
+button.pt.peekable {
+  cursor: zoom-in;
+}
+button.pt.peekable:active {
+  filter: brightness(1.15);
+}

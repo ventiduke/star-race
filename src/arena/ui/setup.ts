@@ -7,9 +7,14 @@
 // of a sentence (`leagueLine`), and as a few words that fit a button on a phone
 // (`leagueFacts`). A league that also holds the rivals' pace back has to say
 // that, and does.
+//
+// And a season in progress, in the few words the home screen's Continue has room for (`whereWords`, `seasonWords`).
 
+import type { Home } from '../app/run';
+import type { SeasonChoice } from '../meta/profile';
 import { handicapOf, type League } from '../sim/brain';
-import { LEAGUES } from '../sim/tuning';
+import { HULL_NAME } from '../sim/hulls';
+import { LEAGUES, PACING_LAPS } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 /** A few things as a phrase: "a", "a and b", "a, b and c". */
@@ -91,3 +96,38 @@ export const handicapText = (pace: number | undefined): string =>
     ? ''
     : `Rivals are also held to ${Math.round(pace * 100)}% of their pace.`;
 export const handicapLine = (league: League): string => handicapText(handicapOf(league));
+
+// ---------------------------------------------------------------------------
+// A season in progress, in words: the home screen's Continue, and the sheet that asks before it is given up
+// ---------------------------------------------------------------------------
+
+/** "1st", "2nd", "11th". */
+export const ordinal = (n: number): string =>
+  `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'}`;
+
+/** Where a season in progress stands, in a few words: "Race 7 of 16", "Pacing lap 2 of 3", "Race 7 results". */
+export function whereWords(home: Home): string {
+  switch (home.at) {
+    case 'pacing':
+      return `Pacing lap ${home.lap} of ${PACING_LAPS}`;
+    case 'solo':
+      return `Solo run · before race ${home.race}`;
+    case 'augment':
+      return `Augment to pick · race ${home.race} next`;
+    case 'dash':
+      return `The dash · race ${home.race} next`;
+    case 'results':
+      return `Race ${home.race} of ${home.rounds} · results`;
+    case 'dashdone':
+      return `The dash · results`;
+    default:
+      return `Race ${home.race} of ${home.rounds}`;
+  }
+}
+
+/** What a season is flown on, in a few words: "Needle · Club", "Anvil · Works · Sprint". */
+export const seasonWords = (choice: SeasonChoice): string =>
+  `${HULL_NAME[choice.hull]} · ${LEAGUES[choice.league].name}${choice.length === 'sprint' ? ' · Sprint' : ''}`;
+
+/** Where the player is in the table, as a phrase — "4th in the table" — or nothing before a race has been run. */
+export const placeWords = (home: Home): string => (home.left >= home.rounds ? '' : `${ordinal(home.place)} in the table`);
