@@ -247,14 +247,67 @@ export const MINE_LIFE = 30;
 export const MINE_TRIGGER = 160;
 /** An EMP knocks this much charge out of every ability it catches. */
 export const EMP_DRAIN = 0.6;
+/**
+ * A weapon hit that gets past the shield to the hull jolts the ship it lands on:
+ * this much off its top speed, for this many seconds. Every weapon, whoever
+ * built it; a Forge set's scorch is the same thing made stronger and longer,
+ * and lands even on a shield. Until 2026-12-15 a hit cost only hull, and a
+ * weapon was worth a third of a pace part a credit (`arena:worth`).
+ *
+ * 0.15 and 0.2 (HIT_GAIN) until 2026-12-16, with every weapon a third
+ * stronger: a ship was wrecked 0.98 times a race in Club, nine in ten by a
+ * weapon, three seconds each in a race won by five, and a player who bought
+ * pace was wrecked twice as often as the field around it. With the weapons'
+ * damage cut by a quarter (parts.ts) and the jolt raised to 0.2 and 0.3 it is
+ * 0.61 to 0.63 a race, and the weapons are worth what they were per credit
+ * because a place is cheaper in a field that is closer (`arena:ladder`,
+ * `arena:census`, `arena:worth`; DESIGN.md, _What has been measured_).
+ */
+export const HIT_SLOW = 0.2;
+export const HIT_SLOW_TIME = 1;
+/**
+ * And the shooter takes it: a hit that reaches the hull gives the ship that
+ * landed it this much top speed for as long. A gun that only slowed the ship
+ * ahead gained its shooter nothing on the road — measured, it cost it the tow
+ * of the ship it slowed — so a weapon was worth a place to whoever was behind
+ * the target and a third of a pace part to its owner; a hit that is pace for
+ * the shooter is a weapon worth its slot.
+ */
+export const HIT_GAIN = 0.3;
+/**
+ * Helix: a ship with a Helix set that has not surged for this many seconds
+ * surges anyway, so the set does something for a ship with no ability aboard;
+ * with abilities firing often it hardly ever comes into it.
+ */
+export const SPARK_EVERY = 6;
+
+/**
+ * Momentum (Tempo): how many seconds of clean running build it from nothing to
+ * full. A lap is about eleven seconds, so a Tempo ship left alone is at full
+ * pace half way round its first. A wide empties it, a wreck empties it, and a
+ * hit that reaches the hull takes 30% of it — less of each with a part that
+ * keeps some. It was 12, then 8: in a field of ten a ship is hit or runs wide
+ * often enough that at 12 it was seldom full, and the Tempo works took 1% of
+ * titles (Club, 200 seasons); at 6, with the set's pace raised, 3%.
+ */
+export const TEMPO_BUILD = 6;
+/** What a hit that reaches the hull leaves of a ship's momentum, at least. */
+export const TEMPO_HIT_KEEP = 0.7;
+/** Momentum counts as full from here: what the film flags, and the debrief counts. */
+export const TEMPO_FULL = 0.98;
+/**
+ * The Vault's hoard: credits held, in hand and in the vault, are pace — but
+ * no more than this many are counted.
+ */
+export const HOARD_MOST = 40;
 
 // ---------------------------------------------------------------------------
 // THE FACTIONS: the sets
 //
 // Every part has a type, which says what it does — a drive, a wing, armour, a
 // weapon, a gadget, a navigator — and a faction, which says who built it. Six
-// types by four factions is twenty-four: one part in every square. **A set is a faction**:
-// two of one, and four of one. Because a faction makes exactly one part of
+// types by six factions is thirty-six: one part in every square. **A set is a faction**:
+// two of one, four of one, and six — every part a faction makes. Because a faction makes exactly one part of
 // each type, a set is never four of the same thing — it is an engine and a
 // wing and a gun that were built to work together, and its bonus is a rule
 // that ties them: a laser becomes a reason to want a thruster.
@@ -267,12 +320,19 @@ export const EMP_DRAIN = 0.6;
 // ---------------------------------------------------------------------------
 
 /**
- * How many of a faction aboard reach each level of its set: two, then four. A
+ * How many of a faction aboard reach each level of its set: two, four, six. A
  * set has as many levels as this has sizes, and every faction's table below
- * one entry for each; a higher level replaces the one below it, it does not
- * stack on it.
+ * one entry for each; a higher level replaces the one below it, unless
+ * `SET_ADDS` says it comes on top of it.
  */
-export const SET_SIZES = [2, 4] as const;
+export const SET_SIZES = [2, 4, 6] as const;
+/**
+ * Whether each level adds to the one below it rather than replacing it. The
+ * four replaces the two — it is the two made bigger. The six is not a bigger
+ * four: it is a rule a whole ship is built round, and it comes on top of the
+ * four (`setEffects` in build.ts). So its card line is the rule and nothing else.
+ */
+export const SET_ADDS = [false, false, true] as const;
 
 /**
  * What each level of each set gives, as an `Effect` (effect.ts). The words on
@@ -281,20 +341,52 @@ export const SET_SIZES = [2, 4] as const;
  */
 export const FACTION_SETS = {
   helix: [
-    { surge: 0.1, surgeTime: 2, reactor: 15 },
-    { surge: 0.2, surgeTime: 2.5, hasten: 0.25, reactor: 30, primed: true },
+    // Charge 15% / 60% faster: what +15 and +30 Reactor with 25% faster came to (1.3 × 1.25), said in one phrase.
+    { surge: 0.1, surgeTime: 2, hasten: 0.15, spark: true },
+    { surge: 0.2, surgeTime: 2.5, hasten: 0.6, primed: true, spark: true },
+    // Chain: a surge charges what fires next, which surges again.
+    { chain: 1 },
   ],
   forge: [
-    { scorch: 0.25, scorchTime: 1.5, damage: 0.2 },
-    { scorch: 0.4, scorchTime: 2.5, damage: 0.45, range: 0.3 },
+    // Hull as well as the guns' rules, so the set is something to a ship with no weapon. It slowed the ships it
+    // passed instead, for a while: measured (`arena:worth`, 60 seasons) that was 0.07 ±0.08 and 0.01 ±0.01 of a
+    // place a race to an unarmed ship, two and four — a ship already passed is behind.
+    { scorch: 0.25, scorchTime: 1.5, damage: 0.2, hull: 15 },
+    { scorch: 0.4, scorchTime: 2.5, damage: 0.55, hull: 30 },
+    // Breach: its weapons go through shields. Aegis's answer is Forge's problem.
+    { pierce: true },
   ],
   aegis: [
     { shield: 25, regen: 2, shieldPace: 0.03 },
     { shield: 60, regen: 2, shieldPace: 0.08 },
+    // Ward: a shield that is up stops a hit whole. Only a breach, or a shield shot to nothing first, reaches the hull.
+    { ward: true },
   ],
   drift: [
     { sling: 0.12, slingTime: 2, scoop: 0.5 },
     { sling: 0.24, slingTime: 3, scoop: 1 },
+    // Slipstream: the tow holds through the corners, so a Drift ship lives in the pack.
+    { slipstream: true },
+  ],
+  // Vault: money held is power later. Some of every race's pay is locked in the
+  // vault and comes back with more at the stage's end — if the ship is still in
+  // the season when it does: the vault is a bet on surviving the cut. What is
+  // held, in hand and in the vault, is also pace.
+  // The hoard was 0.003 and 0.004 until 2026-12-16; the Vault works, which spends, was last in Club
+  // whatever it was given. At 0.005 and 0.007 forty credits held with a four is +28% top speed.
+  vault: [
+    { bank: 2, bankBack: 1.5, hoard: 0.005 },
+    { bank: 3, bankBack: 2, hoard: 0.007 },
+    // Uncapped: interest has no ceiling. A Vault six stops buying and races on its money.
+    { uncapped: true },
+  ],
+  // Tempo: momentum, built by running clean and lost by not. The fastest ship
+  // left alone, and an ordinary one harassed.
+  tempo: [
+    { tempo: 0.12, keep: 0.6 },
+    { tempo: 0.2, keep: 0.8 },
+    // Carry: the momentum a race ends with is where the next race starts.
+    { carry: true },
   ],
 } as const satisfies Record<Faction, readonly Effect[]>;
 
@@ -305,12 +397,17 @@ export const FACTION_SETS = {
 // single part is fitted. Three, each with a name for its rule and the rule as
 // an `Effect`, in the same terms a set's is. Every rival flies one too — three
 // of each (`RIVALS` in season.ts). A hull changes play, so none is ever locked.
+//
+// Levelled again 2026-12-15, once a hit cost time and hull with it was worth
+// more: at tow ×1.5, +25 shield and +40 hull the same All-rounder finished
+// 5.88, 5.75 and 5.28 on average (Club, 200 seasons, seeds 1000 on); at ×1.8,
+// +35 and +32, 5.57, 5.72 and 5.70 (±0.2 each, and the seasons are the same).
 // ---------------------------------------------------------------------------
 
 export const HULL_TRAITS = {
-  needle: { name: 'Slipstream', gives: { scoop: 0.5 } },
-  lantern: { name: 'Shielded', gives: { shield: 25 } },
-  anvil: { name: 'Plated', gives: { hull: 40 } },
+  needle: { name: 'Slipstream', gives: { scoop: 0.8 } },
+  lantern: { name: 'Shielded', gives: { shield: 35 } },
+  anvil: { name: 'Plated', gives: { hull: 32 } },
 } as const satisfies Record<string, { readonly name: string; readonly gives: Effect }>;
 
 // ---------------------------------------------------------------------------
@@ -347,7 +444,15 @@ export const XP_PER_RACE = 2;
 export const XP_FOR = [4, 6, 8, 10, 12, 14, 16] as const;
 /** Bought: this much experience, for this many credits. */
 export const XP_BUY = 4;
-export const XP_COST = 4;
+/**
+ * 4 until 2026-12-16. At 6 a ship that buys its slots is less far ahead of one
+ * that only races (two experience an outing, a sixth slot by race eight): in
+ * Club the casual buyer who rerolls and never buys experience reaches race
+ * nine in 47% of seasons where, with every other change of that day, it was
+ * 28% at 4 and 40% at 5; the regular, who buys, 55% (63% and 62%), and the
+ * searcher's titles 28% (21%, 29%); 100 seasons each, the last 200.
+ */
+export const XP_COST = 6;
 
 /**
  * **One copy is a mod; a star takes three spares.** The owner's rule,
@@ -494,10 +599,20 @@ export interface StageDef {
    * never after a reward run, which the owner found bad. See `playRound`.
    */
   readonly cut: number;
-  /** Whether its last race is followed by the dash, new forks for the next stage, and an augment for everyone still in. */
+  /**
+   * Whether its last race is followed by the dash. Every stage but the last
+   * ends with new forks for the next and an augment for everyone still in,
+   * dash or no dash.
+   */
   readonly dash: boolean;
   /** What the points of its last race count for: the final's are doubled. */
   readonly weight: number;
+  /**
+   * Credits every championship race in it pays everybody on top of the race's
+   * own pay: nothing in a full season. A sprint has half the races to build a
+   * ship in, and this is what lets it be built.
+   */
+  readonly purse: number;
 }
 
 /**
@@ -513,34 +628,114 @@ export interface StageDef {
  * first three.
  */
 export const STAGES: readonly StageDef[] = [
-  { races: 4, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1 },
-  { races: 4, forks: 2, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
-  { races: 4, forks: 3, grows: true, solo: 2, cut: 3, dash: true, weight: 1 },
-  { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2 },
+  { races: 4, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 2, grows: true, solo: 2, cut: 3, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 3, grows: true, solo: 2, cut: 3, dash: true, weight: 1, purse: 0 },
+  { races: 4, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2, purse: 0 },
 ];
 
-/** After each stage, the number of races run so far: where each stage ends, counted from one. */
-const STAGE_ENDS: readonly number[] = STAGES.map((_, k) => STAGES.slice(0, k + 1).reduce((sum, stage) => sum + stage.races, 0));
+/**
+ * A sprint: about half a season, for a sitting rather than an evening. Nine
+ * races in three stages of three — the ring, then forks, then a final — with
+ * one cut and one dash. Everything else is the full season's rules: three
+ * pacing laps, a solo run in every stage, the ring growing in the middle of
+ * the first two stages, an augment at the end of every stage but the last,
+ * the final's points doubled.
+ *
+ * Every race of it pays a purse of 6 on top, everybody alike: half the races
+ * would otherwise build about two thirds of a ship. Measured 2026-12-15, the
+ * rivals' ships at the last race, 30 seasons of each (Club, an All-rounder
+ * in the seat): a full season's have 9 slots, 15.4 stars and 2.1 three-star
+ * mods; a sprint's 9 slots and, with no purse, 10.1 stars and none three-star
+ * (0.02); with 3, 11.2 and 0.2; with 6, 12.5 and 0.7; with 9, 13.5 and 1.3.
+ * A set of four is raced by as many either way (61% to 63% of ships), and so
+ * is every slot. Six is a doubled race pay and a ship that has most of its
+ * stars and often one mod at three — not a full season's, which is the point
+ * of playing one.
+ *
+ * The dash is after the first stage and the cut after the second, so a sprint
+ * keeps the full season's promise that nobody is cut before seeing a whole
+ * stage: the solo run, the ring growing and the dash. The cut takes three,
+ * as every cut does, and seven fly the final.
+ */
+export const SPRINT_STAGES: readonly StageDef[] = [
+  { races: 3, forks: 0, grows: true, solo: 2, cut: 0, dash: true, weight: 1, purse: 6 },
+  { races: 3, forks: 2, grows: true, solo: 2, cut: 3, dash: false, weight: 1, purse: 6 },
+  { races: 3, forks: 4, grows: false, solo: 2, cut: 0, dash: false, weight: 2, purse: 6 },
+];
+
+/** How long a season is: chosen before it starts, beside the league, and kept. */
+export type SeasonLength = 'full' | 'sprint';
+export const SEASON_LENGTHS: readonly SeasonLength[] = ['full', 'sprint'];
+/** The length a season is when nothing says otherwise — and every season saved before there was a choice. */
+export const DEFAULT_LENGTH: SeasonLength = 'full';
+
+/**
+ * A season's shape: its table of stages, and everything about when things
+ * happen worked out from it. The season, the circuit and the screens read the
+ * shape of the season being played (`shapeOf` in season.ts); the constants
+ * below it are the full season's, for the tools and for what is the same
+ * whatever the length.
+ */
+export interface SeasonShape {
+  readonly length: SeasonLength;
+  readonly stages: readonly StageDef[];
+  /** How many races a season has. */
+  readonly rounds: number;
+  /** After these rounds (counted from one) a stage ends and the next begins: every stage end but the last. */
+  readonly stageEnd: readonly number[];
+  /** After these rounds the dash is flown. */
+  readonly dashAfter: readonly number[];
+  /** After these rounds the racers with the fewest points are out. */
+  readonly cutAfter: readonly number[];
+  /** How many sides have a fork at each stage. */
+  readonly forksByStage: readonly number[];
+  /** Which stages the ring grows in, from 0, in order. */
+  readonly growing: readonly number[];
+}
+
+function shapeFrom(length: SeasonLength, stages: readonly StageDef[]): SeasonShape {
+  /** After each stage, the number of races run so far: where each stage ends, counted from one. */
+  const ends = stages.map((_, k) => stages.slice(0, k + 1).reduce((sum, stage) => sum + stage.races, 0));
+  return {
+    length,
+    stages,
+    rounds: ends[ends.length - 1] ?? 0,
+    stageEnd: ends.slice(0, -1),
+    dashAfter: ends.filter((_, k) => stages[k]?.dash === true),
+    cutAfter: ends.filter((_, k) => (stages[k]?.cut ?? 0) > 0),
+    forksByStage: stages.map((stage) => stage.forks),
+    growing: stages.flatMap((stage, k) => (stage.grows ? [k] : [])),
+  };
+}
+
+/** Every length of season there is, by name. */
+export const SEASON_SHAPES: Readonly<Record<SeasonLength, SeasonShape>> = {
+  full: shapeFrom('full', STAGES),
+  sprint: shapeFrom('sprint', SPRINT_STAGES),
+};
+/** The full season's shape: what everything reads when it is not told which season it is in. */
+export const FULL_SEASON = SEASON_SHAPES.full;
 
 /** How many races a season has. */
-export const ROUNDS = STAGE_ENDS[STAGE_ENDS.length - 1] ?? 0;
+export const ROUNDS = FULL_SEASON.rounds;
 /** How many races there are in the first stage. Read by the tools; the season reads `STAGES`. */
 export const STAGE_RACES = STAGES[0]?.races ?? 0;
 /**
  * After these rounds (counted from one) a stage ends and the next begins:
  * every stage end but the last, which ends the season instead.
  */
-export const STAGE_END: readonly number[] = STAGE_ENDS.slice(0, -1);
+export const STAGE_END: readonly number[] = FULL_SEASON.stageEnd;
 /** After these rounds (counted from one) the dash is flown, the circuit is dealt new forks, and everybody takes an augment. */
-export const DASH_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => STAGES[k]?.dash === true);
+export const DASH_AFTER: readonly number[] = FULL_SEASON.dashAfter;
 /** After these rounds the racers with the fewest points are out. */
-export const CUT_AFTER: readonly number[] = STAGE_ENDS.filter((_, k) => (STAGES[k]?.cut ?? 0) > 0);
+export const CUT_AFTER: readonly number[] = FULL_SEASON.cutAfter;
 /** How many go at a cut: the most any stage's cut takes. What the page says; the season reads each stage's own. */
 export const CUT_COUNT = Math.max(0, ...STAGES.map((stage) => stage.cut));
 /** How many sides have a fork at each stage of the season. */
-export const FORKS_BY_STAGE: readonly number[] = STAGES.map((stage) => stage.forks);
+export const FORKS_BY_STAGE: readonly number[] = FULL_SEASON.forksByStage;
 /** Which stages the ring grows in, from 0, in order: the first piece in the first of them, and so on. */
-export const GROWING: readonly number[] = STAGES.flatMap((stage, k) => (stage.grows ? [k] : []));
+export const GROWING: readonly number[] = FULL_SEASON.growing;
 /** How many times the ring grows in a season. */
 export const GROW_STAGES = GROWING.length;
 /** After how many of a stage's races its solo run comes, in the first stage. Read by the tools; the season reads `STAGES`. */
@@ -682,14 +877,19 @@ export const DASH_QUEUE_GAP = 26;
  * choosing a reward — and a copy of a part, for each credit it would have
  * cost: half as much again, because a copy in the hand is one that did not
  * have to be found, and the shop charges a credit a look. And a point to a
- * rival who would be near the next cut. That was above anything while the cut
- * fell straight after the dash; then the cut moved four races off, and the
- * dearest mod was worth a little more to it — while a part won was a mod of
- * three (9 x 1.25 against two points at 5). One copy is not: 4 x 1.5, and
- * 1.3 times that of a mod it has, is 7.8 against 10, so a rival near the cut
- * is back to wanting the points above anything. Nobody chose that; it is what
- * the numbers say since 2026-12-14, and `DASH_WORTH_AT_RISK` is where to
- * change it.
+ * rival who would be near the next cut, which is four races off whenever
+ * there is a dash before one: two points at 5 is 10, above anything else on
+ * the table (the dearest copy, 4 x 1.5 x 1.3 for a mod it has, is 7.8; the
+ * most credits 8), so a rival near the cut goes for the points — a thing a
+ * player can see it do and count on.
+ *
+ * Measured 2026-12-15 (`arena:sweep`, Club, 200 seasons, season against the
+ * same season): at 8 nothing moves at all, because the points already come
+ * first; at 2.2 — no different from a rival with nothing to fear — a ship is
+ * wrecked 0.02 ±0.01 more a race, the Reactor build finishes 0.50 ±0.24
+ * places better and the Aegis works 0.53 ±0.20 worse, and nothing else moves
+ * by more than its noise. So it decides little but who chases the points, and
+ * it is kept for being readable rather than for what it wins.
  */
 export const DASH_WORTH = { points: 2.2, credits: 1, xp: 0.9, part: 1.5 } as const;
 export const DASH_WORTH_AT_RISK = 5;
@@ -730,6 +930,10 @@ export const RIVAL_WEIGHTS = {
     forge: { lean: { drive: 1.8, aero: 1.7, bulwark: 1.2, arms: 1.5, tech: 1, nav: 1 }, rerolls: 2, greed: 1 },
     aegis: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.5, arms: 1, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
     drift: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1.2, tech: 1.2, nav: 1 }, rerolls: 2, greed: 1 },
+    // Since 2026-12-15: the two who build the new factions. Vault keeps money
+    // and wants it to work; Tempo wants pace and the armour to keep it.
+    vault: { lean: { drive: 1.8, aero: 1.8, bulwark: 1.3, arms: 1, tech: 1.2, nav: 1 }, rerolls: 1, greed: 1.5 },
+    tempo: { lean: { drive: 2, aero: 1.8, bulwark: 1.5, arms: 0.8, tech: 1.1, nav: 1 }, rerolls: 2, greed: 0.7 },
   },
   /**
    * Everybody banks a little early — a racer who never does is simply poorer
@@ -822,6 +1026,14 @@ export const RIVAL_WORTH = {
    * What a mod is worth that a lap estimate does not show, in seconds a race
    * gained by the ship that carries it, at one, two and three stars. A part
    * not named is worth what its lap says.
+   *
+   * The weapons (2026-12-15): a hit that reaches the hull speeds its shooter
+   * (`HIT_GAIN`), and measured (`arena:worth`, 60 seasons) a one-star weapon
+   * now gains its own ship −0.27 to 0.00 s a race in seconds and 0.42 to 1.39
+   * places — the places are what it costs the ships it hits. A rival buys for
+   * its own race, so these are small: set at what rivals counted for them
+   * before, a field of nine bought armour against nine guns and a ship was
+   * wrecked twice a race; at these it is once.
    */
   parts: {
     afterburner: [0.5, 0.65, 0.8],
@@ -829,7 +1041,12 @@ export const RIVAL_WORTH = {
     'shield-cell': [0.3, 0.45, 0.6],
     'repair-drone': [0.5, 0.7, 0.9],
     'reactive-armor': [0.4, 0.45, 0.5],
-    emp: [0.1, 0.1, 0.1],
+    emp: [0.25, 0.35, 0.45],
+    'pulse-laser': [0.1, 0.15, 0.2],
+    'missile-rack': [0.06, 0.09, 0.12],
+    'mine-layer': [0.05, 0.07, 0.09],
+    'shock-lance': [0.05, 0.08, 0.1],
+    'bounty-hook': [0.05, 0.08, 0.1],
     capacitor: [0.04, 0.1, 0.16],
     'tow-scoop': [0.37, 0.6, 0.8],
     jammer: [0.4, 0.4, 0.4],
@@ -838,23 +1055,53 @@ export const RIVAL_WORTH = {
     'evasion-plotter': [0.15, 0.45, 0.75],
   } as Readonly<Record<string, readonly [number, number, number]>>,
   /**
-   * A set at its two levels, to a ship that can use it: a Helix set does
-   * nothing for a ship with no ability, and a Forge set gains its ship no
-   * time whatever it is armed with.
+   * A set at its three levels, to any ship: since 2026-12-15 every set does
+   * something without a weapon or an ability (a Helix ship surges anyway, a
+   * Forge set is plating), so the brain no longer counts Forge and Helix as
+   * nothing to a ship that cannot fire them.
+   *
+   * Measured by `arena:worth` (60 seasons, emblems switched on in a full
+   * field, places a race each step gains, two / four / six): Helix 0.34 /
+   * 0.64 / 0.87, Forge 0.40 / 0.53 / 0.04 (armed; the plating was added after,
+   * and is counted here at what Hull Plating's hull is to a rival), Aegis
+   * 0.70 / 0.45 / 0.04, Drift 0.64 / 0.43 / 0.02, Vault 0.02 / 0.05 / −0.06,
+   * Tempo 0.50 / 0.07 / −0.05. A place a race is about 1.3 s of a rival's
+   * lap estimate, which these are added to; but the numbers are not that
+   * alone. They are what put each set on the ships at the last race of a
+   * Club season (200 seasons): a house team flies its own set and the other
+   * eight are free to, and Vault's and Tempo's are put higher than they
+   * measure — Vault's sets pay in money a race cannot see, and Tempo's six
+   * carries momentum into the next — so that a ship that has two of either
+   * goes on to four now and then: 6% and 5% of ships at the end, against 9%
+   * to 22% for the other four.
    */
   sets: {
-    helix: [0.05, 0.17],
-    forge: [0, 0],
-    aegis: [0.87, 1.66],
-    drift: [0.57, 0.91],
+    helix: [0.2, 0.55, 1.0],
+    forge: [0.28, 0.7, 0.75],
+    aegis: [0.7, 1.3, 1.36],
+    drift: [0.57, 0.91, 0.96],
+    vault: [0.4, 0.9, 0.95],
+    tempo: [0.35, 0.75, 1.2],
   },
-  /** An augment that changes the ship. */
+  /**
+   * An augment that changes the ship. Four were cut on 2026-12-15 (+18 Grip
+   * to +10, +22 Accel to +12, +70 Hull to +45, wrecks half as long to 70% as
+   * long): Downforce is this table's old figure scaled by what its cut did to
+   * the measured seconds (0.93 to 0.47, 40 seasons), the other three scaled by
+   * the cut itself. Hot Restart and Cadence are that run's seconds, Underdog
+   * its scaled to +12%. Keystone and Reserves are worth the set steps they
+   * reach, as an emblem is, and the money ones what their money would buy
+   * (`brain.ts`).
+   */
   augments: {
-    downforce: 1.06,
-    'launch-control': 0.88,
+    'launch-control': 0.54,
+    downforce: 0.54,
+    'hot-restart': 0.14,
+    cadence: 0.1,
+    underdog: 0.12,
     overtuned: 0.63,
-    'second-wind': 0.57,
-    reinforced: 0.54,
+    'second-wind': 0.34,
+    reinforced: 0.35,
     deflectors: 0.52,
     'steady-hands': 0.5,
     slipstreamer: 0.46,
@@ -949,8 +1196,13 @@ export const RIVAL_BRAIN = {
    * signature mod is (`LEAGUES.pride`) to it, on top of what it does.
    */
   housePride: 0.4,
-  /** A works team values its own set this much more than it is worth. */
-  houseSet: 1.4,
+  /**
+   * A works team values its own set this much more than it is worth. It was
+   * 1.4; at 3.5 (2026-12-15) a house team that is in a season ends it with
+   * its own four 92% of the time for Helix, 76% Drift, 71% Forge, 60% Aegis,
+   * 58% Vault and 58% Tempo (40 seasons, Club, cut or not).
+   */
+  houseSet: 3.5,
   /**
    * What an augment's money is worth to a rival choosing one. Credits a race (`income`), a free reroll
    * a shop (`rerolls`) and a higher cap on interest (`interest`) pay once for every `perRace` races
@@ -998,7 +1250,7 @@ export const ECONOMIES: Record<Economy, { keep: number; from: number; until: num
  * perfect driver would carry into a bend; `DASH_RIVAL` is the ordinary one).
  */
 export const RIVAL_MINDS: Record<
-  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift',
+  'racer' | 'cornerer' | 'tank' | 'gunner' | 'engineer' | 'allrounder' | 'helix' | 'forge' | 'aegis' | 'drift' | 'vault' | 'tempo',
   { signature: readonly string[]; economy: Economy; greed: number; nerve: number; brakes: number }
 > = {
   racer: { signature: ['ion-thruster', 'torque-coil', 'fusion-drive'], economy: 'spender', greed: 0.5, nerve: 0.25, brakes: 0.97 },
@@ -1011,6 +1263,10 @@ export const RIVAL_MINDS: Record<
   forge: { signature: ['air-brake', 'missile-rack', 'fusion-drive'], economy: 'spender', greed: 1, nerve: 0.22, brakes: 0.95 },
   aegis: { signature: ['shield-cell', 'ion-thruster', 'emp'], economy: 'saver', greed: 1, nerve: 0.08, brakes: 0.93 },
   drift: { signature: ['torque-coil', 'debris-scanner', 'tow-scoop'], economy: 'roller', greed: 1, nerve: 0.2, brakes: 0.96 },
+  // Spends, since 2026-12-15: banking for interest as well as holding for its set left it last, cut at race eight
+  // in 52% of the seasons it was drawn for, with 33 credits unspent at the end. Its money is in its set and its parts.
+  vault: { signature: ['keel', 'strongbox', 'governor'], economy: 'spender', greed: 1, nerve: 0.1, brakes: 0.94 },
+  tempo: { signature: ['flywheel', 'trim-vanes', 'crash-cage'], economy: 'spender', greed: 0.7, nerve: 0.15, brakes: 0.96 },
 };
 
 // ---------------------------------------------------------------------------
@@ -1021,7 +1277,13 @@ export const RIVAL_MINDS: Record<
 // from. Every rival in every league has the same income, the same shop odds
 // and the same parts as the player.
 //
-//   rerolls   paid rerolls a visit, at most.
+//   rerolls   paid rerolls a visit, at most. Rookie's is 1 and its idle 0
+//             since 2026-12-15 (they were 0 and 4): the casual buyer who
+//             rerolls took 70% of Rookie titles, and takes 56% ±3.5; the one
+//             who never rerolls reaches race nine 67% ±3.3 of the time, where
+//             it was 70% (`arena:ladder --league rookie`, 200 seasons). Three
+//             rerolls was no better (58%); levelling made Rookie a wall (the
+//             casual reached race nine 9% of the time).
 //   spread    how much of `RIVAL_WORTH.parts` and `.sets` it believes: what
 //             the lap estimate cannot see — armour, a tow, an afterburner, a
 //             set. 0 is a rival that buys only what makes its own lap quicker
@@ -1067,7 +1329,12 @@ export const RIVAL_MINDS: Record<
 //             season, likes each part more or less than it should by a factor
 //             drawn from its own dice, e^(misjudge × a normal draw). It only
 //             reorders what the rival buys first: the ship it ends with is
-//             nearly the same ship.
+//             nearly the same ship. Club's was 0.5 until 2026-12-16; at 1 the
+//             twelve rivals are more alike, because each one's dice say more
+//             about its ship than its style does: with that day's other
+//             changes, their average ranks ran 2.59 best to worst at 0.5 and
+//             1.89 at 1 (100 seasons), and the scripted players were where
+//             they were. It is how Club's rivals shop worse than Works'.
 //   fancy     what it **believes** a part is worth that it is not, in seconds
 //             a race for each star: each rival, each season, a normal draw
 //             from its own dice times this, for every part but the three it
@@ -1134,8 +1401,8 @@ export interface LeagueDef {
 }
 
 export const LEAGUES: Record<'rookie' | 'club' | 'works', LeagueDef> = {
-  rookie: { name: 'Rookie', rerolls: 0, spread: 1, pride: 0.8, misjudge: 0.9, fancy: 0, sells: 0, spends: 0, idle: 4, levels: 0, navFrom: 8, pace: 1, renown: 1 },
-  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 0.5, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
+  rookie: { name: 'Rookie', rerolls: 1, spread: 1, pride: 0.8, misjudge: 1.2, fancy: 0, sells: 0, spends: 0, idle: 0, levels: 0, navFrom: 8, pace: 1, renown: 1 },
+  club: { name: 'Club', rerolls: 3, spread: 1, pride: 0.7, misjudge: 1, fancy: 0.7, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 2, pace: 1, renown: 1.4 },
   works: { name: 'Works', rerolls: 30, spread: 0.3, pride: 0.7, misjudge: 0.05, fancy: 0, sells: 1, spends: 1, idle: 0, levels: 1, navFrom: 0, pace: 1, renown: 1.7 },
 };
 

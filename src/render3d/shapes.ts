@@ -160,6 +160,30 @@ const SHAPES: Record<string, Shape> = {
     burn(c, 1.4 * s, 0.4 * s);
   },
 
+  /** A bell with a flyball governor standing on it: two weights on arms, holding the engine back. */
+  governor: (c) => {
+    const s = second(c);
+    const [x, y, z] = c.at;
+    bell(c, 0.36 * s, 1.0 * s);
+    c.kit.add(box(0.05, 0.36 * s, 0.05), 'gunmetal', [x - 0.3 * s, y + 0.36 * s, z]);
+    both((side) => {
+      c.kit.add(box(0.04, 0.04, 0.3 * s), 'titanium', [x - 0.3 * s, y + 0.5 * s, z + side * 0.14 * s], [side * 0.6, 0, 0]);
+      c.kit.add(new THREE.SphereGeometry(0.08 * s, 8, 6), 'glow', [x - 0.3 * s, y + 0.42 * s, z + side * 0.28 * s]);
+    });
+  },
+
+  /** A heavy wheel turning about the engine's axis, its rim lit, and a small bell behind. */
+  flywheel: (c) => {
+    const s = second(c);
+    const [x, y, z] = c.at;
+    const wheel = new THREE.CylinderGeometry(0.55 * s, 0.55 * s, 0.14 * s, 20);
+    wheel.rotateZ(Math.PI / 2);
+    c.kit.add(wheel, 'titanium', [x - 0.3 * s, y, z]);
+    c.kit.add(ringX(0.56 * s, 0.04 * s, 24), 'glow', [x - 0.3 * s, y, z]);
+    c.kit.add(tube(0.14 * s, 0.14 * s, 0.3 * s, 8), 'gunmetal', [x - 0.3 * s, y, z]);
+    bell(c, 0.28 * s, 0.9 * s);
+  },
+
   drive: (c) => {
     const s = second(c);
     bell(c, 0.34 * s, 1.1 * s, 0, 0.3 * s);
@@ -227,6 +251,29 @@ const SHAPES: Record<string, Shape> = {
       const len = 2.0 * c.grow;
       c.kit.add(box(len, 0.22, 0.05), 'dark', [x * 0.2 - 0.3, c.points.keel - 0.08, out * side]);
       c.kit.add(box(len * 0.92, 0.04, 0.07), 'glow', [x * 0.2 - 0.3, c.points.keel - 0.2, out * side]);
+    }),
+
+  /** A deep fin hung under each wing, with a weight at its foot. */
+  keel: (c) =>
+    both((side) => {
+      const [x, y, z] = c.at;
+      const h = 0.6 * c.grow;
+      c.kit.add(box(0.5, h, 0.05), 'primary', [x - 0.1, y - h / 2, z * side]);
+      const bulb = new THREE.SphereGeometry(0.1, 8, 6);
+      bulb.scale(2.2, 1, 1);
+      c.kit.add(bulb, 'gunmetal', [x - 0.1, y - h, z * side]);
+      c.kit.add(box(0.5, 0.04, 0.07), 'glow', [x - 0.1, y - h * 0.5, z * side]);
+    }),
+
+  /** Three slats in a row along each wing, each tipped a little more. */
+  'trim-vanes': (c) =>
+    both((side) => {
+      const [x, y, z] = c.at;
+      const w = 0.5 * c.grow;
+      for (let i = 0; i < 3; i += 1) {
+        c.kit.add(box(0.22, 0.03, w), 'primary', [x + 0.3 - i * 0.3, y + 0.1 + i * 0.04, z * side], [0, 0, -0.3]);
+        c.kit.add(box(0.03, 0.035, w), 'glow', [x + 0.2 - i * 0.3, y + 0.07 + i * 0.04, z * side], [0, 0, -0.3]);
+      }
     }),
 
   aero: (c) =>
@@ -298,6 +345,31 @@ const SHAPES: Record<string, Shape> = {
     }
   },
 
+  /** A strapped box with its lock lit. */
+  strongbox: (c) => {
+    const [x, y, z] = c.at;
+    const up = y < 0 ? -1 : 1;
+    const s = c.grow;
+    c.kit.add(box(0.5 * s, 0.3 * s, 0.4 * s), 'gunmetal', [x, y + 0.15 * s * up, z]);
+    for (const dx of [-0.15, 0.15]) c.kit.add(box(0.05, 0.32 * s, 0.42 * s), 'titanium', [x + dx * s, y + 0.15 * s * up, z]);
+    c.kit.add(box(0.06, 0.1, 0.1), 'glow', [x + 0.26 * s, y + 0.15 * s * up, z]);
+  },
+
+  /** Two hoops over the back and a rail joining them: a roll cage. */
+  'crash-cage': (c) => {
+    const [x, y, z] = c.at;
+    const up = y < 0 ? -1 : 1;
+    const s = c.grow;
+    for (const dx of [-0.3, 0.3]) {
+      const hoop = new THREE.TorusGeometry(0.34 * s, 0.035, 5, 14, Math.PI);
+      hoop.rotateY(Math.PI / 2);
+      if (up < 0) hoop.rotateX(Math.PI);
+      c.kit.add(hoop, 'titanium', [x + dx * s, y, z]);
+    }
+    c.kit.add(box(0.7 * s, 0.04, 0.04), 'titanium', [x, y + 0.34 * s * up, z]);
+    c.kit.add(box(0.6 * s, 0.03, 0.05), 'glow', [x, y + 0.37 * s * up, z]);
+  },
+
   bulwark: (c) => {
     const [x, y, z] = c.at;
     const up = y < 0 ? -1 : 1;
@@ -362,6 +434,28 @@ const SHAPES: Record<string, Shape> = {
       c.kit.add(flat, 'glow', [x, y - 0.16 - r * 0.4, z * side]);
     }),
 
+  /** A short barrel with a hook hung off its muzzle. */
+  'bounty-hook': (c) =>
+    both((side) => {
+      const [x, y, z] = c.at;
+      const len = 0.9 * c.grow;
+      c.kit.add(box(0.4, 0.14, 0.14), 'gunmetal', [x, y, z * side]);
+      c.kit.add(tube(0.05, 0.05, len, 8), 'titanium', [x + 0.2 + len / 2, y, z * side]);
+      c.kit.add(new THREE.TorusGeometry(0.12, 0.03, 5, 12, Math.PI * 1.3), 'hazard', [x + 0.26 + len, y - 0.12, z * side]);
+      c.kit.add(new THREE.SphereGeometry(0.05, 6, 5), 'glow', [x + 0.2 + len, y, z * side]);
+    }),
+
+  /** A thin lance with a forked, lit tip and rings of charge along it. */
+  'shock-lance': (c) =>
+    both((side) => {
+      const [x, y, z] = c.at;
+      const len = 1.2 * c.grow;
+      c.kit.add(tube(0.09, 0.06, 0.5, 8), 'gunmetal', [x, y, z * side]);
+      c.kit.add(tube(0.03, 0.03, len, 6), 'titanium', [x + 0.25 + len / 2, y, z * side]);
+      for (const dy of [-0.07, 0.07]) c.kit.add(box(0.3, 0.025, 0.025), 'glow', [x + 0.3 + len, y + dy, z * side]);
+      for (const share of [0.3, 0.6]) c.kit.add(ringX(0.07, 0.018, 10), 'glow', [x + 0.25 + len * share, y, z * side]);
+    }),
+
   arms: (c) =>
     both((side) => {
       const [x, y, z] = c.at;
@@ -423,6 +517,26 @@ const SHAPES: Record<string, Shape> = {
     for (const dz of [-0.07, 0.07]) {
       c.kit.add(box(0.2, 0.035, 0.035), 'titanium', [x + 0.52 * s, y + 0.17, z + out * 0.46 * s + dz], [0, dz * 4, -0.7]);
     }
+  },
+
+  /** A stack of slabs, each turned a little on the one below: the books. */
+  ledger: (c) => {
+    const [x, y, z] = c.at;
+    const s = c.grow;
+    for (let i = 0; i < 4; i += 1) {
+      c.kit.add(box(0.42 * s - i * 0.04, 0.05, 0.3 * s - i * 0.02), i % 2 === 0 ? 'ceramic' : 'gunmetal', [x + i * 0.02, y + 0.03 + i * 0.06, z], [0, i * 0.12, 0]);
+    }
+    c.kit.add(box(0.06, 0.05, 0.24 * s), 'glow', [x + 0.2 * s, y + 0.27, z]);
+  },
+
+  /** A dial standing on a post, facing forward, its rim lit and one hand on it. */
+  'pace-clock': (c) => {
+    const [x, y, z] = c.at;
+    const r = 0.22 * c.grow;
+    c.kit.add(box(0.06, 0.1, 0.06), 'gunmetal', [x, y + 0.05, z]);
+    c.kit.add(tube(r, r, 0.06, 16), 'ceramic', [x, y + r + 0.08, z]);
+    c.kit.add(ringX(r, 0.025, 18), 'glow', [x + 0.035, y + r + 0.08, z]);
+    c.kit.add(box(0.02, r * 0.8, 0.03), 'dark', [x + 0.04, y + r + 0.08 + r * 0.3, z], [0.6, 0, 0]);
   },
 
   tech: (c) => {
@@ -492,6 +606,24 @@ const SHAPES: Record<string, Shape> = {
     c.kit.add(new THREE.OctahedronGeometry(0.09), 'glow', [x + len, y + 0.02, z]);
     c.kit.add(box(0.03, 0.2, 0.03), 'titanium', [x + len * 0.6, y + 0.02, z]);
     c.kit.add(box(0.03, 0.03, 0.2), 'titanium', [x + len * 0.6, y + 0.02, z]);
+  },
+
+  /** Two posts and a barrier across them. */
+  tollgate: (c) => {
+    const [x, y, z] = c.at;
+    const s = c.grow;
+    for (const dz of [-0.16, 0.16]) c.kit.add(box(0.05, 0.32 * s, 0.05), 'titanium', [x, y + 0.16 * s, z + dz * s]);
+    c.kit.add(box(0.04, 0.04, 0.5 * s), 'hazard', [x, y + 0.3 * s, z]);
+    c.kit.add(new THREE.SphereGeometry(0.05, 6, 5), 'glow', [x, y + 0.34 * s, z + 0.16 * s]);
+  },
+
+  /** A low blade run along the nose with a lit line down it, and ticks across. */
+  'racing-line': (c) => {
+    const [x, y, z] = c.at;
+    const len = 0.9 * c.grow;
+    c.kit.add(box(len, 0.04, 0.12), 'gunmetal', [x + len / 2, y + 0.02, z]);
+    c.kit.add(box(len * 0.9, 0.03, 0.04), 'glow', [x + len / 2, y + 0.05, z]);
+    for (const share of [0.25, 0.5, 0.75]) c.kit.add(box(0.03, 0.03, 0.2), 'glow', [x + len * share, y + 0.05, z]);
   },
 
   nav: (c) => {

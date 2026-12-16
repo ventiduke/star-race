@@ -1,8 +1,9 @@
 // Before a season: the one screen a season starts from.
 //
-// Three things are chosen on it and one button starts. Two of them change
-// play and are kept for the whole season — the **hull** the ship is built on
-// and the **league** it is flown in — and the third changes nothing but what
+// Four things are chosen on it and one button starts. Three of them change
+// play and are kept for the whole season — the **hull** the ship is built on,
+// the **league** it is flown in and its **length**, a full season or a sprint
+// — and the fourth changes nothing but what
 // the ship looks like: paint and trim, pattern and finish, a badge, and the
 // number and how it is lettered. The ship stands in the middle wearing all of
 // it, turning: on the 3D stage when that has arrived, and as a drawing until
@@ -14,7 +15,19 @@
 // The looks are five small groups, one open at a time, and each group's tab
 // shows what is worn — so the whole look can be read off the tabs and off the
 // ship without opening anything. A thing that has to be earned is shown,
-// padlocked, with the tier that gives it, and cannot be put on.
+// padlocked, with the tier that gives it, and cannot be put on — but a tap on it
+// puts it on the ship in the middle as a **preview**, said beside the ship with
+// its padlock and the tier that gives it, until a tap on something owned or
+// _Back to yours_. A preview is never kept, never raced, never on the ship
+// anywhere else.
+//
+// **It is also the home screen**: every load opens on it. With a season in
+// progress the button that moves on is _Continue_, saying where the season
+// stands, and _New season_ sits at the top left; the hull, league and length
+// pickers are lit with the season's own, and picking another makes them the
+// next season's — the big button then says _New season_ and _Continue_ moves to
+// the top left. New season over a season in progress asks first (the shell's
+// sheet, `giveUpSheet`).
 //
 // This file is the screen as data in and HTML out (`preseasonHtml`), and the
 // few lines that listen to it (`mountPreseason`). It keeps nothing but which
@@ -23,13 +36,16 @@
 
 import { cssOf, lookOf } from '../../render3d/livery';
 import type { SeasonChoice } from '../app/profile';
+import type { Home } from '../app/run';
 import {
+  DEFAULT_LOOK,
   EMBLEM_BOX,
   KIND_NAME,
   idOf,
   itemOf,
   itemsOf,
   liveryOf,
+  TITLES,
   stepNumber,
   trimShows,
   type Item,
@@ -44,10 +60,11 @@ import type { Unlocks } from '../meta/profile';
 import { leagueTimes } from '../meta/renown';
 import { LEAGUE_IDS } from '../sim/brain';
 import { HULL_IDS, HULL_NAME, type HullId } from '../sim/hulls';
-import { RIVALS } from '../sim/season';
+import { RIVALS, type Rival } from '../sim/season';
 import { hullText } from '../sim/describe';
-import { HULL_TRAITS, LEAGUES } from '../sim/tuning';
-import { leagueFacts, leagueLine } from './setup';
+import { HULL_TRAITS, LEAGUES, SEASON_LENGTHS, SEASON_SHAPES, type SeasonLength } from '../sim/tuning';
+import { leagueFacts, leagueLine, placeWords, seasonWords, whereWords } from './setup';
+import { GEAR } from './icons';
 
 // ---------------------------------------------------------------------------
 // Pictures. Drawn here, like every other picture in the game: nothing is loaded.
@@ -197,15 +214,23 @@ export interface PreFace {
   readonly next?: Reward | undefined;
   /** Whether the 3D turntable is on the screen: the drawing steps aside for it. */
   readonly staged: boolean;
+  /** The nine on the grid of the season the big button begins or continues: dealt from the roster by its seed (`fieldOf`). */
+  readonly rivals: readonly Rival[];
+  /** A season in progress, while this is the home screen: where it stands, for Continue. Nothing with none. */
+  readonly running?: Home | undefined;
+  /** A thing not owned, put on the ship in the middle to be looked at (`paint:bronze`): never worn, never raced. */
+  readonly preview?: string | undefined;
 }
 
-/** What the screen itself remembers: the group that is open, and the last thing it had to refuse. */
+/** What the screen itself remembers: the group that is open. */
 export interface PreState {
   readonly tab: LookTab;
-  readonly said?: { readonly kind: Kind; readonly text: string } | undefined;
 }
 
-/** The numbers the rivals fly under: the player's steps past them. */
+/** What each length of season is called on the screen. */
+export const LENGTH_NAME: Readonly<Record<SeasonLength, string>> = { full: 'Full', sprint: 'Sprint' };
+
+/** The numbers the rivals fly under — every rival of the roster, on the grid this season or not: the player's steps past them. */
 export const takenNumbers = (): readonly string[] => RIVALS.map((rival) => lookOf(rival.id).number);
 
 /** "Bronze paint", "Spark badge": a thing in the catalogue as a few words. */
@@ -213,20 +238,63 @@ export const rewardName = (item: Item): string => (item.kind === 'emblem' && ite
 
 const esc = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** One thing that can be worn, as a button: its picture, and a padlock and the tier that gives it while it is not owned. */
+/**
+ * What a preview puts on the ship, and what it had to lay on with it to be seen: a trim over a solid coat is not on the
+ * ship at all, so it is shown with the stripe everyone owns; a pattern lays on a trim too near its paint to be told from
+ * it, so it is shown with a free trim that can be. A preview that changed nothing on the ship would show nothing.
+ */
+function peekOf(look: Look, item: Item): { readonly look: Look; readonly note: string } {
+  const on = { ...look, [item.kind]: item.key } as Look;
+  if (item.kind === 'trim' && look.pattern === 'solid') return { look: { ...on, pattern: DEFAULT_LOOK.pattern }, note: 'striped' };
+  if (item.kind === 'pattern' && item.key !== 'solid' && !trimShows(look.paint, look.trim)) {
+    const seen = itemsOf('trim').find((trim) => trim.free && trimShows(look.paint, trim.key as Look['trim']));
+    if (seen !== undefined) return { look: { ...on, trim: seen.key as Look['trim'] }, note: `${seen.name.toLowerCase()} trim` };
+  }
+  return { look: on, note: '' };
+}
+
+/** The look with the thing being previewed put on it: what the ship in the middle shows. The look itself, with none. */
+export function lookShown(look: Look, preview: string | undefined): Look {
+  const item = preview === undefined ? undefined : itemOf(preview);
+  return item === undefined || item.kind === 'title' ? look : peekOf(look, item).look;
+}
+
+/**
+ * One thing that can be worn, as a button: its picture, and a padlock and the tier that gives it while it is not owned.
+ * A thing not owned is still a button: a tap previews it on the ship (`peek`, while it is).
+ */
 function swatch(item: Item, face: PreFace, inner: string): string {
   const on = (face.look as unknown as Record<string, string>)[item.kind] === item.key;
   const locked = !face.unlocks.has(item.id);
+  const peek = locked && face.preview === item.id;
   const hint = face.unlocks.hint(item.id);
-  return `<button class="sw sw-${item.kind}${on ? ' on' : ''}${locked ? ' locked' : ''}" data-do="look" data-k="${item.id}" aria-pressed="${on}"${locked ? ' aria-disabled="true"' : ''} aria-label="${esc(rewardName(item))}${locked ? `, locked: ${esc(hint)}` : ''}">${inner}${locked ? `<span class="lk">${LOCK}<i>${esc(hint)}</i></span>` : ''}</button>`;
+  return `<button class="sw sw-${item.kind}${on ? ' on' : ''}${locked ? ' locked' : ''}${peek ? ' peek' : ''}" data-do="look" data-k="${item.id}" aria-pressed="${on}" aria-label="${esc(rewardName(item))}${locked ? `, locked: ${esc(hint)}. ${peek ? 'Previewed on your ship' : 'Tap to preview it on your ship'}` : ''}">${inner}${locked ? `<span class="lk">${LOCK}<i>${esc(hint)}</i></span>` : ''}</button>`;
 }
 
-/** The heading of one kind of thing: what it is, and the name of the one that is worn — or why the last tap was refused. */
-function kindHead(kind: Kind, face: PreFace, state: PreState, note = ''): string {
+/** The heading of one kind of thing: what it is, and the name of the one that is worn — or of the one previewed, padlocked. */
+function kindHead(kind: Kind, face: PreFace, note = ''): string {
   const worn = itemOf(idOf(kind, (face.look as unknown as Record<string, string>)[kind] ?? ''));
-  const refused = state.said?.kind === kind ? state.said.text : '';
-  const say = refused !== '' ? `<b class="warn">${esc(refused)}</b>` : `<b>${esc(worn?.name ?? '')}</b>${note === '' ? '' : `<i>${esc(note)}</i>`}`;
+  const peek = face.preview === undefined ? undefined : itemOf(face.preview);
+  const say =
+    peek !== undefined && peek.kind === kind
+      ? `<b class="pv">${LOCK}${esc(peek.name)}</b><i>${['preview', peekOf(face.look, peek).note].filter((part) => part !== '').join(', ')}</i>`
+      : `<b>${esc(worn?.name ?? '')}</b>${note === '' ? '' : `<i>${esc(note)}</i>`}`;
   return `<h4 class="ps-kind" data-kind="${kind}"><span>${KIND_NAME[kind]}</span>${say}</h4>`;
+}
+
+/**
+ * A thing not owned, on the ship as a preview: said beside the ship — its name, a padlock, what unlocks it — with the
+ * plain way back to what is worn.
+ */
+function peekHtml(face: PreFace): string {
+  const item = face.preview === undefined ? undefined : itemOf(face.preview);
+  if (item === undefined) return '';
+  const hint = face.unlocks.hint(item.id);
+  const how = hint === '' ? 'Not yours yet' : `${hint} of the pass`;
+  return `<div class="ps-peek" role="status" aria-label="Preview: ${esc(rewardName(item))}, locked. ${esc(how)}.">
+      <span class="pk-t">${LOCK}<b>${esc(rewardName(item))}</b><i>${esc(how)}</i></span>
+      <button class="pk-back" data-do="unpreview">Back to yours</button>
+    </div>`;
 }
 
 /**
@@ -238,41 +306,41 @@ const strip = (kind: Kind, things: readonly string[], rows = 1, tall = rows): st
 
 const chip = (face: PreFace) => (item: Item): string => swatch(item, face, `<span class="chip" style="background:${cssOf(item.colour ?? 0)}"></span>`);
 
-function paintPanel(face: PreFace, state: PreState): string {
-  return `${kindHead('paint', face, state)}${strip('paint', itemsOf('paint').map(chip(face)), 2, 3)}
+function paintPanel(face: PreFace): string {
+  return `${kindHead('paint', face)}${strip('paint', itemsOf('paint').map(chip(face)), 2, 3)}
     <p class="ps-say">No rival flies any of these colours.</p>`;
 }
 
-function trimPanel(face: PreFace, state: PreState): string {
+function trimPanel(face: PreFace): string {
   const { look } = face;
   // A trim is laid on by the pattern: with none it is not on the hull, and one too near its paint cannot be told from it.
   const note = look.pattern === 'solid' ? 'shows with a pattern' : trimShows(look.paint, look.trim) ? '' : 'too near this paint to see';
-  return `${kindHead('trim', face, state, note)}${strip('trim', itemsOf('trim').map(chip(face)))}
+  return `${kindHead('trim', face, note)}${strip('trim', itemsOf('trim').map(chip(face)))}
     <p class="ps-say one">The pattern lays it over the paint.</p>`;
 }
 
-function coatPanel(face: PreFace, state: PreState): string {
+function coatPanel(face: PreFace): string {
   const livery = liveryOf(face.look);
   const paint = cssOf(livery.primary);
   const trim = cssOf(livery.accent);
   const patterns = itemsOf('pattern').map((item) => swatch(item, face, coatSwatch(paint, trim, item.key as PatternKey, face.look.finish)));
   const finishes = itemsOf('finish').map((item) => swatch(item, face, coatSwatch(paint, trim, 'solid', item.key)));
-  return `${kindHead('pattern', face, state)}${strip('pattern', patterns)}
-    ${kindHead('finish', face, state)}${strip('finish', finishes)}`;
+  return `${kindHead('pattern', face)}${strip('pattern', patterns)}
+    ${kindHead('finish', face)}${strip('finish', finishes)}`;
 }
 
-function badgePanel(face: PreFace, state: PreState): string {
+function badgePanel(face: PreFace): string {
   const badges = itemsOf('emblem').map((item) => swatch(item, face, badgeSvg(item.path ?? '')));
-  return `${kindHead('emblem', face, state)}${strip('emblem', badges, 2, 3)}
+  return `${kindHead('emblem', face)}${strip('emblem', badges, 2, 3)}
     <p class="ps-say">On the hull, and beside your name.</p>`;
 }
 
-function numberPanel(face: PreFace, state: PreState): string {
+function numberPanel(face: PreFace): string {
   const { look } = face;
   const plates = itemsOf('plate').map((item) => swatch(item, face, `<b class="num plate-${item.key}">${look.number}</b>`));
   const step = (by: number, label: string, text: string): string =>
     `<button class="ps-step" data-do="number" data-k="${by}" aria-label="${label}">${text}</button>`;
-  return `${kindHead('plate', face, state)}${strip('plate', plates)}
+  return `${kindHead('plate', face)}${strip('plate', plates)}
     <h4 class="ps-kind" data-kind="number"><span>Number</span><i>no rival flies it</i></h4>
     <div class="ps-stepper">${step(-10, 'Ten lower', '−10')}${step(-1, 'One lower', '−')}<b class="num plate-${look.plate}" aria-live="polite">${look.number}</b>${step(1, 'One higher', '+')}${step(10, 'Ten higher', '+10')}</div>`;
 }
@@ -297,10 +365,10 @@ function tabFace(tab: LookTab, face: PreFace): string {
   }
 }
 
-/** The nine rivals, by the hull each flies: who is on the grid whatever the season deals. */
-function gridHtml(): string {
+/** The season's nine rivals, by the hull each flies: who will be on the grid. */
+function gridHtml(rivals: readonly Rival[]): string {
   const groups = HULL_IDS.map((hull) => {
-    const on = RIVALS.filter((rival) => rival.hull === hull);
+    const on = rivals.filter((rival) => rival.hull === hull);
     const tags = on
       .map((rival) => {
         const look = lookOf(rival.id);
@@ -309,8 +377,11 @@ function gridHtml(): string {
       .join('');
     return `<span class="ps-gg" aria-label="${on.length} on the ${HULL_NAME[hull]}: ${esc(on.map((rival) => rival.name).join(', '))}">${hullIcon(hull)}${tags}</span>`;
   }).join('');
-  return `<div class="ps-grid"><em>${RIVALS.length} rivals</em>${groups}</div>`;
+  return `<div class="ps-grid"><em>${rivals.length} rivals</em>${groups}</div>`;
 }
+
+/** The title worn, by its name: what the plate under the ship says after the number. */
+const titleName = (look: Look): string => TITLES.find((title) => title.key === look.title)?.name ?? 'Rookie';
 
 /** The pass, as a chip: the tier, how far along the next one is, and what it gives. Opens the pass. */
 function passChip(face: PreFace): string {
@@ -358,35 +429,66 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
     </button>`;
   }).join('');
 
+  const lengths = SEASON_LENGTHS.map((length) => {
+    const on = length === choice.length;
+    const shape = SEASON_SHAPES[length];
+    return `<button class="ps-len${on ? ' on' : ''}" data-do="picklength" data-k="${length}" aria-pressed="${on}" aria-label="${LENGTH_NAME[length]}: ${shape.rounds} races, ${shape.cutAfter.length === 1 ? 'one cut' : `${shape.cutAfter.length} cuts`}, ${shape.dashAfter.length === 1 ? 'one dash' : `${shape.dashAfter.length} dashes`}.">
+      <b>${LENGTH_NAME[length]}</b> <i>${shape.rounds} races</i>
+    </button>`;
+  }).join('');
+
   const tabs = LOOK_TABS.map(
     (tab) =>
       `<button class="ps-tab${tab === state.tab ? ' on' : ''}" data-do="looktab" data-k="${tab}" role="tab" aria-selected="${tab === state.tab}">${tabFace(tab, face)}<i>${TAB_NAME[tab]}</i></button>`,
   ).join('');
   const panel =
     state.tab === 'paint'
-      ? paintPanel(face, state)
+      ? paintPanel(face)
       : state.tab === 'trim'
-        ? trimPanel(face, state)
+        ? trimPanel(face)
         : state.tab === 'coat'
-        ? coatPanel(face, state)
+        ? coatPanel(face)
         : state.tab === 'badge'
-          ? badgePanel(face, state)
-          : numberPanel(face, state);
+          ? badgePanel(face)
+          : numberPanel(face);
+
+  // With a season in progress the pickers are lit with its own: picking another makes them the next season's.
+  const { running } = face;
+  const same = running !== undefined && running.hull === choice.hull && running.league === choice.league && running.length === choice.length;
+  const where = running === undefined ? '' : whereWords(running);
+  const onAbout = running === undefined ? '' : `Continue your season: ${[where, seasonWords(running), placeWords(running)].filter((part) => part !== '').join(', ')}`;
+  const corner =
+    running === undefined
+      ? `<div class="ps-brand"><b>New season</b></div>`
+      : same
+        ? `<button class="ps-alt" data-do="start" aria-label="New season: asks first, and pays this one for what was done"><b>New season</b><i>asks first</i></button>`
+        : `<button class="ps-alt" data-do="resume" aria-label="${esc(onAbout)}"><b>Continue</b><i>${esc(where)}</i></button>`;
+  const go =
+    running === undefined
+      ? `<button class="ps-start" data-do="start" data-primary><b>Start season</b><i>${esc(seasonWords(choice))}</i></button>`
+      : same
+        ? `<button class="ps-start on-go" data-do="resume" data-primary aria-label="${esc(onAbout)}"><b>Continue</b><i>${esc(where)}</i><i>${esc(seasonWords(running))}</i></button>`
+        : `<button class="ps-start" data-do="start" data-primary aria-label="New season: ${esc(seasonWords(choice))}. Asks first: yours is in progress"><b>New season</b><i>${esc(seasonWords(choice))}</i></button>`;
+  const hullSay = running === undefined ? 'changes how it flies' : running.hull === choice.hull ? 'yours this season' : 'for a new season';
+  const shown = lookShown(look, face.preview);
+  const shownLivery = liveryOf(shown);
 
   return `<div class="ps${face.staged ? ' staged' : ''}" style="--p:${paint};--a:${trim}">
     ${SHEENS}
     <header class="ps-top">
-      <div class="ps-brand"><b>New season</b></div>
-      ${gridHtml()}
+      ${corner}
+      ${gridHtml(face.rivals)}
       ${passChip(face)}
+      <button class="ps-gear" data-do="settings" title="Settings" aria-label="Settings">${GEAR}</button>
     </header>
     <section class="ps-hulls" aria-label="Hull">
-      <h3>Hull <i>changes how it flies</i></h3>
+      <h3>Hull <i>${hullSay}</i></h3>
       ${hulls}
     </section>
-    <div class="ps-stand" aria-label="Your ship. Drag to turn it">
-      ${flatShip(choice.hull, look)}
-      <div class="ps-plate"><b class="num plate-${look.plate}">${look.number}</b>${livery.mark === '' ? '' : badgeSvg(livery.mark)}<span>${HULL_NAME[choice.hull]}</span><i>${HULL_TRAITS[choice.hull].name}</i></div>
+    <div class="ps-stand${face.preview === undefined ? '' : ' peeking'}" aria-label="Your ship. Drag to turn it">
+      ${flatShip(choice.hull, shown)}
+      ${peekHtml(face)}
+      <button class="ps-plate" data-do="profile" aria-label="Your records, and the title you wear: ${esc(titleName(look))}"><b class="num plate-${shown.plate}">${shown.number}</b>${shownLivery.mark === '' ? '' : badgeSvg(shownLivery.mark)}<span>${HULL_NAME[choice.hull]}<i>${HULL_TRAITS[choice.hull].name}</i></span><em>${esc(titleName(look))}<small>Records ›</small></em></button>
     </div>
     <section class="ps-look" aria-label="Look">
       <h3>Look <i>changes nothing but looks</i></h3>
@@ -398,7 +500,10 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
         <h3><span>League</span><i>Rivals</i></h3>
         ${leagues}
       </div>
-      <button class="ps-start" data-do="start" data-primary><b>Start season</b><i>${HULL_NAME[choice.hull]} · ${LEAGUES[choice.league].name}</i></button>
+      <div class="ps-lengths" aria-label="Length: the same rules either way; a sprint has about half the races, one cut and one dash">
+        ${lengths}
+      </div>
+      ${go}
     </footer>
   </div>`;
 }
@@ -410,12 +515,23 @@ export function preseasonHtml(face: PreFace, state: PreState): string {
 export interface PreHooks {
   onHull(hull: string): void;
   onLeague(league: string): void;
+  onLength(length: string): void;
   /** Wear something. The shell keeps it and hands the screen its face again. */
   onLook(change: Partial<Look>): void;
-  /** A thing that is not owned was tapped: nothing changed, and that is said. */
-  onRefused(): void;
+  /**
+   * A thing that is not owned was tapped: put it on the ship to be looked at, and say so. Nothing is worn or kept.
+   * Undefined: back to what is worn.
+   */
+  onPreview(id: string | undefined): void;
+  /** Start a season — or, with one in progress, a new one in its place (the shell asks first). */
   onStart(): void;
+  /** Continue the season in progress, exactly where it was left. */
+  onResume(): void;
   onPass(): void;
+  /** Open the profile: the records, and the titles to choose from. */
+  onProfile(): void;
+  /** Open the settings sheet. */
+  onSettings(): void;
   /** The ship is being turned by a finger, by this much; undefined when it is let go. */
   onTurn(by: number | undefined): void;
 }
@@ -428,7 +544,10 @@ export interface Preseason {
   /** The group of looks that is open; and a way to open another, for a script. */
   readonly tab: LookTab;
   open(tab: LookTab): void;
-  /** Try to wear a thing by its id (`paint:sky`), as a tap on it would: false, and nothing changed, if it is not owned. */
+  /**
+   * Try to wear a thing by its id (`paint:sky`), as a tap on it would: false, and nothing worn changed, if it is not
+   * owned — it is previewed instead (or, if it was being previewed, the preview ends).
+   */
   wear(id: string): boolean;
   /** Where on the page the ship stands: the middle column, less the plate under it. Undefined while the screen is down. */
   stand(): { left: number; top: number; right: number; bottom: number } | undefined;
@@ -473,16 +592,15 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
     const item = itemOf(id);
     if (item === undefined || item.kind === 'title') return false;
     if (!face.unlocks.has(id)) {
-      const hint = face.unlocks.hint(id);
-      // The group it is in is opened, so that what is said is seen.
+      // The group it is in is opened, so that it is seen lit; a second tap on the one previewed goes back to yours.
       const tab = tabOf(item.kind);
-      if (tab !== state.tab) fresh = true;
-      state = { tab, said: { kind: item.kind, text: `${item.name} · ${hint === '' ? 'not yet yours' : `unlocks at ${hint}`}` } };
-      hooks.onRefused();
-      draw();
+      if (tab !== state.tab) {
+        fresh = true;
+        state = { tab };
+      }
+      hooks.onPreview(face.preview === id ? undefined : id);
       return false;
     }
-    state = { tab: state.tab };
     hooks.onLook({ [item.kind]: item.key });
     return true;
   }
@@ -494,11 +612,15 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
     const key = hit.dataset['k'] ?? '';
     if (what === 'pickhull') hooks.onHull(key);
     else if (what === 'pickleague') hooks.onLeague(key);
+    else if (what === 'picklength') hooks.onLength(key);
     else if (what === 'start') hooks.onStart();
+    else if (what === 'resume') hooks.onResume();
+    else if (what === 'unpreview') hooks.onPreview(undefined);
     else if (what === 'pass') hooks.onPass();
+    else if (what === 'profile') hooks.onProfile();
+    else if (what === 'settings') hooks.onSettings();
     else if (what === 'look') wear(key);
     else if (what === 'number') {
-      state = { tab: state.tab };
       hooks.onLook({ number: stepNumber(face.look.number, Number(key), takenNumbers()) });
     } else if (what === 'looktab' && (LOOK_TABS as readonly string[]).includes(key)) {
       state = { tab: key as LookTab };
@@ -511,7 +633,9 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
   // The ship is turned by dragging it: a finger down on the stand holds it, and it turns by itself again when let go.
   let held: { id: number; x: number } | undefined;
   root.addEventListener('pointerdown', (event) => {
-    if ((event.target as HTMLElement | null)?.closest('.ps-stand') === null) return;
+    const at = event.target as HTMLElement | null;
+    // The preview's words and its button are not the ship: a finger there is not turning it.
+    if (at?.closest('.ps-stand') === null || at?.closest('.ps-peek') !== null) return;
     held = { id: event.pointerId, x: event.clientX };
     hooks.onTurn(0);
   });
@@ -560,7 +684,14 @@ export function mountPreseason(root: HTMLElement, hooks: PreHooks): Preseason {
       if (stand === null) return undefined;
       const box = stand.getBoundingClientRect();
       const plate = root.querySelector<HTMLElement>('.ps-plate')?.getBoundingClientRect();
-      return { left: box.left, top: box.top, right: box.right, bottom: plate === undefined ? box.bottom : Math.min(box.bottom, plate.top) };
+      // A preview is said in the stand's top corners, over the ship: the ship is let down a little, not shrunk.
+      const peek = root.querySelector<HTMLElement>('.pk-t')?.getBoundingClientRect();
+      return {
+        left: box.left,
+        top: peek === undefined ? box.top : Math.max(box.top, box.top + (peek.bottom - box.top) * 0.5),
+        right: box.right,
+        bottom: plate === undefined ? box.bottom : Math.min(box.bottom, plate.top),
+      };
     },
   };
 }

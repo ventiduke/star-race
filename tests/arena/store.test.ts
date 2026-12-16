@@ -10,6 +10,7 @@ import {
   LEAGUE_IDS,
   migrateProfile,
   PROFILE_VERSION,
+  resetProfile,
   STOCK_CHOICE,
   withSeen,
   withSettings,
@@ -328,6 +329,30 @@ describe('the profile', () => {
     expect(both.renown).toBe(stored.renown);
   });
 
+  it('pays the first season after a reset, while another visit flies on a season from before it', () => {
+    // Found in review: a reset started the count of seasons again from one. The game open twice — a season being flown
+    // at home, the profile reset in a tab — and the season at home was paid into the new profile under number 1; the
+    // tab's own first season after the reset was then number 1 too, taken as paid, and never paid.
+    const backend = memory();
+    const tab = createStore(backend);
+    const home = createStore(backend);
+    const before = numberSeason(home);
+    tab.clearRun();
+    tab.update(resetProfile);
+    let old = newSeason(1000, { style: 'racer', league: 'club' });
+    while (!old.over) old = playRound(old, undefined, false, { film: false }).season;
+    // The season from before the reset goes unpaid, as the reset said it would.
+    expect(endSeason(home, old, before).applied?.paid).toBe(false);
+    expect(createStore(backend).profile.renown).toBe(0);
+    const after = numberSeason(tab);
+    expect(after).not.toBe(before);
+    let next = newSeason(1001, { style: 'racer', league: 'rookie' });
+    while (!next.over) next = playRound(next, undefined, false, { film: false }).season;
+    const paid = endSeason(tab, next, after).applied;
+    expect(paid?.paid).toBe(true);
+    expect(createStore(backend).profile.renown).toBe(paid?.earned.total);
+  });
+
   it('is never dropped by anything that happens to the season', () => {
     const backend = memory({ 'star-race.arena.v14': '{"broken":' });
     const store = createStore(backend);
@@ -362,7 +387,7 @@ describe('the profile', () => {
     expect(migrated).toEqual({
       ...defaultProfile(),
       v: PROFILE_VERSION,
-      settings: { sound: false, rate: 1, camera: 'pack', quality: 'high' },
+      settings: { sound: false, rate: 1, camera: 'pack', quality: 'high', nudge: true },
       seen: ['howto'],
       setup: DEFAULT_CHOICE,
     });
@@ -370,32 +395,37 @@ describe('the profile', () => {
 
   it('remembers the hull and the league last chosen, and takes the usual ones for anything it does not know', () => {
     // The first time, the sheet opens on the first league, which is not the one the tools fly.
-    expect(defaultProfile().setup).toEqual({ hull: DEFAULT_HULL, league: FIRST_LEAGUE });
-    expect(STOCK_CHOICE).toEqual({ hull: DEFAULT_HULL, league: DEFAULT_LEAGUE });
+    expect(defaultProfile().setup).toEqual({ hull: DEFAULT_HULL, league: FIRST_LEAGUE, length: 'full' });
+    expect(STOCK_CHOICE).toEqual({ hull: DEFAULT_HULL, league: DEFAULT_LEAGUE, length: 'full' });
     // A profile written before there was anything to choose gains the usual choice and loses nothing.
     const old = migrateProfile({ v: 1, settings: { sound: false }, seen: ['howto'] });
     expect(old.setup).toEqual(DEFAULT_CHOICE);
     expect(old.settings.sound).toBe(false);
     expect(old.seen).toEqual(['howto']);
     // What it knows is kept; a hull or a league this game does not have is not.
-    expect(migrateProfile({ setup: { hull: 'anvil', league: 'works' } }).setup).toEqual({ hull: 'anvil', league: 'works' });
-    expect(migrateProfile({ setup: { hull: 'dreadnought', league: 'rookie', paint: 3 } }).setup).toEqual({ hull: DEFAULT_HULL, league: 'rookie' });
+    expect(migrateProfile({ setup: { hull: 'anvil', league: 'works' } }).setup).toEqual({ hull: 'anvil', league: 'works', length: 'full' });
+    expect(migrateProfile({ setup: { hull: 'anvil', league: 'works', length: 'sprint' } }).setup).toEqual({ hull: 'anvil', league: 'works', length: 'sprint' });
+    expect(migrateProfile({ setup: { hull: 'anvil', league: 'works', length: 'marathon' } }).setup.length).toBe('full');
+    expect(migrateProfile({ setup: { hull: 'dreadnought', league: 'rookie', paint: 3 } }).setup).toEqual({ hull: DEFAULT_HULL, league: 'rookie', length: 'full' });
     expect(migrateProfile({ setup: 'anvil' }).setup).toEqual(DEFAULT_CHOICE);
     // Every hull and every league there is can be chosen and comes back.
     for (const hull of HULL_IDS) {
       for (const league of LEAGUE_IDS) {
-        const backend = memory();
-        createStore(backend).update((profile) => withSetup(profile, { hull, league }));
-        expect(createStore(backend).profile.setup).toEqual({ hull, league });
+        for (const length of ['full', 'sprint'] as const) {
+          const backend = memory();
+          createStore(backend).update((profile) => withSetup(profile, { hull, league, length }));
+          expect(createStore(backend).profile.setup).toEqual({ hull, league, length });
+        }
       }
     }
     // Choosing the same again is not a change, and writes nothing.
     const same = defaultProfile();
     expect(withSetup(same, DEFAULT_CHOICE)).toBe(same);
     // And the words of an address are read the same way: what is not a hull or a league is the fallback.
-    expect(choiceFrom('lantern', null)).toEqual({ hull: 'lantern', league: FIRST_LEAGUE });
-    expect(choiceFrom('lantern', null, STOCK_CHOICE)).toEqual({ hull: 'lantern', league: DEFAULT_LEAGUE });
-    expect(choiceFrom('', 'WORKS', { hull: 'anvil', league: 'rookie' })).toEqual({ hull: 'anvil', league: 'rookie' });
+    expect(choiceFrom('lantern', null)).toEqual({ hull: 'lantern', league: FIRST_LEAGUE, length: 'full' });
+    expect(choiceFrom('lantern', null, STOCK_CHOICE)).toEqual({ hull: 'lantern', league: DEFAULT_LEAGUE, length: 'full' });
+    expect(choiceFrom('', 'WORKS', { hull: 'anvil', league: 'rookie', length: 'sprint' })).toEqual({ hull: 'anvil', league: 'rookie', length: 'sprint' });
+    expect(choiceFrom('anvil', 'works', STOCK_CHOICE, 'sprint')).toEqual({ hull: 'anvil', league: 'works', length: 'sprint' });
   });
 
   it('reads a profile that will not parse as a new one, and does not throw', () => {
@@ -409,10 +439,10 @@ describe('what is kept when storage says no', () => {
     const backend = memory({ [PROFILE_KEY]: JSON.stringify(defaultProfile()) });
     const store = createStore({ ...backend, setItem: () => { throw new Error('quota'); } });
     store.update((profile) => withSettings(profile, { sound: false }));
-    store.update((profile) => withSetup(profile, { hull: 'anvil', league: 'works' }));
+    store.update((profile) => withSetup(profile, { hull: 'anvil', league: 'works', length: 'full' }));
     // Before: the second change read the stored profile back as somebody else's, and the first was lost.
     expect(store.profile.settings.sound).toBe(false);
-    expect(store.profile.setup).toEqual({ hull: 'anvil', league: 'works' });
+    expect(store.profile.setup).toEqual({ hull: 'anvil', league: 'works', length: 'full' });
   });
 });
 

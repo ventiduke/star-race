@@ -16,6 +16,7 @@ import './ui/sheets.css';
 import './ui/shop.css';
 import './ui/preseason.css';
 import './ui/pass.css';
+import './ui/settings.css';
 
 import { cssOf, lookOf, setPlayerLook, type ShipLook } from '../render3d/livery';
 import type { FixtureNow, Quality, ShipSpec, Stage } from '../render3d/stage';
@@ -33,15 +34,19 @@ import {
   STOCK_CHOICE,
   withSetup,
   withSwap,
-  type Hint,
+  contractsNow,
+  resetProfile,
+  TAUGHT,
+  withTipsAgain,
+  type Coach,
   type SeasonChoice,
   type View,
 } from './app/profile';
-import { momentOf, reachedOf, runRound } from './app/run';
+import { bootOf, choiceOf, continueOf, homeOf, inProgress, momentOf, reachedOf, refreshOf, runRound, sameRun } from './app/run';
 import { stretchesOf, wellOffset } from './app/roadside';
 import { venueOf } from './app/venue';
 import { canDraw3d, loadStage } from './app/stageLoader';
-import { browserBackend, createStore, type Stand } from './app/store';
+import { browserBackend, createStore, type Run, type Stand } from './app/store';
 import { stretchOf, type Layout, type Stretch } from './sim/circuit';
 import { DEFAULT_HULL, hullFrom, type HullId } from './sim/hulls';
 import { aimAt, finishDash, shouldBrake, stepDash, takesOf, targetOf, type Dash, type DashTake } from './sim/dash';
@@ -60,10 +65,15 @@ import {
   unlockBench,
   unlockSlot,
   garageStats,
+  interestOn,
   type Garage,
 } from './sim/garage';
+import { perksOf } from './sim/augments';
 import {
   chooseAugment,
+  fieldOf,
+  lengthOf,
+  shapeOf,
   circuitOf,
   phaseOf,
   endStage,
@@ -76,24 +86,27 @@ import {
   type Season,
   type StageEnd,
 } from './sim/season';
-import { BASE_TOP_SPEED, COPIES_FOR, DASH_PACE, DT, FIELD, HULL_TRAITS, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, START_SLOTS, TICK_HZ } from './sim/tuning';
+import { BASE_TOP_SPEED, INTEREST_MOST, COPIES_FOR, DASH_PACE, DT, FIELD, HULL_TRAITS, ROAD_HALF_WIDTH, SOLO_LANE, START_HOLD, START_SLOTS, TICK_HZ } from './sim/tuning';
 import { dashDoneSheet, drawDash, mountDashHud, rewardAt } from './ui/dash';
 import { eventsBetween, kitOf, minesAt, reelOf, shipsAt, standingsAt, type Reel } from './ui/film';
 import { createSound, type UiSound } from './ui/audio';
 import { mountGarage, type GarageFace } from './ui/garage';
 import { itemOf, liveryOf, type Look } from './meta/cosmetics';
 import { nextReward } from './meta/pass';
-import { endSeason, numberSeason as countSeason, type SeasonEnd } from './app/seasonEnd';
+import { endSeason, giveUp, numberSeason as countSeason, previewEnd, type SeasonEnd } from './app/seasonEnd';
 import { badgeOf, lookFor, setPlayerTitle, titleShown } from './ui/looks';
 import { passSheet, profileSheet, roundRenown, type RoundRenown } from './ui/pass';
 import { summaryOf } from './sim/summary';
-import { RULE_LINE } from './ui/partText';
+import { earnedSoFar } from './meta/renown';
 import { clearOf, inside, mountRaceHud, type HudShip } from './ui/raceHud';
 import { augmentSheet, resultSheet } from './ui/results';
 import { seasonSheet } from './ui/summary';
 import { STRETCH_NAME } from './ui/route';
-import { mountPreseason, type LookTab } from './ui/preseason';
+import { lookShown, mountPreseason, tabOf, type LookTab } from './ui/preseason';
 import { mountSheets } from './ui/sheet';
+import { codexSheet, giveUpSheet, nudgeSheet, resetSheet, settingsSheet, type Unspent } from './ui/settings';
+import { mountCoach } from './ui/coach';
+import { refusalOf } from './ui/shop';
 
 /**
  * How much bigger than life a ship is drawn with the whole circuit in view,
@@ -131,8 +144,13 @@ const store = createStore(browserBackend());
 
 const query = new URLSearchParams(window.location.search);
 const wantedQuality = query.get('q');
-/** How much the stage draws: what the address asks for, else what the player chose, else what the machine can do. */
-const quality: Quality | undefined =
+/**
+ * How much the stage draws: what the address asks for, else what the player
+ * chose, else what the machine can do. Read when the stage is built, which is
+ * the first race: a choice made in the settings before then is the one it
+ * starts on.
+ */
+const qualityNow = (): Quality | undefined =>
   wantedQuality === 'low' || wantedQuality === 'high'
     ? wantedQuality
     : store.profile.settings.quality === 'auto'
@@ -159,7 +177,7 @@ const SIGNS: Record<Stretch, { text: string; colour: number }> = {
 let stage: Stage | undefined;
 let stageAsked: Promise<void> | undefined;
 function wantStage(): Promise<void> {
-  stageAsked ??= loadStage(canvas, quality).then((loaded) => {
+  stageAsked ??= loadStage(canvas, qualityNow()).then((loaded) => {
     stage = loaded?.stage;
     // Where there is no 3D view the race is told by its HUD alone.
     app.classList.toggle('flat', stage === undefined);
@@ -200,7 +218,7 @@ function showCircuit(layout: Layout, round: number, solo = false): void {
   staged = layout;
   labels = labelsOf(layout);
   // Each stage of a season is flown somewhere else. The strip has a sky of its own, under its own name.
-  venue = solo ? undefined : (venueAsked ?? venueOf(round));
+  venue = solo ? undefined : (venueAsked ?? venueOf(round, shapeOf(season)));
   const edge = solo ? (FIELD * SOLO_LANE) / 2 : ROAD_HALF_WIDTH;
   roadEdge = edge;
   wells = stretchesOf(layout)
@@ -298,7 +316,7 @@ const paySeason = (of: Season, id: number): SeasonEnd => endSeason(store, of, id
 
 /** A new season on the hull and in the league chosen, kept from the moment it exists: a reload must find this one, not deal another. */
 function startSeason(seed: number, setup: SeasonChoice): Season {
-  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league });
+  const fresh = newSeason(seed, { hull: setup.hull, league: setup.league, length: setup.length });
   seasonId = numberSeason();
   store.saveRun({ season: fresh, id: seasonId });
   dress(fresh);
@@ -335,10 +353,19 @@ const TAP: Record<string, UiSound> = {
   augment: 'pick',
   pickhull: 'pick',
   pickleague: 'pick',
+  picklength: 'pick',
   look: 'pick',
   pass: 'open',
   start: 'race',
+  resume: 'race',
+  home: 'close',
+  unpreview: 'close',
+  preview: 'pick',
   hull: 'pick',
+  settings: 'open',
+  codex: 'open',
+  set: 'pick',
+  'coach-x': 'close',
 };
 /**
  * Whether the tap being handled has already been heard: a buy, a sale, a
@@ -365,6 +392,7 @@ document.addEventListener('click', (event) => {
   const hit = (event.target as HTMLElement | null)?.closest<HTMLElement>('button, [data-do]');
   if (hit === null || hit === undefined) return;
   const what = hit.dataset['do'] ?? '';
+  if (what === 'openshop') shopLooked = true;
   // The switch should not click itself off.
   if (what === 'sound') return;
   ui(TAP[what] ?? 'tap');
@@ -385,7 +413,18 @@ const found = store.loadRun();
 const askedSeed = query.get('seed');
 /** A season asked for by its seed in the address is that season: begun, or picked up where it was left. */
 const wanted = askedSeed === null || askedSeed === '' ? undefined : Number(askedSeed) >>> 0;
-const resumed = found.run !== undefined && (wanted === undefined || found.run.season.seed === wanted) ? found.run : undefined;
+/**
+ * What this load opens on (`bootOf`): the home screen — the screen a season starts from — whatever was saved, unless
+ * the season saved has ended (its sheet) or the address names a season by its seed (straight into that one).
+ */
+const boot = bootOf(found.run, wanted);
+/** A season picked up as it stands at load: on its own sheet, or straight back into it for its seed. */
+const resumed = boot.at === 'over' || boot.at === 'resume' ? boot.run : undefined;
+/**
+ * The season in progress while the home screen is up: what Continue picks up, exactly where it was left. Set at a
+ * load that has one and by the garage's Home; nothing while a season is being played, and nothing with none to go on.
+ */
+let held: Run | undefined = boot.at === 'home' ? boot.run : undefined;
 
 /**
  * What a season is started with: the hull and the league. It opens on what was
@@ -394,20 +433,28 @@ const resumed = found.run !== undefined && (wanted === undefined || found.run.se
  * usual league, whoever opens it, so that a seed is one season and not one
  * for each player's habits.
  */
-let choice: SeasonChoice = wanted === undefined ? store.profile.setup : choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE);
+let choice: SeasonChoice =
+  wanted !== undefined
+    ? choiceFrom(query.get('hull'), query.get('league'), STOCK_CHOICE, query.get('length'))
+    : held !== undefined
+      ? choiceOf(held.season)
+      : store.profile.setup;
 /**
- * With nothing to pick up and no seed asked for, a season is not begun until
- * its sheet has been answered. Until then this one stands in — never saved,
- * never drawn — so that everything below has a season to read.
+ * On the home screen no season is begun until it is asked for. With none in progress this one stands in — never
+ * saved, never drawn — so that everything below has a season to read; with one, it is that one, to go on with.
  */
-const asking = resumed === undefined && wanted === undefined;
+const asking = boot.at === 'home';
 // A season asked for by its seed, with another one in the middle of being played: that one is given up, and paid for what was done in it.
-if (resumed === undefined && found.run?.id !== undefined) paySeason(reachedOf(found.run), found.run.id);
-let season: Season = resumed?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
-if (resumed !== undefined) {
+if (boot.at === 'seed' && boot.giveUp?.id !== undefined) paySeason(reachedOf(boot.giveUp), boot.giveUp.id);
+let season: Season = resumed?.season ?? held?.season ?? (asking ? newSeason(1, choice) : startSeason(wanted ?? freshSeed(), choice));
+{
   // Picked up: under its own number, or — saved before seasons had numbers — under one given now.
-  seasonId = resumed.id ?? numberSeason();
-  if (resumed.id === undefined) store.saveRun({ ...resumed, id: seasonId });
+  const kept = resumed ?? held;
+  if (kept !== undefined) {
+    seasonId = kept.id ?? numberSeason();
+    if (kept.id === undefined) store.saveRun({ ...kept, id: seasonId });
+    if (held !== undefined) held = { ...held, id: seasonId };
+  }
 }
 dress(season);
 /**
@@ -433,8 +480,9 @@ let camera: View = store.profile.settings.camera;
 
 /** Things said once, in the garage's strip, and put away with a tap. */
 let lostNotice = found.lost;
-const HINT_TEXT: Record<Hint, string> = {
-  howto: `Tap anything to see what it is. Tap a part, then where it should go. ${RULE_LINE}`,
+const HINT_TEXT: Record<'howto' | 'install', string> = {
+  // Said after the coach marks, which have said how buying works (`ui/coach.ts`): this is the rest of it.
+  howto: 'Tap anything to see what it is. Tap a part, then where it should go.',
   install: 'This browser cannot go full screen. For the whole screen, add the game to your Home Screen from the Share menu.',
 };
 function faceOf(): GarageFace {
@@ -442,12 +490,15 @@ function faceOf(): GarageFace {
   const full = canFullscreen();
   const hint = lostNotice
     ? { id: 'lost', text: 'Your last season could not be carried over: the game has changed since it was saved. This is a new one.' }
-    : !hasSeen(profile, 'howto')
+    : // The how-to line comes after the first season's coach marks have shown the way to a race: one thing said at a time.
+      !hasSeen(profile, 'howto') && hasSeen(profile, 'race')
       ? { id: 'howto', text: HINT_TEXT.howto }
       : !full && isTouch() && !isInstalled() && !hasSeen(profile, 'install')
         ? { id: 'install', text: HINT_TEXT.install }
         : undefined;
-  return hint === undefined ? { canFull: full } : { canFull: full, hint };
+  // The season's three contracts and how far it has got with each: read off the season as it stands, every draw.
+  const contracts = contractsNow(profile, summaryOf(season));
+  return hint === undefined ? { canFull: full, contracts } : { canFull: full, hint, contracts };
 }
 
 // ---------------------------------------------------------------------------
@@ -475,15 +526,19 @@ const garage = mountGarage(
   onBench: () => shop(buyBench),
   onReroll: () => shop((g) => reroll(g, season.seed ^ 0x51ed)),
   onArm: (sector, route) => shop((g) => planArm(g, sector, route)),
-  onRace: startRace,
+  onRace: () => startRace(),
   onSimulate: () => shop(paySim),
   onFull: toggleFullscreen,
   onSound: flipSound,
+  onHome: () => goHome(),
   onHint: (id) => {
     if (id === 'lost') lostNotice = false;
     else if (id === 'howto' || id === 'install') store.update((profile) => withSeen(profile, id));
     garage.render(season);
   },
+  onPass: () => openPass(),
+  onSettings: () => openSettings(),
+  onCodex: (word) => openCodex(word),
   face: faceOf,
   },
 );
@@ -509,6 +564,29 @@ const hud = mountRaceHud($('hud'), {
 
 /** The one owner of the sheet layer: results, the augment choice, the dash's result, the end of a season. */
 const sheets = mountSheets($('modal'));
+
+/**
+ * The first season's coach marks (`ui/coach.ts`): said on the garage, in the
+ * shop and on a race's results, and nowhere while another sheet is up.
+ */
+const coach = mountCoach($('coach'), {
+  seen: () => store.profile.seen,
+  see: (mark: Coach) => {
+    store.update((profile) => withSeen(profile, mark));
+    // The garage's how-to line waits on the marks: drawn again once the tap that put one away has done its work.
+    if (mode === 'garage') window.requestAnimationFrame(() => mode === 'garage' && garage.render(season));
+  },
+  screen: () =>
+    mode === 'results'
+      ? 'results'
+      : mode !== 'garage' || sheets.isOpen
+        ? undefined
+        : document.querySelector('#shop.on') !== null
+          ? 'shop'
+          : document.querySelector('#route.on') !== null
+            ? undefined
+            : 'garage',
+});
 
 /** What a race said. Continue is the only way on; the film can be watched again first. */
 function showResults(result: RoundResult): void {
@@ -570,6 +648,7 @@ function putOn(id: string): boolean {
   store.update((profile) => withLook(profile, { [item.kind]: item.key }));
   // On the screen a season starts from, the ship on the stand is the hull picked there, not the last season's.
   if (mode === 'setup') {
+    if (unlocksOf(store.profile).has(id)) previewing = undefined;
     setPlayerTitle(titleShown(store.profile.look.title));
     showSetup();
   } else {
@@ -587,10 +666,14 @@ function putOn(id: string): boolean {
 const pre = mountPreseason($('pre'), {
   onHull: (hull) => choose({ hull }),
   onLeague: (league) => choose({ league }),
+  onLength: (length) => choose({ length }),
   onLook: (change) => wear(change),
-  onRefused: () => say('no'),
+  onPreview: (id) => preview(id),
   onStart: () => beginSeason(),
+  onResume: () => carryOn(),
   onPass: () => openPass(),
+  onProfile: () => openProfile(),
+  onSettings: () => openSettings(),
   onTurn: (by) => {
     if (by === undefined) stage?.poseStudio();
     else stage?.turnStudio(by);
@@ -604,21 +687,165 @@ const pre = mountPreseason($('pre'), {
  * about the season being flown.
  */
 function openPass(): void {
-  const between = mode === 'setup';
+  // On the home screen with a season in progress, the pass is about that season: its contracts, and no swap.
+  const between = mode === 'setup' && held === undefined;
   const hull = between ? choice.hull : (hullFrom(playerOf(season).garage.augments) ?? DEFAULT_HULL);
   const league = between ? choice.league : season.league;
   // Between seasons the contracts are measured against a season nothing has been flown in.
   const progress = summaryOf(between ? newSeason(1, choice) : season);
-  sheets.open(passSheet({ profile: store.profile, hull, league, progress, running: !between }), (act, key) => {
-    if (act === 'swap') {
+  sheets.open(passSheet({ profile: store.profile, hull, league, progress, running: !between, previewable: mode === 'setup' }), (act, key) => {
+    // The swap is made between seasons (`withSwap` says why): during one, the sheet offers none, and none is made.
+    if (act === 'swap' && between) {
       const was = store.profile;
       store.update((profile) => withSwap(profile, Number(key), progress));
       say(store.profile === was ? 'no' : 'pick');
       openPass();
     } else if (act === 'profile') {
       openProfile();
+    } else if (act === 'preview' && mode === 'setup') {
+      // A tier not reached, looked at on the ship: the sheet goes, and the ship wears it, as a preview.
+      sheets.close();
+      preview(key);
+    } else if (act === 'codex') {
+      openCodex('renown', openPass);
     } else if (act === 'close') {
       sheets.close();
+      // The garage under it says the same three contracts, and whatever was swapped.
+      if (mode === 'garage') garage.render(season);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Settings, the codex, and starting again
+// ---------------------------------------------------------------------------
+
+/** The settings (`ui/settings.ts`): from the garage's gear and the gear on the screen a season starts from. */
+function openSettings(): void {
+  const profile = store.profile;
+  sheets.open(
+    settingsSheet({
+      settings: { ...profile.settings, sound: sound.on },
+      taught: TAUGHT.some((hint) => hasSeen(profile, hint)),
+      canFull: canFullscreen(),
+      full: document.fullscreenElement !== null,
+      ...(stage === undefined ? {} : { drawing: stage.currentQuality }),
+    }),
+    (act, key) => {
+      if (act === 'set') {
+        setting(key);
+        openSettings();
+      } else if (act === 'tips') {
+        store.update(withTipsAgain);
+        openSettings();
+        coach.refresh();
+      } else if (act === 'reset') {
+        openReset();
+      } else if (act === 'codex') {
+        openCodex(undefined, openSettings);
+      } else if (act === 'close') {
+        sheets.close();
+        if (mode === 'garage') garage.render(season);
+      }
+    },
+  );
+}
+
+/** One switch on the settings sheet, as `name:value`: kept in the profile, and in force at once where it can be. */
+function setting(key: string): void {
+  const [name, value] = key.split(':');
+  if (name === 'sound') {
+    if ((value === 'on') !== sound.on) flipSound();
+  } else if (name === 'quality' && (value === 'auto' || value === 'low' || value === 'high')) {
+    store.update((profile) => withSettings(profile, { quality: value }));
+    // In force now, on a stage that has arrived (one that has not is built on it): Low or High is held, whatever
+    // the frame rate; Auto starts again from everything and gives less to draw if the phone cannot keep up.
+    if (value === 'auto') stage?.setQuality('high', false);
+    else stage?.setQuality(value, true);
+  } else if (name === 'camera' && (value === 'pack' || value === 'chase')) {
+    camera = value;
+    store.update((profile) => withSettings(profile, { camera }));
+  } else if (name === 'rate') {
+    const next = RATES.find((r) => String(r) === value);
+    if (next !== undefined) {
+      rate = next;
+      store.update((profile) => withSettings(profile, { rate }));
+    }
+  } else if (name === 'nudge') {
+    store.update((profile) => withSettings(profile, { nudge: value === 'on' }));
+  } else if (name === 'full') {
+    if ((value === 'on') !== (document.fullscreenElement !== null)) {
+      toggleFullscreen();
+      // The screen says it is full once it is: the sheet is drawn again then.
+      document.addEventListener('fullscreenchange', () => document.querySelector('#modal .sh-settings') !== null && openSettings(), { once: true });
+    }
+  }
+}
+
+/** The codex, at a word if one is asked for; Back goes to wherever it was opened from, or shuts it. */
+function openCodex(word?: string, back?: () => void): void {
+  sheets.open(codexSheet(word), (act) => {
+    if (act !== 'close') return;
+    if (back !== undefined) back();
+    else sheets.close();
+  });
+  if (word !== undefined) document.querySelector(`#modal [data-term="${word}"]`)?.scrollIntoView({ block: 'center' });
+}
+
+/** Starting again, asked first and said in full; done, it is the screen a season starts from, as the first time. */
+function openReset(): void {
+  const running =
+    mode === 'setup' && held === undefined
+      ? undefined
+      : { round: season.round, over: season.over, earned: earnedSoFar(summaryOf(season)), rounds: shapeOf(season).rounds };
+  sheets.open(resetSheet(store.profile, running), (act) => {
+    if (act === 'back') {
+      openSettings();
+      return;
+    }
+    if (act !== 'reset') return;
+    // The season being played goes with it, unpaid: its number was the old profile's.
+    store.clearRun();
+    held = undefined;
+    store.update(resetProfile);
+    say('sell');
+    sheets.close();
+    choice = store.profile.setup;
+    dress(season);
+    askSetup();
+  });
+}
+
+/** Whether the shop has been opened since the last race: Race asks first only when it has not. */
+let shopLooked = false;
+
+/** What Race asks about, if it asks: credits that would buy something in a shop that has not been looked at. */
+function unspentOf(): Unspent | undefined {
+  const garage = playerOf(season).garage;
+  const within = garage.shop.filter((id, i) => id !== null && refusalOf(garage, i) === undefined).length;
+  if (within === 0) return undefined;
+  const more = perksOf(garage.augments).interest;
+  const solo = soloDue(season);
+  return {
+    credits: garage.credits,
+    within,
+    interest: solo ? 0 : interestOn(garage.credits, more),
+    cap: INTEREST_MOST + more,
+    solo,
+    go: season.pacing > 0 ? 'Pacing lap' : solo ? 'Solo run' : 'Race',
+  };
+}
+
+/** The question, asked: race all the same, go to the shop, or race and never be asked again. */
+function askUnspent(unspent: Unspent): void {
+  sheets.open(nudgeSheet(unspent), (act) => {
+    sheets.close();
+    if (act === 'shop') {
+      shopLooked = true;
+      garage.openShop();
+    } else if (act === 'race' || act === 'never') {
+      if (act === 'never') store.update((profile) => withSettings(profile, { nudge: false }));
+      startRace(true);
     }
   });
 }
@@ -640,8 +867,8 @@ function openProfile(): void {
 /** The screen again, with what is chosen now: after every pick, and when the turntable arrives. */
 function showSetup(): void {
   if (mode !== 'setup') return;
-  // The ship on the stand is the hull that is picked, in what the profile wears.
-  setPlayerLook(lookFor(choice.hull, paint ?? liveryOf(store.profile.look)));
+  // The ship on the stand is the hull that is picked, in what the profile wears — with a thing not owned on it while it is previewed.
+  setPlayerLook(lookFor(choice.hull, paint ?? liveryOf(lookShown(store.profile.look, previewing))));
   turntable = {
     // As a season starts it: three slots and nothing in them. The Lantern has its shield up — its rule is in the picture.
     spec: { id: 'player', isPlayer: true, build: [], shieldMax: choice.hull === 'lantern' ? HULL_TRAITS.lantern.gives.shield : 0, slots: START_SLOTS },
@@ -656,13 +883,39 @@ function showSetup(): void {
     pass: passFor(store.profile),
     next: nextReward(store.profile.renown),
     staged,
+    // Whose grid the big button leads to: the season in progress while it says Continue, else the one it would start.
+    rivals: fieldOf(held !== undefined && sameAsHeld() ? held.season.seed : nextSeed),
+    running: held === undefined ? undefined : homeOf(held),
+    preview: previewing,
   });
+}
+
+/** Whether what is picked is what the season in progress is flown on: the big button is then Continue. */
+const sameAsHeld = (): boolean => {
+  if (held === undefined) return false;
+  const own = choiceOf(held.season);
+  return own.hull === choice.hull && own.league === choice.league && own.length === choice.length;
+};
+
+/**
+ * A thing not owned, on the ship to be looked at, by its id: or none, to go back to what is worn. Never kept, never
+ * raced; it ends when the screen is left. Anything that is owned, or is not a look on the ship, is no preview.
+ */
+let previewing: string | undefined;
+function preview(id: string | undefined): void {
+  if (mode !== 'setup') return;
+  const item = id === undefined ? undefined : itemOf(id);
+  previewing = item === undefined || item.kind === 'title' || unlocksOf(store.profile).has(item.id) ? undefined : item.id;
+  if (item !== undefined && previewing !== undefined) pre.open(tabOf(item.kind));
+  showSetup();
 }
 
 /** Put something on: kept in the profile at once. A thing that is not owned is not put on (`withLook`). */
 function wear(change: Partial<Look>): void {
   if (mode !== 'setup') return;
   store.update((profile) => withLook(profile, change));
+  // Something owned put on: whatever was being looked at is put back.
+  previewing = undefined;
   showSetup();
 }
 
@@ -676,7 +929,7 @@ function askSetup(): void {
   // An address that named a season has had it: a reload from here is to come back to the season begun next, not to
   // give that one up for the named one again.
   const url = new URL(window.location.href);
-  const named = ['seed', 'hull', 'league'].filter((key) => url.searchParams.has(key));
+  const named = ['seed', 'hull', 'league', 'length'].filter((key) => url.searchParams.has(key));
   if (named.length > 0) {
     for (const key of named) url.searchParams.delete(key);
     window.history.replaceState(window.history.state, '', url);
@@ -685,33 +938,156 @@ function askSetup(): void {
   setScreen('garage');
   garage.clear();
   app.classList.add('pre');
+  nextSeed = freshSeed();
+  previewing = undefined;
+  // With a season in progress the pickers open on its own hull, league and length: Continue is the big button.
+  if (held !== undefined) choice = choiceOf(held.season);
   /** A hull or a league picked: the screen again, with it lit. Anything that is not one changes nothing. */
   choose = (pick) => {
     if (mode !== 'setup') return;
-    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice);
+    choice = choiceFrom(pick.hull ?? choice.hull, pick.league ?? choice.league, choice, pick.length ?? choice.length);
     showSetup();
   };
   showSetup();
   // The turntable is the 3D stage: asked for now, and the drawing stands in until it is here.
   void wantStage().then(showSetup);
 }
-let choose: (pick: { hull?: string; league?: string }) => void = () => undefined;
+let choose: (pick: { hull?: string; league?: string; length?: string }) => void = () => undefined;
 
 /** The screen a season starts from is put away: the season has begun, or a script has put another in its place. */
 function leaveSetup(): void {
+  previewing = undefined;
   pre.hide();
   turntable = undefined;
   app.classList.remove('pre', 'staged');
 }
 
+/**
+ * The seed of the season the screen will start: drawn when the screen goes
+ * up, so that the grid it shows is the grid Start begins.
+ */
+let nextSeed = freshSeed();
+
 /** A new season, on what was chosen — which is remembered for the next one. `seed` is for a script that wants a known season. */
-function beginSeason(seed: number = freshSeed()): void {
+function beginSeason(seed: number = nextSeed): void {
   if (mode !== 'setup') return;
+  // A season begun in another visit while this one showed nothing to continue: put on the screen, not begun over.
+  const other = held === undefined ? inProgress(store.loadRun().run) : undefined;
+  if (other !== undefined) {
+    settle({ at: 'home', run: other });
+    return;
+  }
+  // A season in progress is never given up by accident: asked first, in numbers.
+  if (held !== undefined) {
+    askGiveUp(seed);
+    return;
+  }
   store.update((profile) => withSetup(profile, choice));
   sheets.close();
   leaveSetup();
   season = startSeason(seed, choice);
   toGarage();
+}
+
+/**
+ * New season with a season in progress: a sheet that says what is given up and what it is paid for what was done.
+ * Given up, it is paid — once, by its number — and the new season starts on what is picked.
+ */
+function askGiveUp(seed: number): void {
+  const run = held;
+  if (run === undefined) return;
+  const id = run.id ?? seasonId;
+  const reached = reachedOf(run);
+  const paid = previewEnd(store.profile, reached, id);
+  const open = contractsNow(store.profile, summaryOf(reached))
+    .filter((row) => !row.progress.done)
+    .map((row) => row.contract.name);
+  sheets.open(giveUpSheet({ home: homeOf(run), paid, open, next: choice }), (act) => {
+    if (act === 'back') {
+      sheets.close();
+      return;
+    }
+    if (act !== 'giveup' || held !== run) return;
+    // The game may be open twice: if the season stored is no longer the one this sheet was about, as it was when the
+    // sheet said what it pays, nothing is given up — the screen is put right instead, and the player asked again.
+    if (!sameRun(run, store.loadRun().run)) {
+      sheets.close();
+      settle(refreshOf(run, store.loadRun().run));
+      return;
+    }
+    // Paid once, by its number, what the sheet said; and let go.
+    giveUp(store, run, id);
+    held = undefined;
+    say('sell');
+    sheets.close();
+    beginSeason(seed);
+  });
+}
+
+/** The home screen's Continue: the season in progress, picked up exactly where it was left, in the look worn now. */
+function carryOn(): void {
+  if (mode !== 'setup' || held === undefined) return;
+  // What is stored now, not what this visit last saw: another visit may have flown it on, given it up or ended it.
+  const now = continueOf(held, store.loadRun().run);
+  if (now.at !== 'go') {
+    settle(now);
+    return;
+  }
+  const run = now.run;
+  held = undefined;
+  sheets.close();
+  leaveSetup();
+  season = run.season;
+  seasonId = run.id ?? seasonId;
+  dress(season);
+  pickUp(run);
+}
+
+/**
+ * Continue found the season it was about gone from the store — given up, or ended, in another visit: the screen is put
+ * right as a load would put it, and nothing is saved over the season that is there now.
+ */
+function settle(now: ReturnType<typeof refreshOf>): void {
+  say('no');
+  if (now.at === 'over') {
+    held = undefined;
+    sheets.close();
+    leaveSetup();
+    season = now.run.season;
+    seasonId = now.run.id ?? 0;
+    dress(season);
+    finishSeason();
+    return;
+  }
+  held = now.at === 'home' ? now.run : undefined;
+  if (held !== undefined) choice = choiceOf(held.season);
+  if (held?.id !== undefined) seasonId = held.id;
+  showSetup();
+}
+
+/** A season picked up as it was saved: on a sheet if a race or a dash had been run, else in the garage (or what it waits on). */
+function pickUp(run: Run): void {
+  const moment = momentOf(run);
+  if (moment.at === 'results') {
+    resumeResults(moment.result);
+  } else if (moment.at === 'dashdone') {
+    hud.stop();
+    garage.clear();
+    setScreen('race');
+    app.classList.add('dashing');
+    showDashDone(moment.takes, moment.end);
+  } else {
+    toGarage();
+  }
+}
+
+/** From the garage to the home screen: the season is kept as it is, and Continue there comes back to it. Never mid-race. */
+function goHome(): void {
+  if (mode !== 'garage' || season.over) return;
+  sheets.close();
+  keep();
+  held = { season, id: seasonId };
+  askSetup();
 }
 
 function setScreen(screen: 'garage' | 'race'): void {
@@ -816,10 +1192,17 @@ function toFilm(result: RoundResult): void {
   });
 }
 
-function startRace(): void {
+function startRace(asked = false): void {
   // Only what the garage's button starts: a race, a pacing lap or a solo run — never past the end, nor over a choice or a dash owed.
   const phase = phaseOf(season);
   if (mode !== 'garage' || phase === 'over' || phase === 'augment' || phase === 'dash') return;
+  // Credits that would buy something, and a shop not looked at since the last race: asked once, unless the player said never.
+  const unspent = asked || shopLooked || !store.profile.settings.nudge ? undefined : unspentOf();
+  if (unspent !== undefined) {
+    askUnspent(unspent);
+    return;
+  }
+  shopLooked = false;
   // The whole race, now. What follows is only watching it.
   // A person flies the dash at the end of a stage themselves: the season waits there for them.
   pending = runRound(season);
@@ -1246,21 +1629,14 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-// Pick up where it was left: on a sheet if a race or a dash had been run, on the season's own sheet if it
-// had ended, in the garage if not — and with nothing to pick up, at the sheet a season starts from.
-const moment = resumed === undefined ? undefined : momentOf(resumed);
+// Every load opens on the home screen, with Continue if a season is in progress — except a season that has ended,
+// which is on its own sheet, and a season named by its seed in the address, which is picked up or begun at once.
 if (asking) {
   askSetup();
 } else if (season.over) {
   finishSeason();
-} else if (moment?.at === 'results') {
-  resumeResults(moment.result);
-} else if (moment?.at === 'dashdone') {
-  hud.stop();
-  garage.clear();
-  setScreen('race');
-  app.classList.add('dashing');
-  showDashDone(moment.takes, moment.end);
+} else if (resumed !== undefined) {
+  pickUp(resumed);
 } else {
   toGarage();
 }
@@ -1289,11 +1665,16 @@ window.__arena = {
     /** The hull and the league of the season being played; in `setup`, `choice` is what is picked so far. */
     hull: hullFrom(playerOf(season).garage.augments),
     league: season.league,
+    length: lengthOf(season),
     choice,
     /** What the player's ship wears (the profile's look, as keys), where the pass stands, and on the screen a season starts from, the group of looks that is open. */
     look: store.profile.look,
     pass: passFor(store.profile),
     lookTab: mode === 'setup' ? pre.tab : undefined,
+    /** On the home screen, the season Continue picks up and where it stands (`app/run.ts`'s `Home`); null with none. */
+    home: held === undefined ? null : homeOf(held),
+    /** The thing not owned that is on the ship as a preview, by its id; null with none. */
+    preview: previewing ?? null,
     credits: playerOf(season).garage.credits,
     parts: playerOf(season).garage.parts,
     nav: garageStats(playerOf(season).garage).nav,
@@ -1316,6 +1697,7 @@ window.__arena = {
   /** Put a season in place of the one being played, as if it had been saved here: for a script that wants a particular screen. */
   open: (next: Season) => {
     sheets.close();
+    held = undefined;
     leaveSetup();
     hud.stop();
     dashHud.stop();
@@ -1339,17 +1721,28 @@ window.__arena = {
     reel = undefined;
     dash = undefined;
     dashEnded = undefined;
-    // As New season would: a season that had ended is let go.
-    if (season.over) store.clearRun();
+    // As New season would: a season that had ended is let go. One in progress is kept, to Continue, as Home keeps it.
+    if (season.over) {
+      store.clearRun();
+      held = undefined;
+    } else if (mode !== 'setup') {
+      const kept = store.loadRun().run;
+      held = kept !== undefined && !kept.season.over ? kept : undefined;
+    }
     askSetup();
   },
-  /** On that screen: pick a hull, a league, or both — by id, as `state().choice` gives them. */
-  choose: (pick: { hull?: string; league?: string }) => choose(pick),
+  /** On the home screen: Continue, as its button does. */
+  continue: () => carryOn(),
+  /** From the garage: Home, as the button in its bar does. */
+  home: () => goHome(),
+  /** On that screen: pick a hull, a league, a length ('full' or 'sprint'), or any of them — by id, as `state().choice` gives them. */
+  choose: (pick: { hull?: string; league?: string; length?: string }) => choose(pick),
   /**
    * On that screen: wear something, as a tap on it would — by its id
    * (`'paint:sky'`, `'emblem:spark'`, `'plate:block'`), or a number
-   * (`{ number: '42' }`). True if it is now worn; false, and nothing changed,
-   * for a thing that is not owned. `state().look` says what is worn.
+   * (`{ number: '42' }`). True if it is now worn; false, and nothing worn
+   * changed, for a thing that is not owned — which is previewed instead, as a
+   * tap on it does (`state().preview`). `state().look` says what is worn.
    */
   wear: (what: string | { number: string | number }) => {
     if (mode !== 'setup') return false;
@@ -1361,7 +1754,7 @@ window.__arena = {
   lookTab: (tab: LookTab) => pre.open(tab),
   /** On that screen: hold the ship on its turntable at an angle, in radians; with none, let it turn by itself again. */
   turn: (angle?: number) => stage?.poseStudio(angle),
-  /** On that screen: Start. A seed makes it a known season. */
+  /** On that screen: Start — with a season in progress, New season, which asks first. A seed makes it a known season. */
   start: (seed?: number) => beginSeason(seed === undefined ? undefined : seed >>> 0),
   /** The ticks at which a kind of event happens, so a script can go and look at one. */
   ticksOf: (kind: string, what?: string) =>

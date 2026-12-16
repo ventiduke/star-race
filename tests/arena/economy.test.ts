@@ -76,14 +76,14 @@ const offering = (garage: Garage, ...ids: string[]): Garage => ({ ...garage, sho
 const mod = (id: string, stars = 1): Owned => ({ id, copies: COPIES_FOR[stars - 1] as number });
 
 describe('the catalogue', () => {
-  it('has four parts in each of six classes, every one with something to say', () => {
+  it('has six parts in each of six classes, every one with something to say', () => {
     const byClass = new Map<string, number>();
     for (const part of PARTS) {
       byClass.set(part.cls, (byClass.get(part.cls) ?? 0) + 1);
       expect(partText(part, 1).length).toBeGreaterThan(5);
       expect(Object.keys(part.gives).length > 0 || part.ability !== undefined).toBe(true);
     }
-    expect([...byClass.values()]).toEqual([4, 4, 4, 4, 4, 4]);
+    expect([...byClass.values()]).toEqual([6, 6, 6, 6, 6, 6]);
     expect(new Set(PARTS.map((part) => part.id)).size).toBe(PARTS.length);
   });
 
@@ -133,7 +133,8 @@ describe('stars and sets', () => {
     expect(four.speed).toBe(raw);
     expect(four.types.drive).toBe(4);
     // One from each of four factions: no faction has two.
-    expect(four.leagues.every((league) => league.count === 1 && league.level === 0)).toBe(true);
+    expect(four.leagues.every((league) => league.count <= 1 && league.level === 0)).toBe(true);
+    expect(four.leagues.filter((league) => league.count === 1)).toHaveLength(4);
   });
 
   it('builds every faction out of one part of each type', () => {

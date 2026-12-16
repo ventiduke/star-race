@@ -33,11 +33,11 @@ describe('the hull', () => {
       expect(augmentById(traitOf(hull)).kind).toBe('hull');
     }
     expect(changed('needle')).toEqual(['scoop']);
-    expect(statsOf([], [traitOf('needle')]).scoop).toBe(0.5);
+    expect(statsOf([], [traitOf('needle')]).scoop).toBe(HULL_TRAITS.needle.gives.scoop);
     expect(changed('lantern')).toEqual(['shield']);
-    expect(statsOf([], [traitOf('lantern')]).shield).toBe(25);
+    expect(statsOf([], [traitOf('lantern')]).shield).toBe(HULL_TRAITS.lantern.gives.shield);
     expect(changed('anvil')).toEqual(['hull']);
-    expect(statsOf([], [traitOf('anvil')]).hull).toBe(BASE_HULL + 40);
+    expect(statsOf([], [traitOf('anvil')]).hull).toBe(BASE_HULL + HULL_TRAITS.anvil.gives.hull);
   });
 
   it('is what a garage starts with, and can be read back off it', () => {

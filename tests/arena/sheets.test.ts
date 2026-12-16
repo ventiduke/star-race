@@ -197,7 +197,8 @@ describe('what a league is, in words', () => {
       const line = leagueLine(id);
       expect(line).toMatch(/^Rivals .+\.$/);
       expect(line.includes('never reroll')).toBe(def.rerolls === 0);
-      if (def.rerolls > 0) expect(line).toContain(`reroll up to ${def.rerolls} times a visit`);
+      if (def.rerolls === 1) expect(line).toContain('reroll once a visit');
+      if (def.rerolls > 1) expect(line).toContain(`reroll up to ${def.rerolls} times a visit`);
       expect(line.includes('swap weak mods out')).toBe(def.sells > 0);
       if (def.idle > 0) expect(line).toContain(`leave ◈ ${def.idle} unspent`);
       // A league whose rivals have favourites says they fly them, and no other league does.
@@ -208,7 +209,7 @@ describe('what a league is, in words', () => {
       const facts = leagueFacts(id);
       expect(facts.length).toBe(line.split(/, | and /).length + (handicapLine(id) === '' ? 0 : 1));
       expect(facts.includes('no rerolls')).toBe(def.rerolls === 0);
-      if (def.rerolls > 0) expect(facts[0]).toBe(`${def.rerolls} rerolls`);
+      if (def.rerolls > 0) expect(facts[0]).toBe(def.rerolls === 1 ? '1 reroll' : `${def.rerolls} rerolls`);
       expect(facts.includes('swap weak mods')).toBe(def.sells > 0);
       expect(facts.includes('pet parts')).toBe(def.fancy > 0);
       if (def.idle > 0) expect(facts).toContain(`◈ ${def.idle} unspent`);

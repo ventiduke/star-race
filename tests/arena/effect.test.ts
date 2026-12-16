@@ -16,7 +16,7 @@ import {
 import { BARE, COMBINE, EFFECT_KEYS, effectAt, foldEffects, type Effect, type EffectKey } from '../../src/arena/sim/effect';
 import { HULL_IDS } from '../../src/arena/sim/hulls';
 import { FACTIONS, PARTS } from '../../src/arena/sim/parts';
-import { FACTION_SETS, HULL_TRAITS, SET_SIZES } from '../../src/arena/sim/tuning';
+import { FACTION_SETS, HIT_GAIN, HIT_SLOW, HIT_SLOW_TIME, HULL_TRAITS, SET_SIZES } from '../../src/arena/sim/tuning';
 
 // One schema for what anything gives (effect.ts), one table of how it combines, one fold, and one
 // writer of words (describe.ts). These hold the framework to its promises: the table is total, the
@@ -35,6 +35,11 @@ function shows(key: EffectKey, value: number | boolean, text: string): boolean {
   if (key === 'stall' && value === 0.5) ways.push('half');
   if (key === 'regen' && value === 2) ways.push('twice');
   if (key === 'rerolls' && value === 1) ways.push('first reroll ');
+  // A hoard is a share for every credit, said for every ten; a climb, a credit for every so many places; a chain, how fast.
+  if (key === 'hoard') ways.push(`${Math.round(value * 1000)}% top speed for every 10`, `${Math.round(value * 1000)}% speed per 10`);
+  if (key === 'climb') ways.push(value === 1 ? 'every place' : `every ${Math.round(1 / value)} places`, value === 1 ? 'per place' : `per ${Math.round(1 / value)} places`);
+  if (key === 'chain' && value === 1) ways.push('twice');
+  if (key === 'brace' && value === 1) ways.push('first wreck');
   return ways.some((way) => way !== '' && text.toLowerCase().includes(way));
 }
 
@@ -117,6 +122,20 @@ group('describe', () => {
         }
       }
     }
+  });
+
+  it('says on every weapon what a hit to the hull does besides damage, from the numbers the race uses', () => {
+    // A hit that reaches the hull slows its target and speeds its shooter (race.ts `hurt`): most of what a
+    // weapon is worth since 2026-12-15, and no card said it.
+    const pct = (v: number): number => Math.round(v * 100);
+    for (const part of PARTS.filter((p) => p.cls === 'arms')) {
+      for (const star of [1, 2, 3] as const) {
+        const said = partFacts(part, star).map((fact) => `${fact.long} | ${fact.short}`).join(' | ');
+        expect(said, part.id).toContain(`slows its target ${pct(HIT_SLOW)}% and speeds your ship ${pct(HIT_GAIN)}%, for ${HIT_SLOW_TIME}s`);
+        expect(said, part.id).toContain(`Hull hit: it −${pct(HIT_SLOW)}%, you +${pct(HIT_GAIN)}% for ${HIT_SLOW_TIME}s`);
+      }
+    }
+    for (const part of PARTS.filter((p) => p.cls !== 'arms')) expect(partFacts(part, 1).some((fact) => fact.short.startsWith('Hull hit')), part.id).toBe(false);
   });
 
   it('writes every set level from its numbers, with no sentence of its own', () => {

@@ -43,13 +43,19 @@ is `design/catalogue/framework.md`.
 ```
 src/arena/     THE GAME.
   sim/         PURE, by the same lint rule as src/sim. tuning.ts, parts.ts and
-               augments.ts hold every number; build.ts adds a ship up; circuit.ts is
+               augments.ts hold every number; effect.ts is the one shape of what
+               anything gives a ship (a part, a set, an augment, a hull) and how it
+               adds up; describe.ts writes every card's words from those numbers;
+               hulls.ts the three hulls; build.ts adds a ship up; circuit.ts is
                the ring, how it grows, and the forks dealt onto it after each cut;
                strip.ts the straight a solo run is flown on; dash.ts the forking road
                that is steered by hand, a tick at a time; race.ts is a race; route.ts
                what a way round is worth to a ship; garage.ts the shop; season.ts
-               the season, the solo runs, the dashes and the simulator; bots.ts the
-               rivals; debrief.ts what a race said.
+               the season, the solo runs, the dashes and the simulator; grant.ts
+               what a racer is handed (credits, points, experience, a part); bots.ts
+               the rivals and their styles; brain.ts how a rival shops, which augment
+               it takes and how it flies, league by league; debrief.ts what a race
+               said; summary.ts the plain record of a season the pass reads.
   meta/        THE PASS. PURE, by the same lint rule as the sim, and it reads the
                sim's record of a season (`summaryOf`) and nothing else. numbers.ts
                holds what Renown is paid for and what a tier costs; renown.ts pays
@@ -78,9 +84,11 @@ src/arena/     THE GAME.
                button on each: nothing about an offer is said only in a panel),
                the route screen, the race HUD, sheet.ts (the one thing laid over
                the game: results.ts and dash.ts describe their sheets as data),
-               preseason.ts (the screen a season starts from, in `#pre`: three
-               hulls, three leagues, the look — paint, trim, coat, badge, number —
-               with what is locked shown locked, the pass as a chip, Start; the
+               preseason.ts (the home screen, which is the screen a season starts
+               from, in `#pre`: three hulls, three leagues, the look — paint,
+               trim, coat, badge, number — with what is locked shown locked and
+               previewed on a tap, the pass as a chip, Start, or Continue and
+               New season with a season in progress; the
                ship in its middle is the 3D turntable under the screen, and a
                drawing until that arrives), pass.ts (the pass on sheets: the
                "+N Renown" of a round, a reward pictured as it will look with a
@@ -94,7 +102,8 @@ src/arena/     THE GAME.
                synthesised, no files. tokens.css holds every size, gap and colour;
                sheets.css, shop.css, preseason.css and pass.css are written on it,
                arena.css is the rest.
-  main.ts      New-season screen → garage → race → results → the season's sheet,
+  main.ts      Home screen (the new-season screen; Continue with a season in
+               progress) → garage → race → results → the season's sheet,
                and a cursor through a film. Imports nothing from three.
 tests/arena/   The arena game's tests.
 src/sim/       The classic game's rules. PURE. No DOM, no Date, no Math.random,
@@ -116,11 +125,12 @@ design/        The design rounds, the catalogue, and the framework.
   `render3d`, `ui`, `app` or `main.ts`, and nothing nondeterministic. ESLint enforces this
   (`eslint.config.js`, the simulation-boundary block). A violation is a lint
   error, not a review comment.
-- The visual stages (S1, S2) are judged by eye, so they carry determinism
-  tests and little else. The suite grows when the economy does, where the
+- The classic game's visual stages (S1, S2) were judged by eye, so they carry
+  determinism tests and little else. The suite grows when the economy does, where the
   answers are numbers rather than feel.
-- Balance numbers live in one place: `src/arena/sim/tuning.ts` and the part
-  table in `src/arena/sim/parts.ts` (the classic game's are in
+- Balance numbers live in one place: `src/arena/sim/tuning.ts`, the part
+  table in `src/arena/sim/parts.ts` and the augments in
+  `src/arena/sim/augments.ts` (the classic game's are in
   `src/sim/tuning.ts`). The pass's are in `src/arena/meta/numbers.ts`, with
   what a contract pays beside the contract and what a league multiplies by in
   `LEAGUES`. Never inline a tuning constant. `tests/arena/pacing.test.ts` flies
@@ -129,10 +139,15 @@ design/        The design rounds, the catalogue, and the framework.
 - Commit messages describe the player-visible change first, the code change
   second. Example: `Shields now absorb gamma bursts fully; add shieldAbsorb to hazards.ts`.
 - Update `DESIGN.md` in the same PR as any rule change. The doc is the source
-  of truth, not the code.
+  of truth, not the code. Its tables of numbers — parts, abilities, sets, hulls,
+  augments, money, the shop's odds, the season's shape, the leagues — are
+  written from the code between `<!-- table:NAME -->` markers by
+  `npm run design-tables`, and `tests/arena/design-tables.test.ts` fails when
+  a committed table differs from the code: change a number, run it, commit
+  both. Prose and measured tables around them are still written by hand.
 - `main` is always playable. Nothing merges red.
-- Scope guard: anything not in the current milestone goes in `DESIGN.md`
-  under "Later" and stays there until S4 is done.
+- Scope guard: anything not in the current backlog item goes in `DESIGN.md`
+  under "Later" and stays there until an item takes it up.
 
 ## Commands
 
@@ -143,6 +158,7 @@ npm run lint         # eslint .
 npm test             # vitest run
 npm run build        # vite build → dist/ (base path /star-race/)
 npm run mechanics-page   # design/catalogue/ → public/design/mechanics.html
+npm run design-tables    # DESIGN.md's tables of numbers, written again from the code (--check: exit 1 if stale)
 npm run arena:digest     # whole seasons, hashed: the proof a refactor changed no result
 npm run arena:census     # whole seasons: titles, head to head, the rivals race by race, what is flown
 npm run arena:worth      # what each part, star, set step and augment is worth in a full field, with errors
@@ -187,7 +203,9 @@ runs with the same `--from` and `--seasons` are about the same seasons.
   meant to move.
 - **Where it lives.** `scripts/arena/`: `census.ts`, `worth.ts`, `ladder.ts`
   (one season in, one record out, pure), `stats.ts` (means, standard errors,
-  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`.
+  folding), `overrides.ts`, `mirror.ts`, `pool.ts`, `page.ts`, `baseline.ts`,
+  `renown.ts` (the pass's reading), `tasks.ts` and `worker.ts` (what a child
+  process flies), `cli.ts` and `say.ts` (the flags and the text).
   Their pure parts are tested in `tests/arena/tools.test.ts`.
 
 **Previews.** Every open pull request is built to
@@ -232,18 +250,30 @@ right)` and `release()` hold its two buttons for a script; `open(season)` puts a
 whole season in place, which is how a script reaches a particular screen;
 `sound().heard` is the last few sounds a tap made; `state()` also says whether
 the 3D `stage` has arrived, whether a `sheet` is up and whether the screen is
-being kept `awake`. A season starts from a screen of its own
-(`ui/preseason.ts`), and `state().mode` is
-`'setup'` while it is up: `setup()` puts it up as "New season" does,
+being kept `awake`. **Every load opens on the home screen** — the screen a
+season starts from (`ui/preseason.ts`) — unless the season saved has ended (its
+sheet) or the address names a seed; `app/run.ts`'s `bootOf` decides. `state().mode` is
+`'setup'` while it is up: `setup()` puts it up as "New season" does (a season
+in progress is kept, to continue, as the garage's Home keeps it),
 `choose({ hull, league })` picks either or both by id, and `start(seed?)` is
-its Start button — with a seed, a known season; `state().hull` and `.league`
+its Start button — with a seed, a known season; with a season in progress it is
+New season, which asks first on a sheet (`#modal [data-do=giveup]` gives it up
+and pays it, once; `[data-do=back]` keeps it). With a season in progress
+`state().home` says where it stands (`{ at, race, rounds, lap, hull, league,
+length, place, left }`, `Home` in `app/run.ts`; null with none), the big button
+is `#pre [data-primary][data-do=resume]` and `continue()` is it, picking the
+season up exactly where it was left; `home()` is the garage's Home
+(`#top [data-do=home]`). `state().hull` and `.league`
 are what the season being played was started with, and `.choice` what the
 screen has picked (it opens on the profile's `setup`, and on Rookie the first
 time). The look: `state().look` is what the player's ship wears, as the
 profile keeps it (`{ paint, trim, finish, pattern, emblem, plate, number,
 title }`, all keys of `meta/cosmetics.ts`), in any mode; on that screen
 `wear('paint:sky')` puts a thing on by its id as a tap on it would — `true` if
-it is now worn, `false` and nothing changed if it is not owned — and
+it is now worn, `false` and nothing worn changed if it is not owned, which is
+then previewed on the ship as a tap on it does (`state().preview` is the id
+previewed, or null; `#pre [data-do=unpreview]` is Back to yours; a tier tapped
+on the pass from that screen, `#modal [data-do=preview]`, previews too) — and
 `wear({ number: 42 })` sets the number; `lookTab('paint' | 'trim' | 'coat' |
 'badge' | 'number')` opens a group of looks and `state().lookTab` says which is
 open; `turn(angle)` holds the ship on its turntable at an angle in radians
@@ -259,7 +289,10 @@ writes `localStorage['star-race.profile.v1']` before the page loads
 default, and a look that is not owned at that Renown is not worn), which is
 how `arena-ui-check`'s `looks` scene does it. `state()` has the player's `credits` and fitted `parts` and no more of
 the garage: the bench and the spares are read from the run the page keeps
-(`localStorage['star-race.run']`). `?seed=7` starts a known season with no
+(`localStorage['star-race.run']`). To open the game on a saved season as a
+player would, a script writes that key before the page loads (`{ v, season }`,
+`v` being `RUN_VERSION`, which `arena-ui-saves.ts` prints as `_run`) and taps
+Continue — which is how `arena-ui-check` opens every save. `?seed=7` starts a known season with no
 screen before it, on the stock hull and league whoever opens it
 (`?seed=7&hull=anvil&league=works` names them), or picks it up where it was
 left. The classic page has `window.__race` with `state()`,
@@ -267,9 +300,14 @@ left. The classic page has `window.__race` with `state()`,
 whose name contains the word, which is how a new track gets looked at without
 playing a season to reach it. Frame rate cannot be judged this way; say so.
 
-**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` drives the
-screen a season starts from (every group of looks, a locked thing tapped, the
-drawing that stands in for the turntable, a season started from it — and, in
+**Every screen, on three phones.** `node scripts/arena-ui-check.mjs` opens every
+saved season as a player does (the home screen, then Continue) and drives the
+home screen (every group of looks, a locked thing tapped and previewed, the
+drawing that stands in for the turntable, a season started from it — in the
+`home` scene, a season in progress: Continue, a locked paint, badge and plate
+previewed, a tier of the pass tried on, the pickers made the next season's, the
+sheet that asks before giving a season up, kept and then given up, the
+garage's Home and back, a reload on it — and, in
 the `looks` scene, a profile at tier eleven, the pass — thirty tiers, one next,
 the swap — and the profile, and that look followed into the garage, a race and
 its results), the end of a season (the `end` scene: as champion with two tiers
@@ -280,10 +318,13 @@ state a card can be in — fits now, to the bench, a spare, the spare that adds
 a star, no room and its way out, every star, cannot be afforded, all sold —
 and one purchase from the card to the slot it took, the route sheet, a race,
 its results, the dash's result, the
-augment choice and the end of a season at 844x390, 667x375 and 740x320 — and at
+augment choice and the end of a season, the settings from both gears, the
+codex, the reset that asks first, the first season's five coach marks and the
+question Race asks with credits unspent at 844x390, 667x375 and 740x320 — and at
 844x390 with a notch and a home bar emulated — from seasons it makes itself
 (`scripts/arena-ui-saves.ts`; each shop scene is held to the cards its save is
-there to show), and fails on four things: a button that moves
+there to show; every scene but `coach` opens on a profile that has had the
+coach marks and does not ask before a race), and fails on four things: a button that moves
 the game on not wholly on the screen; anything tappable under 44 px; text bigger
 than the box that cuts it; words or a button under the notch or the home bar.
 What may break a rule is the short `ALLOW` list at the top of the script, each
@@ -398,6 +439,5 @@ Running a round, and the two things that have gone wrong doing it:
 
 ## Milestones
 
-See `BACKLOG.md`. S1 the swing · S2 the heat · S3 the ship and the shop ·
-S4 the route · S5 the season · S6 interaction. S1 is the bet: if a ship
-swinging wide is not interesting to watch, nothing below it saves the game.
+See `BACKLOG.md`. S1 to S7 and V1 were the classic game's, and are done or
+closed. The arena game's items are A1 onward, at the bottom of the file.

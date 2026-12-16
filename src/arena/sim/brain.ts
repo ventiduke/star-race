@@ -41,6 +41,7 @@ import {
   sellBench,
   sellLoose,
   unlockBench,
+  supplyOf,
   unlockSlot,
   waitingOf,
   whyNot,
@@ -65,7 +66,9 @@ import {
   ROUNDS,
   SHOP_ODDS,
   SHOP_SIZE,
+  STAGE_RACES,
   START_SLOTS,
+  XP_BUY,
   XP_COST,
   type Economy,
 } from './tuning';
@@ -94,6 +97,8 @@ export interface Visit {
   readonly layout: Layout;
   /** Whether it is near enough to the cut that a place matters more than anything a place could be traded for. */
   readonly risk: boolean;
+  /** How many races the season has: a sprint's fewer. The full season's, if left out. */
+  readonly rounds?: number;
 }
 
 export interface Brain {
@@ -114,8 +119,8 @@ export interface Brain {
 /** A style's old judgement — `shopAs` and `pickAugment`, weights and counts — kept to be measured against. */
 export function stockBrain(style: Style): Brain {
   return {
-    shop: (garage, visit) => shopAs(garage, style, visit.round, visit.seed),
-    augment: (garage, offer, visit) => pickAugment(garage, style, offer, visit.round),
+    shop: (garage, visit) => shopAs(garage, style, visit.round, visit.seed, visit.rounds),
+    augment: (garage, offer, visit) => pickAugment(garage, style, offer, visit.round, visit.rounds),
     greed: () => STYLES[style].greed ?? 1,
     nerve: 0,
     brakes: DASH_RIVAL,
@@ -174,11 +179,8 @@ function shipWorth(
     // And what it only believes: wrong by so many seconds a star, one way or the other — about anything but the parts it is known by.
     worth += fancy(part.id) * stars;
   }
-  const able = stats.abilities.length > 0;
-  const armed = stats.abilities.some((fitted) => WEAPONS.includes(fitted.ability.id));
   for (const set of stats.leagues) {
     if (set.level === 0) continue;
-    if ((set.key === 'forge' && !armed) || (set.key === 'helix' && !able)) continue;
     worth += (RW.sets[set.key][set.level - 1] as number) * spread * (set.key === mind.house ? RB.houseSet : 1);
   }
   return worth;
@@ -237,14 +239,15 @@ function fancyOf(seed: number, size: number): (id: string) => number {
 }
 
 /** How many visits to the shop are left, this one counted: one before each race still to run. */
-const visitsLeft = (round: number): number => Math.max(1, ROUNDS - round);
+const visitsLeft = (round: number, rounds = ROUNDS): number => Math.max(1, rounds - round);
 
 /** What the rival holds back this visit: its way with money, unless the cut or the end of the season says spend. */
 function keepOf(mind: Mind, league: League, visit: Visit): number {
   const q = LEAGUES[league];
   const { round } = visit;
-  if (q.spends === 1 && visitsLeft(round) <= RB.spendFrom) return q.idle;
-  if (q.spends === 0 && round >= ROUNDS - 1) return q.idle;
+  const rounds = visit.rounds ?? ROUNDS;
+  if (q.spends === 1 && visitsLeft(round, rounds) <= RB.spendFrom) return q.idle;
+  if (q.spends === 0 && round >= rounds - 1) return q.idle;
   const habit = ECONOMIES[mind.economy];
   const banked = !visit.risk && round >= habit.from && round < habit.until ? habit.keep : 0;
   return Math.max(q.idle, banked);
@@ -261,9 +264,10 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
 
   const shop = (garage: Garage, visit: Visit): Garage => {
     const { layout, round, seed } = visit;
+    const rounds = visit.rounds ?? ROUNDS;
     const tilt = tiltOf(seed, q.misjudge);
     const fancy = fancyOf(seed, q.fancy);
-    const last = round >= ROUNDS - 1;
+    const last = round >= rounds - 1;
     const keep = keepOf(mind, league, visit);
     const sells = q.sells === 1;
     let g = garage;
@@ -272,7 +276,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
 
     // The roads are chosen once, for the ship as it came in; and a ship is asked what it is worth many
     // times a visit, most of the askings the same ship.
-    const roads = { steered: bestPlan(layout, statsOf(garage.parts, garage.augments), 0), ring: ringPlan(layout) };
+    const roads = { steered: bestPlan(layout, statsOf(garage.parts, garage.augments, garage.bench), 0), ring: ringPlan(layout) };
     const kept = new Map<string, number>();
     const worth = (parts: readonly Owned[]): number => {
       let key = '';
@@ -352,7 +356,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       const odds = SHOP_ODDS[Math.max(START_SLOTS, Math.min(MOST_SLOTS, now.slots))] ?? [1, 0, 0];
       const aShop = (SHOP_SIZE * (odds[part.tier - 1] as number)) / Math.max(1, partsOfTier(part.tier).length);
       const counted = Math.min(rollsAVisit, RB.rollsCounted);
-      const shops = Math.max(0, counted - rolled) + (visitsLeft(round) - 1) * (1 + counted);
+      const shops = Math.max(0, counted - rolled) + (visitsLeft(round, rounds) - 1) * (1 + counted);
       const mean = aShop * shops;
       // Poisson: one less the chance of seeing fewer than are needed.
       let term = Math.exp(-mean);
@@ -378,7 +382,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
       // The last visit: a spare that cannot be made a star of today is worth nothing at all.
       if (last && need > shown) return 0;
       // And in the visits before it, a star is not started on the strength of one in the window.
-      if (q.spends === 1 && visitsLeft(round) <= RB.spendFrom && need === KIT && shown < KIT - 1) return 0;
+      if (q.spends === 1 && visitsLeft(round, rounds) <= RB.spendFrom && need === KIT && shown < KIT - 1) return 0;
       const found = chanceOf(now, id, need - shown, rolled);
       return ((gainOf(now, id) * tilt(id) * found) / (need * costOf(id))) * (need === KIT ? RB.firstSpare : 1);
     };
@@ -444,7 +448,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
 
     // What a credit has to buy to be spent: less and less as the season runs out, for a rival that spends
     // down — a credit left over at the end bought nothing at all.
-    const bar = q.spends === 1 ? RB.bar * Math.min(1, (visitsLeft(round) - 1) / RB.barFades) : RB.bar;
+    const bar = q.spends === 1 ? RB.bar * Math.min(1, (visitsLeft(round, rounds) - 1) / RB.barFades) : RB.bar;
 
     for (let step = 0; step < 140; step += 1) {
       const left = g.credits - keep;
@@ -548,8 +552,8 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
 
   const augment = (garage: Garage, offer: readonly string[], visit: Visit): string | undefined => {
     const tilt = tiltOf(visit.seed, q.misjudge);
-    const left = visitsLeft(visit.round);
-    const before = statsOf(garage.parts, garage.augments);
+    const left = visitsLeft(visit.round, visit.rounds);
+    const before = statsOf(garage.parts, garage.augments, garage.bench);
     const able = before.abilities.length > 0;
     const armed = before.abilities.some((fitted) => WEAPONS.includes(fitted.ability.id));
     const waiting = garage.bench.length > 0 || garage.parts.length >= garage.slots;
@@ -558,14 +562,19 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     for (const id of offer) {
       const def = augmentById(id);
       let value = RW.augments[id] ?? 0;
-      if (def.emblem !== undefined) {
-        const key = def.emblem;
-        const was = before.leagues.find((set) => set.key === key)?.level ?? 0;
-        const now = statsOf(garage.parts, [...garage.augments, id]).leagues.find((set) => set.key === key)?.level ?? 0;
-        const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
-        const step =
-          now > was && usable ? (RW.sets[key][now - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0) : RA.emblemIdle;
-        value = step * (key === mind.house ? RB.houseSet : 1);
+      // What counts toward a set — an emblem, a Keystone, Reserves — is worth the steps it reaches.
+      if (def.emblem !== undefined || def.keystone !== undefined || def.reserves === true) {
+        const after = statsOf(garage.parts, [...garage.augments, id], garage.bench).leagues;
+        let steps = 0;
+        for (const set of after) {
+          const key = set.key;
+          const was = before.leagues.find((held) => held.key === key)?.level ?? 0;
+          const usable = !((key === 'forge' && !armed) || (key === 'helix' && !able));
+          if (set.level <= was || !usable) continue;
+          const step = (RW.sets[key][set.level - 1] as number) - (was > 0 ? (RW.sets[key][was - 1] as number) : 0);
+          steps += step * (key === mind.house ? RB.houseSet : 1);
+        }
+        value = steps > 0 ? steps : RA.emblemIdle;
       }
       // Money is worth what it would be spent on, for as long as there is season left to spend it in.
       if (def.gives?.income !== undefined) value += def.gives.income * (left / RA.perRace) * RW.creditPace;
@@ -575,6 +584,21 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
         value += def.gives.interest * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
       }
       if (def.slot === true) value += RW.slot[waiting ? 0 : 1] as number;
+      // A Supply Line's copies are worth what they would cost, now and at every stage end to come.
+      if (def.supply === true) {
+        const mod = supplyOf(garage);
+        const deliveries = 1 + Math.floor(Math.max(0, left - 1) / STAGE_RACES);
+        if (mod !== undefined) value += deliveries * costOf(mod) * RW.creditPace * Math.min(1, left / RA.creditsLife);
+      }
+      // Experience is worth what it would cost to buy, while there is anything left for a level to open.
+      if (def.gives?.study !== undefined && xpNeeded(garage) !== undefined) {
+        value += def.gives.study * (XP_COST / XP_BUY) * (left / RA.perRace) * RW.creditPace;
+      }
+      // A vault pays back more than went in: the difference, a race, to a ship that saves.
+      if (def.gives?.bank !== undefined) {
+        const more = def.gives.bank * ((def.gives.bankBack ?? 1) - 1);
+        value += more * (left / RA.perRace) * RW.creditPace * (mind.economy === 'saver' ? 1 : RA.interestIdle);
+      }
       value *= tilt(id);
       if (value > most) {
         most = value;
@@ -589,7 +613,7 @@ export function mindBrain(style: Style, league: League = STOCK_LEAGUE): Brain {
     augment,
     // Money on the road is for a rival that is short of it, with season left to spend it in.
     greed: (garage, visit) =>
-      garage.credits >= RB.flush || (q.spends === 1 && visitsLeft(visit.round) <= RB.spendFrom) ? 0 : mind.greed,
+      garage.credits >= RB.flush || (q.spends === 1 && visitsLeft(visit.round, visit.rounds) <= RB.spendFrom) ? 0 : mind.greed,
     nerve: mind.nerve,
     brakes: mind.brakes,
   };

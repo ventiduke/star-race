@@ -22,6 +22,9 @@ export const STATUS = {
   storm: 32,
   dock: 64,
   debris: 128,
+  /** At full momentum (Tempo), and running on money (Vault): a ring each under the ship. */
+  tempo: 256,
+  vault: 512,
 } as const;
 
 export type BurstKind =

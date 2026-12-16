@@ -262,6 +262,20 @@
   color: var(--ink);
   font-weight: 600;
 }
+.ss-con.rested {
+  border-left-color: var(--rule);
+}
+.ss-con.rested > b {
+  color: var(--ink);
+}
+.sh-season .sh-body h3 i {
+  margin-left: var(--s2);
+  font-style: normal;
+  letter-spacing: var(--ls-label);
+  color: var(--dim);
+  text-transform: none;
+  font-size: var(--t-micro);
+}
 /* The table stays in view while the other column is read down. */
 .ss-table {
   position: sticky;
@@ -496,6 +510,120 @@
   color: var(--ink) !important;
 }
 
+/* A contract in its last season says so in amber: not done by the end of it, it goes back in the deck. */
+.pc.last .pc-when,
+.gp-list li.last span {
+  color: var(--amber);
+}
+/* "season 1 of 2" is one thing: it goes to the next line whole, never split. */
+.pc-when {
+  white-space: nowrap;
+}
+.pp-aside b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- Contracts during a season: a round's sheet, and the garage's strip ---- */
+
+/* One line on every round's sheet: the three, each with how far it has got. */
+.res-pacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  margin-bottom: var(--s2);
+  padding: var(--s1) var(--s3);
+  border-left: 3px solid var(--gold);
+  background: var(--plate);
+  font-size: var(--t-label);
+  line-height: 1.3;
+  color: var(--soft);
+}
+.res-pacts > b {
+  font: 700 var(--t-micro) / 1.3 var(--display);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.res-pacts span {
+  white-space: nowrap;
+}
+.res-pacts em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ink);
+}
+.res-pacts .done {
+  color: var(--gold);
+}
+.res-pacts .now {
+  font-weight: 700;
+}
+/* The garage's strip: a line each, what it wants beside how far it has got. */
+.gp-list {
+  list-style: none;
+  margin: var(--s1) 0 0;
+  padding: 0;
+}
+.gp-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px auto auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: 1px 0;
+  font-size: var(--t-label);
+  line-height: 1.25;
+}
+.gp-list li span {
+  min-width: 0;
+  color: var(--soft);
+}
+.gp-list li b {
+  margin: 0;
+  font: 700 var(--t-label) var(--display);
+  letter-spacing: var(--ls-name);
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.gp-list li.done b {
+  color: var(--gold);
+}
+.gp-list u {
+  height: 4px;
+  background: linear-gradient(to right, var(--gold) var(--fill), var(--plate-2) var(--fill));
+}
+.gp-list em {
+  min-width: 2.6em;
+  text-align: right;
+  font: 700 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.gp-list li.done em {
+  color: var(--gold);
+}
+/* What it pays in this league, done or not: gold once it is done, quieter until then. */
+.gp-list .gp-pay {
+  min-width: 2.2em;
+  text-align: right;
+  font: 700 var(--t-label) / 1 var(--display);
+  font-style: normal;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.gp-list li.done .gp-pay {
+  color: var(--gold);
+}
+/* A phone 320 px tall: the three contracts are all seen and the ship keeps its size; the hull and the league under
+   them scroll, as the strip always does past its height, rather than squeeze the drawing above. */
+@media (max-height: 359px) {
+  .inspect.pacts {
+    max-height: 86px;
+  }
+}
+
 /* --- The profile sheet ------------------------------------------------------ */
 
 .pf-recs {
@@ -568,4 +696,12 @@
   background: var(--plate-2);
   color: var(--gold);
   border: 1px solid var(--gold);
+}
+
+/* From the home screen a tier not reached is a button: a tap tries it on the ship there. */
+button.pt.peekable {
+  cursor: zoom-in;
+}
+button.pt.peekable:active {
+  filter: brightness(1.15);
 }

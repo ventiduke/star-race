@@ -22,10 +22,12 @@ ${LADDER.map((script) => `  ${script.padEnd(15)} ${SCRIPT_SAYS[script]}`).join('
 
   --scripts A,B   which of them to run (default: all of them, in that order)
   --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle)
-  --league L      how well the rivals shop: rookie, club or works (default club)`;
+  --league L      how well the rivals shop: rookie, club or works (default club)
+  --length L      full or sprint (default full)`;
 
 tool(async () => {
-  const cli = readCli(HELP, 200, { scripts: LADDER.join(','), hull: '', league: '' });
+  const cli = readCli(HELP, 200, { scripts: LADDER.join(','), hull: '', league: '', length: '' });
+  const length = (cli.own.length as string) === 'sprint' ? 'sprint' : 'full';
   const scripts = (cli.own.scripts as string).split(',').map((s) => s.trim()).filter((s) => s.length > 0);
   for (const script of scripts) {
     if (!(LADDER as readonly string[]).includes(script)) {
@@ -36,11 +38,11 @@ tool(async () => {
   const rows: LadderRow[] = [];
   for (const script of scripts) {
     const records = await runSeasons<LadderRecord>({
-      task: 'ladder', params: { script, hull: cli.own.hull as string, league: cli.own.league as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
+      task: 'ladder', params: { script, hull: cli.own.hull as string, league: cli.own.league as string, length: cli.own.length as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker(script),
     });
-    rows.push(summariseLadder(script, records));
+    rows.push(summariseLadder(script, records, length));
   }
-  console.log(`arena:ladder — ${sayRun(cli)}${cli.own.league === "" ? "" : `; the ${cli.own.league as string} league`}; each script in the player's seat against the nine rivals.\n`);
-  console.log(sayLadder(rows));
+  console.log(`arena:ladder — ${sayRun(cli)}${cli.own.league === "" ? "" : `; the ${cli.own.league as string} league`}${length === 'sprint' ? '; sprints' : ''}; each script in the player's seat against the nine rivals.\n`);
+  console.log(sayLadder(rows, length));
   writeJson(cli.json, rows);
 });

@@ -85,7 +85,7 @@ describe('numbers that have to agree', () => {
     expect(SOLO_PRIZE.length).toBeLessThanOrEqual(FIELD);
     // Rivals enough to fill the grid beside the player, each with a style there is.
     expect(RIVALS.length).toBeGreaterThanOrEqual(FIELD - 1);
-    for (const rival of RIVALS) expect(STYLES[rival.style]).toBeDefined();
+    for (const rival of RIVALS) if (rival.style !== 'wild') expect(STYLES[rival.style]).toBeDefined();
     expect(new Set(RIVALS.map((rival) => rival.id)).size).toBe(RIVALS.length);
   });
 

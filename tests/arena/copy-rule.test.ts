@@ -26,6 +26,7 @@ import {
   sellLoose,
   sellsFor,
   stow,
+  supplyOf,
   takeAugment,
   takesMod,
   unlockBench,
@@ -366,16 +367,31 @@ function walk(seed: number, tally: Tally, probe = true, reload = false): Garage 
       books.credits += pay;
       given += pay;
       g = gainXp(g, 2);
+      // The one payout that moves a copy: a Supply Line, taken, hands over a copy of the mod nearest its next
+      // star (`supplyOf`) — by the rule, like any copy given — and nothing else moves.
+      let places = before;
       if (rng.unitInterval() < 0.15) {
         const id = (AUGMENTS[pick(AUGMENTS.length)] as (typeof AUGMENTS)[number]).id;
+        const sent = !g.augments.includes(id) && augmentById(id).supply === true ? supplyOf(g) : undefined;
         if (!g.augments.includes(id)) {
           books.credits += augmentById(id).credits ?? 0;
           given += augmentById(id).credits ?? 0;
         }
+        const pre = g;
         g = takeAugment(g, id);
+        if (sent !== undefined) {
+          const lands = ruleSays(pre, sent);
+          if (lands === undefined) fail(step, `a Supply Line sent ${sent}, which has nowhere to go`);
+          const wrong = wrongLanding(pre, g, sent, lands as Exclude<Lands, undefined>);
+          if (wrong !== undefined) fail(step, `a Supply Line's ${sent} should land on ${String(lands)}: ${wrong}`);
+          books.held.set(sent, (books.held.get(sent) ?? 0) + 1);
+          books.taken += 1;
+          places = g;
+          count(`supplied: ${String(lands)}`);
+        }
       }
       g = reroll(g, seed, true);
-      if (!samePlaces(g, before)) fail(step, 'a payout moved a mod or a spare');
+      if (!samePlaces(g, places)) fail(step, 'a payout moved a mod or a spare');
     }
 
     // The books, to the credit and to the copy.
@@ -712,11 +728,28 @@ describe('a part won in the dash is one copy, by the rule', () => {
     const kinds: Tally = {};
     // A person in the seat for two seasons they last the whole of; a rival's brain there for the rest, so that
     // nobody's being cut ends the season early — the dash is held either way, and handed over from here.
-    // The person's seasons are the two of the first thirteen in which they win a part with a slot free: a rival
-    // never has one (none in a hundred prizes), so "onto the ship" is seen only there. Which seasons those are
-    // moves when the rivals are retuned — it was 16838 until Club's rivals had favourites — and the closing
-    // lines of this test say so when it does.
-    for (const [seed, person] of [[80190, true], [96028, true], [1000, false], [8919, false], [24757, false]] as const) {
+    // The person's seasons are two they last the whole of, one of them a season in which they win a part with a
+    // slot free: a rival never has one (none in a hundred prizes), so "onto the ship" is seen only there. Which
+    // seasons those are moves when the rivals are retuned — it was 16838 until Club's rivals had favourites, then
+    // 80190 and 96028 until there were six factions — and the closing lines of this test say so when it does.
+    // With six, and the rivals valuing the six-piece sets, a person shopping as a racer lasts the season in none of
+    // the first thirteen and wins a part with a slot free in a season they last in none of the first sixty: the
+    // first two that do both were seasons 69 and 72 (547411, 571168). With nine rivals drawn from twelve each season,
+    // a racer lasts the season in about one in four, and the first to win a part with a slot free is season 13
+    // (103947); season 72 still lasts. With the eight augments of 2026-12-15 season 72 no longer does; 103947 still
+    // lasts and wins one, and so does season 34 (270246), the next that both lasts and wins a part with a slot free.
+    // With weapons that slow and a Forge and Helix set for every ship (2026-12-15, later), 103947 is cut at race
+    // twelve: of the first hundred seasons the racer lasts seventeen, and four of them win a part with a slot free —
+    // seasons 38 and 44 (301922, 349436) are the first two. With Tempo's and Vault's sets raised and the Vault works
+    // spending, it lasts nineteen and only season 99 (784981) wins one; 38 still lasts. With the Forge set made plating
+    // and Rookie retuned, of the first 160 it lasts 37, and seasons 39 and 69 (309841, 547411) are the first two
+    // that also win a part with a slot free. With a quarter off every weapon's damage and experience at six credits
+    // (2026-12-16), 547411 is cut at race eight; of the first 200 the racer lasts 39, and seasons 29, 81 and 135
+    // (230651, 642439, 1070065) are the first three that also win a part with a slot free; 309841 still lasts. With the
+    // Missile Rack's damage back up a little and the Bounty Hook quicker, 230651 is cut at race twelve; of the first
+    // 183 the racer lasts 49, and seasons 105, 135 and 182 (832495, 1070065, 1442258) are the first three that also
+    // win a part with a slot free; 309841 still lasts.
+    for (const [seed, person] of [[309841, true], [1070065, true], [1000, false], [8919, false], [24757, false]] as const) {
       const tag = `seed ${seed}`;
       const gifted = new Map<string, Garage>();
       const brains = watching(stockBrains, seen, tag, gifted);
@@ -745,7 +778,17 @@ describe('a part won in the dash is one copy, by the rule', () => {
               credits += take.amount;
               earned += take.amount;
             }
-            if (take.kind === 'part') {
+            // A Supply Line held delivers at the stage end too, after the prize: the prize lands by the rule, then a
+            // copy of the mod nearest its next star does, and that is all that moves.
+            if (was.garage.augments.some((id) => augmentById(id).supply === true)) {
+              const prized = take.kind === 'part' ? gain(was.garage, take.part as string) : was.garage;
+              const sent = supplyOf(prized);
+              expect(samePlaces(now, sent === undefined ? prized : gain(prized, sent)), at).toBe(true);
+              if (take.kind === 'part' && ruleSays(was.garage, take.part as string) === undefined) {
+                credits += priceOf(take.part as string);
+                earned += priceOf(take.part as string);
+              }
+            } else if (take.kind === 'part') {
               const id = take.part as string;
               expect(take.amount, at).toBe(priceOf(id));
               const lands = ruleSays(was.garage, id);

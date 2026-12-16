@@ -10,15 +10,15 @@
 
 import { STYLES, type Style } from '../../src/arena/sim/bots';
 import { setsOf, starsOf } from '../../src/arena/sim/build';
-import { ARENA, ringPlan } from '../../src/arena/sim/circuit';
+import { ARENA, ringPlan, stageOf } from '../../src/arena/sim/circuit';
 import { AUGMENTS } from '../../src/arena/sim/augments';
 import { benchUsed, costOf, garageStats } from '../../src/arena/sim/garage';
 import { LEAGUE_IDS, signatureOf, type League } from '../../src/arena/sim/brain';
 import { HULL_IDS, type HullId } from '../../src/arena/sim/hulls';
 import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { estimateLap } from '../../src/arena/sim/route';
-import { newSeason, playRound, soloDue, standings, type Season } from '../../src/arena/sim/season';
-import { CUT_AFTER, FIELD, PACING_LAPS, ROUNDS, STAGE_RACES } from '../../src/arena/sim/tuning';
+import { isWild, newSeason, playRound, RIVALS, shapeOf, soloDue, standings, type Season } from '../../src/arena/sim/season';
+import { FIELD, PACING_LAPS, ROUNDS, SEASON_LENGTHS, SEASON_SHAPES, STAGE_RACES, type SeasonLength } from '../../src/arena/sim/tuning';
 import { foldSums, meanSe, share, type Est } from './stats';
 
 export interface CensusParams {
@@ -28,6 +28,8 @@ export interface CensusParams {
   readonly hull?: string;
   /** The league the rivals shop in. The default league, if not said. */
   readonly league?: string;
+  /** How long the season is: full or sprint. A full one, if not said. */
+  readonly length?: string;
 }
 
 /** The race (from 0) on whose grid a rival's signature is counted, and the one its ship is read at. */
@@ -55,7 +57,7 @@ type EconSums = {
   three: number;
 };
 type PartSums = { carried: number; carried3: number; place: number; end: number; end3: number; champion: number };
-type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number };
+type SetSums = { two: number; twoPlace: number; four: number; fourPlace: number; six: number; sixPlace: number; endTwo: number; endFour: number; endSix: number };
 type AugmentSums = { taken: number; rank: number; champion: number };
 type HealthSums = { races: number; winnerTime: number; spread: number; dashTakes: number; dashLeft: number; shipRaces: number };
 type CensusSums = {
@@ -91,6 +93,13 @@ export function leagueAsked(league: string | undefined): League | undefined {
   return league as League;
 }
 
+/** A length of season named on a command line: full or sprint, or nothing said. */
+export function lengthAsked(length: string | undefined): SeasonLength | undefined {
+  if (length === undefined || length === '') return undefined;
+  if (!(SEASON_LENGTHS as readonly string[]).includes(length)) throw new Error(`No such length: ${length}. There are: ${SEASON_LENGTHS.join(', ')}`);
+  return length as SeasonLength;
+}
+
 /** A hull named on a command line: one of the three, or nothing said. */
 export function hullAsked(hull: string | undefined): HullId | undefined {
   if (hull === undefined || hull === '') return undefined;
@@ -109,7 +118,14 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
   if (STYLES[seat] === undefined) throw new Error(`No such style: ${params.seat}`);
   const hull = hullAsked(params.hull);
   const league = leagueAsked(params.league);
-  let season: Season = newSeason(seed, { style: seat, ...(hull === undefined ? {} : { hull }), ...(league === undefined ? {} : { league }) });
+  const length = lengthAsked(params.length);
+  let season: Season = newSeason(seed, {
+    style: seat,
+    ...(hull === undefined ? {} : { hull }),
+    ...(league === undefined ? {} : { league }),
+    ...(length === undefined ? {} : { length }),
+  });
+  const shape = shapeOf(season);
   const who: Record<string, string> = {};
   const cut: Record<string, number> = {};
   const racer: Record<string, RacerSums> = {};
@@ -121,14 +137,14 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       races: 0, place: 0, wrecks: 0, wide: 0, income: 0, forkRaces: 0, navRaces: 0,
       soloRuns: 0, soloPlace: 0, soloPay: 0, dashRuns: 0, dashLeft: 0,
       endCredits: 0, slots: 0, mods: 0, stars: 0,
-      stage: Array.from({ length: ROUNDS / STAGE_RACES }, () => 0),
+      stage: Array.from({ length: shape.stages.length }, () => 0),
     };
   }
   const economy: Record<string, EconSums> = {};
   const parts: Record<string, PartSums> = {};
   for (const part of PARTS) parts[part.id] = { carried: 0, carried3: 0, place: 0, end: 0, end3: 0, champion: 0 };
   const sets: Record<string, SetSums> = {};
-  for (const faction of FACTIONS) sets[faction] = { two: 0, twoPlace: 0, four: 0, fourPlace: 0, endTwo: 0, endFour: 0 };
+  for (const faction of FACTIONS) sets[faction] = { two: 0, twoPlace: 0, four: 0, fourPlace: 0, six: 0, sixPlace: 0, endTwo: 0, endFour: 0, endSix: 0 };
   const augments: Record<string, AugmentSums> = {};
   for (const augment of AUGMENTS) augments[augment.id] = { taken: 0, rank: 0, champion: 0 };
   const health: HealthSums = { races: 0, winnerTime: 0, spread: 0, dashTakes: 0, dashLeft: 0, shipRaces: 0 };
@@ -208,8 +224,8 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       row.wrecks += report?.wrecks ?? 0;
       row.wide += report?.wide ?? 0;
       row.income += paid;
-      (row.stage as number[])[Math.floor(result.round / STAGE_RACES)] =
-        ((row.stage as number[])[Math.floor(result.round / STAGE_RACES)] ?? 0) + (result.scored[ship] ?? 0);
+      (row.stage as number[])[stageOf(result.round, shape)] =
+        ((row.stage as number[])[stageOf(result.round, shape)] ?? 0) + (result.scored[ship] ?? 0);
       if (forked) {
         row.forkRaces += 1;
         row.navRaces += (result.race.stats[ship]?.nav ?? 0) > 0 ? 1 : 0;
@@ -224,7 +240,7 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         tally.carried3 += starsOf(part.copies) === 3 ? 1 : 0;
         tally.place += at;
       }
-      for (const league of setsOf(entrant.parts, entrant.augments ?? []).leagues) {
+      for (const league of setsOf(entrant.parts, entrant.augments ?? [], entrant.bench ?? []).leagues) {
         const tally = sets[league.key] as SetSums;
         if (league.level === 1) {
           tally.two += 1;
@@ -232,10 +248,13 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
         } else if (league.level === 2) {
           tally.four += 1;
           tally.fourPlace += at;
+        } else if (league.level >= 3) {
+          tally.six += 1;
+          tally.sixPlace += at;
         }
       }
     });
-    if (result.round === STAGE_RACES - 1) stageLeader = standings(result.season)[0]?.id ?? '';
+    if (result.round === (shape.stages[0]?.races ?? STAGE_RACES) - 1) stageLeader = standings(result.season)[0]?.id ?? '';
     for (const take of result.dash?.takes ?? []) {
       const row = racer[take.id] as RacerSums;
       row.dashRuns += 1;
@@ -263,10 +282,11 @@ export function censusSeason(seed: number, _index: number, params: CensusParams)
       tally.end3 += starsOf(part.copies) === 3 ? 1 : 0;
       tally.champion += i === 0 ? 1 : 0;
     }
-    for (const league of setsOf(r.garage.parts, r.garage.augments).leagues) {
+    for (const league of setsOf(r.garage.parts, r.garage.augments, r.garage.bench).leagues) {
       const tally = sets[league.key] as SetSums;
       tally.endTwo += league.level >= 1 ? 1 : 0;
       tally.endFour += league.level >= 2 ? 1 : 0;
+      tally.endSix += league.level >= 3 ? 1 : 0;
     }
     for (const id of r.garage.augments) {
       const tally = augments[id];
@@ -294,9 +314,11 @@ export interface StyleRow {
   readonly id: string;
   readonly style: string;
   readonly label: string;
+  /** The share of seasons it was on the grid: nine of the twelve rivals are drawn for each. Everything below is of those seasons. */
+  readonly flew: number;
   readonly titles: Est;
   readonly finalFour: Est;
-  /** Cut at each of `CUT_AFTER`, in order. */
+  /** Cut at each cut of the season's length (`CensusSummary.length`), in order. */
   readonly cut: readonly Est[];
   readonly rank: Est;
   readonly points: Est;
@@ -323,10 +345,12 @@ export interface StyleRow {
 
 export interface CensusSummary {
   readonly seasons: number;
+  /** Full seasons or sprints: which cuts `StyleRow.cut` is of. */
+  readonly length: SeasonLength;
   readonly from: number;
   readonly seat: string;
   readonly styles: readonly StyleRow[];
-  /** `matrix[a][b]`: the share of seasons a finished above b. */
+  /** `matrix[a][b]`: of the seasons both were drawn for, the share a finished above b. */
   readonly matrix: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly economy: readonly {
     event: string; ships: number; credits: number; mods: number; stars: number; slots: number; bench: number;
@@ -342,7 +366,7 @@ export interface CensusSummary {
     end: number; end3: number; champion: number;
   }[];
   readonly sets: readonly {
-    faction: string; two: number; twoPlace: number; four: number; fourPlace: number; endTwo: number; endFour: number;
+    faction: string; two: number; twoPlace: number; four: number; fourPlace: number; six: number; sixPlace: number; endTwo: number; endFour: number; endSix: number;
   }[];
   readonly augments: readonly { id: string; name: string; kind: string; taken: number; rank: number; champion: number }[];
   readonly health: {
@@ -357,28 +381,42 @@ export interface CensusSummary {
   };
 }
 
+/** A racer by its style — except the wildcard, whose style is whatever house the season dealt it. */
 const labelOf = (id: string, style: string): string =>
-  `${STYLES[style as Style]?.label ?? style}${id === 'player' ? ' (seat)' : ''}`;
+  isWild(id) ? 'Wildcard' : `${STYLES[style as Style]?.label ?? style}${id === 'player' ? ' (seat)' : ''}`;
 
-export function summariseCensus(records: readonly CensusRecord[], from: number, seat: string): CensusSummary {
+/** Every racer seen in any season, the seat first and the rivals in roster order. */
+const idsOf = (records: readonly CensusRecord[]): string[] => {
+  const seen = new Set(records.flatMap((r) => Object.keys(r.who)));
+  const order = ['player', ...RIVALS.map((rival) => rival.id)];
+  return [...order.filter((id) => seen.has(id)), ...[...seen].filter((id) => !order.includes(id)).sort()];
+};
+
+export function summariseCensus(records: readonly CensusRecord[], from: number, seat: string, length: SeasonLength = 'full'): CensusSummary {
+  const cuts = SEASON_SHAPES[length].cutAfter;
   const seasons = records.length;
   const first = records[0];
   if (first === undefined) throw new Error('No seasons to summarise');
   const total = foldSums(records.map((r) => r.sums)) as CensusSums;
-  const ids = Object.keys(first.who);
+  const ids = idsOf(records);
   const div = (a: number, b: number): number => (b === 0 ? NaN : a / b);
 
+  // A rival is counted over the seasons it was drawn for: its titles are of those, and so is everything else.
   const styles: StyleRow[] = ids.map((id) => {
     const sums = total.racer[id] as RacerSums;
+    const flown = records.filter((r) => r.who[id] !== undefined);
+    const n = flown.length;
+    const style = (flown[0] ?? first).who[id] as string;
     return {
       id,
-      style: first.who[id] as string,
-      label: labelOf(id, first.who[id] as string),
-      titles: share(records.filter((r) => r.rank[id] === 1).length, seasons),
-      finalFour: share(records.filter((r) => r.cut[id] === 0).length, seasons),
-      cut: CUT_AFTER.map((round) => share(records.filter((r) => r.cut[id] === round).length, seasons)),
-      rank: meanSe(records.map((r) => r.rank[id] as number)),
-      points: meanSe(records.map((r) => r.points[id] as number)),
+      style: isWild(id) ? 'wild' : style,
+      label: labelOf(id, style),
+      flew: n / seasons,
+      titles: share(flown.filter((r) => r.rank[id] === 1).length, n),
+      finalFour: share(flown.filter((r) => r.cut[id] === 0).length, n),
+      cut: cuts.map((round) => share(flown.filter((r) => r.cut[id] === round).length, n)),
+      rank: meanSe(flown.map((r) => r.rank[id] as number)),
+      points: meanSe(flown.map((r) => r.points[id] as number)),
       place: div(sums.place, sums.races),
       wrecks: div(sums.wrecks, sums.races),
       wide: div(sums.wide, sums.races),
@@ -387,11 +425,11 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       soloPlace: div(sums.soloPlace, sums.soloRuns),
       soloPay: div(sums.soloPay, sums.soloRuns),
       dashLeft: div(sums.dashLeft, sums.dashRuns),
-      endCredits: sums.endCredits / seasons,
-      slots: sums.slots / seasons,
-      mods: sums.mods / seasons,
-      stars: sums.stars / seasons,
-      stage: sums.stage.map((points) => points / seasons),
+      endCredits: div(sums.endCredits, n),
+      slots: div(sums.slots, n),
+      mods: div(sums.mods, n),
+      stars: div(sums.stars, n),
+      stage: sums.stage.map((points) => div(points, n)),
       signature: div(sums.sig2, sums.sigShips),
       mix: sums.mix.map((mods) => div(mods, sums.mixShips)),
     };
@@ -411,7 +449,10 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
   for (const a of ids) {
     const row: Record<string, number> = {};
     for (const b of ids) {
-      if (a !== b) row[b] = records.filter((r) => (r.rank[a] as number) < (r.rank[b] as number)).length / seasons;
+      if (a === b) continue;
+      // Of the seasons both were drawn for.
+      const both = records.filter((r) => r.rank[a] !== undefined && r.rank[b] !== undefined);
+      row[b] = div(both.filter((r) => (r.rank[a] as number) < (r.rank[b] as number)).length, both.length);
     }
     matrix[a] = row;
   }
@@ -432,6 +473,7 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
   const shipRaces = total.health.shipRaces;
   return {
     seasons,
+    length,
     from,
     seat,
     styles,
@@ -449,7 +491,8 @@ export function summariseCensus(records: readonly CensusRecord[], from: number, 
       const s = total.sets[faction] as SetSums;
       return {
         faction, two: s.two / shipRaces, twoPlace: div(s.twoPlace, s.two), four: s.four / shipRaces,
-        fourPlace: div(s.fourPlace, s.four), endTwo: s.endTwo / (seasons * FIELD), endFour: s.endFour / (seasons * FIELD),
+        fourPlace: div(s.fourPlace, s.four), six: s.six / shipRaces, sixPlace: div(s.sixPlace, s.six),
+        endTwo: s.endTwo / (seasons * FIELD), endFour: s.endFour / (seasons * FIELD), endSix: s.endSix / (seasons * FIELD),
       };
     }),
     augments: AUGMENTS.map((augment) => {

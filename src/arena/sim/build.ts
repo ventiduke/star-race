@@ -12,7 +12,7 @@
 import { augmentById } from './augments';
 import { effectAt, foldEffects, type Effect } from './effect';
 import { FACTIONS, partById, type Ability, type Faction, type PartClass, type PartDef } from './parts';
-import { COPIES_FOR, FACTION_SETS, SET_SIZES } from './tuning';
+import { COPIES_FOR, FACTION_SETS, SET_ADDS, SET_SIZES } from './tuning';
 
 /** A mod, and how many copies have gone into it: one for one star, and three more — its spares — for each star after. */
 export interface Owned {
@@ -50,7 +50,7 @@ export interface SetState<K extends string = string> {
   readonly key: K;
   /** Parts aboard, plus any emblem. */
   readonly count: number;
-  /** 0 for none; otherwise how many of `SET_SIZES` it has reached — 1 for the two-piece, 2 for the four-piece. */
+  /** 0 for none; otherwise how many of `SET_SIZES` it has reached — 1 for the two-piece, 2 for the four, 3 for the six. */
   readonly level: number;
   /** Parts still wanted for the next level, or 0 at the top. */
   readonly toNext: number;
@@ -99,28 +99,70 @@ export interface ShipStats {
   readonly sling: number;
   readonly slingTime: number;
   readonly debris: number;
+  readonly chain: number;
+  readonly pierce: boolean;
+  readonly ward: boolean;
+  readonly slipstream: boolean;
+  readonly tempo: number;
+  readonly build: number;
+  readonly keep: number;
+  readonly launch: number;
+  readonly brace: number;
+  readonly carry: boolean;
+  readonly reserve: number;
+  readonly hoard: number;
+  readonly insure: number;
+  readonly bounty: number;
+  readonly climb: number;
+  readonly study: number;
+  readonly bank: number;
+  readonly bankBack: number;
+  readonly uncapped: boolean;
+  /** Whether a wreck restarts at full speed (Hot Restart). */
+  readonly relaunch: boolean;
+  /** Top speed, as a share, while running in the back half of the field (Underdog). */
+  readonly chase: number;
+  /** Helix: surges anyway after `SPARK_EVERY` seconds without one. */
+  readonly spark: boolean;
   readonly abilities: readonly FittedAbility[];
   /** How many parts of each type are aboard. A type is what a part does; it pays nothing by itself. */
   readonly types: Readonly<Record<PartClass, number>>;
-  /** The four factions, in order: the sets. */
+  /** The factions, in order: the sets. */
   readonly leagues: readonly SetState<Faction>[];
 }
 
-/** How many of each type and faction are aboard. Each part counts once, whatever its stars. */
+/**
+ * How many of each type and faction are aboard. Each part counts once, whatever its stars.
+ *
+ * Toward a set, besides the parts: an emblem counts as one more of its
+ * faction; with Reserves, every mod on the bench counts toward its faction
+ * (`bench`; its stats stay on the bench, and so does its type); and with a
+ * Keystone, whichever set the ship then holds most of counts `keystone` more —
+ * the first in `FACTIONS` order, if two are level.
+ */
 export function tally(
   parts: readonly Owned[],
   augments: readonly string[] = [],
+  bench: readonly Owned[] = [],
 ): { types: Record<PartClass, number>; factions: Record<Faction, number> } {
   const types: Record<PartClass, number> = { drive: 0, aero: 0, bulwark: 0, arms: 0, tech: 0, nav: 0 };
-  const factions: Record<Faction, number> = { helix: 0, forge: 0, aegis: 0, drift: 0 };
+  const factions = Object.fromEntries(FACTIONS.map((faction) => [faction, 0])) as Record<Faction, number>;
   for (const owned of parts) {
     const part = partById(owned.id);
     types[part.cls] += 1;
     factions[part.faction] += 1;
   }
-  for (const id of augments) {
-    const mark = augmentById(id).emblem;
-    if (mark !== undefined) factions[mark] += 1;
+  const held = augments.map(augmentById);
+  for (const augment of held) {
+    if (augment.emblem !== undefined) factions[augment.emblem] += 1;
+  }
+  if (held.some((augment) => augment.reserves === true)) {
+    for (const owned of bench) factions[partById(owned.id).faction] += 1;
+  }
+  const keystone = held.reduce((sum, augment) => sum + (augment.keystone ?? 0), 0);
+  if (keystone > 0) {
+    const most = FACTIONS.reduce((best, faction) => (factions[faction] > factions[best] ? faction : best), FACTIONS[0] as Faction);
+    if (factions[most] > 0) factions[most] += keystone;
   }
   return { types, factions };
 }
@@ -140,14 +182,28 @@ function stateOf<K extends string>(key: K, count: number): SetState<K> {
 export function setsOf(
   parts: readonly Owned[],
   augments: readonly string[] = [],
+  bench: readonly Owned[] = [],
 ): { leagues: SetState<Faction>[] } {
-  const { factions } = tally(parts, augments);
+  const { factions } = tally(parts, augments, bench);
   return { leagues: FACTIONS.map((faction) => stateOf(faction, factions[faction])) };
 }
 
-/** What a set gives at a level, from 1; nothing at 0. A level replaces the one below it: it does not stack on it. */
-export const setEffect = (faction: Faction, level: number): Effect | undefined =>
-  level > 0 ? (FACTION_SETS[faction][level - 1] as Effect | undefined) : undefined;
+/**
+ * What a set gives at a level, from 1; nothing at 0. A level replaces the one
+ * below it — except one that `SET_ADDS` says comes on top of it, the six,
+ * which is given with the level below it, that first.
+ */
+export function setEffects(faction: Faction, level: number): Effect[] {
+  const levels: readonly Effect[] = FACTION_SETS[faction];
+  if (level <= 0 || level > levels.length) return [];
+  let k = level - 1;
+  const effects: Effect[] = [levels[k] as Effect];
+  while (k > 0 && SET_ADDS[k] === true) {
+    k -= 1;
+    effects.unshift(levels[k] as Effect);
+  }
+  return effects;
+}
 
 /**
  * Everything aboard that gives, in the order it is folded: each part at its
@@ -156,10 +212,7 @@ export const setEffect = (faction: Faction, level: number): Effect | undefined =
  */
 export function effectsAboard(parts: readonly Owned[], augments: readonly string[], leagues: readonly SetState<Faction>[]): Effect[] {
   const effects: Effect[] = parts.map(effectOf);
-  for (const league of leagues) {
-    const effect = setEffect(league.key, league.level);
-    if (effect !== undefined) effects.push(effect);
-  }
+  for (const league of leagues) effects.push(...setEffects(league.key, league.level));
   for (const id of augments) {
     const gives = augmentById(id).gives;
     if (gives !== undefined) effects.push(gives);
@@ -167,7 +220,8 @@ export function effectsAboard(parts: readonly Owned[], augments: readonly string
   return effects;
 }
 
-export function statsOf(parts: readonly Owned[], augments: readonly string[] = []): ShipStats {
+/** A ship: what its parts, its sets and its augments come to. `bench` counts toward a set only with Reserves (`tally`). */
+export function statsOf(parts: readonly Owned[], augments: readonly string[] = [], bench: readonly Owned[] = []): ShipStats {
   const abilities: FittedAbility[] = [];
   parts.forEach((owned, slot) => {
     const part = partById(owned.id);
@@ -176,7 +230,7 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     abilities.push({ slot, part, ability: part.ability, stars, power: part.ability.power[stars - 1] as number });
   });
 
-  const { leagues } = setsOf(parts, augments);
+  const { leagues } = setsOf(parts, augments, bench);
   const { types } = tally(parts);
   const t = foldEffects(effectsAboard(parts, augments, leagues));
 
@@ -213,6 +267,28 @@ export function statsOf(parts: readonly Owned[], augments: readonly string[] = [
     sling: t.sling,
     slingTime: t.slingTime,
     debris: t.debris,
+    chain: t.chain,
+    pierce: t.pierce,
+    ward: t.ward,
+    slipstream: t.slipstream,
+    tempo: t.tempo,
+    build: t.build,
+    keep: t.keep,
+    launch: t.launch,
+    brace: t.brace,
+    carry: t.carry,
+    reserve: t.reserve,
+    hoard: t.hoard,
+    insure: t.insure,
+    bounty: t.bounty,
+    climb: t.climb,
+    study: t.study,
+    bank: t.bank,
+    bankBack: t.bankBack,
+    uncapped: t.uncapped,
+    relaunch: t.relaunch,
+    chase: t.chase,
+    spark: t.spark,
     abilities,
     types,
     leagues,

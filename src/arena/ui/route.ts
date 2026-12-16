@@ -19,9 +19,9 @@ import { growthOf, legalPlan, stageOf, stretchOf, type Arm, type Fork, type Layo
 import type { Garage } from '../sim/garage';
 import { partById } from '../sim/parts';
 import { readArms, type ArmReading } from '../sim/route';
-import { rivalPlan, type Rehearsal, type Season } from '../sim/season';
+import { rivalPlan, shapeOf, type Rehearsal, type Season } from '../sim/season';
 import { OBSTACLE_ASKS, OBSTACLE_NAME, type Strip } from '../sim/strip';
-import { SIM_COST, SIM_RACES, SOLO_PRIZE, STAGE_END } from '../sim/tuning';
+import { FULL_SEASON, SIM_COST, SIM_RACES, SOLO_PRIZE, type SeasonShape } from '../sim/tuning';
 import { CREDIT } from './icons';
 
 const RING_COLOUR = '#9fd4e8';
@@ -63,8 +63,8 @@ export function outingsOf(layout: Layout, plan: readonly number[] | undefined): 
 }
 
 /** What the Route button says under its name. */
-export function routeLine(layout: Layout, stats: ShipStats, garage: Garage): string {
-  if (layout.forks.length === 0) return `forks after race ${STAGE_END[0]}`;
+export function routeLine(layout: Layout, stats: ShipStats, garage: Garage, shape: SeasonShape = FULL_SEASON): string {
+  if (layout.forks.length === 0) return `forks after race ${shape.stageEnd[0]}`;
   if (stats.nav <= 0) return 'no nav · at random';
   const taken = outingsOf(layout, garage.plan);
   return taken.length === 0 ? 'the ring' : taken.map(shortName).join(' · ');
@@ -314,11 +314,12 @@ export function routeHtml(
   };
 
   // What the season has dealt, and when it deals again.
-  const stage = stageOf(season.round);
-  const nextCut = STAGE_END[stage];
+  const shape = shapeOf(season);
+  const stage = stageOf(season.round, shape);
+  const nextCut = shape.stageEnd[stage];
   const again = nextCut === undefined ? 'The last deal of the season.' : `Dealt again after race ${nextCut}.`;
   const grows = !forked
-    ? `Only the ring until race ${nextCut ?? STAGE_END[0]} is run. At the end of every stage the circuit is dealt forks: new roads, different each time.`
+    ? `Only the ring until race ${nextCut ?? shape.stageEnd[0]} is run. At the end of every stage the circuit is dealt forks: new roads, different each time.`
     : `${layout.forks.length} ${layout.forks.length === 1 ? 'fork' : 'forks'} this stage. ${again}`;
   const onBench = benched[0];
   // What the circuit is made of, which is what a ship is built for: it is said on this sheet and nowhere else.

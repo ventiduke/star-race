@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { STYLES } from '../../src/arena/sim/bots';
 import { builtOf, costOf, newGarage, waitingOf, type Garage } from '../../src/arena/sim/garage';
 import { PARTS as PART_LIST } from '../../src/arena/sim/parts';
-import { newSeason } from '../../src/arena/sim/season';
-import { COPIES_FOR, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
+import { newSeason, RIVALS } from '../../src/arena/sim/season';
+import { COPIES_FOR, FIELD, RIVAL_WEIGHTS, WIDE_CHANCE } from '../../src/arena/sim/tuning';
 import { BASELINE_FILE, PAGE_FILE, baselineText, compare, readBaseline } from '../../scripts/arena/baseline';
 import { censusSeason, summariseCensus } from '../../scripts/arena/census';
-import { LADDER, ladderAugment, ladderShop, saysPace, type LadderRecord } from '../../scripts/arena/ladder';
+import { LADDER, ladderAugment, ladderSeason, ladderShop, saysPace, summariseLadder, type LadderRecord } from '../../scripts/arena/ladder';
 import { mirrorWith, patchedNumbers, ROOT } from '../../scripts/arena/mirror';
 import { armsOf, NUMBER_FILES, parseOverride, parseSweep, patchAll, patchSource } from '../../scripts/arena/overrides';
 import { renderPage } from '../../scripts/arena/page';
@@ -144,6 +144,8 @@ describe('the balance tools: changing a number without editing a file', () => {
       expect(() => patchSource(TUNING, { path, value: 2 }), path).toThrow(/worked out from STAGES/);
     }
     expect(patchSource(TUNING, { path: 'STAGES.1.cut', value: 2 })?.was).toBe('3');
+    // The sprint's table is a table too, and is set the same way.
+    expect(patchSource(TUNING, { path: 'SPRINT_STAGES.1.cut', value: 2 })?.was).toBe('3');
   });
 
   it('refuses a name that is not there, a path that leads nowhere, and a value of the wrong shape', () => {
@@ -211,10 +213,15 @@ describe('the balance tools: seasons across the cores', () => {
   it('summarises a census the same whether its seasons were counted here or anywhere', () => {
     const records = [0, 1].map((index) => censusSeason(seedOf(index), index, { seat: 'allrounder' }));
     const summary = summariseCensus(records, 0, 'allrounder');
-    expect(summary.styles).toHaveLength(10);
-    expect(summary.styles.reduce((sum, style) => sum + style.titles.mean, 0)).toBeCloseTo(1, 12);
-    // Every pair of racers: one finished above the other, every season.
-    const [a, b] = [summary.styles[0]?.id ?? '', summary.styles[1]?.id ?? ''];
+    // The seat and whichever rivals either season drew: nine of twelve each.
+    expect(summary.styles.length).toBeGreaterThanOrEqual(FIELD);
+    expect(summary.styles.length).toBeLessThanOrEqual(RIVALS.length + 1);
+    for (const style of summary.styles) expect(style.flew * 2).toBe(records.filter((r) => r.who[style.id] !== undefined).length);
+    // A title a season, counted over the seasons each was drawn for.
+    expect(summary.styles.reduce((sum, style) => sum + style.titles.mean * style.flew, 0)).toBeCloseTo(1, 12);
+    // Every pair of racers that flew both seasons: one finished above the other, every season.
+    const always = summary.styles.filter((style) => style.flew === 1);
+    const [a, b] = [always[0]?.id ?? '', always[1]?.id ?? ''];
     expect((summary.matrix[a]?.[b] ?? 0) + (summary.matrix[b]?.[a] ?? 0)).toBe(1);
     // Through a process boundary and a JSON file, the summary is the same summary.
     expect(summariseCensus(structuredClone(records), 0, 'allrounder')).toEqual(summary);
@@ -274,36 +281,87 @@ describe('the balance tools: the ladder’s scripted players', () => {
   it('seat a casual who reads the cards: of two things it would buy as soon, the one that says Speed, Accel or Grip', () => {
     // What a card says: a stat chip of the three that are pace, and nothing cleverer than that.
     expect(PART_LIST.filter((part) => saysPace(part.id)).map((part) => part.id).sort()).toEqual(
-      ['afterburner', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'ion-thruster', 'torque-coil', 'tow-scoop', 'winglets'],
+      [
+        'afterburner', 'air-brake', 'capacitor', 'debris-scanner', 'flywheel', 'fusion-drive', 'governor', 'ground-effect', 'gyro',
+        'ion-thruster', 'keel', 'ledger', 'mine-layer', 'pace-clock', 'race-uplink', 'racing-line', 'salvage-rig', 'tollgate',
+        'torque-coil', 'tow-scoop', 'trim-vanes', 'winglets',
+      ],
     );
-    const cheap = costOf('capacitor');
-    expect([costOf('ion-thruster'), costOf('debris-scanner'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);
+    const cheap = costOf('hull-plating');
+    expect([costOf('ion-thruster'), costOf('strongbox'), costOf('winglets'), costOf('pulse-laser')]).toEqual([cheap, cheap, cheap, cheap]);
     for (const script of ['casual', 'casual-rerolls', 'regular'] as const) {
       // One slot free and the money for one copy: the thruster, though it is the last card of the five.
-      const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+      const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
       expect(ladderShop(script, season, one).parts.map((part) => part.id), script).toEqual(['ion-thruster']);
       // It is a preference between equals and not a refusal: with nothing of the kind in the window, the slot is filled.
-      const none = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', null, null, null] });
-      expect(ladderShop(script, season, none).parts.map((part) => part.id), script).toEqual(['capacitor']);
+      const none = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', null, null, null] });
+      expect(ladderShop(script, season, none).parts.map((part) => part.id), script).toEqual(['hull-plating']);
       // The spare that adds a star still comes before anything new, whatever either card says.
-      const star = garage({ credits: cheap, slots: 2, parts: [mod('capacitor')], loose: ['capacitor', 'capacitor'], shop: ['ion-thruster', 'capacitor', null, null, null] });
-      expect(builtOf(ladderShop(script, season, star), 'capacitor')?.copies, script).toBe(COPIES_FOR[1]);
+      const star = garage({ credits: cheap, slots: 2, parts: [mod('hull-plating')], loose: ['hull-plating', 'hull-plating'], shop: ['ion-thruster', 'hull-plating', null, null, null] });
+      expect(builtOf(ladderShop(script, season, star), 'hull-plating')?.copies, script).toBe(COPIES_FOR[1]);
       // And something new for a free slot still comes before a spare that only waits.
-      const fresh = garage({ credits: cheap, slots: 2, parts: [mod('winglets')], loose: ['winglets'], shop: ['winglets', 'capacitor', null, null, null] });
-      expect(ladderShop(script, season, fresh).parts.map((part) => part.id), script).toEqual(['winglets', 'capacitor']);
+      const fresh = garage({ credits: cheap, slots: 2, parts: [mod('winglets')], loose: ['winglets'], shop: ['winglets', 'hull-plating', null, null, null] });
+      expect(ladderShop(script, season, fresh).parts.map((part) => part.id), script).toEqual(['winglets', 'hull-plating']);
       // Of two spares of the same standing, the one that is pace.
-      const flown = [mod('capacitor'), mod('winglets')];
-      const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['capacitor', 'winglets'], shop: ['capacitor', 'winglets', null, null, null] });
+      const flown = [mod('hull-plating'), mod('winglets')];
+      const spare = garage({ credits: cheap, slots: 2, parts: flown, loose: ['hull-plating', 'winglets'], shop: ['hull-plating', 'winglets', null, null, null] });
       expect(waitingOf(ladderShop(script, season, spare), 'winglets'), script).toBe(2);
+      // Of two pace cards, the bigger number: Winglets' +13 Grip before the Debris Scanner's +6, wherever they lie.
+      const sized = garage({ credits: cheap, slots: 1, shop: ['debris-scanner', 'winglets', null, null, null] });
+      expect(ladderShop(script, season, sized).parts.map((part) => part.id), script).toEqual(['winglets']);
       // An augment: the first that says one of the three, and the leftmost when none does.
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'downforce']), script).toBe('downforce');
       expect(ladderAugment(script, season, one, ['overclock', 'launch-control', 'overtuned']), script).toBe('launch-control');
       expect(ladderAugment(script, season, one, ['sponsor', 'reinforced', 'emblem-helix']), script).toBe('sponsor');
     }
+    // The reader reads the hull-hit line: a weapon before a pace part while it has none, and one part
+    // that keeps hits off the hull while it has none; then it is the regular again.
+    const slot = garage({ credits: cheap, slots: 1, shop: ['ion-thruster', 'pulse-laser', null, null, null] });
+    expect(ladderShop('reader', season, slot).parts.map((part) => part.id)).toEqual(['pulse-laser']);
+    const armed = garage({ credits: cheap, slots: 2, parts: [mod('pulse-laser')], shop: ['ion-thruster', 'missile-rack', null, null, null] });
+    expect(ladderShop('reader', season, armed).parts.map((part) => part.id)).toContain('ion-thruster');
+    const bare = garage({ credits: cheap, slots: 1, shop: ['winglets', 'shield-cell', null, null, null] });
+    expect(ladderShop('reader', season, bare).parts.map((part) => part.id)).toEqual(['shield-cell']);
+    const guarded = garage({ credits: cheap, slots: 2, parts: [mod('hull-plating')], shop: ['shield-cell', 'winglets', null, null, null] });
+    expect(ladderShop('reader', season, guarded).parts.map((part) => part.id)).toEqual(['hull-plating', 'winglets']);
+    // At a fair price only: a third-tier weapon comes first when it leaves as much again, and not when it would
+    // take every credit (then the thruster, the pace card, does).
+    const dear = costOf('emp');
+    expect(dear).toBeGreaterThan(costOf('ion-thruster'));
+    const short = garage({ credits: dear, slots: 1, shop: ['ion-thruster', 'emp', null, null, null] });
+    expect(ladderShop('reader', season, short).parts.map((part) => part.id)).toEqual(['ion-thruster']);
+    const flush = garage({ credits: 2 * dear, slots: 1, shop: ['ion-thruster', 'emp', null, null, null] });
+    expect(ladderShop('reader', season, flush).parts.map((part) => part.id)).toEqual(['emp']);
+    // And it buys experience when its ship is full, as the regular does.
+    const full = garage({ credits: 40, slots: 1, parts: [mod('winglets')], shop: [null, null, null, null, null] });
+    expect(ladderShop('reader', season, full).xp).toBeGreaterThan(full.xp);
     // The novice reads nothing: the leftmost it can pay for, of parts and of augments.
-    const one = garage({ credits: cheap, slots: 1, shop: ['capacitor', 'debris-scanner', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
-    expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['capacitor']);
+    const one = garage({ credits: cheap, slots: 1, shop: ['hull-plating', 'strongbox', 'pulse-laser', 'shield-cell', 'ion-thruster'] });
+    expect(ladderShop('novice', season, one).parts.map((part) => part.id)).toEqual(['hull-plating']);
     expect(ladderAugment('novice', season, one, ['sponsor', 'reinforced', 'downforce'])).toBe('sponsor');
+  });
+
+  it("says where the seat's races went, the same every time, and adds up with the race's own reports", () => {
+    for (const script of ['reader', 'regular'] as const) {
+      const a = ladderSeason(1000, 0, { script });
+      const b = ladderSeason(1000, 0, { script });
+      expect(b, script).toEqual(a);
+      const t = a.tally;
+      // Every race the seat flew is counted once, and no pacing lap or solo run is.
+      expect(t.races, script).toBe(a.places.length);
+      // A wreck the report counts is one the events tell the cause of: a weapon's, or the debris'.
+      expect(t.wreckedByWeapon + t.wreckedByDebris, script).toBe(t.wrecks);
+      expect(t.fieldByWeapon, script).toBeLessThanOrEqual(t.fieldWrecks);
+      // The field around it is nine ships until a cut and fewer after.
+      expect(t.fieldRaces, script).toBeLessThanOrEqual(t.races * (FIELD - 1));
+      expect(t.fieldRaces, script).toBeGreaterThan(t.races * (FIELD - 1) / 2);
+      expect(t.wideLost + t.wreckLost, script).toBeGreaterThan(0);
+      const row = summariseLadder(script, [a, b]);
+      expect(row.perRace?.wrecks.mean, script).toBeCloseTo(t.wrecks / t.races, 9);
+      expect(row.perRace?.fieldWrecks.mean, script).toBeCloseTo(t.fieldWrecks / t.fieldRaces, 9);
+    }
+    // The reader, who reads the hull-hit line, flies a weapon.
+    expect(ladderSeason(1000, 0, { script: 'reader' }).tally.armed).toBeGreaterThan(0);
   });
 });
 
@@ -312,7 +370,8 @@ describe('the balance tools: the baseline', () => {
 
   it('is committed, and holds every style and every script of the ladder', () => {
     expect(baseline.v).toBe(1);
-    expect(baseline.census.styles).toHaveLength(10);
+    // The seat and all twelve rivals, each of whom is drawn for some of the seasons.
+    expect(baseline.census.styles).toHaveLength(RIVALS.length + 1);
     expect(baseline.ladder.map((row) => row.script)).toEqual([...LADDER]);
     // It is written one way, so writing it again changes nothing.
     expect(baselineText(baseline)).toBe(readFileSync(join(ROOT, BASELINE_FILE), 'utf8'));

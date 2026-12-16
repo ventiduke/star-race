@@ -8,7 +8,7 @@
 // Pure: no page, no renderer. The names are the ones `render3d/sky.ts` has a
 // sky written for, and `tests/arena/stage.test.ts` holds the two lists together.
 
-import { STAGES } from '../sim/tuning';
+import { FULL_SEASON, STAGES, type SeasonShape } from '../sim/tuning';
 import { stageOf } from '../sim/circuit';
 
 /** One for each stage of a season, in order. The last is where the final is flown. */
@@ -18,6 +18,14 @@ export type VenueName = (typeof VENUES)[number];
 /** How many stages a season has: the rows of `STAGES`. */
 export const STAGE_COUNT = STAGES.length;
 
-/** Where a race is flown, by the round it is (from 0). A round past the end is flown where the final is. */
-export const venueOf = (round: number): VenueName =>
-  VENUES[Math.max(0, Math.min(VENUES.length - 1, stageOf(round)))] as VenueName;
+/**
+ * Where a race is flown, by the round it is (from 0), in a season of this
+ * shape. A round past the end is flown where the final is. A season with
+ * fewer stages than there are places — a sprint — goes from one to the next
+ * in order and flies its final where every final is flown.
+ */
+export const venueOf = (round: number, shape: SeasonShape = FULL_SEASON): VenueName => {
+  const stage = Math.max(0, stageOf(round, shape));
+  const last = shape.stages.length - 1;
+  return VENUES[stage >= last ? VENUES.length - 1 : Math.min(VENUES.length - 1, stage)] as VenueName;
+};

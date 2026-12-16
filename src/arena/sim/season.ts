@@ -26,9 +26,9 @@ import { makeRng } from '../../sim/rng';
 import { augmentById, dealAugments } from './augments';
 import type { Style } from './bots';
 import { brainOf, handicapOf, STOCK_LEAGUE, type Brain, type League, type Visit } from './brain';
-import { setsOf, starsOf } from './build';
-import { DEFAULT_HULL, type HullId } from './hulls';
-import { FACTIONS, type Faction } from './parts';
+import { effectOf, setsOf, starsOf } from './build';
+import { DEFAULT_HULL, HULL_IDS, type HullId } from './hulls';
+import { FACTIONS, partById, type Faction } from './parts';
 import { circuitFor, soloAfter, stageOf, stageStart, type Layout, type Plan } from './circuit';
 import {
   applyGrant,
@@ -39,6 +39,7 @@ import {
   payoutOf,
   reroll,
   slotWouldCount,
+  supplyGrant,
   takeAugment,
   takesMod,
   xpNeeded,
@@ -54,12 +55,11 @@ import {
   AUGMENT_CHOICES,
   CREDIT_HORIZON,
   CREDIT_WORTH,
-  CUT_AFTER,
   CUT_MARGIN,
   DASH_WORTH,
   DASH_WORTH_AT_RISK,
-  DASH_AFTER,
   DASH_WORTH_OWNED,
+  DEFAULT_LENGTH,
   FIELD,
   LANES,
   LANE_ALONE,
@@ -67,14 +67,15 @@ import {
   PACING_LAPS,
   PACING_LENGTH,
   POINTS,
-  ROUNDS,
+  SEASON_SHAPES,
   SIM_RACES,
   SOLO_LANE,
   SOLO_PRIZE,
   SOLO_SWAY,
-  STAGE_END,
-  STAGES,
   XP_PER_RACE,
+  FULL_SEASON,
+  type SeasonLength,
+  type SeasonShape,
 } from './tuning';
 
 /** What a racer took from a dash. */
@@ -156,6 +157,11 @@ export interface Season {
   readonly seed: number;
   /** How well the rivals shop: chosen before the season, and kept. */
   readonly league: League;
+  /**
+   * How long it is: a sprint, or absent for the full season — and every
+   * season saved before there was a choice is a full one.
+   */
+  readonly length?: SeasonLength;
   /** The race about to be run, from 0. */
   readonly round: number;
   readonly racers: readonly Racer[];
@@ -173,17 +179,29 @@ export interface Season {
   readonly offer?: readonly string[];
 }
 
+/** A rival of the roster. `wild` is the one whose house is dealt by the season: see `fieldOf`. */
+export interface RivalDef {
+  readonly id: string;
+  readonly name: string;
+  readonly style: Style | 'wild';
+  readonly hull: HullId;
+}
+
 /**
- * The rivals, in the order the liveries were drawn for them. Five lean on a
- * class and four on a faction, so that between them the field shows a player
- * what every set in the game looks like when somebody goes for it.
+ * The roster: twelve rivals, in the order their liveries were drawn, of whom
+ * a season puts nine on the grid (`fieldOf`). Five lean on a class, six on a
+ * faction — one for each — and one, the wildcard, builds a different house
+ * every season; so that over a few seasons the field shows a player what
+ * every set in the game looks like when somebody goes for it.
  *
- * Each flies a hull, three to each, and each hull has a strong shopper, a
- * middling one and a weak one — so that nobody watches every Lantern lose and
- * takes the hull for the reason. The natural pairs are kept: the Drift works
- * on the Needle, the Aegis works on the Lantern, Unbreakable on the Anvil.
+ * Each flies a hull, four to each, and a season takes three of each hull's
+ * four. Each hull's four have strong and weak shoppers among them — so that
+ * nobody watches every Lantern lose and takes the hull for the reason. The
+ * natural pairs are kept: the Drift works on the Needle, the Aegis works on
+ * the Lantern, Unbreakable on the Anvil, the Vault works on the Anvil that
+ * carries money best, the Tempo works on the Needle that is quickest to full.
  */
-export const RIVALS: readonly { id: string; name: string; style: Style; hull: HullId }[] = [
+export const RIVALS: readonly RivalDef[] = [
   { id: 'rival-1', name: 'Vex Ardo', style: 'gunner', hull: 'anvil' },
   { id: 'rival-2', name: 'Sable Rook', style: 'tank', hull: 'anvil' },
   { id: 'rival-3', name: 'Juno Kest', style: 'racer', hull: 'needle' },
@@ -193,7 +211,64 @@ export const RIVALS: readonly { id: string; name: string; style: Style; hull: Hu
   { id: 'rival-7', name: 'Orrin Vale', style: 'drift', hull: 'needle' },
   { id: 'rival-8', name: 'Thessa Kyre', style: 'aegis', hull: 'lantern' },
   { id: 'rival-9', name: 'Nyx Tarrow', style: 'forge', hull: 'anvil' },
+  // Since the roster was twelve (2026-12-15).
+  { id: 'rival-10', name: 'Pell Garrow', style: 'vault', hull: 'anvil' },
+  { id: 'rival-11', name: 'Lio Sendra', style: 'tempo', hull: 'needle' },
+  { id: 'rival-12', name: 'Wren Halloway', style: 'wild', hull: 'lantern' },
 ];
+
+/** The houses a wildcard can build: one style for each faction. */
+export const HOUSES: readonly Style[] = ['helix', 'forge', 'aegis', 'drift', 'vault', 'tempo'];
+
+/** A rival on a season's grid: its own style, or for the wildcard the house the season dealt it. */
+export interface Rival {
+  readonly id: string;
+  readonly name: string;
+  readonly style: Style;
+  readonly hull: HullId;
+  /** The wildcard: its style is this season's, and the next season's may be another. */
+  readonly wild?: true;
+}
+
+const fieldSeed = (seed: number): number => (seed ^ 0x7f4a7c15) >>> 0;
+
+/**
+ * The nine a season puts on the grid, by its seed: from each hull's four,
+ * three — so there are always three of each hull — in the roster's order. The
+ * wildcard, when it is drawn, builds one of the houses that nobody else on
+ * this grid builds (any of the six, if every one is taken). The same seed is
+ * always the same nine, whatever is chosen before the season; and it is the
+ * only throw of these dice, so nothing else a season deals moves with it.
+ */
+export function fieldOf(seed: number): readonly Rival[] {
+  const rng = makeRng(fieldSeed(seed));
+  const benched = new Set<string>();
+  for (const hull of HULL_IDS) {
+    const four = RIVALS.filter((rival) => rival.hull === hull);
+    const out = four[Math.floor(rng.unitInterval() * four.length)];
+    if (out !== undefined && four.length > (FIELD - 1) / HULL_IDS.length) benched.add(out.id);
+  }
+  const drawn = RIVALS.filter((rival) => !benched.has(rival.id));
+  const built = new Set(drawn.map((rival) => rival.style));
+  const open = HOUSES.filter((house) => !built.has(house));
+  const from = open.length > 0 ? open : HOUSES;
+  const house = from[Math.floor(rng.unitInterval() * from.length)] as Style;
+  return drawn.slice(0, FIELD - 1).map((rival) =>
+    rival.style === 'wild' ? { ...rival, style: house, wild: true } : { ...rival, style: rival.style },
+  );
+}
+
+/** Whether a racer is the wildcard: the rival whose house is the season's to deal. */
+export const isWild = (id: string): boolean => RIVALS.some((rival) => rival.id === id && rival.style === 'wild');
+
+/** How long a season is: a sprint, or the full season. */
+export const lengthOf = (season: Pick<Season, 'length'>): SeasonLength => season.length ?? DEFAULT_LENGTH;
+
+/** The shape of the season being played: its stages, and when everything happens in it. */
+export const shapeOf = (season: Pick<Season, 'length'>): SeasonShape => SEASON_SHAPES[lengthOf(season)];
+
+/** The fields a season keeps whatever happens to it, for a season rebuilt rather than spread: how long it is. */
+const kept = (season: Season): Pick<Season, 'length'> => (season.length === undefined ? {} : { length: season.length });
 
 const racerSeed = (seed: number, index: number): number =>
   (seed ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0;
@@ -221,7 +296,14 @@ export const stockBrains: Brains = (racer, season) =>
 /** What a racer's brain is told about the visit it is making, or the choice it is asked for. */
 function visitOf(season: Season, racer: Racer, layout: Layout): Visit {
   const index = season.racers.findIndex((r) => r.id === racer.id);
-  return { round: season.round, seed: racerSeed(season.seed, index), layout, risk: atRisk(season, racer) };
+  const rounds = shapeOf(season).rounds;
+  return {
+    round: season.round,
+    seed: racerSeed(season.seed, index),
+    layout,
+    risk: atRisk(season, racer),
+    ...(rounds === FULL_SEASON.rounds ? {} : { rounds }),
+  };
 }
 
 /**
@@ -254,6 +336,8 @@ export interface SeasonSetup {
   readonly pacing?: number;
   /** How well the rivals shop. `DEFAULT_LEAGUE` if left out. */
   readonly league?: League;
+  /** How long the season is: `DEFAULT_LENGTH`, the full season, if left out. */
+  readonly length?: SeasonLength;
   /**
    * Whose brains shop before the first lap: the rivals' own, if left out. A
    * season is plain data and keeps no brain, so a tool that hands one in here
@@ -276,7 +360,7 @@ export function newSeason(seed: number, first?: SeasonSetup | Style, laps?: numb
   const pacing = laps ?? setup.pacing ?? PACING_LAPS;
   const racers: Racer[] = [
     { id: 'player', name: 'You', isPlayer: true, style: setup.style, hull: setup.hull ?? DEFAULT_HULL },
-    ...RIVALS.slice(0, FIELD - 1).map((rival) => ({ ...rival, isPlayer: false })),
+    ...fieldOf(seed).map((rival) => ({ id: rival.id, name: rival.name, style: rival.style, hull: rival.hull, isPlayer: false })),
   ].map(({ hull, ...who }, index) => ({
     ...who,
     garage: newGarage(racerSeed(seed, index), hull),
@@ -287,7 +371,16 @@ export function newSeason(seed: number, first?: SeasonSetup | Style, laps?: numb
   }));
   // The rivals shop first, so their ships can be looked at before the player buys.
   return visitShop(
-    { seed, league: setup.league ?? STOCK_LEAGUE, round: 0, racers, over: false, pacing, solos: 0 },
+    {
+      seed,
+      league: setup.league ?? STOCK_LEAGUE,
+      ...(setup.length === undefined || setup.length === DEFAULT_LENGTH ? {} : { length: setup.length }),
+      round: 0,
+      racers,
+      over: false,
+      pacing,
+      solos: 0,
+    },
     setup.brains ?? stockBrains,
   );
 }
@@ -297,20 +390,25 @@ export function newSeason(seed: number, first?: SeasonSetup | Style, laps?: numb
  * for the first stage; in every stage after, forks — more of them each time,
  * and dealt afresh.
  */
-export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round);
+export const circuitOf = (season: Season): Layout => circuitFor(season.seed, season.round, shapeOf(season));
 
 /**
  * Whether the next thing the season does is a solo run and not a race: once
  * in each stage, when this many of its races have been run.
  */
-export const soloDue = (season: Season): boolean =>
-  season.pacing === 0 &&
-  !season.over &&
-  season.round - stageStart(stageOf(season.round)) === soloAfter(stageOf(season.round)) &&
-  season.solos === stageOf(season.round);
+export const soloDue = (season: Season): boolean => {
+  const shape = shapeOf(season);
+  const stage = stageOf(season.round, shape);
+  return (
+    season.pacing === 0 &&
+    !season.over &&
+    season.round - stageStart(stage, shape) === soloAfter(stage, shape) &&
+    season.solos === stage
+  );
+};
 
 /** The strip the stage the season is in flies its solo run on. */
-export const stripOf = (season: Season): Strip => stripFor(season.seed, stageOf(season.round));
+export const stripOf = (season: Season): Strip => stripFor(season.seed, stageOf(season.round, shapeOf(season)));
 
 /** With no navigation part fitted a ship takes whatever road it comes to. */
 export const wanders = (garage: Garage): boolean => garageStats(garage).nav <= 0;
@@ -323,11 +421,12 @@ export const wanders = (garage: Garage): boolean => garageStats(garage).nav <= 0
  * rule, for the road a rival takes and for the reward it goes after.
  */
 export function atRisk(season: Season, racer: Racer): boolean {
-  if (!CUT_AFTER.some((cut) => cut > season.round)) return false;
+  const shape = shapeOf(season);
+  if (!shape.cutAfter.some((cut) => cut > season.round)) return false;
   if (racer.places.length === 0) return true;
   const table = standings(season).filter((r) => !r.out);
-  const next = CUT_AFTER.find((cut) => cut > season.round) ?? 0;
-  return table.findIndex((r) => r.id === racer.id) >= table.length - cutSize(next - 1) - CUT_MARGIN;
+  const next = shape.cutAfter.find((cut) => cut > season.round) ?? 0;
+  return table.findIndex((r) => r.id === racer.id) >= table.length - cutSize(next - 1, shape) - CUT_MARGIN;
 }
 
 /**
@@ -352,7 +451,7 @@ export function rivalPlan(
   if (wanders(garage)) return undefined;
   const { round } = season;
   const greed = brains(racer, season)?.greed(garage, visitOf(season, racer, layout)) ?? 1;
-  const left = Math.min(CREDIT_HORIZON, Math.max(0, ROUNDS - 1 - round));
+  const left = Math.min(CREDIT_HORIZON, Math.max(0, shapeOf(season).rounds - 1 - round));
   const credit = atRisk(season, racer) ? 0 : CREDIT_WORTH * greed * left;
   return bestPlan(layout, garageStats(garage), credit);
 }
@@ -369,9 +468,39 @@ export function entrantOf(season: Season, racer: Racer, layout: Layout, brains: 
     name: racer.name,
     parts: garage.parts,
     augments: garage.augments,
+    // Toward a set, with Reserves; nothing otherwise.
+    ...(garage.bench.length === 0 ? {} : { bench: garage.bench }),
     plan: racer.style === undefined ? garage.plan : (rivalPlan(season, racer, layout, brains) ?? []),
     ...(held === undefined ? {} : { handicap: held }),
+    ...carried(garage),
   };
+}
+
+/**
+ * What a racer takes into a race from the garage beyond its ship: the money it
+ * holds (a hoard is paid on it), and any momentum carried — only while the
+ * ship still carries it: a six sold down in the garage after a race does not
+ * race on the momentum that race left.
+ */
+function carried(garage: Garage): Pick<Entrant, 'purse' | 'momentum'> {
+  return {
+    purse: garage.credits + (garage.vault ?? 0),
+    ...(garage.momentum === undefined || !garageStats(garage).carry ? {} : { momentum: garage.momentum }),
+  };
+}
+
+/** Experience a racer's mods and augments hand over after every race (a Ledger, a Scholar), by name. */
+function studied(garage: Garage): GrantLine[] {
+  const fromParts = garage.parts.flatMap((owned) => {
+    const xp = effectOf(owned).study;
+    return xp === undefined ? [] : [{ gives: 'xp', from: 'race', label: partById(owned.id).name, amount: xp } as const];
+  });
+  const fromAugments = garage.augments.flatMap((id) => {
+    const augment = augmentById(id);
+    const xp = augment.gives?.study;
+    return xp === undefined ? [] : [{ gives: 'xp', from: 'augment', label: augment.name, amount: xp } as const];
+  });
+  return [...fromParts, ...fromAugments];
 }
 
 /**
@@ -399,26 +528,35 @@ export function standings(season: Season): readonly Racer[] {
 export const activeRacers = (season: Season): readonly Racer[] =>
   season.racers.filter((racer) => !racer.out);
 
+/** What every championship race of the stage the season is in pays on top: a sprint's purse, and nothing in a full season. */
+export const purseOf = (season: Season): number => {
+  const shape = shapeOf(season);
+  return shape.stages[stageOf(season.round, shape)]?.purse ?? 0;
+};
+
+// Each of these is asked of a round of a season of some shape: the full
+// season's, unless told otherwise (`shapeOf`).
+
 /** Is a cut due after the race about to be run? */
-export const cutAfter = (round: number): boolean =>
-  (CUT_AFTER as readonly number[]).includes(round + 1);
+export const cutAfter = (round: number, shape: SeasonShape = FULL_SEASON): boolean => shape.cutAfter.includes(round + 1);
 
 /** How many the cut after the race about to be run takes: that stage's, or nobody. */
-export const cutSize = (round: number): number => (cutAfter(round) ? (STAGES[stageOf(round)]?.cut ?? 0) : 0);
+export const cutSize = (round: number, shape: SeasonShape = FULL_SEASON): number =>
+  cutAfter(round, shape) ? (shape.stages[stageOf(round, shape)]?.cut ?? 0) : 0;
 
 /** Does a stage end with the race about to be run? The next stage begins after it. */
-export const stageEnds = (round: number): boolean => STAGE_END.includes(round + 1);
+export const stageEnds = (round: number, shape: SeasonShape = FULL_SEASON): boolean => shape.stageEnd.includes(round + 1);
 
 /** Is the race about to be run followed by the dash — after the cut, at the stages that have one? */
-export const dashAfter = (round: number): boolean => DASH_AFTER.includes(round + 1);
+export const dashAfter = (round: number, shape: SeasonShape = FULL_SEASON): boolean => shape.dashAfter.includes(round + 1);
 
-export const isFinal = (round: number): boolean => round === ROUNDS - 1;
+export const isFinal = (round: number, shape: SeasonShape = FULL_SEASON): boolean => round === shape.rounds - 1;
 
 /** What the points of the race about to be run count for: its stage's weight if it is that stage's last race, and once otherwise. */
-export const weightOf = (round: number): number => {
-  const stage = stageOf(round);
-  const last = stageStart(stage) + (STAGES[stage]?.races ?? 0) - 1;
-  return round === last ? (STAGES[stage]?.weight ?? 1) : 1;
+export const weightOf = (round: number, shape: SeasonShape = FULL_SEASON): number => {
+  const stage = stageOf(round, shape);
+  const last = stageStart(stage, shape) + (shape.stages[stage]?.races ?? 0) - 1;
+  return round === last ? (shape.stages[stage]?.weight ?? 1) : 1;
 };
 
 /** What the season is waiting on. */
@@ -611,6 +749,7 @@ function playSolo(season: Season, options: RoundOptions): RoundResult {
       parts: racer.garage.parts,
       augments: racer.garage.augments,
       ...(held === undefined ? {} : { handicap: held }),
+      purse: racer.garage.credits + (racer.garage.vault ?? 0),
     };
   });
   const seed = raceSeed(season.seed, 500 + season.solos);
@@ -679,7 +818,7 @@ export function rehearse(season: Season, turn: number, layout: Layout = circuitO
   const me = entrants.findIndex((entrant) => entrant.id === playerOf(season).id);
   if (me < 0) return undefined;
   const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
-  const weight = weightOf(season.round);
+  const weight = weightOf(season.round, shapeOf(season));
   const places: number[] = [];
   const wins = new Map<string, number>();
   let behind = 0;
@@ -776,25 +915,45 @@ export function playRound(
   const grid = gridOf(season).map((id) => entrants.findIndex((entrant) => entrant.id === id));
   const race = runRace(layout, entrants, raceSeed(season.seed, season.round), { grid, film: options.film });
 
-  const weight = weightOf(season.round);
+  const shape = shapeOf(season);
+  const weight = weightOf(season.round, shape);
   const payouts: Payout[] = [];
   const scored: number[] = [];
+  // Where the race stands in the season, for the vault: a stage ending with it, and a stage end still to come.
+  const ending = stageEnds(season.round, shape);
+  const banking = shape.stageEnd.some((end) => end >= season.round + 1);
   const racers = season.racers.map((racer) => {
     const ship = entrants.findIndex((entrant) => entrant.id === racer.id);
     if (ship < 0) return racer;
-    const place = race.reports[ship]?.place ?? entrants.length;
-    const payout = payoutFor(racer.garage, place, race.reports[ship]?.salvaged ?? 0);
+    const report = race.reports[ship];
+    const place = report?.place ?? entrants.length;
+    const facts = {
+      wrecks: report?.wrecks ?? 0,
+      caused: report?.wrecksCaused ?? 0,
+      gained: Math.max(0, grid.indexOf(ship) + 1 - place),
+      stageEnds: ending,
+      banking,
+      purse: purseOf(season),
+    };
+    const payout = payoutFor(racer.garage, place, report?.salvaged ?? 0, facts);
     const points = (POINTS[place - 1] ?? 0) * weight;
     payouts[ship] = payout;
     scored[ship] = points;
-    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, race.reports[ship]) };
-    return give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp]);
+    const ran = { ...racer, places: [...racer.places, place], ledger: raced(racer, place, report) };
+    const paid = give(ran, [{ gives: 'points', from: 'race', label: 'race', amount: points }, ...creditsOf(payout), raceXp, ...studied(racer.garage)]);
+    // A Tempo six: the momentum it ended on is where the next race starts. Anyone else carries none.
+    const keeps = garageStats(racer.garage).carry;
+    if (keeps) return { ...paid, garage: { ...paid.garage, momentum: report?.momentum ?? 0 } };
+    if (paid.garage.momentum === undefined) return paid;
+    const rest: { -readonly [K in keyof Garage]?: Garage[K] } = { ...paid.garage };
+    delete rest.momentum;
+    return { ...paid, garage: rest as Garage };
   });
 
   const round = season.round + 1;
   // Not every stage ends in a cut: the first does not, so that everybody sees a whole one.
   const table = standings({ ...season, racers }).filter((racer) => !racer.out);
-  const cutting = cutSize(season.round);
+  const cutting = cutSize(season.round, shape);
   const cuts = cutting > 0 ? table.slice(-cutting).map((racer) => racer.id) : [];
   const stay = racers.map((racer) => {
     if (cuts.includes(racer.id)) return { ...racer, out: true };
@@ -815,20 +974,31 @@ export function playRound(
   // runs on, so that a season nobody is watching is a whole one whoever went
   // out of it.
   const playerOut = stay.some((racer) => isHuman(racer) && cuts.includes(racer.id));
-  const after: Season = { seed: season.seed, league: season.league, round, racers: stay, over: playerOut, pacing: 0, solos: season.solos };
+  const after: Season = {
+    seed: season.seed,
+    league: season.league,
+    ...kept(season),
+    round,
+    racers: stay,
+    over: playerOut,
+    pacing: 0,
+    solos: season.solos,
+  };
   const result = { race, entrants, payouts, scored, cuts, round: season.round, layout };
   // Cut, and the season is over: there is no dash for a racer who is out.
   if (playerOut) return { ...result, season: after };
 
   // The last race of a stage but the last: the dash, for everybody the cut
   // left. A person flies it themselves, so the season stops here and waits.
-  if (dashAfter(season.round)) {
+  if (dashAfter(season.round, shape)) {
     if (hold) return { ...result, season: { ...after, dash: true } };
     const ended = endStage({ ...after, dash: true }, takesOf(finishDash(newDash({ ...after, dash: true }, undefined, options))), options);
     return { ...result, season: ended.season, dash: ended };
   }
+  // The last race of a stage with no dash after it (a sprint's): the stage ends all the same.
+  if (ending) return { ...result, season: closeStage(after, options) };
 
-  const over = round >= ROUNDS;
+  const over = round >= shape.rounds;
   // A free look at a new shop for everyone still in.
   const next: Season = {
     ...after,
@@ -843,11 +1013,11 @@ export function playRound(
 /** A racer's ledger with one more race in it: what it did. What it was paid is counted as it is given (`give`). */
 function raced(racer: Racer, place: number, report: Race['reports'][number] | undefined): Ledger {
   const was = racer.ledger;
-  const { parts, augments } = racer.garage;
+  const { parts, augments, bench } = racer.garage;
   const dealt = report?.wrecksCaused ?? 0;
   const taken = report?.wrecks ?? 0;
   const sets = { ...was.sets };
-  for (const set of setsOf(parts, augments).leagues) sets[set.key] = Math.max(sets[set.key], set.level);
+  for (const set of setsOf(parts, augments, bench).leagues) sets[set.key] = Math.max(sets[set.key], set.level);
   return {
     ...was,
     wins: was.wins + (place === 1 ? 1 : 0),
@@ -871,7 +1041,8 @@ function raced(racer: Racer, place: number, report: Race['reports'][number] | un
 export const dashDue = (season: Season): boolean => season.dash === true && !season.over;
 
 /** What is at the end of each road of the dash the season is waiting on: dealt for the stage that has just been raced. */
-export const dashOf = (season: Season): Reward[] => dealRewards(season.seed, stageOf(Math.max(0, season.round - 1)));
+export const dashOf = (season: Season): Reward[] =>
+  dealRewards(season.seed, stageOf(Math.max(0, season.round - 1), shapeOf(season)));
 
 /** The order they are let go in: the bottom of the table first. That is the head start. */
 export const dashOrder = (season: Season): readonly Racer[] =>
@@ -997,9 +1168,7 @@ export interface StageEnd {
  */
 export function endStage(season: Season, takes: readonly DashTake[], options: RoundOptions = {}): StageEnd {
   if (!dashDue(season)) return { season, takes: [] };
-  const brains = options.brains ?? stockBrains;
-  const { round } = season;
-  let racers = season.racers.map((taker) => {
+  const racers = season.racers.map((taker) => {
     const take = takes.find((t) => t.id === taker.id);
     if (take === undefined || take.amount <= 0 || taker.out) return taker;
     const prize: DashPrize = {
@@ -1011,10 +1180,21 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
     // A copy with nowhere to go is paid out (`gain`): credits, from the dash, like any it hands over as credits.
     return give({ ...taker, ledger: { ...taker.ledger, dashes: [...taker.ledger.dashes, prize] } }, [dashGrant(take)]);
   });
+  return { season: closeStage({ ...season, racers }, options), takes };
+}
 
+/**
+ * What every stage but the last ends with, dash or no dash: plans for a
+ * circuit that is about to be dealt again are dropped, everybody still in is
+ * dealt a new shop, and everybody still in is offered augments — a rival takes
+ * one on the spot, and the season waits for a person's choice.
+ */
+function closeStage(season: Season, options: RoundOptions): Season {
+  const brains = options.brains ?? stockBrains;
+  const { round } = season;
   // The circuit is dealt again for the new stage: a plan made for the old one is a plan for nothing.
-  racers = racers.map((racer) => (racer.out ? racer : { ...racer, garage: { ...racer.garage, plan: [] } }));
-  const over = round >= ROUNDS;
+  let racers = season.racers.map((racer) => (racer.out ? racer : { ...racer, garage: { ...racer.garage, plan: [] } }));
+  const over = round >= shapeOf(season).rounds;
 
   // A free look at a new shop for everyone still in.
   racers = racers.map((racer, index) =>
@@ -1022,6 +1202,9 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
       ? racer
       : { ...racer, garage: reroll(racer.garage, racerSeed(season.seed, index), true) },
   );
+
+  // A Supply Line delivers: a copy of the mod nearest its next star, to everyone still in who holds one.
+  racers = racers.map((racer) => (racer.out || over ? racer : supplied(racer)));
 
   // At the end of a stage, everyone still in is offered augments. A rival takes
   // one on the spot; a person is shown theirs, and the season waits for the choice.
@@ -1050,6 +1233,7 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
   const next: Season = {
     seed: season.seed,
     league: season.league,
+    ...kept(season),
     round,
     racers,
     over,
@@ -1057,7 +1241,15 @@ export function endStage(season: Season, takes: readonly DashTake[], options: Ro
     solos: season.solos,
     ...(offer === undefined ? {} : { offer }),
   };
-  return { season: over ? next : visitShop(next, brains), takes };
+  return over ? next : visitShop(next, brains);
+}
+
+/** A racer holding a Supply Line, given what it delivers at a stage end (`supplyGrant`); anybody else as they are. */
+function supplied(racer: Racer): Racer {
+  const grant = supplyGrant(racer.garage);
+  if (grant.length === 0) return racer;
+  const { garage, earned } = applyGrant(racer.garage, grant);
+  return { ...racer, garage, ledger: { ...racer.ledger, earned: racer.ledger.earned + earned } };
 }
 
 /** A racer with an augment taken: whatever it hands over is handed over (`takeAugment`), and money it hands over is money earned. */
@@ -1092,6 +1284,7 @@ export function chooseAugment(season: Season, id: string): Season {
   return {
     seed: season.seed,
     league: season.league,
+    ...kept(season),
     round: season.round,
     racers: season.racers.map((racer) => (racer.isPlayer ? withAugment(racer, id) : racer)),
     over: season.over,
@@ -1115,11 +1308,14 @@ const STAND_IN: Style = 'allrounder';
  * already run to its end.
  */
 export function finishSeason(season: Season, options: RoundOptions = {}): Season {
-  const cut = season.over && season.round < ROUNDS && season.racers.some((racer) => isHuman(racer) && racer.out);
+  const shape = shapeOf(season);
+  const cut = season.over && season.round < shape.rounds && season.racers.some((racer) => isHuman(racer) && racer.out);
   if (!cut) return season;
-  // The race the cut fell on ended a stage, and the dash that follows it was never lined up.
-  let now: Season = { ...season, over: false, ...(dashAfter(season.round - 1) ? { dash: true } : {}) };
-  for (let guard = 0; guard < ROUNDS * 3 && !now.over; guard += 1) {
+  // The race the cut fell on ended a stage, and what follows it — the dash, or the stage's end without one — never came.
+  let now: Season = { ...season, over: false };
+  if (dashAfter(season.round - 1, shape)) now = { ...now, dash: true };
+  else if (stageEnds(season.round - 1, shape)) now = closeStage(now, { ...options, film: false });
+  for (let guard = 0; guard < shape.rounds * 3 && !now.over; guard += 1) {
     now = playRound(now, undefined, false, { ...options, film: false }).season;
   }
   return now;
@@ -1127,7 +1323,7 @@ export function finishSeason(season: Season, options: RoundOptions = {}): Season
 
 /** Who won a season that has been run to its end, or nobody if it has not. */
 export const championOf = (season: Season): Racer | undefined =>
-  season.over && season.round >= ROUNDS ? standings(season)[0] : undefined;
+  season.over && season.round >= shapeOf(season).rounds ? standings(season)[0] : undefined;
 
 /**
  * The season chooses an augment for a person who has not: the one a rival with

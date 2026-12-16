@@ -1,4 +1,5 @@
 // The rivals: nine racers who shop by the same rules the player does.
+// (Twelve styles: the Vault and Tempo works are there for a seat to be given, and for the pool to come.)
 //
 // Each has a style — a type it leans toward, or a faction it builds, and a way
 // with money — because a field of identical shoppers is a field with nothing
@@ -44,7 +45,9 @@ export type Style =
   | 'helix'
   | 'forge'
   | 'aegis'
-  | 'drift';
+  | 'drift'
+  | 'vault'
+  | 'tempo';
 
 export interface StyleDef {
   readonly label: string;
@@ -85,6 +88,8 @@ const WHO: Record<Style, Pick<StyleDef, 'label' | 'loves' | 'house'>> = {
   forge: { label: 'Forge works', house: 'forge' },
   aegis: { label: 'Aegis works', house: 'aegis' },
   drift: { label: 'Drift works', house: 'drift' },
+  vault: { label: 'Vault works', house: 'vault' },
+  tempo: { label: 'Tempo works', house: 'tempo' },
 };
 
 const WEIGHED: Record<Style, { lean: Record<PartClass, number>; rerolls: number; greed: number }> = W.styles;
@@ -148,7 +153,7 @@ function want(garage: Garage, style: StyleDef, id: string, round: number): numbe
     score *= W.benchedPull;
   }
   // One short of a set is worth reaching for.
-  const counts = tally(garage.parts, garage.augments);
+  const counts = tally(garage.parts, garage.augments, garage.bench);
   if (SET_SIZES.some((size) => counts.factions[part.faction] + 1 === size)) score *= W.setReach;
   return score;
 }
@@ -180,12 +185,12 @@ function spare(garage: Garage, style: StyleDef, round: number, keep: string): nu
  * while there is a pair waiting on a third — and stop when the money it means
  * to keep is all that is left.
  */
-export function shopAs(garage: Garage, styleId: Style, round: number, seed: number): Garage {
+export function shopAs(garage: Garage, styleId: Style, round: number, seed: number, rounds = ROUNDS): Garage {
   const style = STYLES[styleId];
   let now = garage;
   let rerolled = 0;
   // The last race is the last chance to spend: nothing is worth keeping.
-  const keep = round >= ROUNDS - 1 ? 0 : style.bank(round);
+  const keep = round >= rounds - 1 ? 0 : style.bank(round);
 
   // A level waiting to be spent is spent before anything is bought.
   now = fitAll(spend(now));
@@ -265,10 +270,11 @@ export function pickAugment(
   styleId: Style,
   offer: readonly string[],
   round: number,
+  rounds = ROUNDS,
 ): string | undefined {
   const style = STYLES[styleId];
-  const counts = tally(garage.parts, garage.augments);
-  const left = Math.max(0, ROUNDS - round) / ROUNDS;
+  const counts = tally(garage.parts, garage.augments, garage.bench);
+  const left = Math.max(0, rounds - round) / rounds;
   let best: string | undefined;
   let bestScore = -1;
   for (const id of offer) {

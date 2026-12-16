@@ -88,11 +88,11 @@ ${searcher === undefined ? '' : `<div class="card"><b>${pct(searcher.titles.mean
 </div>`);
 
   parts.push(`<h2 id="styles">The styles</h2>
-<p>Nine rivals and the player's seat (shopped for by "${esc(c.seat)}"), best average finish first.</p>
+<p>Nine rivals drawn from twelve each season, and the player's seat (shopped for by "${esc(c.seat)}"), best average finish first. Drawn: the share of seasons a rival flew; the rest of its row is of those seasons.</p>
 ${tbl(
-  ['Style', 'Titles', 'Final four', ...CUT_AFTER.map((r) => `Cut at ${r}`), 'Avg rank', 'Points', ...c.styles[0]!.stage.map((_, i) => `Stage ${i + 1}`), 'Wrecks', 'Wide', 'Steers', 'Mods', 'Stars', 'Credits left'],
+  ['Style', 'Drawn', 'Titles', 'Final four', ...CUT_AFTER.map((r) => `Cut at ${r}`), 'Avg rank', 'Points', ...c.styles[0]!.stage.map((_, i) => `Stage ${i + 1}`), 'Wrecks', 'Wide', 'Steers', 'Mods', 'Stars', 'Credits left'],
   c.styles.map((s) => [
-    esc(s.label), pmHtml(s.titles, 0, true), pct(s.finalFour.mean), ...s.cut.map((x) => pct(x.mean)), pmHtml(s.rank), num(s.points.mean, 1),
+    esc(s.label), pct(s.flew), pmHtml(s.titles, 0, true), pct(s.finalFour.mean), ...s.cut.map((x) => pct(x.mean)), pmHtml(s.rank), num(s.points.mean, 1),
     ...s.stage.map((p) => num(p, 1)), num(s.wrecks), num(s.wide), pct(s.steering), num(s.mods, 1), num(s.stars, 1), num(s.endCredits, 1),
   ]),
   'Stage columns are points scored in each stage. Wrecks and wide are per race. Steers: races with forks flown with a Nav part fitted.',
@@ -175,8 +175,8 @@ ${tbl(
   ]),
 )}
 ${tbl(
-  ['Set', 'Flown at two', 'Place', 'Flown at four', 'Place', 'Two or more at the end', 'Four at the end'],
-  c.sets.map((s) => [esc(s.faction), pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.endTwo), pct(s.endFour)]),
+  ['Set', 'Flown at two', 'Place', 'Flown at four', 'Place', 'Flown at six', 'Place', 'Two or more at the end', 'Four or more at the end', 'Six at the end'],
+  c.sets.map((s) => [esc(s.faction), pct(s.two), num(s.twoPlace), pct(s.four), num(s.fourPlace), pct(s.six), num(s.sixPlace), pct(s.endTwo), pct(s.endFour), pct(s.endSix)]),
 )}`);
 
   return `<!doctype html>

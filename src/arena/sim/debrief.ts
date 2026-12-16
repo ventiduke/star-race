@@ -44,6 +44,7 @@ const CAUSE_NAME: Record<Cause, string> = {
   missile: 'missiles',
   mine: 'mines',
   emp: 'an EMP',
+  shock: 'shocks',
   debris: 'the debris field',
   reflect: 'your own shots thrown back',
 };
@@ -200,6 +201,36 @@ export function debriefOf(race: Race, ship: number, names: readonly string[], fo
       tone: 'good',
       title: `Shields soaked ${Math.round(report.absorbed)} damage`,
       detail: 'And the hull held.',
+      cost: 0,
+    });
+  }
+  // Tempo: when the momentum was built, and how often it went.
+  if (stats.tempo > 0) {
+    const lost = report.momentumLost === 0 ? '' : `; lost it ${report.momentumLost === 1 ? 'once' : `${report.momentumLost}×`}`;
+    findings.push(
+      report.fullOn > 0
+        ? {
+            tone: 'good',
+            title: `Built to full momentum by lap ${report.fullOn}${lost}`,
+            detail: `+${Math.round(stats.tempo * 100)}% top speed at full. A wide, a wreck or a hit to the hull costs it: shields and steadiness keep it.`,
+            cost: 0,
+          }
+        : {
+            tone: 'note',
+            title: `Never at full momentum${lost}`,
+            detail: 'It builds over clean running. Wides, wrecks and hull hits kept taking it away: shields, Hull and steadier parts protect it.',
+            cost: 0,
+          },
+    );
+  }
+  // Vault: what the money it held was worth on the road.
+  if (report.hoarded > 0 || report.reserved) {
+    const all = report.hoarded > 0 ? `+${Math.round(report.hoarded * 100)}% top speed all race from what you hold` : '';
+    const last = report.reserved ? `+${Math.round(stats.reserve * 100)}% on the last lap` : '';
+    findings.push({
+      tone: 'good',
+      title: `Ran on money: ${[all, last].filter((s) => s !== '').join(', ')}`,
+      detail: report.hoarded > 0 ? 'Credits spent are pace given up: the hoard is paid on what is held as the race starts.' : '',
       cost: 0,
     });
   }

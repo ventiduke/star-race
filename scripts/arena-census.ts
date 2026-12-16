@@ -24,18 +24,19 @@ every part, set and augment — how often it was flown and where the ships flyin
                   two of it in the field and no All-rounder.
   --hull HULL     the hull the seat flies: needle, lantern or anvil (default needle). The
                   rivals fly theirs whatever is said here.
-  --league L      how well the rivals shop: rookie, club or works (default club).`;
+  --league L      how well the rivals shop: rookie, club or works (default club).
+  --length L      full or sprint (default full).`;
 
 tool(async () => {
-  const cli = readCli(HELP, 200, { seat: 'allrounder', hull: '', league: '' });
+  const cli = readCli(HELP, 200, { seat: 'allrounder', hull: '', league: '', length: '' });
   const seat = cli.own.seat as string;
   const hull = cli.own.hull as string;
   const league = cli.own.league as string;
   const records = await runSeasons<CensusRecord>({
-    task: 'census', params: { seat, hull, league }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker('census'),
+    task: 'census', params: { seat, hull, league, length: cli.own.length as string }, from: cli.from, seasons: cli.seasons, jobs: cli.jobs, overrides: cli.set, tick: ticker('census'),
   });
-  const summary = summariseCensus(records, cli.from, seat);
-  console.log(`arena:census — ${sayRun(cli)}; '${seat}' in the player's seat${hull === '' ? '' : `, on the ${hull}`}${league === '' ? '' : `; the ${league} league`}.\n`);
+  const summary = summariseCensus(records, cli.from, seat, cli.own.length === 'sprint' ? 'sprint' : 'full');
+  console.log(`arena:census — ${sayRun(cli)}; '${seat}' in the player's seat${hull === '' ? '' : `, on the ${hull}`}${league === '' ? '' : `; the ${league} league`}${cli.own.length === 'sprint' ? '; sprints' : ''}.\n`);
   console.log(sayCensus(summary));
   writeJson(cli.json, summary);
 });

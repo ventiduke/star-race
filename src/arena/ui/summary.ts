@@ -26,6 +26,7 @@ import { summaryOf } from '../sim/summary';
 import { LEAGUES } from '../sim/tuning';
 import { badgeOf, titleOf } from './looks';
 import { contractPay, rewardCard } from './pass';
+import { CONTRACT } from '../meta/numbers';
 import { SHEENS } from './preseason';
 import { count, ordinal } from './results';
 import type { SheetSpec } from './sheet';
@@ -166,6 +167,19 @@ export function seasonSheet(face: SeasonFace): SheetSpec {
             </div>`,
           )
           .join('')}`;
+  // Those given their seasons and not done: back in the deck, to come round again — said, so that one is not just gone.
+  const rested = applied?.contractsRested ?? [];
+  const restedHtml =
+    rested.length === 0
+      ? ''
+      : `<h3>Back in the deck <i>not done in ${CONTRACT.seasons} seasons: each comes round again</i></h3>${rested
+          .map(
+            ({ contract, by }) => `<div class="ss-con rested">
+              <b>${esc(contract.name)}</b><span>${esc(contract.text)}</span>
+              <em>Next in its place: <b>${esc(by.name)}</b> — ${esc(by.text)} · ${contractPay(by, final.league)} Renown</em>
+            </div>`,
+          )
+          .join('')}`;
 
   const gained = after !== undefined && applied !== undefined ? after.tier - applied.before.tier : 0;
   return {
@@ -194,6 +208,7 @@ export function seasonSheet(face: SeasonFace): SheetSpec {
           ${titles === '' ? '' : `<h3>Titles earned</h3><div class="pr-cards">${titles}</div>`}
           ${lines}
           ${contracts}
+          ${restedHtml}
         </div>
       </div>`,
     actions: [{ act: 'new', label: 'New season' }],

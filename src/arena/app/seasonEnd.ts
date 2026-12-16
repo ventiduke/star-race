@@ -10,10 +10,11 @@
 //
 // The storage is the store's, handed in, so this runs under Node in a test.
 
-import { applySeason, beginSeason, type Applied } from '../meta/profile';
+import { applySeason, beginSeason, type Applied, type Profile } from '../meta/profile';
 import { finishSeason, type Season } from '../sim/season';
 import { summaryOf } from '../sim/summary';
-import type { Store } from './store';
+import { reachedOf } from './run';
+import type { Run, Store } from './store';
 
 export interface SeasonEnd {
   /** The season run to its last race: the same season if it got there with the player in it. */
@@ -32,6 +33,24 @@ export function endSeason(store: Store, season: Season, id: number): SeasonEnd {
     return applied.profile;
   });
   return { final, applied };
+}
+
+/**
+ * What `endSeason` would pay a season, said before it is paid and changing nothing: the sheet that asks before a
+ * season in progress is given up says it in numbers. The same calls in the same order, on the profile as it is now.
+ */
+export function previewEnd(profile: Profile, season: Season, id: number): Applied {
+  return applySeason(profile, summaryOf(finishSeason(season, { film: false })), id);
+}
+
+/**
+ * A season in progress given up for a new one, after the sheet that asked: paid for what was done — as far as it has
+ * really got (`reachedOf`), once, by its number, exactly what `previewEnd` said — and let go. What it paid comes back.
+ */
+export function giveUp(store: Store, run: Run, id: number): SeasonEnd {
+  const end = endSeason(store, reachedOf(run), id);
+  store.clearRun();
+  return end;
 }
 
 /** A season is begun: the next number, counted in the profile as it is stored now. Keep it beside the season. */

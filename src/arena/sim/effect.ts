@@ -8,8 +8,11 @@
 // `foldEffects` is the only place that rule is applied. So a part may give what
 // a set gives and an augment may give what a part gives: there is no wall
 // between them but the data — except money. What pays credits is paid where
-// it is itemised: `salvage` from parts (`statsOf`), `income`, `interest` and
-// `rerolls` from augments (`perksOf`, `payoutFor`). A set or a hull that gave
+// it is itemised: `salvage`, `insure`, `bounty` and `climb` from parts
+// (`statsOf`, `payoutFor`), `study` from parts and augments (`studied`),
+// `income`, `interest` and `rerolls` from augments (`perksOf`, `payoutFor`),
+// and the vault (`bank`, `bankBack`, `uncapped`) from whatever gives it — a
+// Vault set, or the Strongroom. A set or a hull that gave
 // one would be described and never paid; `tests/arena/effect.test.ts` holds
 // the tables to that. `describe.ts` writes every card, chip and set line
 // from the same fields, so the words cannot say something the numbers do not.
@@ -76,6 +79,57 @@ export interface Effect {
   readonly interest?: number;
   /** Free rerolls in every shop. */
   readonly rerolls?: number;
+
+  // --- Since six factions and a six-piece set (2026-12-15) ---------------------
+  /** Helix six: abilities charge this much faster again, as a share, while the ship surges. */
+  readonly chain?: number;
+  /** Forge six: its weapons go through shields to the hull. */
+  readonly pierce?: boolean;
+  /** Aegis six: a hit never gets through a shield that is up; what it cannot soak is lost. */
+  readonly ward?: boolean;
+  /** Drift six: towed through the corners as well as on the straights. */
+  readonly slipstream?: boolean;
+  /**
+   * Tempo: momentum. Top speed, as a share, at full momentum. Momentum builds
+   * over clean running and is lost to a wide, a wreck and, in part (`TEMPO_HIT_KEEP`), a hit to the hull.
+   */
+  readonly tempo?: number;
+  /** Momentum builds this much faster, as a share. */
+  readonly build?: number;
+  /** The share of momentum kept through a wide or a hit to the hull. */
+  readonly keep?: number;
+  /** The share of full momentum the race starts with. */
+  readonly launch?: number;
+  /** Wrecks a race that cost no momentum. */
+  readonly brace?: number;
+  /** Tempo six: the momentum a race ends with is where the next one starts. */
+  readonly carry?: boolean;
+  /** Vault: top speed, as a share, on the last lap. */
+  readonly reserve?: number;
+  /** Vault: top speed, as a share, for every credit held (in hand and in the vault) as the race starts. */
+  readonly hoard?: number;
+  /** Credits for every wreck the ship suffers, after the race. */
+  readonly insure?: number;
+  /** Credits for every wreck the ship causes, after the race. */
+  readonly bounty?: number;
+  /** Credits for every place gained from the grid, after the race (rounded down). */
+  readonly climb?: number;
+  /** Experience after every race. */
+  readonly study?: number;
+  /** Vault: credits of every race's pay put into the vault, until the final stage. */
+  readonly bank?: number;
+  /** Vault: what the vault pays back, as a multiple, when a stage ends. */
+  readonly bankBack?: number;
+  /** Vault six: interest has no cap. */
+  readonly uncapped?: boolean;
+  // --- Since twenty-three augments (2026-12-15) --------------------------------
+  /** A wrecked ship restarts at full speed, not from a standstill. */
+  readonly relaunch?: boolean;
+  /** Top speed, as a share, while the ship is running in the back half of the field. */
+  readonly chase?: number;
+  // --- Since the balance pass (2026-12-15): a set that does something for any ship --------
+  /** Helix: with no surge for `SPARK_EVERY` seconds, the ship surges anyway — an ability or none. */
+  readonly spark?: boolean;
 }
 
 export type EffectKey = keyof Effect;
@@ -138,6 +192,28 @@ export const COMBINE = {
   income: add,
   interest: add,
   rerolls: add,
+  chain: max,
+  pierce: or,
+  ward: or,
+  slipstream: or,
+  tempo: add,
+  build: add,
+  keep: max,
+  launch: max,
+  brace: add,
+  carry: or,
+  reserve: add,
+  hoard: add,
+  insure: add,
+  bounty: add,
+  climb: add,
+  study: add,
+  bank: add,
+  bankBack: max,
+  uncapped: or,
+  relaunch: or,
+  chase: add,
+  spark: or,
 } as const satisfies { readonly [K in EffectKey]: Rule };
 
 /** A bare ship: what a fold starts from. A multiplier starts at one, a chance at none, the hull at its base. */
@@ -175,6 +251,28 @@ export const BARE: Readonly<Totals> = {
   income: 0,
   interest: 0,
   rerolls: 0,
+  chain: 0,
+  pierce: false,
+  ward: false,
+  slipstream: false,
+  tempo: 0,
+  build: 0,
+  keep: 0,
+  launch: 0,
+  brace: 0,
+  carry: false,
+  reserve: 0,
+  hoard: 0,
+  insure: 0,
+  bounty: 0,
+  climb: 0,
+  study: 0,
+  bank: 0,
+  bankBack: 1,
+  uncapped: false,
+  relaunch: false,
+  chase: 0,
+  spark: false,
 };
 
 export const EFFECT_KEYS = Object.keys(COMBINE) as readonly EffectKey[];

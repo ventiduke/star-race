@@ -60,6 +60,7 @@ import {
   ROUNDS,
   SHOP_SIZE,
   STAGE_END,
+  XP_COST,
   START_SLOTS,
   TICK_HZ,
 } from '../../src/arena/sim/tuning';
@@ -115,7 +116,8 @@ describe('a garage, whatever is pressed', () => {
   function walk(seed: number, check: (garage: Garage, before: Garage, free: boolean, step: number) => void): Garage {
     const rng = makeRng(seed * 977);
     const pick = (n: number): number => Math.floor(rng.unitInterval() * n);
-    let garage: Garage = { ...newGarage(seed), credits: 60 };
+    // Sixty credits when experience was four for four: as much experience to buy, whatever it costs.
+    let garage: Garage = { ...newGarage(seed), credits: 15 * XP_COST };
     for (let step = 0; step < STEPS; step += 1) {
       const before = garage;
       const act = pick(14);
@@ -137,7 +139,8 @@ describe('a garage, whatever is pressed', () => {
         if (gift === 0) garage = gain(garage, (PARTS[pick(PARTS.length)] as (typeof PARTS)[number]).id);
         else if (gift === 1) garage = takeAugment(garage, (AUGMENTS[pick(AUGMENTS.length)] as (typeof AUGMENTS)[number]).id);
         else if (gift === 2) garage = gainXp(garage, 2);
-        else garage = { ...reroll(garage, seed, true), credits: garage.credits + 6 };
+        // A race's pay, counted in experience bought: six credits when experience was four, and as much more as it costs.
+        else garage = { ...reroll(garage, seed, true), credits: garage.credits + 2 + XP_COST };
       }
       check(garage, before, free, step);
     }
@@ -172,7 +175,8 @@ describe('a garage, whatever is pressed', () => {
     const starsIn = (g: Garage): number => [...g.parts, ...g.bench].reduce((sum, mod) => sum + starsOf(mod.copies), 0);
     for (let seed = 1; seed <= WALKS; seed += 1) {
       walk(seed, (garage, _before, _free, step) => {
-        if (step % 3 !== 0) return;
+        // Every other step: with thirty-six parts a star is rarer than it was with twenty-four, and every way has to be met.
+        if (step % 2 !== 0) return;
         garage.shop.forEach((id, offer) => {
           if (id === null) return;
           const lands = landsOn(garage, id);

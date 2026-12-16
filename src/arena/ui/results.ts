@@ -13,8 +13,8 @@ import { augmentById } from '../sim/augments';
 import { augmentText } from '../sim/describe';
 import type { Arm } from '../sim/circuit';
 import { debriefOf } from '../sim/debrief';
-import { playerOf, standings, type RoundResult, type Season } from '../sim/season';
-import { PACING_LAPS, ROUNDS, SOLO_PRIZE } from '../sim/tuning';
+import { playerOf, shapeOf, standings, type RoundResult, type Season } from '../sim/season';
+import { PACING_LAPS, SOLO_PRIZE } from '../sim/tuning';
 import { CREDIT } from './icons';
 import { contractsDoneHtml, renownAside, type RoundRenown } from './pass';
 import { colourOf, shortName } from './route';
@@ -140,11 +140,12 @@ export function resultSheet(result: RoundResult, renown?: RoundRenown): SheetSpe
       ? []
       : // Each thing that paid, by its own name: a Sponsor is not salvage.
         pay.lines
-          .filter((line) => line.amount > 0)
+          .filter((line) => line.amount !== 0)
           .map((line) =>
             line.kind === 'place' || line.kind === 'prize'
               ? `${line.amount} for ${ordinal(debrief.place)}`
-              : `${line.amount} ${line.label}`,
+              : // What went into the vault is said as taken out of the pay, so the lines still add up.
+                `${line.amount < 0 ? `−${-line.amount}` : line.amount} ${line.label}`,
           );
   // Nothing paid is said as nothing paid, and why — not as a bar reading "+0".
   const credits =
@@ -161,7 +162,7 @@ export function resultSheet(result: RoundResult, renown?: RoundRenown): SheetSpe
     ? `Solo run ${result.solo} · alone, against the clock · no points`
     : pacing
       ? `Pacing lap ${result.pacing} of ${PACING_LAPS} · nothing scored`
-      : `Race ${result.round + 1} of ${ROUNDS}${result.season.dash === true && !playerCut ? ' · next: the dash, for a reward' : ''}`;
+      : `Race ${result.round + 1} of ${shapeOf(result.season).rounds}${result.season.dash === true && !playerCut ? ' · next: the dash, for a reward' : ''}`;
 
   return {
     kind: 'result',
@@ -191,6 +192,7 @@ const AUGMENT_KIND: Record<string, string> = {
   ship: 'The ship',
   money: 'The money',
   rule: 'A rule, bent',
+  build: 'A build',
   emblem: 'An emblem',
 };
 

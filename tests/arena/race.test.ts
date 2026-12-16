@@ -291,7 +291,9 @@ describe('ships reach each other', () => {
       expect(when.size, 'the quick ship got most of a lap up').toBeGreaterThan(100);
       const fired = shot.events.filter((event) => event.kind === 'fire' && event.ship === 0 && when.has(event.tick));
       expect(fired.length, `grid ${grid.join()}: weapons fired at the ship being lapped`).toBeGreaterThan(0);
-      expect(fired.every((event) => event.kind === 'fire' && event.other === 1)).toBe(true);
+      // Every aimed shot is at the ship being lapped; an EMP is a pulse at everything in reach, and names nobody.
+      expect(fired.every((event) => event.kind === 'fire' && (event.other === 1 || (event.what === 'emp' && event.other === -1)))).toBe(true);
+      expect(fired.some((event) => event.kind === 'fire' && event.other === 1)).toBe(true);
 
       const towed = runRace(ARENA, [towing, slow], 11, { grid });
       const inTow = lapping(towed).filter((tick) => ((towed.frames[tick]?.[0]?.flags ?? 0) & FLAG.tow) !== 0);

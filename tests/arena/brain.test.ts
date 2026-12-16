@@ -41,6 +41,9 @@ import {
   ROUNDS,
 } from '../../src/arena/sim/tuning';
 
+/** The rivals with a style of their own: every one but the wildcard, whose style is the season's to deal. */
+const TAME = RIVALS.flatMap((rival) => (rival.style === 'wild' ? [] : [{ ...rival, style: rival.style }]));
+
 const mod = (id: string, stars = 1): { id: string; copies: number } => ({ id, copies: COPIES_FOR[stars - 1] as number });
 const visit = (round: number, more: Partial<Visit> = {}): Visit => ({ round, seed: 1, layout: ARENA, risk: false, ...more });
 const works = (style: Style): Brain => mindBrain(style, 'works');
@@ -77,9 +80,10 @@ describe('the tables a rival thinks with', () => {
     });
     expect(personaOf('tank').bold).toBe(false);
     // Every rival is known by something, and no two by the same things.
-    const known = RIVALS.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
+    // (The wildcard is known by the house the season deals it, which is somebody else's.)
+    const known = TAME.map((rival) => [...signatureOf(rival.style)].sort().join('+'));
     for (const signature of known) expect(signature.split('+').length).toBeGreaterThanOrEqual(2);
-    expect(new Set(known).size).toBe(RIVALS.length);
+    expect(new Set(known).size).toBe(TAME.length);
   });
 
   it('has three leagues, the default among them, that differ in how the rivals shop and never in what they are paid', () => {
@@ -103,34 +107,38 @@ describe('the tables a rival thinks with', () => {
 });
 
 describe('a rival that is wrong about a part', () => {
-  // One slot, the money for one copy, and two cards: a thruster worth a second a race, and a capacitor worth nothing to a ship with no ability.
+  // One slot, the money for one copy, and two cards: a thruster worth a second a race, and a Pulse Laser worth a tenth of
+  // one to a rival. (It was a Capacitor worth nothing; since 2026-12-15 no part is worth nothing, and the laser is the
+  // least a rival thinks a two-credit part is worth. The nearer the two, the more rivals a fancy tips: a quarter and a bit
+  // now, two in nine with the Capacitor.)
   const cost = costOf('ion-thruster');
-  const one: Garage = { ...newGarage(1), credits: cost, slots: 1, shop: ['capacitor', 'ion-thruster', null, null, null] };
+  const one: Garage = { ...newGarage(1), credits: cost, slots: 1, shop: ['pulse-laser', 'ion-thruster', null, null, null] };
   const seeds = Array.from({ length: 200 }, (_, i) => 1 + i * 7919);
   const flies = (league: 'rookie' | 'club' | 'works', garage: Garage, round: number): number[] =>
-    seeds.filter((seed) => mindBrain('allrounder', league).shop(garage, visit(round, { seed })).parts[0]?.id === 'capacitor');
+    seeds.filter((seed) => mindBrain('allrounder', league).shop(garage, visit(round, { seed })).parts[0]?.id === 'pulse-laser');
 
   it('believes it all season in a league with a fancy, and in one without is never fond of the wrong one', () => {
-    expect(costOf('capacitor')).toBe(cost);
+    expect(costOf('pulse-laser')).toBe(cost);
     expect(LEAGUES.works.fancy).toBe(0);
     expect(LEAGUES.club.fancy).toBeGreaterThan(0);
     expect(flies('works', one, 0)).toEqual([]);
-    // Some Club rivals, some seasons, take the capacitor — and most do not.
+    // Some Club rivals, some seasons, take the laser — and most do not.
     const fond = flies('club', one, 0);
     expect(fond.length).toBeGreaterThan(0);
-    expect(fond.length).toBeLessThan(seeds.length / 4);
+    expect(fond.length).toBeLessThan(seeds.length * 0.3);
     // The same rival is fond of the same part at every visit: it is its temperament, not a throw of the dice a shop.
     expect(flies('club', one, 1)).toEqual(fond);
     expect(flies('club', one, 2)).toEqual(fond);
   });
 
-  it('keeps what it is fond of: the capacitor it flies is not swapped out for the thruster a Works rival would fit', () => {
-    const flown: Garage = { ...one, parts: [mod('capacitor')], shop: ['ion-thruster', null, null, null, null] };
+  it('keeps what it is fond of: the laser it flies is not swapped out for the thruster a Works rival would fit', () => {
+    const flown: Garage = { ...one, parts: [mod('pulse-laser')], shop: ['ion-thruster', null, null, null, null] };
     expect(flies('works', flown, 5)).toEqual([]);
     // (More keep it than would have bought it: a rival that thinks it is worth a little benches the thruster for its next slot.)
     const kept = flies('club', flown, 5);
     expect(kept.length).toBeGreaterThan(0);
-    expect(kept.length).toBeLessThan(seeds.length / 2);
+    expect(kept.length).toBeGreaterThan(flies('club', one, 0).length);
+    expect(kept.length).toBeLessThan(seeds.length * 0.6);
   });
 });
 
@@ -163,14 +171,23 @@ describe('a rival managing its ship', () => {
     for (const id of signatureOf('gunner')) expect(after.parts.map((part) => part.id)).toContain(id);
   });
 
-  it('sells spares that will never be a star: a pair nothing can use, and on the last visit one short of a third', () => {
-    // A pair of Pulse Laser spares on a ship that is not known by its guns: a star on a laser gains its
-    // carrier no time, so the star is worth nothing to a rival that buys for its own race.
+  it('sells spares that will never be a star: a pair it thinks nothing of, and on the last visit one short of a third', () => {
+    // A pair of Pulse Laser spares on a ship that is not known by its guns. Since 2026-12-15 a hit speeds the
+    // shooter, so a star on a laser is worth a little to any ship, and a Works racer keeps them for it.
     const pair = big({ credits: 0, parts: [mod('ion-thruster'), mod('pulse-laser')], loose: ['pulse-laser', 'pulse-laser'] });
-    const after = works('racer').shop(pair, visit(5));
-    expect(waitingOf(after, 'pulse-laser')).toBe(0);
-    // The mod itself it keeps: it was only the spares that were for nothing.
-    expect(builtOf(after, 'pulse-laser')).toBeDefined();
+    expect(waitingOf(works('racer').shop(pair, visit(5)), 'pulse-laser')).toBe(2);
+    // A Club rival that believes the laser worth less than nothing this season (its fancy) sees a star on it as
+    // worth nothing at all, and lets the pair go; one that does not, keeps them.
+    const club = mindBrain('racer', 'club');
+    const tries = Array.from({ length: 40 }, (_, i) => i + 1);
+    const sold = tries.filter((seed) => waitingOf(club.shop(pair, visit(5, { seed })), 'pulse-laser') === 0);
+    expect(sold.length).toBeGreaterThan(0);
+    expect(sold.length).toBeLessThan(tries.length);
+    for (const seed of sold) {
+      const after = club.shop(pair, visit(5, { seed }));
+      // The mod itself it keeps: it was only the spares that were for nothing.
+      expect(builtOf(after, 'pulse-laser')).toBeDefined();
+    }
     // The Gunship is known by that laser, and keeps them.
     expect(waitingOf(works('gunner').shop(pair, visit(5)), 'pulse-laser')).toBe(2);
     // The last visit, a pair with no third in the window: sold for what they cost, because tomorrow there is no shop.
@@ -199,8 +216,10 @@ describe('a rival managing its ship', () => {
     const nine = ['ion-thruster', 'torque-coil', 'winglets', 'air-brake', 'fusion-drive', 'ground-effect', 'gyro', 'debris-scanner', 'afterburner'];
     const garage = big({ parts: nine.map((id) => mod(id)), credits: 12, shop: ['winglets', null, null, null, null] });
     const brain = works('racer');
-    // Early on there are forty shops to come, and two more Winglets among them nearly for certain.
-    expect(waitingOf(brain.shop({ ...garage, shop: ['winglets', null, null, null, null] }, visit(4)), 'winglets')).toBeGreaterThan(0);
+    // Early on there are forty shops to come, and two more Winglets among them nearly for certain. With six
+    // factions a part is a third rarer in a shop than with four, and this ship starts the star up to visit 3
+    // (it was visit 4 and later with four factions).
+    expect(waitingOf(brain.shop({ ...garage, shop: ['winglets', null, null, null, null] }, visit(1)), 'winglets')).toBeGreaterThan(0);
     // Three visits from the end there are not: the spare would hold its place for nothing, and is left.
     const late = brain.shop(garage, visit(ROUNDS - 3));
     expect(builtOf(late, 'winglets')?.copies).toBe(COPIES_FOR[0]);
@@ -248,18 +267,19 @@ describe('a rival managing its ship', () => {
   });
 
   it('wants a navigator in time to steer at the first fork, and a Rookie rival not until later', () => {
-    // Stage one: the ring has no fork yet. Money for one copy, and a choice: the scanner, or armour.
+    // Stage one: the ring has no fork yet. Money for one copy, and a choice: the Prospector, or armour. (It was the
+    // Debris Scanner; that has grip as well now, and is bought for the grip whenever it is shown.)
     const choice = (seed: number, idle: number): Garage => ({
       ...newGarage(seed),
       slots: 4,
       // One copy's worth to spend, over what its league leaves in its pocket.
-      credits: costOf('debris-scanner') + idle,
+      credits: costOf('prospector') + idle,
       parts: [mod('ion-thruster')],
-      shop: ['debris-scanner', 'hull-plating', null, null, null],
+      shop: ['prospector', 'hull-plating', null, null, null],
     });
     const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
     const scanners = (brain: Brain, round: number, idle = 0): number =>
-      seeds.filter((seed) => builtOf(brain.shop(choice(seed, idle), visit(round, { seed })), 'debris-scanner') !== undefined).length;
+      seeds.filter((seed) => builtOf(brain.shop(choice(seed, idle), visit(round, { seed })), 'prospector') !== undefined).length;
     // A Works rival wants it from the first visit: every time.
     expect(LEAGUES.works.navFrom).toBeLessThan(4);
     expect(scanners(works('racer'), LEAGUES.works.navFrom)).toBe(seeds.length);
@@ -274,7 +294,7 @@ describe('a rival managing its ship', () => {
 
   it('is the same visit twice, changes nothing it was handed, and never overspends or overfills', () => {
     for (const league of LEAGUE_IDS) {
-      for (const rival of RIVALS) {
+      for (const rival of TAME) {
         const brain = brainOf(rival.style, league);
         let garage = newGarage(77, rival.hull);
         for (let round = 0; round < 6; round += 1) {
@@ -298,7 +318,7 @@ describe('a rival taking an augment', () => {
   it('takes the one worth most to the ship, not the one its style leans to', () => {
     const garage = big({ parts: [mod('ion-thruster'), mod('winglets')] });
     // Overclock is worth next to nothing and Downforce the most of all: every rival that judges well knows it.
-    for (const rival of RIVALS) {
+    for (const rival of TAME) {
       expect(works(rival.style).augment(garage, ['overclock', 'downforce', 'clean-air'], visit(4)), rival.style).toBe('downforce');
     }
     // The old judgement scored a rule flat and a stat by the style's lean.

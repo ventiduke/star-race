@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setsOf, statsOf, type Owned } from '../../src/arena/sim/build';
 import { ARENA } from '../../src/arena/sim/circuit';
-import { CLASSES, FACTIONS, PARTS } from '../../src/arena/sim/parts';
+import { CLASSES, FACTIONS, PARTS, partById } from '../../src/arena/sim/parts';
 import { FLAG, runRace, type Entrant, type Race } from '../../src/arena/sim/race';
 import { FACTION_SETS, LANES, ROAD_HALF_WIDTH } from '../../src/arena/sim/tuning';
 
@@ -48,7 +48,8 @@ describe('the grid', () => {
   it('pays a faction at two and at four, and the four replaces the two', () => {
     const two = statsOf(own('afterburner', 'pulse-laser'));
     expect(two.surge).toBe(FACTION_SETS.helix[0].surge);
-    expect(two.hasten).toBe(0);
+    expect(two.hasten).toBe(FACTION_SETS.helix[0].hasten);
+    expect(FACTION_SETS.helix[0].hasten).toBeLessThan(FACTION_SETS.helix[1].hasten ?? 0);
     const four = statsOf(own('afterburner', 'pulse-laser', 'gyro', 'capacitor'));
     expect(four.surge).toBe(FACTION_SETS.helix[1].surge);
     expect(four.hasten).toBe(FACTION_SETS.helix[1].hasten);
@@ -98,7 +99,7 @@ describe('what each faction does, in a race', () => {
   it('Aegis: shields grow back faster, and a shield up is pace', () => {
     const two = statsOf(own('shield-cell', 'ion-thruster'));
     expect(two.regen).toBe(2);
-    expect(two.shield).toBe(40 + FACTION_SETS.aegis[0].shield);
+    expect(two.shield).toBe((partById('shield-cell').gives.shield?.[0] ?? 0) + FACTION_SETS.aegis[0].shield);
 
     const four = own('shield-cell', 'ion-thruster', 'winglets', 'jammer');
     expect(statsOf(four).shieldPace).toBe(FACTION_SETS.aegis[1].shieldPace);

@@ -21,7 +21,7 @@ import {
 } from '../../src/arena/sim/season';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { summaryOf } from '../../src/arena/sim/summary';
-import { CUT_AFTER, CUT_COUNT, FIELD, ROUNDS, SOLO_PRIZE, STAGE_END } from '../../src/arena/sim/tuning';
+import { CUT_AFTER, CUT_COUNT, FIELD, ROUNDS, SET_SIZES, SOLO_PRIZE, STAGE_END } from '../../src/arena/sim/tuning';
 
 /** A person who never opens the shop: they are cut at the first cut, every time. */
 function cutPerson(seed: number): { season: Season; results: RoundResult[] } {
@@ -213,7 +213,8 @@ describe('what a season was', () => {
       expect(summary.augments.some((id) => id.startsWith('hull-'))).toBe(false);
       for (const set of summary.sets) {
         expect(set.level).toBeGreaterThanOrEqual(1);
-        expect(set.level).toBeLessThanOrEqual(2);
+        // A whole faction is level three: the six (seen in these seasons since a hit became pace).
+        expect(set.level).toBeLessThanOrEqual(SET_SIZES.length);
       }
       expect(summary.creditsLeft).toBe(me.garage.credits);
       expect(summary.creditsEarned).toBe(me.ledger.earned);

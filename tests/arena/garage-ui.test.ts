@@ -10,6 +10,8 @@ import { partById } from '../../src/arena/sim/parts';
 import { hullText } from '../../src/arena/sim/describe';
 import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, LEAGUES, SHOP_SIZE } from '../../src/arena/sim/tuning';
 import { mountGarage, type GarageFace, type GarageHooks } from '../../src/arena/ui/garage';
+import { contractsNow, defaultProfile } from '../../src/arena/meta/profile';
+import { summaryOf } from '../../src/arena/sim/summary';
 import { leagueLine } from '../../src/arena/ui/setup';
 import { mountSheets } from '../../src/arena/ui/sheet';
 
@@ -39,7 +41,11 @@ function stand(face: GarageFace = { canFull: true }) {
     onSimulate: note('simulate'),
     onFull: note('full'),
     onSound: note('sound'),
+    onHome: note('home'),
     onHint: note('hint'),
+    onPass: note('pass'),
+    onSettings: note('settings'),
+    onCodex: note('codex'),
     face: () => said.face,
   };
   const garage = mountGarage(
@@ -61,6 +67,17 @@ describe('the garage, drawn', () => {
   let season: Season;
   beforeEach(() => {
     season = newSeason(7);
+  });
+
+  it('calls the last race of a sprint the final, on the button as in the bar', () => {
+    const { garage } = stand();
+    // A sprint's last race is its ninth: the button once asked a full season's sixteenth.
+    const sprint = newSeason(7, { length: 'sprint' });
+    garage.render({ ...sprint, round: 8, pacing: 0, solos: 3 });
+    expect(document.querySelector('[data-do="race"]')?.textContent).toBe('Race the final');
+    expect(document.querySelector('#top')?.textContent).toContain('Final');
+    garage.render({ ...sprint, round: 7, pacing: 0, solos: 3 });
+    expect(document.querySelector('[data-do="race"]')?.textContent).toBe('Race');
   });
 
   it('shows no strip when nothing is picked and there is nothing to say', () => {
@@ -136,6 +153,29 @@ describe('the garage, drawn', () => {
     expect(document.querySelector('.inspect')).toBeNull();
   });
 
+  it('carries the season’s contracts on the same button: how many are done, a bar each, the three in the strip, and the pass', () => {
+    const profile = defaultProfile();
+    const progress = { ...summaryOf(season), races: 3, places: [2, 2, 2], soloTopFive: 2, modsRaced: 4 };
+    const { garage, calls, tap } = stand({ canFull: true, contracts: contractsNow(profile, progress) });
+    garage.render(season);
+    expect(document.querySelector('.hullbtn .hb-pacts em')?.textContent).toBe('Contracts 1/3');
+    expect(document.querySelector('.hullbtn')?.getAttribute('aria-label')).toContain('contracts 1 of 3 done');
+    const bars = [...document.querySelectorAll<HTMLElement>('.hullbtn .hb-bars u')].map((bar) => bar.style.getPropertyValue('--fill'));
+    expect(bars).toEqual(['0%', '100%', '50%']);
+    tap('[data-do="hull"]');
+    const rows = [...document.querySelectorAll('.inspect .gp-list li')];
+    expect(rows).toHaveLength(3);
+    expect(rows[1]?.classList.contains('done')).toBe(true);
+    // The hull and the league are still said, under the contracts.
+    expect(document.querySelector('.inspect')?.textContent).toContain('Needle hull');
+    tap('.inspect [data-do="pass"]');
+    expect(calls).toContain('pass()');
+    // Where there is no profile to read them from, the button and the strip are as they were.
+    const bare = stand();
+    bare.garage.render(season);
+    expect(document.querySelector('.hb-pacts')).toBeNull();
+  });
+
   it('says of a rival the hull it flies and who it is: the parts it is known by and its way with money', () => {
     const { garage, tap } = stand();
     garage.render(season);
@@ -198,7 +238,9 @@ describe('the garage, drawn', () => {
 
   it('shows what was bought arriving: said where the card was, and lit on the slot it took when the shop is put away', () => {
     // The purchase is made by hand — the rule that decides where a copy lands is the sim's, and not this screen's.
-    const before = having(season, { credits: 20, slots: 3, parts: [{ id: 'gyro', copies: COPIES_FOR[0] }], bench: [], loose: [] });
+    // One mod aboard that is not the offer bought, so the offer fits as a new mod.
+    const held = ['gyro', 'winglets'].find((id) => id !== playerOf(season).garage.shop[1]) as string;
+    const before = having(season, { credits: 20, slots: 3, parts: [{ id: held, copies: COPIES_FOR[0] }], bench: [], loose: [] });
     const offer = playerOf(before).garage.shop[1] as string;
     const sold = playerOf(before).garage.shop.map((id, i) => (i === 1 ? null : id));
     const page = stand();

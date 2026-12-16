@@ -11,9 +11,9 @@ import { starsOf } from './build';
 import type { PrizeKind } from './dash';
 import { DEFAULT_HULL, hullFrom, type HullId } from './hulls';
 import { FACTIONS, type Faction } from './parts';
-import { playerOf, standings, type DashPrize, type Racer, type Season } from './season';
+import { lengthOf, playerOf, shapeOf, standings, type DashPrize, type Racer, type Season } from './season';
 import { augmentById } from './augments';
-import { CUT_AFTER, FIELD, ROUNDS } from './tuning';
+import { FIELD, type SeasonLength } from './tuning';
 
 /** One row of the final table. */
 export interface TableRow {
@@ -30,6 +30,15 @@ export interface TableRow {
 export interface SeasonSummary {
   readonly seed: number;
   readonly league: League;
+  /** How long the season was: a sprint is about half the races, with one cut and one dash. */
+  readonly length: SeasonLength;
+  /** How many races the season has, at its length. */
+  readonly rounds: number;
+  /** How many cuts it has, and how many dashes. */
+  readonly cuts: number;
+  readonly dashCount: number;
+  /** The race the first cut comes after, from 1: everybody flies this many before anybody can be cut. */
+  readonly firstCut: number;
   /** The hull the player flew. */
   readonly hull: HullId;
   /**
@@ -47,7 +56,7 @@ export interface SeasonSummary {
   /** Who won, when the season is complete. */
   readonly championId: string | undefined;
   readonly championName: string | undefined;
-  /** In the final four: never cut. Only meaningful once the last cut has fallen. */
+  /** In the final — the four of a full season, the seven of a sprint: never cut. Only meaningful once the last cut has fallen. */
   readonly finalFour: boolean;
   /** The race after which the player was cut, from 1; 0 if they never were. */
   readonly cutAfter: number;
@@ -103,24 +112,30 @@ export interface SeasonSummary {
 }
 
 /** The race after which a racer was cut, from 1, or 0. A cut racer stops racing: it is the cut its races ran up to. */
-const cutAfterOf = (racer: Racer): number =>
-  racer.out ? (CUT_AFTER.find((round) => round >= racer.places.length) ?? racer.places.length) : 0;
+const cutAfterOf = (racer: Racer, cuts: readonly number[]): number =>
+  racer.out ? (cuts.find((round) => round >= racer.places.length) ?? racer.places.length) : 0;
 
 /** What the season was for the player. */
 export function summaryOf(season: Season): SeasonSummary {
   const me = playerOf(season);
   const { garage, ledger, places } = me;
   const table = standings(season);
-  const complete = season.over && season.round >= ROUNDS;
+  const shape = shapeOf(season);
+  const complete = season.over && season.round >= shape.rounds;
   const first = complete ? table[0] : undefined;
   const rank = table.findIndex((racer) => racer.isPlayer) + 1;
   const held = [...garage.parts, ...garage.bench];
   const dashKinds: Record<PrizeKind, number> = { points: 0, credits: 0, xp: 0, part: 0 };
   for (const prize of ledger.dashes) dashKinds[prize.kind] += 1;
-  const lastCut = CUT_AFTER[CUT_AFTER.length - 1] ?? 0;
+  const lastCut = shape.cutAfter[shape.cutAfter.length - 1] ?? 0;
   return {
     seed: season.seed,
     league: season.league,
+    length: lengthOf(season),
+    rounds: shape.rounds,
+    cuts: shape.cutAfter.length,
+    dashCount: shape.dashAfter.length,
+    firstCut: shape.cutAfter[0] ?? shape.rounds,
     hull: hullFrom(garage.augments) ?? DEFAULT_HULL,
     complete,
     rank,
@@ -130,7 +145,7 @@ export function summaryOf(season: Season): SeasonSummary {
     championId: first?.id,
     championName: first?.name,
     finalFour: !me.out && season.round >= lastCut,
-    cutAfter: cutAfterOf(me),
+    cutAfter: cutAfterOf(me, shape.cutAfter),
     cutsSurvived: ledger.cutsSurvived,
     bankedAtCuts: ledger.bankedAtCuts,
 
@@ -172,7 +187,7 @@ export function summaryOf(season: Season): SeasonSummary {
       isPlayer: racer.isPlayer,
       rank: index + 1,
       points: racer.points,
-      cutAfter: cutAfterOf(racer),
+      cutAfter: cutAfterOf(racer, shape.cutAfter),
       hull: hullFrom(racer.garage.augments),
     })),
   };

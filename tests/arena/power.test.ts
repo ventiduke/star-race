@@ -10,7 +10,7 @@ import { renownFor } from '../../src/arena/meta/pass';
 import { defaultProfile, migrateProfile, unlocksOf, withLook, type Profile } from '../../src/arena/meta/profile';
 import { LEAGUE_IDS } from '../../src/arena/sim/brain';
 import { HULL_IDS } from '../../src/arena/sim/hulls';
-import { chooseFor, dashDue, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
+import { chooseFor, dashDue, fieldOf, endStage, newDash, newSeason, playRound, type Season } from '../../src/arena/sim/season';
 import { finishDash, takesOf } from '../../src/arena/sim/dash';
 import { lookFor, setPlayerTitle } from '../../src/arena/ui/looks';
 import { liveryOf } from '../../src/arena/meta/cosmetics';
@@ -90,14 +90,18 @@ describe('nothing the pass gives is power', () => {
     const pre = mountPreseason(root, {
       onHull: (hull) => picked.push(`hull:${hull}`),
       onLeague: (league) => picked.push(`league:${league}`),
+      onLength: (length) => picked.push(`length:${length}`),
       onLook: () => undefined,
-      onRefused: () => picked.push('refused'),
+      onPreview: (id) => picked.push(`preview:${String(id)}`),
       onStart: () => undefined,
+      onResume: () => undefined,
       onPass: () => undefined,
+      onProfile: () => undefined,
+      onSettings: () => undefined,
       onTurn: () => undefined,
     });
     const fresh: Profile = defaultProfile();
-    pre.show({ choice: fresh.setup, look: fresh.look, unlocks: unlocksOf(fresh), pass: passOf(0), next: PASS_TIERS[0], staged: false });
+    pre.show({ choice: fresh.setup, look: fresh.look, unlocks: unlocksOf(fresh), pass: passOf(0), next: PASS_TIERS[0], staged: false, rivals: fieldOf(1) });
     for (const hull of HULL_IDS) {
       const button = root.querySelector<HTMLElement>(`[data-do="pickhull"][data-k="${hull}"]`);
       expect(button, hull).not.toBeNull();

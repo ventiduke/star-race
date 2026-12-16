@@ -23,6 +23,7 @@
 // bonus: every card can be chosen without it. (Until 2026-12-15 the set's
 // step was there and not on the card, and the owner had to tap each one.)
 
+import { augmentById } from '../sim/augments';
 import { starsOf, statsOf, type ShipStats } from '../sim/build';
 import {
   benchUsed,
@@ -37,7 +38,7 @@ import {
 } from '../sim/garage';
 import { partText, setSteps } from '../sim/describe';
 import { CLASS_NAME, FACTION_NAME, partById, STAT_NAME, type Faction, type PartDef } from '../sim/parts';
-import { COPIES_FOR, KIT, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
+import { COPIES_FOR, KIT, SET_ADDS, SET_SIZES, SHOP_SIZE, XP_BUY, XP_COST } from '../sim/tuning';
 import { CLASS_ICON, CREDIT, FACTION_ICON } from './icons';
 import { cardFactsOf, classStyle, RULE_LINE, wordOf } from './partText';
 
@@ -203,10 +204,14 @@ function prospectOf(garage: Garage, stats: ShipStats, id: string) {
   const outcome = outcomeOf(garage, id);
   const fi = stats.leagues.findIndex((league) => league.key === part.faction);
   const before = stats.leagues[fi];
+  const fresh = { id, copies: COPIES_FOR[0] };
+  // A new mod on the bench counts toward its set too, with Reserves.
   const after =
     outcome.lands === 'ship'
-      ? statsOf([...garage.parts, { id, copies: COPIES_FOR[0] }], garage.augments).leagues[fi]
-      : before;
+      ? statsOf([...garage.parts, fresh], garage.augments, garage.bench).leagues[fi]
+      : outcome.lands === 'bench'
+        ? statsOf(garage.parts, garage.augments, [...garage.bench, fresh]).leagues[fi]
+        : before;
   return {
     part,
     held,
@@ -320,7 +325,7 @@ function cardHtml(garage: Garage, stats: ShipStats, id: string, i: number, touch
 function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined): string {
   const id = touched === undefined ? undefined : garage.shop[touched];
   if (id === null || id === undefined) {
-    return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. ${SET_RULE}</p>`;
+    return `<p class="s-strip"><b>${RULE_LINE}</b> Spares wait on the bench, a place each. ${setRule(garage)}</p>`;
   }
   const { part, star } = prospectOf(garage, stats, id);
   const level = stats.leagues.find((league) => league.key === part.faction)?.level ?? 0;
@@ -331,12 +336,22 @@ function stripHtml(garage: Garage, stats: ShipStats, touched: number | undefined
   return `<p class="s-strip" ${classStyle(part.cls)}><b>${part.name}</b> ${partText(part, star)} <b class="fac"><i class="fi">${FACTION_ICON[part.faction]}</i>${FACTION_NAME[part.faction]} set</b> ${steps}</p>`;
 }
 
+/** How a set's steps follow one another, from the table: each replaces the one below it, or comes on top of it (`SET_ADDS`). */
+const STEP_RULE = SET_SIZES.slice(1)
+  .map((size, k) => `${size} ${SET_ADDS[k + 1] === true ? 'adds to' : 'replaces'} ${SET_SIZES[k] as number}`)
+  .join('; ');
+
 /**
  * How a set is counted, which the "2/4" on every card does not say: a mod a
- * part, on the ship — whatever its stars, and nothing on the bench (`tally`).
+ * part, on the ship — whatever its stars, and the bench only for a racer
+ * holding Reserves (`tally`) — and how one step meets the next. It said "a
+ * step replaces the last" after the six came to be given on top of the four,
+ * and "never the bench" to a racer whose bench counted.
  */
-export const SET_RULE =
-  'A set counts each mod on the ship once, whatever its stars, and an emblem as one; never the bench. A step replaces the last.';
+export const setRule = (garage: Pick<Garage, 'augments'>): string => {
+  const bench = garage.augments.some((id) => augmentById(id).reserves === true) ? 'with Reserves, the bench too' : 'never the bench';
+  return `A set counts each mod on the ship once, whatever its stars, and an emblem as one; ${bench}. ${STEP_RULE}.`;
+};
 
 /** What the shop is shown with that is not the garage's own: the card last touched, and what became of the ones bought. */
 export interface ShopView {
@@ -361,6 +376,7 @@ export function shopHtml(garage: Garage, stats: ShipStats, view: ShopView = {}):
             ? ''
             : `<button class="s-btn" data-do="buyxp" ${garage.credits < XP_COST ? 'disabled' : ''}>+${XP_BUY} XP<b>${CREDIT} ${XP_COST}</b><em>${garage.xp}/${need} to level ${garage.level + 1}</em></button>`
         }
+        <button class="s-btn s-cx" data-do="codex" aria-label="Codex: every word the game uses">Codex<b>?</b></button>
         <span class="s-room">${garage.parts.length}/${garage.slots} slots · bench ${benchUsed(garage)}/${garage.benchSlots}</span>
         <button class="s-done" data-do="closeshop">Done</button>
       </header>

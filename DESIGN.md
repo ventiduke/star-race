@@ -94,6 +94,15 @@ when things happen is worked out from it, and one function, `phaseOf`, says
 what the season is waiting on — over, an augment, the dash, a pacing lap, the
 solo run or a race — for `playRound`, the simulator and the page alike.
 
+<!-- table:season-full -->
+| Stage | Races | Forked sides | Ring grows | Solo run | Points | Purse | After its last race |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1–4 | 0 | yes | after race 2 | ×1 | — | the dash; an augment each, new forks |
+| 2 | 5–8 | 2 | yes | after race 6 | ×1 | — | the 3 with fewest points are cut; the dash; an augment each, new forks |
+| 3 | 9–12 | 3 | yes | after race 10 | ×1 | — | the 3 with fewest points are cut; the dash; an augment each, new forks |
+| 4 | 13–16 | 4 | no | after race 14 | last race ×2 | — | the season ends |
+<!-- /table:season-full -->
+
 **A season opens with three pacing laps.** Each is the player alone against
 two pace ships, for one lap of the circuit, and the pace ships are held to
 seven-tenths of what a bare hull can do: **the player wins every one**, with
@@ -143,12 +152,45 @@ first cut and fifth to seventh after the second.
 owner found that too fast — _we need probably two more races between each
 cut_ — a circuit was dealt and gone before a ship had been built for it.
 
+### A sprint
+
+**A season can be a sprint**, chosen on the new-season sheet beside the
+league (_Full · 16 races_ or _Sprint · 9 races_) and kept in the profile's
+setup with the hull and the league. The rules are the same; only the table is
+another: `SPRINT_STAGES` in `tuning.ts`, beside `STAGES`, and every rule that
+says when something happens reads the shape of the season being played
+(`shapeOf`). A sprint is **nine races in three stages of three**: a solo run
+and the ring growing after the first race of each stage, **one dash**, after
+race three, **one cut**, after race six — three out, and seven fly the last stage —
+and the last race counts double. The circuit forks two ways in the second
+stage and three in the last. **An augment is offered at the end of every
+stage but the last**, dash or none, as in a full season — two in a sprint.
+The venues are the first, the second and the last of a full season's four.
+
+<!-- table:season-sprint -->
+| Stage | Races | Forked sides | Ring grows | Solo run | Points | Purse | After its last race |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1–3 | 0 | yes | after race 2 | ×1 | ◈ 6 a race | the dash; an augment each, new forks |
+| 2 | 4–6 | 2 | yes | after race 5 | ×1 | ◈ 6 a race | the 3 with fewest points are cut; an augment each, new forks |
+| 3 | 7–9 | 4 | no | after race 8 | last race ×2 | ◈ 6 a race | the season ends |
+<!-- /table:season-sprint -->
+
+**A sprint pays a purse**: +6 credits after every race (`purse` in its rows),
+on the race sheet as _sprint purse_. Without it a ship came to the last race
+of a sprint on 10.1 stars and 0.02 three-star mods, against 15.4 and 2.1 at
+the last race of a full season (30 seasons each, the seat shopping as A bit of
+everything, Club); with it, 12.5 and 0.7 — a sprint is still a smaller ship,
+but one that has stars on it. Nothing else in the table moved.
+
+A saved season with no length is a full one, and so is a profile whose setup
+has none: nothing saved before had to change, and `RUN_VERSION` did not.
+
 **In the middle of every stage there is a solo run**: after two of its four
 races, everybody flies a straight strip of obstacles alone, against the
 clock, for money and no points. See _The solo run_.
 
 **At the end of every stage but the last there is the dash**, and where
-there is a cut it falls after it. One lap that the player flies by hand, for
+there is a cut it falls before it. One lap that the player flies by hand, for
 a prize, with the bottom of the table let go first. See _The dash_.
 
 A race scores **12, 10, 8, 7, 6, 5, 4, 3, 2, 1** by finishing place, and the
@@ -362,15 +404,19 @@ planned in the garage is not looked at.
 
 Navigation is the sixth type of part. It is bought in the shop like any
 other, **it takes a slot**, it is worth nothing on the bench, and it has stars
-and a faction like any other. There are four, one from each faction, and
+and a faction like any other. There are six, one from each faction, and
 **each does one thing more**, because a slot is a lot to pay for a map:
 
-| Part                | Faction | Cost | The one thing more                                                                                         |
-| ------------------- | ------- | ---- | ---------------------------------------------------------------------------------------------------------- |
-| **Debris Scanner**  | Drift   | 2    | **A chance at missing debris**: it threads 40 / 60 / 80% of the debris fields it enters, untouched.        |
-| **Race Uplink**     | Helix   | **5** | +20 / 36 / 64 Reactor; **the route screen shows which way every rival is going**; and **the simulator**.   |
-| **Evasion Plotter** | Aegis   | 3    | **A chance at missing enemy fire**: 18 / 28 / 42% of everything sent at it misses — mines and pulses too.  |
-| **Prospector**      | Forge   | 3    | **Every outing gives more**: ×1.5 / 1.75 / 2 the repairs, the storm's charge and the sling, and salvage pays double. |
+<!-- table:nav -->
+| Part | Faction | Tier | A copy | ★ | ★★ | ★★★ |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Debris Scanner** | Drift | 1 | ◈ 2 | +6 Grip · Threads 40% of debris fields | +11 Grip · Threads 60% of debris fields | +20 Grip · Threads 80% of debris fields |
+| **Race Uplink** | Helix | 3 | ◈ 4 | +18 Speed · +20 Reactor · Shows rivals' roads · simulates the race | +32 Speed · +36 Reactor · Shows rivals' roads · simulates the race | +58 Speed · +64 Reactor · Shows rivals' roads · simulates the race |
+| **Evasion Plotter** | Aegis | 2 | ◈ 3 | +30 Hull · 18% of all enemy fire misses | +55 Hull · 28% of all enemy fire misses | +100 Hull · 42% of all enemy fire misses |
+| **Prospector** | Forge | 1 | ◈ 2 | +30 Hull · Outings give ×1.5 · salvage pays double | +55 Hull · Outings give ×1.75 · salvage pays double | +100 Hull · Outings give ×2 · salvage pays double |
+| **Tollgate** | Vault | 3 | ◈ 4 | +20 Speed · +1 ◈ per 3 places gained | +36 Speed · +1 ◈ per 2 places gained | +64 Speed · +1 ◈ per place gained |
+| **Racing Line** | Tempo | 3 | ◈ 4 | +20 Speed · Momentum builds 50% faster | +36 Speed · Momentum builds 80% faster | +64 Speed · Momentum builds 120% faster |
+<!-- /table:nav -->
 
 One fitted is all the steering there is: a second adds only its one thing
 more. The threading is decided once for each field, on the way in, and the
@@ -391,7 +437,7 @@ races using existing choices and info on track and other ships. Adjust your
 route, simulate again. It's another planning action in between races, but
 costly._
 
-**The Race Uplink is the high-end one**: five credits, the only navigation
+**The Race Uplink is the high-end one**: the one at tier three, the only navigation
 that knows anything about anybody else. With it fitted the route screen has a
 **Simulate** button. **One credit** runs the race the season is waiting on
 **ten times** — this ship as it is fitted now, this route as it is chosen
@@ -622,11 +668,13 @@ a canvas of its own (`ui/dash.ts`); the 3D stage is not used.
 part is fitted. Three, and each is one line of rule, an `Effect` like a set's
 (`HULL_TRAITS` in `tuning.ts`; its words are written from it):
 
+<!-- table:hulls -->
 | Hull | Its rule | What it does |
 | --- | --- | --- |
-| **Needle** | Slipstream | Tow 50% stronger, reaching 25% further. |
-| **Lantern** | Shielded | +25 Shield. |
-| **Anvil** | Plated | +40 Hull. |
+| **Needle** | Slipstream | Tow 80% stronger, reaching 40% further. |
+| **Lantern** | Shielded | +35 Shield. |
+| **Anvil** | Plated | +32 Hull. |
+<!-- /table:hulls -->
 
 A hull changes play, so **none is ever locked**: all three are there from the
 first launch. (Paint, finish and number are looks, never reach the simulation,
@@ -688,14 +736,20 @@ somebody else. Nobody is ever out of a race.
 An ability **charges, then fires by itself the moment it has something to do**.
 The charge is a bar; the player watches it fill.
 
-| Ability      | Charges in | Fires when                         | Does                                              |
-| ------------ | ---------- | ---------------------------------- | ------------------------------------------------- |
-| Afterburner  | 8s         | on a straight with room to run     | +20% top speed, +60% acceleration for 1.2 / 1.8 / 2.8s |
-| Repair Drone | 6s         | the hull is down by half a repair  | restores 28 / 50 / 90 hull                        |
-| Pulse Laser  | 2.2s       | a ship is within 110 ahead         | 14 / 25 / 44 damage                               |
-| Missile Rack | 8s         | a ship is within 238 ahead         | 56 / 100 / 175 damage, half a second later        |
-| Mine Layer   | 6.5s       | a ship is within 160 behind        | drops a mine: 46 / 82 / 145 to the first ship over it |
-| EMP          | 9s         | a ship is within 100, either way   | 28 / 50 / 88 to all of them, shields gone, 60% of their charge gone |
+<!-- table:abilities -->
+| Part | Charges in | Fires when | Power ★ / ★★ / ★★★ | At ★ |
+| --- | --- | --- | --- | --- |
+| **Afterburner** | 8s | It burns on a straight it can take at 98% of its top speed | 1.2 / 1.8 / 2.8 | 1.2s burn of +20% top speed and +60% acceleration every 8s |
+| **Repair Drone** | 6s | It mends once the hull is down half what it mends | 28 / 50 / 90 | 28 hull every 6s |
+| **Pulse Laser** | 2.2s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.2s · reach 110 |
+| **Mine Layer** | 6s | It drops a mine when somebody is within 160 behind | 34 / 62 / 109 | 34 damage every 6s |
+| **Missile Rack** | 6s | It hits the nearest ship ahead within reach, down any road | 48 / 86 / 150 | 48 damage every 6s · reach 238 |
+| **EMP** | 9s | It hits every ship within reach, empties their shields and takes 60% of their abilities' charge | 21 / 38 / 66 | 21 damage to all nearby every 9s · reach 100 |
+| **Bounty Hook** | 2.2s | It shoots the nearest ship ahead within reach | 10 / 19 / 33 | 10 damage every 2.2s · reach 100 |
+| **Shock Lance** | 5s | It shocks the nearest ship ahead within reach | 14 / 24 / 42 | 14 damage every 5s · reach 90; the ship it hits runs wide at its next tight corner |
+
+Every weapon hit that gets past the shield to the hull also slows the ship it lands on by 20% for 1s (a Forge set's scorch is the stronger of the two, and lands on a shield too), and gives the ship that landed it +30% top speed for as long.
+<!-- /table:abilities -->
 
 Weapons shoot **forwards**, mines catch what is **behind**. A gunship has to
 be near somebody to matter; a leader with mines punishes whoever is chasing.
@@ -703,19 +757,59 @@ be near somebody to matter; a leader with mines punishes whoever is chasing.
 ## Parts: a type, a faction, stars and sets
 
 A ship is a row of **slots** — three to start, nine at most, the rest earned
-(see _Experience_) — and a part in each. Twenty-four parts. **Every part is two things**: a **type**, which says what
+(see _Experience_) — and a part in each. Thirty-six parts. **Every part is two things**: a **type**, which says what
 it does and gives it its colour, and a **faction**, which says who built it
-and gives it its shape. Six types by four factions is twenty-four: one part in
+and gives it its shape. Six types by six factions is thirty-six: one part in
 every square. The sixth type is navigation, and it is under _The route_.
 
-|             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       |
-| ----------- | ------------ | -------------- | ------------ | ------------- |
-| **Drive**   | Afterburner  | Fusion Drive   | Ion Thruster | Torque Coil   |
-| **Aero**    | Gyro         | Air Brake      | Winglets     | Ground Effect |
-| **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  |
-| **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    |
-| **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     |
-| **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner |
+|             | ⬢ Helix      | ▲ Forge        | ● Aegis      | ◆ Drift       | ⏢ Vault     | ☾ Tempo      |
+| ----------- | ------------ | -------------- | ------------ | ------------- | ----------- | ------------ |
+| **Drive**   | Afterburner  | Fusion Drive   | Ion Thruster | Torque Coil   | Governor    | Flywheel     |
+| **Aero**    | Gyro         | Air Brake      | Winglets     | Ground Effect | Keel        | Trim Vanes   |
+| **Bulwark** | Repair Drone | Reactive Armor | Shield Cell  | Hull Plating  | Strongbox   | Crash Cage   |
+| **Arms**    | Pulse Laser  | Missile Rack   | EMP          | Mine Layer    | Bounty Hook | Shock Lance  |
+| **Tech**    | Capacitor    | Salvage Rig    | Jammer       | Tow Scoop     | Ledger      | Pace Clock   |
+| **Nav**     | Race Uplink  | Prospector     | Evasion Plotter | Debris Scanner | Tollgate | Racing Line  |
+
+**Every faction has the same tier shape**: three parts at tier one, two at
+tier two, one at tier three — so no set is dearer to collect than another,
+and every faction has a cheap part that adds pace. (Until 2026-12-15 Helix
+had no cheap pace part and Forge was the dearest set: Gyro, Salvage Rig and
+Prospector went down to tier one and Reactive Armor to tier two, with their
+numbers as they were.)
+
+**Vault and Tempo** (2026-12-15, the owner: _increase variety of build
+options, strategies, factions_) each open a way to play the first four do
+not, and each of their parts does a job no part before them did:
+
+- **Vault — money held is power later.** Its set locks some of every race's
+  pay in a **vault** that pays it back with more when the stage ends — if the
+  ship is still in the season then: the vault is a bet on surviving the cut,
+  and it takes nothing in the final stage. And what a Vault ship holds, in
+  hand and in the vault, is pace: **+3% top speed for every 10 credits held
+  as the race starts** — +4% with four (up to 40 counted). Its parts are honest and a little
+  slow for their price, and pay in other ways: the Governor's reserve is top
+  speed **on the last lap**; the Keel makes money held into pace on its own;
+  a Strongbox pays for every wreck the ship suffers, a Bounty Hook (a light
+  laser) for every wreck it causes, a Tollgate for places made up from the
+  grid; a Ledger hands over experience after every race.
+- **Tempo — momentum.** Clean running builds **momentum**, to full in 6
+  seconds — about half a lap — and full momentum is top speed. **A wide or
+  a wreck empties it; a hit that reaches the hull takes 30% of it.** So a Tempo ship is the
+  fastest on the circuit left alone and an ordinary one harassed — which gives
+  weapons and Forge a ship worth shooting, and shields a reason to fly with
+  it (a hit the shield soaks costs nothing). Its parts protect the run: the
+  Flywheel is momentum of its own, Trim Vanes keep some through a wide, a
+  Pace Clock starts the race with it built, a Crash Cage braces for the first
+  wrecks of a race, a Racing Line builds it faster — and the **Shock Lance**,
+  a light weapon that also keeps some of its own ship's momentum through a
+  wide, **sends the ship it hits wide at its next tight corner**: the one
+  thing that breaks another Tempo ship's run.
+
+The film flags both (_MOMENTUM_ at full, _VAULT_ while money adds pace), the
+stage draws a ring for each under the ship, and the debrief says them: _Built
+to full momentum by lap 2; lost it twice_, _Ran on money: +3% top speed all
+race from what you hold, +4% on the last lap_.
 
 **Everything that gives speaks one language.** A part at each of its stars,
 each level of a set, every augment and every hull gives an `Effect`
@@ -729,9 +823,11 @@ augment and hull is written from its numbers by `sim/describe.ts`, so the
 words cannot disagree with them, and a set may have as many levels as
 `SET_SIZES` has sizes.
 
-**A set is a faction, and only a faction.** Two of one pay, and four of one
-pay more; a set counts each part once whatever its stars, and the four-piece
-bonus replaces the two-piece one. **Because a faction makes exactly one part
+**A set is a faction, and only a faction.** Two of one pay, four of one pay
+more, and **six — the whole faction — pay a rule a ship is built round**; a set
+counts each part once whatever its stars. The four-piece bonus replaces the
+two-piece one; **the six comes on top of the four** (`SET_ADDS`), so what a
+six says on a card is its rule and nothing else. **Because a faction makes exactly one part
 of each type, a set is never four of the same thing**: it is an engine and a
 wing and a gun and a gadget that were built to work together.
 
@@ -744,23 +840,91 @@ a part does, and it pays nothing for being repeated. What the type sets paid
 that a build could not do without went to the faction it belongs with:
 weapon damage and reach to Forge, reactor and a charged start to Helix.
 
+**Forge and Helix are for any ship** (2026-12-15). Until then a Forge set was
+weapon damage and a slow on a hit, and a Helix set a surge when an ability
+fired — nothing at all to a ship with no gun or no ability, and the rivals
+were told to count them as nothing there. So each set now has a second
+half that needs neither: **a Forge set is plating** (+15 Hull, +30 with
+four), and **a Helix ship surges on its own after 6 seconds without a
+surge**, as well as whenever it fires; Helix's levels charge abilities
+faster where they used to add Reactor. (Forge first slowed the ships it
+passed, −15% for a second: measured, that was 0.07 ±0.08 and 0.01 ±0.01 of
+a place a race to an unarmed ship, at two and four — a ship already passed
+is behind — and it was taken out again.) Measured (`arena:worth`, 60
+seasons), Helix's two and four are 0.14 ±0.06 and 0.16 ±0.06 of a place a
+race each to a ship with no ability; Forge's are under _What has been
+measured_.
+
+**A hit is pace for the shooter.** A weapon hit that reaches the hull slows
+its target by 20% for a second — and gives the ship that landed it +30% top
+speed for as long. Slowing the ship ahead alone was measured to gain the
+shooter nothing (it lost the tow of the ship it slowed), and a weapon was
+worth a third of a pace part to its owner. With the gain, a Pulse Laser is
+worth about as much as an ordinary pace part per credit (Ion Thruster, Gyro).
+Most of what a weapon is worth is still what it costs the ships it hits, not
+seconds to its own. **And a hit is more of a weapon than a wreck is**
+(2026-12-16): every weapon does a quarter less damage than it did (a Pulse
+Laser 14 / 25 / 44 to 10 / 19 / 33; the Missile Rack, which lands seldom, a seventh less, 56 / 100 / 175 to 48 / 86 / 150), and the jolt went from
+15% and 20% to 20% and 30%. A ship was wrecked about once a race in Club,
+nine wrecks in ten by a weapon, and a wreck is three seconds in a race won
+by five: the race was the wrecks. It is about 0.6 a race now, and a weapon
+is still worth its slot (_What has been measured_).
+
 **A faction's bonus is a rule that ties different kinds of part together.**
 This is where one mod is a reason to want another:
 
-| Faction   | Ties together        | Two of them                                                               | Four of them                                                                       |
-| --------- | -------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| **Helix** | abilities and speed  | firing _any_ ability: +10% top speed for 2s; +15 Reactor                  | the surge is +20% for 2.5s; +30 Reactor, abilities charge 25% faster and start charged |
-| **Forge** | weapons and control  | your weapon hits slow the target 25% for 1.5s, and hit 20% harder         | 40% for 2.5s; weapons hit 45% harder and reach 30% further                          |
-| **Aegis** | shields and pace     | +25 Shield that grows back twice as fast, +3% pace while any shield is up | +60 Shield that still grows back twice as fast, and +8% pace while any shield is up |
-| **Drift** | passing and the tow  | passing a ship: +12% top speed for 2s; tow 50% stronger                   | the slingshot is +24% for 3s, and the tow is twice as strong                        |
+<!-- table:sets -->
+| Faction | What it is about | 2 of them | 4 of them | 6 of them |
+| --- | --- | --- | --- | --- |
+| **Helix** | Abilities feed speed | Fired or 6s idle: +10% speed 2s · Charge 15% faster | Fired or 6s idle: +20% speed 2.5s · Charge 60% faster · Start charged | 4-set + surging: charge twice as fast |
+| **Forge** | Hits that slow | +15 Hull · Hits slow 25% for 1.5s · +20% weapon damage | +30 Hull · Hits slow 40% for 2.5s · +55% weapon damage | 4-set + weapons go through shields |
+| **Aegis** | Shields that pay | +25 Shield · Shield regen ×2 · +3% pace while shielded | +60 Shield · Shield regen ×2 · +8% pace while shielded | 4-set + shield up: hull untouched |
+| **Drift** | Passing and the tow | Pass a ship: +12% speed 2s · Tow +50%, reach +25% | Pass a ship: +24% speed 3s · Tow +100%, reach +50% | 4-set + tow holds through corners |
+| **Vault** | Money held is power later | +5% speed per 10 ◈ held, to 40 · Vault 2 ◈ a race, ×1.5 at stage end | +7% speed per 10 ◈ held, to 40 · Vault 3 ◈ a race, ×2 at stage end | 4-set + interest uncapped |
+| **Tempo** | Momentum from clean running | +12% speed, full momentum in 6s; hull hit −30% · Keeps 60% momentum when wide | +20% speed, full momentum in 6s; hull hit −30% · Keeps 80% momentum when wide | 4-set + momentum carries to next race |
+<!-- /table:sets -->
+
+The six's rules have names: Helix's is **Chain**, Forge's **Breach**, Aegis's **Ward**, Drift's **Slipstream**, Vault's **Uncapped** and Tempo's **Carry**.
+
+Forge's six is the answer to Aegis's; a Shock Lance or a pack of guns is the
+answer to Tempo's.
+
+**A six is not simply the best build** (measured 2026-12-15 after the
+balance pass, `arena:worth` in `arena:report`, 60 seasons, the set bonus
+alone in places a race, to a ship that can use it, ± one standard error):
+
+| Faction | to the two  | to the four | to the six  |
+| ------- | ----------- | ----------- | ----------- |
+| Helix   | 0.04 ±0.15  | 0.46 ±0.14  | 0.77 ±0.10  |
+| Forge   | 0.51 ±0.14  | 0.54 ±0.10  | 0.00 ±0.06  |
+| Aegis   | 0.57 ±0.09  | 0.45 ±0.06  | 0.08 ±0.04  |
+| Drift   | 0.42 ±0.12  | 0.54 ±0.07  | −0.05 ±0.03 |
+| Vault   | 0.01 ±0.03  | −0.01 ±0.02 | −0.05 ±0.02 |
+| Tempo   | 0.38 ±0.07  | 0.09 ±0.05  | −0.03 ±0.01 |
+
+Eight slots of sets, the best of each layout: a six and a two is at most 1.84
+(Helix six, Aegis two), four and four 2.07 (Forge, Aegis), four, two and two
+2.04 (Forge four, Aegis and Drift twos). Only Helix's six is worth more than
+its four was; Forge's, Aegis's and Drift's are situational — a shielded
+target, a hit taken with the shield up, a ship ahead in a corner — and a
+full field gives them little. Vault and Tempo measure their money and their
+carried momentum not at all: one race cannot see the next. Vault's sets are
+paid in credits, which this table does not count: by the rule of thumb that
++1 credit a race is worth about 0.46 of a place a race, the two (+1 a race
+net, a stage late) is about 0.46 and the four (+3) about 1.4 — if the ship
+survives to spend it. A rival that holds Vault often does not: the Vault
+works is cut at race eight in about half the seasons it is drawn for, and
+finishes last of the twelve on average (6.89).
 
 So a Pulse Laser is a weapon — and with one more Helix part aboard it is also
 a speed boost every 2.2 seconds it has something to shoot at. A Shield Cell is
 defence — and in an Aegis ship it is what makes the ship quick.
 
-Four parts of a faction is four of its five, so there is always one type a
-set can do without; and nine slots is two factions of four with one over, or
-one of four and two of two. That is the "on average".
+Four parts of a faction is four of its six, so there are always two types a
+set of four can do without; and nine slots is two factions of four with one
+over, or one of four and two of two — or **a whole faction and a two, with
+one over**: the six is the one set that is every type, a ship built round one
+house. That is the "on average", and its one exception.
 
 **One copy is a mod. A star takes three spares.** The owner, 2026-12-14,
 after playing the build in which three alike were needed before anything went
@@ -833,7 +997,9 @@ above.) Every race and every pacing lap is worth **2 experience**,
 to everybody. Enough of it is a level — 4 for the first, then 6, 8, 10, 12,
 14, 16 — and **a level unlocks one thing: another slot on the ship, or
 another place on the bench. The racer chooses.** Experience can also be bought, 4 for
-4 credits. **A ship slot cannot be bought any other way**: the old price list
+6 credits (it was 4 for 4 until 2026-12-16: dearer, so that a ship that
+levels by buying is less far ahead of one that only races — _What has been
+measured_). **A ship slot cannot be bought any other way**: the old price list
 for slots is gone, and what used to be "buy a slot" is "buy the experience
 that earns one" — which also earns it for nothing, slowly, if left alone.
 Nineteen outings is 38 experience, which is four levels and most of a fifth
@@ -855,32 +1021,48 @@ no longer come is dropped.
 three. A star is roughly 1.8× the mod. The cost column below is one copy: a
 mod at two stars is four times it, and at three stars seven times.
 
-| Part            | Class   | Faction | Cost | One star                                        |
-| --------------- | ------- | ------- | ---- | ----------------------------------------------- |
-| Ion Thruster    | Drive   | Aegis   | 2    | +15 Speed                                       |
-| Torque Coil     | Drive   | Drift   | 2    | +15 Accel                                       |
-| Afterburner     | Drive   | Helix   | 3    | +6 Speed, the afterburner                       |
-| Fusion Drive    | Drive   | Forge   | 5    | +22 Speed, +16 Accel                            |
-| Winglets        | Aero    | Aegis   | 2    | +13 Grip                                        |
-| Air Brake       | Aero    | Forge   | 2    | +6 Grip, brakes 45% harder                      |
-| Gyro            | Aero    | Helix   | 3    | +6 Grip, runs wide half as often (never at ★★★)  |
-| Ground Effect   | Aero    | Drift   | 5    | +20 Grip, +8 Speed                              |
-| Hull Plating    | Bulwark | Drift   | 2    | +55 Hull                                        |
-| Shield Cell     | Bulwark | Aegis   | 2    | +40 Shield                                      |
-| Repair Drone    | Bulwark | Helix   | 3    | +20 Hull, the repair                            |
-| Reactive Armor  | Bulwark | Forge   | 5    | +60 Hull, throws back 40% of weapon damage      |
-| Pulse Laser     | Arms    | Helix   | 2    | the laser                                       |
-| Mine Layer      | Arms    | Drift   | 3    | the mines                                       |
-| Missile Rack    | Arms    | Forge   | 3    | the missiles                                    |
-| EMP             | Arms    | Aegis   | 5    | the EMP                                         |
-| Capacitor       | Tech    | Helix   | 2    | +25 Reactor                                     |
-| Tow Scoop       | Tech    | Drift   | 3    | +8 Accel, tow twice as strong from further back |
-| Jammer          | Tech    | Aegis   | 3    | +12 Reactor, 35% of shots at it miss            |
-| Salvage Rig     | Tech    | Forge   | 3    | +1 credit after every race; nothing on track    |
-| Debris Scanner  | Nav     | Drift   | 2    | steers; threads 40% of debris fields untouched  |
-| Race Uplink     | Nav     | Helix   | 5    | steers; +20 Reactor, rivals' roads, the simulator |
-| Evasion Plotter | Nav     | Aegis   | 3    | steers; 18% of all enemy fire misses            |
-| Prospector      | Nav     | Forge   | 3    | steers; outings give ×1.5, salvage pays double  |
+<!-- table:parts -->
+| Part | Type | Faction | Tier | A copy | ★ | ★★ | ★★★ |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Ion Thruster** | Drive | Aegis | 1 | ◈ 2 | +15 Speed | +28 Speed | +50 Speed |
+| **Torque Coil** | Drive | Drift | 1 | ◈ 2 | +15 Accel | +28 Accel | +50 Accel |
+| **Afterburner** | Drive | Helix | 2 | ◈ 3 | +6 Speed · Burns +20% speed 1.2s every 8s | +11 Speed · Burns +20% speed 1.8s every 8s | +20 Speed · Burns +20% speed 2.8s every 8s |
+| **Fusion Drive** | Drive | Forge | 3 | ◈ 4 | +22 Speed · +16 Accel | +40 Speed · +28 Accel | +72 Speed · +50 Accel |
+| **Governor** | Drive | Vault | 1 | ◈ 2 | +16 Speed · +4% speed, last lap | +29 Speed · +6% speed, last lap | +52 Speed · +10% speed, last lap |
+| **Flywheel** | Drive | Tempo | 1 | ◈ 2 | +12 Speed · +5% speed, full momentum in 6s; hull hit −30% | +22 Speed · +9% speed, full momentum in 6s; hull hit −30% | +40 Speed · +15% speed, full momentum in 6s; hull hit −30% |
+| **Winglets** | Aero | Aegis | 1 | ◈ 2 | +13 Grip | +24 Grip | +45 Grip |
+| **Air Brake** | Aero | Forge | 1 | ◈ 2 | +6 Grip · Brakes 24% harder | +11 Grip · Brakes 44% harder | +20 Grip · Brakes 72% harder |
+| **Gyro** | Aero | Helix | 1 | ◈ 2 | +6 Grip · Runs wide 50% less | +12 Grip · Runs wide 75% less | +24 Grip · Your ship never runs wide |
+| **Ground Effect** | Aero | Drift | 3 | ◈ 4 | +8 Speed · +20 Grip | +14 Speed · +36 Grip | +26 Speed · +66 Grip |
+| **Keel** | Aero | Vault | 1 | ◈ 2 | +10 Grip · +1% speed per 10 ◈ held, to 40 | +18 Grip · +2% speed per 10 ◈ held, to 40 | +34 Grip · +3% speed per 10 ◈ held, to 40 |
+| **Trim Vanes** | Aero | Tempo | 1 | ◈ 2 | +11 Grip · Keeps 40% momentum when wide | +20 Grip · Keeps 60% momentum when wide | +37 Grip · Keeps 80% momentum when wide |
+| **Hull Plating** | Bulwark | Drift | 1 | ◈ 2 | +55 Hull | +100 Hull | +180 Hull |
+| **Shield Cell** | Bulwark | Aegis | 1 | ◈ 2 | +55 Shield | +100 Shield | +180 Shield |
+| **Repair Drone** | Bulwark | Helix | 2 | ◈ 3 | +20 Hull · Mends 28 hull every 6s | +36 Hull · Mends 50 hull every 6s | +66 Hull · Mends 90 hull every 6s |
+| **Reactive Armor** | Bulwark | Forge | 2 | ◈ 3 | +60 Hull · Throws back 40% of weapon damage | +110 Hull · Throws back 60% of weapon damage | +200 Hull · Throws back 90% of weapon damage |
+| **Strongbox** | Bulwark | Vault | 1 | ◈ 2 | +40 Hull · +2 ◈ per wreck suffered | +72 Hull · +3 ◈ per wreck suffered | +130 Hull · +4 ◈ per wreck suffered |
+| **Crash Cage** | Bulwark | Tempo | 2 | ◈ 3 | +50 Hull · First wreck keeps momentum | +90 Hull · 2 wrecks keep momentum | +160 Hull · 3 wrecks keep momentum |
+| **Pulse Laser** | Arms | Helix | 1 | ◈ 2 | 10 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 19 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s | 33 damage every 2.2s · reach 110 · Hull hit: it −20%, you +30% for 1s |
+| **Mine Layer** | Arms | Drift | 2 | ◈ 3 | +8 Speed · Mine: 34 damage every 6s · Hull hit: it −20%, you +30% for 1s | +14 Speed · Mine: 62 damage every 6s · Hull hit: it −20%, you +30% for 1s | +26 Speed · Mine: 109 damage every 6s · Hull hit: it −20%, you +30% for 1s |
+| **Missile Rack** | Arms | Forge | 2 | ◈ 3 | 48 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 86 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s | 150 damage every 6s · reach 238 · Hull hit: it −20%, you +30% for 1s |
+| **EMP** | Arms | Aegis | 3 | ◈ 4 | 21 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 38 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s | 66 damage to all within 100 every 9s · Hull hit: it −20%, you +30% for 1s |
+| **Bounty Hook** | Arms | Vault | 2 | ◈ 3 | 10 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +2 ◈ per wreck caused | 19 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +3 ◈ per wreck caused | 33 damage every 2.2s · reach 100 · Hull hit: it −20%, you +30% for 1s · +4 ◈ per wreck caused |
+| **Shock Lance** | Arms | Tempo | 2 | ◈ 3 | 14 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 30% momentum when wide | 24 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 45% momentum when wide | 42 dmg + forces a wide, every 5s · Hull hit: it −20%, you +30% for 1s · Keeps 60% momentum when wide |
+| **Capacitor** | Tech | Helix | 1 | ◈ 2 | +8 Accel · +25 Reactor | +14 Accel · +45 Reactor | +26 Accel · +80 Reactor |
+| **Tow Scoop** | Tech | Drift | 2 | ◈ 3 | +8 Accel · Tow +100%, reach +50% | +14 Accel · Tow +160%, reach +80% | +26 Accel · Tow +240%, reach +120% |
+| **Jammer** | Tech | Aegis | 2 | ◈ 3 | +20 Shield · +12 Reactor · 35% of shots at it miss | +36 Shield · +22 Reactor · 50% of shots at it miss | +64 Shield · +40 Reactor · 70% of shots at it miss |
+| **Salvage Rig** | Tech | Forge | 1 | ◈ 2 | +8 Accel · +1 ◈ after every race | +14 Accel · +2 ◈ after every race | +26 Accel · +3 ◈ after every race |
+| **Ledger** | Tech | Vault | 2 | ◈ 3 | +8 Accel · +1 XP a race | +14 Accel · +2 XP a race | +26 Accel · +3 XP a race |
+| **Pace Clock** | Tech | Tempo | 1 | ◈ 2 | +8 Accel · Starts with 50% momentum | +14 Accel · Starts with 75% momentum | +26 Accel · Starts with 100% momentum |
+| **Debris Scanner** | Nav | Drift | 1 | ◈ 2 | +6 Grip · Threads 40% of debris fields | +11 Grip · Threads 60% of debris fields | +20 Grip · Threads 80% of debris fields |
+| **Race Uplink** | Nav | Helix | 3 | ◈ 4 | +18 Speed · +20 Reactor · Shows rivals' roads · simulates the race | +32 Speed · +36 Reactor · Shows rivals' roads · simulates the race | +58 Speed · +64 Reactor · Shows rivals' roads · simulates the race |
+| **Evasion Plotter** | Nav | Aegis | 2 | ◈ 3 | +30 Hull · 18% of all enemy fire misses | +55 Hull · 28% of all enemy fire misses | +100 Hull · 42% of all enemy fire misses |
+| **Prospector** | Nav | Forge | 1 | ◈ 2 | +30 Hull · Outings give ×1.5 · salvage pays double | +55 Hull · Outings give ×1.75 · salvage pays double | +100 Hull · Outings give ×2 · salvage pays double |
+| **Tollgate** | Nav | Vault | 3 | ◈ 4 | +20 Speed · +1 ◈ per 3 places gained | +36 Speed · +1 ◈ per 2 places gained | +64 Speed · +1 ◈ per place gained |
+| **Racing Line** | Nav | Tempo | 3 | ◈ 4 | +20 Speed · Momentum builds 50% faster | +36 Speed · Momentum builds 80% faster | +64 Speed · Momentum builds 120% faster |
+
+A navigation part (type Nav) also lets its racer choose the road at every fork. A star takes 3 more copies: ★ is 1, ★★ 4, ★★★ 7.
+<!-- /table:parts -->
 
 ## Augments
 
@@ -890,12 +1072,88 @@ ends — after races four, eight and twelve — so at most three augments.
 A part is something bought and sold; an augment is something that happens to a
 racer, and it is where a build gets its odd corner.
 
-| Kind        | Augments                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| The ship    | Overtuned +18 Speed · Launch Control +22 Accel · Downforce +18 Grip · Reinforced +70 Hull · Deflectors +50 Shield · Overclock +35 Reactor |
-| The money   | Sponsor +2 credits a race · Windfall +10 now · Extra Bay a free slot now · Banker interest up to 3 more · Dealer the first reroll of every shop is free |
-| A rule bent | Clean Air the debris does nothing · Second Wind wrecks last half as long · Steady Hands never run wide · Slipstreamer tow twice as strong |
-| An emblem   | one for each faction: counts as one more part of it, toward its set                            |
+<!-- table:augments -->
+| Augment | Kind | What it does |
+| --- | --- | --- |
+| **Overtuned** | ship | +18 Speed. |
+| **Launch Control** | ship | +12 Accel. |
+| **Downforce** | ship | +10 Grip. |
+| **Reinforced** | ship | +45 Hull. |
+| **Deflectors** | ship | +50 Shield. |
+| **Overclock** | ship | +35 Reactor. |
+| **Sponsor** | money | +2 ◈ after every race. |
+| **Windfall** | money | +10 ◈, now. |
+| **Extra Bay** | money | One more slot, now, for nothing. |
+| **Banker** | money | Interest can pay up to 3 more a race. |
+| **Dealer** | money | The first reroll in every shop is free. |
+| **Clean Air** | rule | Debris fields do nothing to your ship. |
+| **Second Wind** | rule | Your wrecks last 70% as long. |
+| **Steady Hands** | rule | Your ship never runs wide. |
+| **Slipstreamer** | rule | Tow 100% stronger, reaching 50% further. |
+| **Keystone** | build | Whichever set you hold most of counts 2 more parts. |
+| **Reserves** | build | Mods on the bench count toward their sets (their stats stay on the bench). |
+| **Hot Restart** | rule | After a wreck, your ship restarts at full speed. |
+| **Underdog** | rule | +12% top speed while in the back half of the field. |
+| **Supply Line** | money | A free copy of the mod nearest its next star, now and at every stage end. |
+| **Scholar** | money | +2 experience after every race. |
+| **Strongroom** | build | 2 ◈ of every race's pay go into the vault, which pays back ×2 at each stage end — not in the final stage, and not to a ship that is cut. |
+| **Cadence** | build | Momentum: up to +5% top speed, built over 6s of clean running; a wide or a wreck loses it, a hull hit takes 30% of it. The momentum a race ends with starts the next. |
+| **Helix Emblem** | emblem | Counts as one more Helix part toward its set. |
+| **Forge Emblem** | emblem | Counts as one more Forge part toward its set. |
+| **Aegis Emblem** | emblem | Counts as one more Aegis part toward its set. |
+| **Drift Emblem** | emblem | Counts as one more Drift part toward its set. |
+| **Vault Emblem** | emblem | Counts as one more Vault part toward its set. |
+| **Tempo Emblem** | emblem | Counts as one more Tempo part toward its set. |
+| **Slipstream** | hull | Tow 80% stronger, reaching 40% further. |
+| **Shielded** | hull | +35 Shield. |
+| **Plated** | hull | +32 Hull. |
+<!-- /table:augments -->
+
+**Twenty-three, and six emblems** (fifteen until 2026-12-15). The eight that
+came then are the ones a ship is built around or a season is played around:
+
+- **Keystone** makes the set the ship is furthest into two parts nearer —
+  always the next step of it, whatever its count. A set of three is a set of
+  five with it, so it is the augment for the ship that has a faction already.
+  (One more was worth 0.10 places a race: half the time it reached nothing.)
+- **Reserves** puts the bench in the set: a mod on the bench counts toward its
+  faction, though its stats and its type stay there. A ship can fly its best
+  six parts and keep a set half-built beside them.
+- **Strongroom** is a vault without a Vault part, and on top of a Vault set's:
+  the Vault build's bet, taken by anybody. **Cadence** is Tempo's: a small
+  momentum of its own and the Tempo six's rule, that a race ends where the
+  next begins.
+- **Supply Line** sends a copy of the mod nearest its next star — the one with
+  the most spares waiting, then the dearest — the moment it is taken and at
+  every stage end after: a season where holding a mod one short of a star pays.
+  **Scholar** is experience, so slots, sooner.
+- **Hot Restart** and **Underdog** are for the ship that is behind: a wreck
+  costs the stall and not the climb back up to speed, and a ship in the back
+  half of the field is quicker for being there (the back half of whatever
+  field is left: sixth of ten, fifth of seven, third of four).
+
+**What each is worth**, measured with `npm run arena:worth` (an augment that
+acts in a race, against the same race without it, in a full field) and
+`npm run arena:worth -- --season` (every augment, money ones too: the seat
+takes it at its first offer, against the same season taking nothing then; see
+_What has been measured_). **None is worth more than about twice the median
+augment**: over a season the median is 0.30 places a race, and the most any
+is worth is Extra Bay's 0.71 ± 0.11 — twice the median and a standard error.
+`tests/arena/augment-worth.test.ts` holds the table and the bound. To get
+there four were cut on 2026-12-15: Downforce +18 Grip to +10 and Launch
+Control +22 Accel to +12 (in a race they had been worth 1.41 and 1.04 places,
+four and three times the median), Reinforced +70 Hull to +45 and Second Wind
+from wrecks half as long to 70% as long (over a season, 0.75 and 0.87 places a
+race, two and a half and three times it).
+
+**What is cheap**, measured the same way: Reserves, Banker, Strongroom and
+the Forge, Tempo and Vault emblems are worth nothing to a seat that shops as
+A bit of everything — it has no use for a bench set, a vault or a Tempo ship.
+To the builder of the house they are for, they are worth something (see
+_What has been measured_); they are offered to everybody. Strongroom is cheap
+even to a Vault builder, and paying it back ×3 instead of ×2 did not change
+that (0.05 ± 0.09 places a race to a Vault seat, 0.04 ± 0.10 to the
+allrounder), so it stays at ×2 and is an open call.
 
 The offer is three different augments, none already held, drawn from the
 season's seed. A ship already at nine slots is not offered Extra Bay. Rivals
@@ -914,21 +1172,25 @@ grants, and all are handed over by one function (`applyGrant`), which is also
 what counts every credit a racer ends up with as earned — a copy of a part
 paid out for want of room included.
 
-| What                         | How much                                             |
-| ---------------------------- | ---------------------------------------------------- |
-| Start                        | 6 credits, 3 slots, 5 bench places                   |
-| One copy of a part           | 2, 3 or 4 by tier. One copy is the mod               |
-| A star                       | three spares: 6, 9 or 12. Two stars is 8, 12 or 16 in all; three is 14, 21 or 28 |
-| A reroll                     | 1. A fresh shop is free after every race.            |
-| Experience                   | 4 for 4 credits; 2 for nothing after every race      |
-| The sixth bench place        | 3 — or a level                                       |
-| Selling                      | a spare: what it cost. A mod: what its copies cost, less 1, and its spares with it |
-| Every race                   | 6                                                    |
-| Finishing 1st / 2nd / 3rd    | +2 / +1 / +1                                         |
-| A solo run, 1st to 5th       | 5 / 4 / 3 / 2 / 1, and nothing below                 |
-| A dash                       | one reward each: 2 to 8 credits, one copy of a part, 6 experience or 2 points |
-| A simulation                 | 1, with a Race Uplink fitted                         |
-| Interest                     | +1 for every 5 held when the race starts, up to +3   |
+<!-- table:money -->
+| What | How much |
+| --- | --- |
+| Credits to start a season | ◈ 6 |
+| Paid to everybody who starts a race | ◈ 6 |
+| On top, by place (1st, 2nd, …) | 2, 1, 1, 0, 0, 0, 0, 0, 0, 0 |
+| Interest | ◈ 1 for every 5 held as a race starts, up to 3 |
+| A copy of a part, by tier | tier 1: ◈ 2, tier 2: ◈ 3, tier 3: ◈ 4 |
+| A mod at ★★ / ★★★, in all | ◈ 8 / 14, ◈ 12 / 21, ◈ 16 / 28 |
+| A reroll of the shop | ◈ 1, 5 cards |
+| Selling a mod | what its copies cost, less 1; a spare sells for what it cost |
+| Experience | 2 a race; 4 for ◈ 6 |
+| Experience for each slot after the first three | 4, 6, 8, 10, 12, 14, 16 |
+| Slots | 3 to start, 9 at most |
+| The bench | 5 places to start, 6 at most; one more for ◈ 3 |
+| A solo run pays, by place | 5, 4, 3, 2, 1 |
+| A simulation (with a Race Uplink) | ◈ 1 |
+| Championship points, by place | 12, 10, 8, 7, 6, 5, 4, 3, 2, 1 |
+<!-- /table:money -->
 
 The shop shows five offers. A bigger ship sees better ones: **a ship of three
 slots is offered the first tier and nothing else**, so the six credits a
@@ -938,11 +1200,24 @@ the window of every ship of four slots or more, so **no spare waits for a
 copy the shop cannot deal** — but for a dearer copy won in a dash by a ship
 still at three slots, whose shop will not match it until the fourth.
 
+<!-- table:shop-odds -->
+| Slots | Tier 1 | Tier 2 | Tier 3 |
+| --- | --- | --- | --- |
+| 3 | 100% | 0% | 0% |
+| 4 | 58% | 34% | 8% |
+| 5 | 46% | 38% | 16% |
+| 6 | 36% | 40% | 24% |
+| 7 | 28% | 40% | 32% |
+| 8 | 22% | 40% | 38% |
+| 9 | 18% | 38% | 44% |
+<!-- /table:shop-odds -->
+
 Three things pull on every credit, and that is the game between races: **spend
 it now** on a part that makes the next race better, **bank it** for interest,
 or **buy experience** so the ship is bigger sooner than it would be anyway. A
 season earns about a hundred and fifty credits. Nine mods are about
-twenty-five of them and the experience to carry nine about twenty; the rest
+twenty-five of them and the experience to carry nine about twenty-five (it was
+about twenty when experience was four credits); the rest
 is stars, at six to twelve credits each and the rerolls it takes to find the
 spares — a rival ends a season on sixteen stars across nine mods, two or
 three of them at three. Nobody gets everything.
@@ -1009,22 +1284,45 @@ whatever happens in it, next to the credits, so a plan can be made in advance.
 
 ## The rivals
 
-Nine, and each of them is somebody. They shop by the rules the player does,
-from shops of their own, on the same income, and **they shop first**: their
-ships can be looked at before the player buys anything. Tapping a racer in the
-standings shows what they carry.
+Nine a season, drawn from twelve, and each of them is somebody. They shop by
+the rules the player does, from shops of their own, on the same income, and
+**they shop first**: their ships can be looked at before the player buys
+anything. Tapping a racer in the standings shows what they carry.
 
-| Rival       | Style         | Hull    | Known by (its signature)                    | Money    | Nerve |
-| ----------- | ------------- | ------- | ------------------------------------------- | -------- | ----- |
-| Juno Kest   | Flat out      | Needle  | Ion Thruster · Torque Coil · Fusion Drive   | spender  | 0.25  |
-| Orrin Vale  | Drift works   | Needle  | Torque Coil · Debris Scanner · Tow Scoop    | roller   | 0.20  |
-| Cass Delune | Helix works   | Needle  | Pulse Laser · Gyro · Afterburner            | roller   | 0.18  |
-| Ilsa Crane  | Late braker   | Lantern | Air Brake · Winglets · Ground Effect        | leveller | 0.10  |
-| Thessa Kyre | Aegis works   | Lantern | Shield Cell · Ion Thruster · EMP            | saver    | 0.08  |
-| Mott Rell   | Reactor build | Lantern | Capacitor · Afterburner · Repair Drone      | leveller | 0.15  |
-| Vex Ardo    | Gunship       | Anvil   | Pulse Laser · Missile Rack · EMP            | roller   | 0.30  |
-| Nyx Tarrow  | Forge works   | Anvil   | Air Brake · Missile Rack · Fusion Drive     | spender  | 0.22  |
-| Sable Rook  | Unbreakable   | Anvil   | Hull Plating · Shield Cell · Repair Drone   | saver    | 0.05  |
+| Rival         | Style         | Hull    | Known by (its signature)                    | Money    | Nerve |
+| ------------- | ------------- | ------- | ------------------------------------------- | -------- | ----- |
+| Juno Kest     | Flat out      | Needle  | Ion Thruster · Torque Coil · Fusion Drive   | spender  | 0.25  |
+| Orrin Vale    | Drift works   | Needle  | Torque Coil · Debris Scanner · Tow Scoop    | roller   | 0.20  |
+| Cass Delune   | Helix works   | Needle  | Pulse Laser · Gyro · Afterburner            | roller   | 0.18  |
+| Lio Sendra    | Tempo works   | Needle  | Flywheel · Trim Vanes · Crash Cage          | spender  | 0.15  |
+| Ilsa Crane    | Late braker   | Lantern | Air Brake · Winglets · Ground Effect        | leveller | 0.10  |
+| Thessa Kyre   | Aegis works   | Lantern | Shield Cell · Ion Thruster · EMP            | saver    | 0.08  |
+| Mott Rell     | Reactor build | Lantern | Capacitor · Afterburner · Repair Drone      | leveller | 0.15  |
+| Wren Halloway | the wildcard  | Lantern | whichever house the season deals her        |          |       |
+| Vex Ardo      | Gunship       | Anvil   | Pulse Laser · Missile Rack · EMP            | roller   | 0.30  |
+| Nyx Tarrow    | Forge works   | Anvil   | Air Brake · Missile Rack · Fusion Drive     | spender  | 0.22  |
+| Sable Rook    | Unbreakable   | Anvil   | Hull Plating · Shield Cell · Repair Drone   | saver    | 0.05  |
+| Pell Garrow   | Vault works   | Anvil   | Keel · Strongbox · Governor                 | spender  | 0.10  |
+
+**A season draws nine of the twelve** (`fieldOf` in `season.ts`), from the
+season's seed and dice of its own: one of each hull's four sits the season
+out, so the grid is always **three of each hull**. The same seed is the same
+nine, in roster order. Every one of the twelve flies about three seasons in
+four. The new-season sheet shows the nine that season will race, before Start.
+
+**The wildcard** builds a house — one of the six factions — that is dealt
+each season: one that none of the other eight drawn builds, so a season with
+no Helix works on its grid may have Wren Halloway building Helix instead.
+Only when every house is on the grid already does she share one. She is the
+house's builder in every way that season (signature, money, nerve), and the
+garage's rival panel says so: _A different house every season: this one,
+Helix works._
+
+Three joined on 2026-12-15, when the factions became six and the field had
+no Vault or Tempo builder: Pell Garrow, Lio Sendra and Wren Halloway. Each has
+a livery of its own at least 0.153 OKLab from every other rival's (the
+nearest pair of the first nine are 0.130 apart) and at least 0.188 from every
+paint the player can choose.
 
 ### A rival manages a ship
 
@@ -1135,8 +1433,8 @@ itself is four things, all in `RIVAL_MINDS`:
   politely taking nine different rewards.
 
 **Being somebody costs pace**, because the parts a rival can be told by are
-mostly not the parts that make a lap quicker — a weapon gains its carrier no
-time. That is the trade the leagues are made of, and it is why the rivals
+mostly not the parts that make a lap quicker — a weapon gains its carrier
+less time than a pace part of its price. That is the trade the leagues are made of, and it is why the rivals
 known by drives and wings finish above the ones known by armour and guns. It
 will stay so until the weapons and the armour are worth carrying (see _Later_).
 
@@ -1156,22 +1454,26 @@ rivals shop — never what they are paid.** Every rival in every league has the
 player's income, the player's shop odds and the player's parts; a rival that
 was simply given more could not be learned from.
 
-| | Rookie | Club | Works |
+<!-- table:leagues -->
+|  | Rookie | Club | Works |
 | --- | --- | --- | --- |
-| Buys experience (`levels`) | **never** | yes, the moment its ship is full | yes |
-| Paid rerolls a visit, at most | 0 | 3 | 30 |
-| How wrong it is about a part (`misjudge`) | 0.9 | 0.5 | 0.05 |
+| Buys experience (`levels`) | **never** | yes | yes |
+| Paid rerolls a visit, at most (`rerolls`) | 1 | 3 | 30 |
+| How wrong it is about a part (`misjudge`) | 1.2 | 1 | 0.05 |
 | What it wrongly believes a part is worth (`fancy`, seconds a race a star, one standard deviation) | 0 | 0.7 | 0 |
 | How much of what a lap does not show it believes (`spread`) | all of it | all of it | 0.3 |
 | How far it goes to be itself (`pride`, seconds a race a star) | 0.8 | 0.7 | 0.7 |
-| Sells and swaps | no | yes | yes |
-| Spends down before the end | no, and leaves 4 in its pocket | yes | yes |
-| Wants a navigator from | the second cut | race three | before race one |
-| Held to a share of its pace | **no** | no | no |
-| Renown multiplied by (see _The Pass_) | 1 | 1.4 | 1.7 |
+| Sells and swaps (`sells`) | no | yes | yes |
+| Spends down before the end (`spends`) | no | yes | yes |
+| Credits it never spends (`idle`) | 0 | 0 | 0 |
+| Wants a navigator from visit (`navFrom`, from 0) | 8 | 2 | 0 |
+| Held to a share of its pace (`pace`) | no | no | no |
+| Renown multiplied by (`renown`) | 1 | 1.4 | 1.7 |
+<!-- /table:leagues -->
 
-A Rookie rival buys from the first shop it sees, never looks again, hoards,
-and **never buys experience**: its ship grows as fast as racing grows it — a
+A Rookie rival buys from the first shop it sees and looks once more at
+most, never sells, banks what it does not spend, and **never buys
+experience**: its ship grows as fast as racing grows it — a
 sixth slot by race eight, a seventh by the end. A Club rival is a character
 who shops properly and **has favourites**: each season it believes a few
 parts are worth what they are not, flies them and keeps them, and it believes
@@ -1252,8 +1554,10 @@ boundary; it reads the sim's own record of a season (`summaryOf`) and nothing
 else. A season is numbered when it starts and paid into the profile when it
 ends. **Where it is seen**: "+N Renown" on every round's sheet, the season's
 own sheet when it ends, the pass sheet behind the chip on the screen a season
-starts from, and the profile behind the pass — all under _What the player
-sees_.
+starts from, and the profile behind the pass and behind the plate under the
+ship on that screen. **The three contracts are seen all season**: on the
+garage's _Your ship_ button and in its strip, and in a line on every round's
+sheet. All of it is under _What the player sees_.
 
 ### Renown
 
@@ -1268,7 +1572,7 @@ A season pays **Renown** for what was done in it (`renownOf`, numbers in
 | Each cut survived | 40 |
 | Final place in the championship, 1 to 10 | 120, 100, 85, 70, 55, 55, 55, 40, 40, 40 |
 | The first season flown on each hull | 100 |
-| A contract finished | 40, 50 or 60 |
+| A contract finished | 40, 50 or 55 |
 | The league | the whole sum × 1 (Rookie), × 1.4 (Club), × 1.7 (Works), rounded once |
 
 A season that is cut short has the rest run without the player and is paid its
@@ -1310,7 +1614,7 @@ number and nothing else. Every tier gives one thing to wear (`PASS_TIERS`):
 | Pattern | how the trim is laid on | 5 | Solid, Stripe |
 | Badge | the mark beside the number | 12, and none | Star, Chevron |
 | Plate | how the number is lettered | 3 | Slant |
-| Number | two digits, 00 to 99, never a rival's | — | all |
+| Number | two digits, 00 to 99, never any of the twelve rivals' | — | all |
 | Title | a word under the player's name | 11 | Rookie |
 
 A fresh profile wears what the game wore before any of this: Cobalt with an
@@ -1331,15 +1635,49 @@ Needlepoint, Lamplighter, Ironsmith.
 
 Three are active at a time (`meta/contracts.ts`). Each is a question asked of
 **one season's** summary, with a number for how far it has got: nothing is
-carried over, and nothing expires — a contract stays until it is done or
-swapped. When a season is paid, the contracts it finished pay and are replaced
-from a deck: every contract once, shuffled by the seeded generator, dealt by a
-counter in the profile, never one that is already active. **One contract a
-season may be swapped** for the next in the deck, free — but not one the
-season being played has already done: it would go unpaid, so it has no Swap
-button and is marked done, paid when the season ends. A new profile starts
-on three a first season can reach: survive the first cut, finish two solo runs
-in the first five, take eight mods to a grid.
+carried over from one season to the next. When a season is paid, the
+contracts it finished pay and are replaced from a deck: every contract once,
+shuffled by the seeded generator, dealt by a counter in the profile, never one
+that is already on the board. A new profile starts on three a first season can
+reach — survive the first cut, finish two solo runs in the first five, take
+eight mods to a grid — and the first deck starts with those three, dealt, so
+none of them comes straight back: _Full ship_ used to be the second contract
+dealt, to a player who had just finished it.
+
+**The board never clogs** (2026-12-15). Before these two rules a player who
+never swapped ended with three contracts nobody could finish on the board for
+good: other hulls' hours and the Works papers, which their season could not
+do, and the few that almost no season does (_Money in the bank_ is finished by
+none of the scripts). The middle of a Club field finished 0.11 contracts a
+season and walked the pass in 27 to 28 seasons.
+
+- **Set aside, not lost.** A contract may name the one hull or the one league
+  that can finish it (`only`: the three hulls' hours; _Works papers_). A
+  season that cannot finish one sets it aside and deals its place again: the
+  oldest set aside that this season can finish, else the next from the deck
+  that it can (one the deck deals that it cannot is set aside too). A place
+  freed when a season is paid is dealt the oldest set aside first. So a hull's
+  hours wait for a season on that hull, and the pass lists what is set aside
+  and what each wants (_Lantern hours (fly the Lantern)_). It is worked out
+  from the hull and league picked, the same way everywhere (`fitFor`): the
+  screen a season starts from shows the three the season will be flown for,
+  and the garage, every round's sheet and the pay read the same three.
+- **Two seasons each.** A contract not done in two seasons that it was on the
+  board for goes back in the deck — it comes round again — and the next takes
+  its place (`CONTRACT.seasons` in `meta/numbers.ts`). A season in which no
+  race or solo run was flown does not count. The pass says _season 1 of 2_,
+  and _last season of 2_ in amber; the season's own sheet lists what went
+  _Back in the deck_ and what took each place.
+
+**One contract may be swapped** for the next in the deck, free, **between
+seasons**: on the pass from the screen a season starts from, for the season
+about to be started. Once a race or a solo run of the season has been flown
+the pass offers no swap, says why, and `withSwap` refuses one. Why between
+seasons: a swap deals the next contract blind, and in the middle of a season
+that could be one the season has already done — Renown for a coin toss, not
+for a choice. Before it, a swap is a choice of what the season is to be flown
+for. A contract the season has done is never swapped (it would go unpaid), and
+the new one is one the season picked can finish.
 
 Twenty-eight: survive the first cut · two solo runs in the first five · eight
 mods on a grid · a mod from a dash · three different sets · a season on each
@@ -1349,6 +1687,19 @@ mod · nine slots · a set of four · six races with no wreck either way · wrec
 four rivals · pass 80 ships · end holding 15 stars — 50 each. Three wins · two
 wins running · a podium in the final · the title · two sets of four · survive
 a cut holding 30 credits · top four in Works — 60 each.
+
+**In a sprint** every contract is asked of the season the sprint is: _all
+sixteen races_ is **every race of the season** (nine), _a reward in every
+dash_ is the one dash, _survive the first cut_ is its one cut after race six,
+and _a podium in the final_ is race nine. They are done by what was done, and
+the Pass pays a sprint the same way, race by race and place by place: about
+half a season's Renown for about half the races. **One is seldom done in a
+sprint and the pass says so**: _end holding 15 stars_ (5% of a Club rival's
+sprints, 33% of its full seasons; it is marked on its row, _seldom done in a
+sprint_, while a sprint is being played). The rest were measured on 60
+sprints of a Club rival and can be done: passes, clean races, three wins and
+two sets of four come less often, as in any shorter season, and none of them
+needs a second cut or a second dash.
 
 **Wanted and not there, because a season's record cannot say them**: wrecking
 three rivals in *one* race, gaining five places from the grid, winning from
@@ -1364,8 +1715,26 @@ chosen, the records (seasons, finals and titles by league and hull, best
 place, races, wins, podiums, the longest run of wins, wrecks, the quickest
 race of each stage, the faction whose set of four is raced most often,
 contracts done), the titles earned, the three contracts and where the deck
-stands, and which seasons have been paid. It is version 2; a version 1 profile
-keeps its settings, hints and setup, and gains the rest from nothing.
+stands, and which seasons have been paid. The settings are sound, the picture
+(Auto, Low, High), the camera a race starts on, the speed a film starts at,
+and whether Race asks first with credits unspent; the hints put away include
+the first season's five coach marks. It is version 3. A version 1 profile
+keeps its settings, hints and setup, and gains the rest from nothing; a
+profile written before version 3 that has flown a season has the coach marks
+put away — they are for somebody new — and one of version 3 that has asked
+for them again keeps asking.
+
+**A profile can be reset**, from the settings, and only after a sheet that
+says what goes in numbers: the Renown and the tier, the things the tiers gave,
+the titles and the look worn, the records (when there are any), the three
+contracts, and the season being played, at its race, with the Renown it has
+earned so far, unpaid. The settings and
+the note about this browser's full screen stay. Then the game is as it was the
+first time: the screen a season starts from, on the stock hull in Rookie. One
+thing the player never sees goes on: the count that numbers seasons. A season
+begun before the reset may still be flown in another visit (the game open
+twice); it is taken as paid, so it is not paid into the new profile, and the
+first season after the reset never shares its number.
 
 **A season is paid once** (`applySeason(profile, summary, id)`). What
 identifies a season is not its seed — the same seed can be played twice — but
@@ -1378,19 +1747,54 @@ profile comes back untouched, with what that season paid if it was the last.
 Measured 2026-12-15 on the game as released (Club's rivals with favourites)
 with the ladder's scripted players in the seat, 100 seasons a row, seeds 1000
 on (`npm run arena:renown`). *A season pays* is before the hull's first
-season and before any contract.
+season and before any contract. *Never swapping* is a career: the hundred
+seasons flown one after another on one profile, the real deck dealt, no swap
+made and no contract chased — the seasons it took to tier 30, and the
+contracts it finished a season (measured again 2026-12-15 with the deck that
+does not clog).
 
-| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 |
-| --- | --- | --- | --- | --- | --- |
-| Rookie | casual, rerolls | 86% | 473 | 572 | 23 |
-| Rookie | the old All-rounder | 96% | 546 | 645 | 21 |
-| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 |
-| Club | casual, rerolls | 23% | 328 | 467 | 28 |
-| Club | the old All-rounder | 47% | 471 | 610 | 22 |
-| Club | a rival's brain | 45% | 445 | 584 | 23 |
-| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 |
-| Works | a rival's brain | 57% | 601 | 769 | 17 |
-| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 |
+| League | In the seat | Top four | A season pays | With two contracts | Seasons to tier 30 | Never swapping |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rookie | casual, rerolls | 86% | 473 | 572 | 23 | 24 (1.80) |
+| Rookie | the old All-rounder | 96% | 546 | 645 | 21 | 20 (2.40) |
+| Rookie | pace-per-credit searcher | 100% | 577 | 676 | 20 | 19 (2.54) |
+| Club | casual, rerolls | 23% | 328 | 467 | 28 | 30 (0.86) |
+| Club | the old All-rounder | 47% | 471 | 610 | 22 | 23 (1.60) |
+| Club | a rival's brain | 45% | 445 | 584 | 23 | 23 (1.54) |
+| Club | pace-per-credit searcher | 78% | 600 | 739 | 18 | 18 (2.00) |
+| Works | a rival's brain | 57% | 601 | 769 | 17 | 16 (1.68) |
+| Works | pace-per-credit searcher | 58% | 594 | 763 | 18 | 18 (1.59) |
+
+**Measured again after the balance pass** (same seeds, 100 seasons a row;
+_seasons to tier 30_ with two contracts): Rookie — casual with rerolls, top
+four 87%, 23; a rival's brain 54%, 30; the searcher 100%, 20. Club — casual
+with rerolls 3%, 38; a rival's brain 48%, 22; the searcher 51%, 22. Works —
+casual with rerolls 3%, 35; a rival's brain 35%, 20; the searcher 31%, 21.
+A player in the top four about half the seasons or more walks the pass in
+20 to 23 in Club and Works and in Rookie for the scripts that are in it most
+seasons, so `meta/numbers.ts` was not touched; the casual buyer in Club,
+who is in the top four three seasons in a hundred now, takes 38 (see _The
+balance pass_ under _What has been measured_).
+
+**Measured again after Club's retune** (2026-12-16, same seeds, 100 seasons
+a row; top four, then _seasons to tier 30_ with two contracts, then never
+swapping): Rookie — casual with rerolls 87%, 23, 22; the regular 93%, 22, 21;
+a rival's brain 51%, 31, 35; the searcher 100%, 20, 20. Club — casual with
+rerolls 20%, 28, 32; the regular 18%, 27, 30; the old All-rounder 44%, 22,
+23; a rival's brain 51%, 22, 26; the searcher 62%, 21, 21. Works — a rival's
+brain 46%, 19, 19; the searcher 27%, 22, 22. A player in the top four about
+half the seasons or more still walks the pass in 19 to 23 with two contracts,
+so `meta/numbers.ts` was not touched. What looked to move is the career that never
+swaps in the middle of Club: 26 seasons (1.42 contracts a season), where it
+was 23 — it is paid 464 a season before contracts and finishes fewer of them.
+That is one career, and one career's order of seasons moves it by three
+either way: started at every one of 200 other seasons in turn it is 23.0
+±1.6, where it was 23.6 ±2.1 (_Club again_, under _What has been measured_). The casual in Club
+is in the top four 20 seasons in a hundred again (it was 3) and walks it in
+28, where it was 38. The pacing test's twelve seasons (six in the top
+four), three times over, are on the target's edge: 24, at 1.36 contracts a
+season. They were 27 before the Missile Rack and the Bounty Hook were put
+back near the bar — that edge moves with any change to how a season goes.
 
 - **A player in the top four most seasons, doing two contracts a season,
   walks the pass in 17 to 21 seasons** in any league; the middle of a Club
@@ -1406,9 +1810,11 @@ season and before any contract.
   harder one with them. The spec's table (30 for a win, 200 for the title, × 1
   / 1.5 / 2) paid a Rookie season won from the front 840 and walked the pass
   in 13; the tables were flattened until it did not.
-- **No contract is worth more than a fifth of a season**: the dearest is 60,
+- **No contract is worth more than a fifth of a season**: the dearest is 55,
   against the 318 a season pays the middle of the Club field before the
-  league and before contracts. Against a season that ends strictly fourth to
+  league and before contracts. It was 60 until there were six factions: with
+  36 parts that middle of the field holds fewer stars and fewer sets of four,
+  and the twelve seasons the test flies paid it 294. Against a season that ends strictly fourth to
   seventh, with its own two contracts, it is about a seventh.
 - **Why a race pays 19 to 5 and a cut 40**: when Club's rivals were given
   favourites the middle of the Club field fell from the top four in 62
@@ -1417,17 +1823,36 @@ season and before any contract.
   point more for every place (it was 18 to 4) and the spec's own 40 for a cut
   (it was 30) put both back inside, and moved the strong players by two
   seasons at most.
-- The scripts do not chase contracts: left alone they finish one season in
-  nine, because the deck soon deals a hull they do not fly. Two a season is
-  what a player who reads them is assumed to do, not something measured.
+- **A player who never swaps walks the pass in 16 to 24 seasons** in nine of
+  the fifteen rows `arena:renown` flies — every script in Rookie but a
+  rival's brain, the three stronger in Club, the two strongest in Works — and
+  **the middle of a Club field in 23**, finishing a contract and a half a
+  season without chasing one (1.54). Before the deck was mended the same
+  career, measured on the same seasons, finished 0.11 a season — the deck
+  soon dealt a hull the seat does not fly, and the board became three it
+  could never finish — and took 27 to 28. One career is one order of seasons:
+  the same hundred Club seasons of a rival's brain, started at ten different
+  places, take 22 to 26 (median 24); its first twelve seasons flown three
+  times over, 24 (`tests/arena/pacing.test.ts`).
+- **The other six are slower, and contracts do not hide why**: the two
+  weakest scripts in Club (top four 23 and 26 seasons in a hundred) take 30
+  and 31, in Works (10% and 4%) 40 and 35, finishing 0.60 to 1.06 contracts a
+  season; the old All-rounder in Works (23%) takes 26. What slows them is
+  where they finish, which is what a season pays for, and a contract asks for
+  something a season did. A rival's brain in Rookie takes 32: in the top four
+  57 seasons in a hundred but fourth on average, in the league that pays ×1.
 
 ## What the player sees
 
-**A season starts from a screen of its own.** With no season to pick up, and
-from _New season_ when one has ended, the game shows one screen, made for a
-phone on its side from 640 by 340 upward, on which three things are chosen and
-one button starts. Two of them change play and are kept for the whole season;
-the third changes nothing but what the ship looks like.
+**Every load opens on the home screen, which is the screen a season starts
+from** (owner, 2026-12-15: "When i load the game, there should be a home
+screen, for now this can be the ship cosmetic screen"). Whatever was saved, the
+game shows one screen, made for a phone on its side from 640 by 340 upward, on
+which three things are chosen and one button moves on. Two of them change play
+and are kept for the whole season; the third changes nothing but what the ship
+looks like. It is also where _New season_ leads when a season has ended. Two
+things skip it: a season that has ended opens on its own sheet, as it always
+did; and an address that names a seed (below) goes straight into that season.
 
 - **Left, the hull** — headed _Hull · changes how it flies_: three cards, each
   with the hull seen from above, its name, the name of its rule and the rule
@@ -1454,7 +1879,8 @@ the third changes nothing but what the ship looks like.
   the hull from above in the paint, the trim laid on by the pattern, the badge
   and the number — so the screen is whole from its first frame and nothing
   waits on three.js. Under the ship, a plate: its number as it is lettered,
-  its badge, its hull and that hull's rule.
+  its badge, its hull with that hull's rule under it, and the title worn over
+  _Records ›_ — **the plate is a button to the profile**.
 - **Right, the look** — headed _Look · changes nothing but looks_: five tabs,
   **each showing what is worn in it** (the paint, the trim, the coat as a
   small panel of the hull, the badge, the number as it is lettered), so the
@@ -1465,18 +1891,88 @@ the third changes nothing but what the ship looks like.
   number a rival flies). Each thing is a picture of itself at least 44 px
   square. **A thing that has to be earned is shown, as the colour or the shape
   it is, with a padlock and the tier that gives it (_Tier 7_), and cannot be
-  put on**: a tap on it sounds the refusal and its heading says _Bronze ·
-  unlocks at Tier 1_. From 320 px of height every paint and every badge is on
+  put on — but it can be looked at** (owner, 2026-12-15: "Cosmetics that are
+  locked should be viewable, just not equippable"): a tap on it puts it on the
+  ship in the middle — the turntable, and the drawing that stands in for it,
+  and the plate under it — as a **preview**. In the stand's top corners, over
+  the ship rather than above it (above it, on a phone 320 px tall, the ship
+  was left a thumbnail), a box says so — a padlock, its name and what unlocks
+  it (_Bronze paint · Tier 1 of the pass_; the chip along the top says where
+  the pass stands) — and _Back to yours_ is on the other side. The swatch is lit in
+  amber beside the white of the one worn, and its heading names it padlocked,
+  _preview_. A second tap on it, _Back to yours_, or a tap on anything owned
+  ends it. **A preview is never kept**: not in the profile, never on the ship
+  in the garage or a race; Start and Continue use what is owned and worn, and
+  leaving the screen ends it. A title is not previewed: it is not on the ship.
+  A preview that would change nothing on the ship lays on what it needs to be
+  seen, and its heading says so: a trim over a solid coat is shown striped
+  (_preview, striped_), a pattern over a trim too near its paint is shown in a
+  free trim that can be seen (_preview, white trim_).
+  From 320 px of height every paint and every badge is on
   screen at once in three rows; under that there are two rows, which slide
   sideways and fade at the edge that has more. A trim that cannot be seen —
   no pattern to lay it, or a paint too near it — says so beside its name.
-- **Along the top**: _New season_; **who is on the grid** — the nine rivals'
+- **Along the top**: _New season_ (with a season in progress, a button: see
+  below); **who is on the grid** — the nine rivals'
   tags under the hull each flies, three and three and three, each underlined
   in its colour; and **the pass as a chip** — the tier, a bar toward the next
   and what the next gives (_Next · Bronze paint_). The chip opens the pass
   (below).
 - **Bottom right, _Start season_**, always on the screen, with what is about
   to be started written under it (_Anvil · Works_).
+
+**With a season in progress the home screen continues it.** The big button is
+**_Continue_**, with where the season stands under it and what it is flown on
+(_Continue · Race 7 of 16 · Needle · Club_; or _Pacing lap 2 of 3_, _Solo run
+· before race 5_, _Augment to pick_, _The dash_, _Race 7 of 16 · results_,
+_The dash · results_). It picks the season up exactly where it was left — the
+garage, the augment to pick, the dash, or the sheet of a race or a dash that
+was up — as a reload always did. **_New season_ is the top-left corner**, a
+button where the title was, and it asks first. The grid along the top is that
+season's rivals. **The hull, league and length pickers are lit with the
+season's own**, and the hull's heading says _yours this season_. They are
+for the next season: picking another hull, league or length makes them the
+next season's — the heading says _for a new season_, **the big button becomes
+_New season_** with what it would start (_Anvil · Club_), and _Continue_, with
+where the season stands, moves to the corner. Picking the season's own again
+puts Continue back. (Chosen over two fixed buttons because the big button then
+always says what the pickers are for.)
+
+**New season never gives up a season in progress by accident.** It opens a
+sheet, _Give up this season?_, that says in numbers what is given up — the
+races still to run and the championship (a season given up is paid no final
+place), and the contracts not done, by name — and what it is paid now for what
+was done: _+216 Renown — the pass goes from tier 0 to tier 1: Bronze paint_,
+worked out by the same call that pays it (`previewEnd`, then `giveUp` in
+`app/seasonEnd.ts`), as far as the season has really got (a race whose results
+were up counts). _Keep it_ is the way on; _Give it up_ pays it — once, by its
+number — and starts the new season on what is picked. The table place is said
+once a race has been run, never on a pacing lap. **A season whose last race,
+or whose cut, is on the sheet that was up has ended** as far as it got: the
+sheet then says _This season is over_ — its last results and its own sheet go
+unseen, nothing is given up, and it is paid as a season that has ended, final
+place and all — with _New season_ and _Back_.
+
+**The game open twice** (a tab and the Home Screen) reads what is stored at the
+tap: Continue goes on from the stored season if it is the same one, however far
+the other visit flew it; if the other visit gave it up or ended it, Continue
+puts the home screen right as a load would (or opens the ended season's sheet)
+and never flies a season that was given up again over the one in its place.
+_Give it up_ gives up only the season the sheet was about, as it was when the
+sheet said what it pays; otherwise the screen is put right — with Continue, if
+a season is stored — and nothing is paid. _Start season_ on a home screen that
+showed nothing to continue begins nothing over a season the other visit began:
+that season is put on the screen, to continue or to give up by asking.
+A visit that is in the middle of a season when the other gives it up still
+saves over the store when it next moves: the last visit to save keeps its run,
+as before.
+
+**The garage's bar has a Home button**, a house, first in the bar: the season
+is kept as it is, and Continue on the home screen comes back to it with
+nothing lost. It is in the garage only — never in a race, a dash or on a sheet.
+Measured on the 667 px bar: with it, the line about the next race still fits
+in two lines between the race's number and the gear. Looks changed on the home
+screen are on the season's ship when it continues; they never change a race.
 
 What is worn is kept in the profile the instant it is put on; the hull and the
 league are kept when the season is started, and are what the screen opens on
@@ -1488,7 +1984,10 @@ and a first season has to be one that somebody who has not found the reroll
 button can survive. Club is the second league. An address that names a seed (`?seed=7`) skips
 the screen — a seed is one season, on the usual hull in the usual league,
 unless the address names those too (`&hull=anvil&league=works`) — and that
-season is flown in the look the profile holds.
+season is flown in the look the profile holds. If that season is the one
+saved, it is picked up where it was; if another is saved, that one is given up
+and paid for what was done in it, without asking (an address is for a script
+or a shared link, and the screen check depends on it).
 
 **The look goes where the ship goes.** On the stage the player's hull is the
 paint, with the trim laid on by the pattern, in the finish, carrying the badge
@@ -1516,8 +2015,14 @@ and is seen only on the stage. Rivals are painted as they always were.
   the level that would unlock it is — and lit green, to be tapped, when a
   level is waiting. Down the edge of the drawing beside the nose — the one
   place no module ever stands — **the ship's name with its hull and its
-  league under it**, quietly (_Anvil · Works_), which tapped says the hull's
-  rule and the league's line; the level the ship is on, a bar toward the
+  league under it**, quietly (_Anvil · Works_), **and the season's contracts
+  under that** — _Contracts 1/3_, how many are done, over a bar for how far
+  each has got. Tapped, the strip lists the three — what each wants, how far it
+  has got, a done one with what it pays, one in its last season in amber —
+  then the hull's rule and the league's line, and a button to the pass (during
+  a season the pass has no swap). On a phone 320 px tall the three contracts
+  fill the strip and the hull and the league under them scroll, so the ship
+  keeps its size. Then the level the ship is on, a bar toward the
   next, a button that buys experience, and **one button for the augments**:
   how many there are, and tapped, what each of them does. The hull's rule
   rides among a racer's augments and is not counted as one: it is said as the
@@ -1525,10 +2030,11 @@ and is seen only on the stage. Rivals are painted as they always were.
   a ship of nine slots is under that.) A part's name has its module's whole
   width and is never broken inside a word.
 - **Down the left, what the ship adds up to**: its six numbers, or — one tap —
-  its factions. Each of the four has its count toward the next set and **six
+  its factions. Each of the six has its count toward the next set and **six
   pips, one for each type of part it makes**, in that type's colour: lit when
   that part is on the ship, outlined when it is on the bench. A faction is a
-  row of six different colours, and a set is any four of them lit.
+  row of six different colours; a set is two or four of them lit, and the
+  whole row is the six.
 - **Down the right, the field**: ten lines in championship order. Tap one and
   the diagram in the middle becomes _that_ racer's ship, in their colour,
   with the hull it flies under its name; the strip says **who it is** — its
@@ -1551,10 +2057,11 @@ and is seen only on the stage. Rivals are painted as they always were.
   tall as what it has to say — it used to stand always, at a height that cut
   its own last line off. With nothing picked the ship has the room; the one
   exception is **a hint**, said once and put away with a tap: how the screen
-  works, the first time — ending in the rule, _Buy a part and it fits. Three
-  spares add a star._; that a season could not be carried over, when the
-  game has changed under it; and, where a browser has no full screen, that
-  the Home Screen has.
+  works — _Tap anything to see what it is. Tap a part, then where it should
+  go._ — once the first season's coach marks have shown the way to a race
+  (the rule of buying is theirs to say, and they have said it); that a season
+  could not be carried over, when the game has changed under it; and, where a
+  browser has no full screen, that the Home Screen has.
 
 **A level waiting to be spent says so**: the strip under the ship reads
 _Level 2 — unlock one_, with a button for a ship slot and a button for a
@@ -1630,8 +2137,9 @@ the garage says how many offers are left and turns amber when the shop is new.
 Under the cards, where the phone is tall enough to spare two lines, is a
 strip: the rule of the shop in words — and how a set is counted, which the
 _2/4_ on a card does not say: each of its faction's mods on the ship once,
-whatever its stars, an emblem as one more, and nothing on the bench; and that
-a step replaces the one before it — until a card is touched, and
+whatever its stars, an emblem as one more, and nothing on the bench (the
+bench too, for a racer holding Reserves); and how the steps meet — the four
+replaces the two, the six is added to the four — until a card is touched, and
 then that card's sentences: the part in full, at the card's star, with when
 what it fires fires, and every step of its faction's set in full. It is a
 bonus and is simply not there on a phone 320 px tall; no card needs it.
@@ -1716,9 +2224,11 @@ filled, how many warm-up laps are left, and what there is to spend. A part
 won in the dash says where it went, read off the garage before and after: on
 the ship, on the bench, a star added, a spare that waits — or, with nowhere to
 put it, that it was paid out, and how much. Under the credits a round paid,
-in gold, **what it added to the pass** (_+19 Renown_); a contract the round
-finished is the first thing in its middle, with what it will pay when the
-season ends; and the title the player wears stands after _You_ wherever the
+in gold, **what it added to the pass** (_+19 Renown_); the first thing in
+its middle is **the season's three contracts in one line** — _Contracts ·
+Still here 0/1 · Clear road 1/2 · ✓ Full ship_, the one the round finished
+lit — and under it a contract the round finished, with what it will pay when
+the season ends; and the title the player wears stands after _You_ wherever the
 sheet lists the field.
 
 **The end of a season is a sheet of its own** (`ui/summary.ts`). It is the
@@ -1746,7 +2256,9 @@ name and a final table to read.
   championship, a first season on the hull, each contract — **the league's
   share on a line of its own** (_Club league ×1.4 +186_), the total, and how
   much of it each race's sheet had already said. Then the contracts finished,
-  each with the one that took its place and what that pays in this league.
+  each with the one that took its place and what that pays in this league,
+  and any that went _Back in the deck_ after two seasons, with what took each
+  place.
   (The rewards come before the paid lines because they are what is new and
   what can be acted on; the header has already said the total.)
 - **New season** is the only button, and goes to the screen a season starts
@@ -1759,18 +2271,27 @@ is paid by its number, so the second showing pays nothing and reads what the
 first paid from the profile (`profile.last`).
 
 **The pass is a sheet**, from the chip on the screen a season starts from
-(`passSheet` in `ui/pass.ts`). The garage has no chip: its top bar on a phone
-is full, and there was no honest place for one.
+(`passSheet` in `ui/pass.ts`), and from the garage by the button in the
+_Your ship_ strip. The garage has no chip: its top bar on a phone is full, and
+there was no honest place for one.
 
 - **The thirty tiers side by side**, a strip to slide with a thumb: each its
   reward pictured as above, its tier, and where it stands — _Yours_ (or
   _Worn_), **exactly one _next_** with how much Renown is left to it and a bar
   along its foot, or padlocked with the Renown it is reached at (_at 2,140_).
-  The strip opens with the next tier in its middle.
+  The strip opens with the next tier in its middle. **From the home screen a
+  tier not reached is a button**: a tap closes the sheet and puts that reward
+  on the ship as a preview, as a tap on it in the look does (the heading says
+  _tap one to try it on_). From the garage there is no turntable, and a tier
+  is only a picture.
 - Under it, **the three contracts**: what each wants, how far along it is
-  (_0 / 8_), what it pays in the league picked (_56_, _40 ×1.4_), and a
-  **Swap** on each while the season's one free swap is unused; between
-  seasons a swap counts for the season about to start.
+  (_0 / 8_) and which of its two seasons this is (_season 1 of 2_, _last
+  season of 2_ in amber), what it pays in the league picked (_56_, _40
+  ×1.4_), and — between seasons only — a **Swap** on each not done while the
+  one free swap is unused; it counts for the season about to start. During a
+  season the pass says why there is none — and that includes the home screen
+  with a season in progress, where the pass is about that season. Under them, any set aside and what
+  each wants (_Lantern hours (fly the Lantern)_).
 - **How it is walked**, in a sentence, and once, plainly: _Nothing here is
   power, nothing has a timer, nothing is bought._
 - The header: the tier, Renown to the next, and Renown earned in all.
@@ -1787,6 +2308,57 @@ the rest padlocked with how each is earned, and **a title not earned cannot be
 worn**. The one worn heads the sheet and stands after _You_ on every sheet
 that lists the field — all but Rookie, the one everybody starts with, which
 stands nowhere: "You ROOKIE" in a Rookie season's table read as the league.
+
+**Settings are a sheet behind a gear** (`ui/settings.ts`), in the garage's top
+bar — where a link to the classic game was, so the bar is no fuller — and at
+the end of the top of the screen a season starts from. Every switch shows all
+its choices with the one in force lit, and a line on what it does: sound,
+picture, camera (_Top down_ or _Follow_, as the race screen says them), film
+speed, _Ask before racing_, full screen where the browser has one, _Show
+again_ for the first-season tips, _Reset…_, and the classic game. A choice is
+in force at once. The picture's _Low_ and _High_ are held whatever the frame
+rate; _Auto_ starts from everything and gives a phone that cannot keep up less
+to draw. A choice made before the first race is the one the stage is built on.
+None changes a race.
+
+**The codex is every word the game uses for its own things** (`ui/codex.ts`),
+in four groups — the ship, money, the season, the pass — a sentence or two
+each, the word first, read row by row: part, mod, spare, star, kit, slot,
+bench, type, faction, set, set step, hull; credits, interest, reroll, XP and
+level, sell; pacing lap, points, stage, solo run, dash, cut, augment, emblem,
+fork, league; Renown, tier, contract. **Every number in it is the rules' own**,
+read from where they keep it, as a card's are (`describe.ts`): retune the
+interest or the cut and the codex says the new one. It is reached from the
+settings, from a _Codex_ button in the shop's bar, and from the pass, where it
+opens at _Renown_ with the word lit. (There is no entry for _component_: the
+game no longer says it anywhere. A copy is a part, and the first copy a mod.)
+
+**The first season teaches, in five coach marks** (`ui/coach.ts`), each said
+once, beside the thing it is about: the Shop button (_Parts are bought here:
+five on offer, new after every race_), a Buy (_One copy of a part is a ★ mod
+and fits at once. Three more copies add a star_), the set step on a card once
+something has been bought (_Two mods of one faction make a set. This counts
+yours, and says what the set gives_), Race once the shop has been seen, and a
+race's _+N Renown_ (_Renown goes to the pass when the season ends. Its tiers
+give things to wear, never speed_). **A mark never stands in the way**: it is
+laid beside its thing, never over it, a finger goes through it to whatever is
+under it, and only its own _Got it_ can be pressed — which is laid, where
+there is such a place, over nothing else that can be tapped (`placeMark`: a
+rival's row in the field is not taken by it). It is put away for good —
+in the profile — when its thing is done, when _Got it_ is pressed, or when its
+screen is left while it shows: said once means once. A pacing lap's sheet has
+no Renown, so the last mark waits for the first race that scores. The
+warm-ups praise nothing: their sheet is titled _Warm-up_, says the two pace
+ships are slow on purpose, and leaves out every finding that is good news.
+
+**Race asks first when credits are unspent** and the shop has not been opened
+since the last race, if there is something in it the credits would buy: how
+many credits, how many parts they would buy, and what holding them pays —
+_every ◈ 5 held earns 1 more when a race pays, up to 3. These would earn +1_
+(the cap is the ship's own, with an augment that raises it), or before a solo
+run that it pays no interest. _Shop_ opens the shop; _Race_ races; _Don't ask
+again_ races and turns the question off, as the settings can. Saving is a
+choice, so it is asked, not told, and only when the shop has gone unseen.
 
 **A race is run for good when it is run.** The season is kept the moment it is
 made and whenever it moves, and the save says where it stands: closing the
@@ -1995,7 +2567,227 @@ in `tuning.ts`, `parts.ts` or `augments.ts` can be changed for one run with
 `--set NAME=value`, and swept with `npm run arena:sweep -- NAME=a,b,c`, with
 no file edited. Season _i_ is seed 1000 + 7919·_i_ in every tool.
 
-### As the game is now: favourites in Club, three leagues, hulls (2026-12-15)
+### Club again: fewer wrecks, a hit that is pace, dearer experience (2026-12-16)
+
+Lane `sim7`. The balance pass below left Club, the default league, much
+harder and a ship wrecked about once a race. **What was found first**
+(200 Club seasons, seeds 0 to 199, the ladder's new per-race table): every
+seat lost 3.3 to 5 seconds a race to wrecks and 0.3 to wides, in races won in
+42 s with 5.2 s from first to last, so wrecks were the race; nine wrecks in
+ten were a weapon's. The seat was wrecked 1.2 to 1.75 times a race against
+0.7 to 0.9 for the rivals round it, who carry more armour. A new script, the
+_reader_, who buys a weapon and a shield or hull part before pace at a fair
+price, landed four times the hits and was wrecked less, and did no better
+than the regular (37% to race nine against 39%): a gun did not pay the seat
+for its slot. And about half of the casual's fall was the script, not the
+game: six weak parts had been given small pace chips, and a casual who reads
+only the word Speed, Accel or Grip bought them (with the old list of pace
+cards it reached race nine 33% of the time). The casual scripts now read the
+size of the number as well as its name, as a person would.
+
+**What changed**: every weapon does a quarter less damage (the Missile Rack,
+which lands seldom, a seventh less) and a hull hit costs more time — the
+target −20%, the shooter +30%, for a second (15% and 20%) — so a weapon is
+paid in the places it takes on the road more than in wrecks; the Missile
+Rack charges in 6s and the Bounty Hook in 2.2s; experience costs 6 credits
+for 4 (it was 4): a full ship is dearer to grow, for the rivals as for the
+player, which closes the gap to a player who never buys it; Club's rivals
+misjudge 1 (it was 0.5), which pulled their ranks together, and Rookie's
+1.2 (0.9), to stay the league that misjudges most; the Air Brake brakes a little less, the Governor gives more
+speed and the Vault set counts held money for more. No rule changed.
+
+Targets written before tuning; 200 Club seasons on each of seeds 0 to 199 and
+200 to 399 (`--from 200`), ± one standard error, the census with the
+All-rounder's brain in the seat, the worth of a part 60 seasons:
+
+| Asked | Before | After (0–199 / 200–399) | Met? |
+| --- | --- | --- | --- |
+| Club: the casual who rerolls reaches race 9 at least 40% | 16% (23% on 100 seasons with the casual reading size) | 47% ±3.5 / 45% ±3.5 | yes |
+| Club: the regular reaches race 9 at least 55% | 39% | 56% ±3.5 / 61% ±3.4 | yes |
+| Club: the reader at least as far as the regular | 37% (two guns and a guard, as it was first written) | 57% ±3.5 / 51% ±3.5 | **on 0–199, not on 200–399** |
+| Club: the searcher takes 20 to 35% of titles | 11% ±2.2 | 26% ±3.1 / 31% ±3.3 | yes |
+| A ship wrecked 0.4 to 0.8 times a race in Club | 0.99 | 0.62 / 0.66 | yes |
+| Every weapon at least a quarter of the best part's worth per 100 credits; the Pulse Laser over 18 | bar 11.7: Pulse 27, EMP 29, Shock 17, Bounty 16, Missile 15, **Mine 9.4** | bar 13.4 (Torque Coil 53.6): EMP 33.3, Pulse 22.3, Shock 20.4, Mine 18.3, Bounty 15.1, Missile 14.4 | yes |
+| Rivals' average ranks within 2.5 of each other | 2.42 / 2.54 | 2.00 (Helix works 4.74 to Unbreakable 6.74) / 2.47 (Late braker 4.36 to Vault works 6.83) | yes, the second by a hair |
+| No style over 20% of titles | Late braker 21% | 18% / 18% | yes |
+| Rookie: the casual who rerolls takes at most half the titles | 56% ±3.5 | 62% ±3.4 | **no** |
+| Rookie: the casual reaches race 9 at least 60% | 67% | 76% (cut at 8 24% ±3.0) | yes |
+| Works: the searcher under 20% of titles | 3% | 5% ±1.5 | yes |
+| Stretch: Vault and Tempo sets at four on 8% of ships at the end | 6%, 5% | Vault 6% / 5%, Tempo 5% / 5% | **no** |
+| Stretch: Mine Layer over the bar | 9.4 under 11.7 | 18.3 over 13.4 | yes |
+
+**What is still wrong.** The seat is still wrecked about once a race (0.8
+to 1.3 by script) against 0.4 to 0.5 for the field round it: a ship built
+for pace in Club carries less armour than the rivals do, and the reader, who
+fits a shield or hull part, is wrecked least (0.83 to 0.86). Whether the
+reader beats the regular is inside the noise (+1 on one range, −10 on the
+other): reading the hull-hit line does not cost a player, and does not yet
+win much. **Rookie is still a walkover for a player who rerolls** — no lever
+tried moved it (misjudging 0.5, rivals that spend all, a nav part from race
+2, three rerolls: 62 to 66% of titles; rivals that sell made it a wall, the
+casual reaching race 9 34% of the time). The Vault works is still last in
+Club on the second range (6.83): it spends, so its set's money-held pace
+does little for it, and counting held money for more again (0.008 / 0.011)
+brought it to 6.76 at the price of a four that is +44% speed on 40 credits
+held, which was not taken. Crash Cage is under the bar (10.9). The sets'
+fours at the end: Helix 20 to 22%, Drift 11%, Forge 9%, Aegis 7 to 8%.
+
+**Checked again on seeds nobody tuned on** (the same day, a review; seasons
+600 to 799, `--from 600`, 200 seasons a row, the worth 60; _before_ is the code
+this lane started from, flown on the same seeds). Club: the casual who
+rerolls reaches race nine 18% → 45% ±3.5, the regular 41% → 64% ±3.4, the
+reader 62% ±3.4 (level with the regular, not ahead of it), the searcher's
+titles 16% → 22% ±2.9. With the casual scripts reading only the word, as they
+did before, on the new numbers: 42% and 58% — the targets are met by the
+game's numbers, not by the script reading the size. A ship wrecked 0.96 →
+0.61 times a race; the rivals' average ranks 2.61 → 1.81 best to worst; no
+style over 18% of titles; Vault and Tempo fours 5% and 5%. The sprint is
+better for it too (wrecks 1.04 → 0.67 a ship a race, ranks 2.53 → 1.93 best to worst, Vault and Tempo fours
+6% and 6%). Works: the searcher 5% → 4% of titles. **Rookie moved the wrong
+way**: the casual who rerolls takes 63% → 69% ±3.3 of titles, of which the
+numbers are 2 points (65% with the old script) and the script's new reading
+4; the casual reaches race nine 69% → 79%. The worth of a part per 100
+credits (bar 13.4, Ground Effect 53.5): EMP 31.6, Shock Lance 21.5, Pulse
+Laser 18.9, Missile Rack 16.9, Mine Layer 14.1, **Bounty Hook 13.2** — on
+the bar, inside its error of about ±2.7, as Crash Cage (14.0) now is. **The
+pass did not slow.** The middle of a Club field (a rival's brain in the
+seat), never swapping, flown as a career started at every one of the 200
+seasons in turn: 23.0 ±1.6 seasons to tier 30 (19% of starts over 24),
+where it was 23.6 ±2.1 (35% over 24), at 571 Renown a season (560). The 26 given for it in the pass's section
+above, and the 20 it was on these seeds, are one career each: one career's
+order of seasons moves it by three either way. What did move is which
+contracts that player finishes: _Constellation_ (15 stars) 44% → 23% and
+_Nine slots_ 99% → 83% of seasons (experience is dearer), _And again_
+41% → 24%; _Clean hands_ 37% → 44%; _Wrecking crew_ 47% → 46% (the regular
+23% → 12%).
+
+### The balance pass: a hit is pace, every set for any ship, the hulls level again (2026-12-15, later)
+
+Lane `sim6`, Club and the Needle unless it says, season _i_ is seed 1000 +
+7919·_i_, ± one standard error. The census is 200 seasons (`arena:census`,
+the All-rounder's brain in the seat) and a second 200 (`--from 200`) where
+it says 400; the worth of a part is 60 seasons of `arena:worth`. What was
+asked, and whether it is met:
+
+| Asked | Measured | Met? |
+| --- | --- | --- |
+| No part under a quarter of the best part's worth per credit | in the baseline's 60 seasons the best is Air Brake, 46.7 places a race per 100 credits, so the bar is 11.7: **Mine Layer is 9.4 ±2.3**, and Prospector and Crash Cage 11.9, Tollgate 12.0, Racing Line 12.4 are just over it. A run of the same 60 seasons before Forge's set became plating had the best at 53.1 and Mine Layer at 13.9: a part's figure moves by two or three between runs. (Before the pass: best 61.9, seventeen parts under its quarter.) | **no, for Mine Layer**; the rest yes |
+| Weapons worth about double, or a time cost on a hit | a hit costs its target 15% for a second and speeds its shooter 20% for as long; per 100 credits (baseline) Pulse Laser 18 → 27, Missile Rack 9 → 15, Bounty Hook 2 → 16, Shock Lance 9 → 17, Mine Layer about 0 → 9, EMP 29 | yes, by the second route; the Pulse Laser is 1.5× |
+| Forge's and Helix's sets do something for a ship with no weapon or ability | to such a ship, places a race each step (baseline): Helix two 0.16 ±0.05 and four 0.11 ±0.05; Forge, now plating, two 0.18 ±0.06 and four 0.08 ±0.04 (it was 0.07 ±0.08 and 0.01 ±0.01 with the ram, and nothing before) | yes |
+| Rivals' average ranks within 2.5 of each other (Club) | 4.47 to 6.89, 2.42 (the next 200: 4.27 to 6.81, 2.54; before, 2.30 at 4.25 to 6.55) | on 200, not on the next 200 |
+| Every set at four on at least 8% of ships at the last race | Helix 22%, Forge 9%, Aegis 8%, Drift 12%, **Vault 6%, Tempo 5%** (400 seasons; before: Forge 2.75%, Vault 1.4%, Tempo 1.85%) | **no, for Vault and Tempo** |
+| No set strictly dominated | in places a race alone (baseline, table under _Parts_), Aegis (0.57, 0.45, 0.08) is above Tempo (0.38, 0.09, −0.03) and Vault (0.01, −0.01, −0.05) at every step; Helix, Forge and Drift are each best somewhere. Tempo's six carries momentum to the next race and Vault's sets pay money (+1 and +3 credits a race net, by the rule of thumb 0.46 and 1.4 places), which one race cannot see | **no, on race worth alone, for Tempo and Vault**; Vault not, counting its money |
+| No style under 3% or over 20% of titles in Club | 3% (Tempo works, Vault works) to 21% (Late braker) on 200; on 400, Forge works 19%, Late braker 19%, Vault works 3%, Tempo works 3.5% (before: Late braker 24.6%, Tempo works 1.9%) | on 400; the Late braker is over on the first 200 |
+| The hulls level within the noise | the same All-rounder on each, 200 seasons: Needle 5.57, Lantern 5.72, Anvil 5.70 (±0.2; before the retune, with hits that cost time: 5.88, 5.75, 5.28) | yes |
+| The searcher under 20% of titles in Works | 3% ±1.2 (rank 6.32) | yes |
+| Rookie's casual script reaches race 9 half the time | 67% ±3.3 (it was 70%) | yes |
+
+**And the sprint** (200 seasons, `--length sprint`): titles 3% (Vault
+works) to 19% (Late braker); the rivals' average ranks 4.53 to 7.24, **2.72**;
+fours at the last race Helix 24%, Forge 9%, Aegis 8%, Drift 12%, **Vault 7%,
+Tempo 6%**. The Vault works is last in both lengths (6.89 and 7.24): its
+parts are slow for their price and pay in money, and a sprint has one stage
+end for a vault to open at.
+
+**What else moved.** A ship is wrecked about once a race in Club (0.99,
+`arena:sweep`'s stock arm), where it was 0.72: a gun is worth carrying, so
+more are carried, and the hits land. That is over the 0.4 to 0.8 Club was
+held to, and is the first thing to look at next. The race-1 winner takes the
+title 21% ±2.9 and the leader after stage one 30% ±3.2, as before.
+
+**Club is harder than it was for a player who buys for pace — and it is
+the default.** The ladder in Club (200 seasons a script, the baseline): the
+casual buyer who rerolls reaches race nine 16% of the time (it was 52%), the
+regular who also buys experience 39% (65%), and the pace-per-credit searcher
+takes 11% ±2.2 of titles (35% ±3.4). The rivals did not get better at
+shopping; their guns got better at costing a ship time, and the scripts read
+a card only as far as Speed, Accel and Grip, so they carry no gun and little
+armour into a field that does. Two levers were tried and are not enough:
+Club's favourites at 1 instead of 0.7 (the casual with rerolls 20%, the
+regular 43%) and every hull 130 instead of 100 (26% and 48%; wrecks 0.88 a
+race; and the rivals' ranks spread to 2.85). **This is the open problem the
+pass leaves**: Club as a middle league was A20's work and this pass has
+undone part of it. A script that buys a gun when it has one to spare would
+say whether it is the field or the scripts.
+
+**Rookie** (200 seasons, `arena:ladder --league rookie`): its rivals now
+look once more at the shop and leave nothing idle. The casual buyer who
+rerolls took 70% ±3.2 of titles against Rookie as it was and takes 56%
+±3.5; three rerolls was 58%, and Rookie rivals that bought experience made
+the league a wall (the casual reached race nine 9% of the time). **It is
+still a walkover for a player who rerolls** — the step that would change
+that is experience, and it is the one that makes Rookie Club.
+
+### Nine rivals of twelve, eight new augments, the sprint (2026-12-15)
+
+Measured on lane `sim6`, Club league, stock hull; season _i_ is seed
+1000 + 7919·_i_; ± is one standard error.
+
+**The pool**, 100 seasons of `arena:census`, before the eight new augments
+(each rival is counted over the seasons it was drawn for; a Forge rival is
+drawn in about 80% of them):
+
+| Who                  | Average place | Final four | Titles |
+| -------------------- | ------------- | ---------- | ------ |
+| the Forge rivals     | 4.20          |            | 24%    |
+| Wren Halloway (wild) | 5.44          |            |        |
+| the seat             | 5.82          | 36%        | 5%     |
+| Pell Garrow (Vault)  | 6.25          |            |        |
+| Lio Sendra (Tempo)   | 7.04          | 15%        | 1%     |
+
+Before the pool the seat won 9% of seasons, reached the final four in 35% and
+finished 5.57 on average. Lio Sendra is the weakest rival because the Tempo
+house's parts are the weakest in a full field, not because of how he shops.
+
+**What an augment is worth over a season**: `arena:worth -- --season`, 160
+seasons, the allrounder seat takes the augment at its first offer against
+the same season taking nothing then; places a race after the offer, in a
+field of ten. Median 0.30.
+
+| Augment        | Worth        | Augment         | Worth        |
+| -------------- | ------------ | --------------- | ------------ |
+| Extra Bay      | 0.71 ± 0.11  | Overclock       | 0.30         |
+| Launch Control | 0.69 ± 0.10  | Clean Air       | 0.29         |
+| Downforce      | 0.68 ± 0.09  | Scholar         | 0.27         |
+| Overtuned      | 0.60         | Dealer          | 0.25         |
+| Steady         | 0.60         | Cadence         | 0.24         |
+| Keystone       | 0.55         | Helix emblem    | 0.23         |
+| Windfall       | 0.52         | Hot Restart     | 0.23         |
+| Reinforced     | 0.51         | Supply Line     | 0.21         |
+| Second Wind    | 0.50         | Underdog        | 0.17         |
+| Slipstreamer   | 0.50         | Forge emblem    | 0.06         |
+| Deflectors     | 0.41         | Reserves        | 0.02         |
+| Sponsor        | 0.38         | Tempo emblem    | 0.00         |
+| Drift emblem   | 0.38         | Banker          | −0.01        |
+| Aegis emblem   | 0.31         | Vault emblem    | −0.05        |
+|                |              | Strongroom      | −0.07 ± 0.08 |
+
+The errors run 0.08 to 0.11. **In the seat of the house it is for**, 120
+seasons each: a Tempo seat gets 0.28 ± 0.09 from Cadence and 0.09 from the
+Tempo emblem (Sponsor 0.39); a Vault seat gets 0.15 ± 0.09 from the Vault
+emblem and −0.07 ± 0.08 from Strongroom (Sponsor 0.28).
+
+**Per race**, `arena:worth`, 40 seasons, with the cuts already made except
+Launch Control (still +16 then): Launch 0.90, Steady 0.75, Downforce 0.73,
+Reinforced 0.72, Slipstreamer 0.71, Second Wind 0.68, Overtuned 0.67,
+Keystone 0.42, Deflectors 0.37, Clean Air 0.32, Underdog 0.20, Cadence 0.16,
+Hot Restart 0.14, Overclock 0.14, Reserves 0.11; median 0.42. Before the
+cuts, Downforce +18 was 1.41 and Launch Control +22 was 1.04.
+
+**The sprint ship**, 30 seasons, the allrounder seat at the last race: a full
+season ends with 15.4 stars fitted and 2.1 three-star mods; a sprint with its
++6 purse ends with 12.5 and 0.7; a sprint without the purse ended with 10.1
+and none. **The sprint's contracts and Renown**, 60 seasons of
+`arena:renown -- --length sprint` in Club, with the eight new augments: only
+Constellation (15 stars) is done in under one sprint in ten (0% by the rival
+script, 7% by the regular), so it alone is marked _seldom done in a sprint_.
+Clean Hands (six clean races) is halved by a sprint, 50% to 25% for the rival
+script and 17% to 3% for the regular one, and is not marked; it is the next
+to mark if the line is drawn for the weaker player. A sprint pays the rival
+script 318 ± 16 Renown and the regular 229 ± 13, against 442 ± 25 and 272 ±
+17 for a full season: more a race, less a season.
+
+### Favourites in Club, three leagues, hulls (2026-12-15, before the balance pass)
 
 Everything in this part is 200 seasons, seeds 1000 to 1,576,881, unless it
 says otherwise; ± is one standard error; all of it was flown on the code as
@@ -2474,8 +3266,13 @@ of the time, and so does the leader at the first cut.
    `TOW_SPEED = 0` turns it off.
 2. **Weapons do damage.** The framework had them displace instead. Damage is
    what gives Hull and Shield a job.
-3. **Are these the right four factions?** The names, the rules and which part
-   sits in which square are all first guesses.
+3. **Are these the right six factions?** The names, the rules and which part
+   sits in which square are all first guesses — Vault and Tempo (2026-12-15)
+   most of all, and their numbers were measured once (see _What has been
+   measured_), not tuned. **The faction marks are shapes, not colours**: a
+   part's colour is its type, and six more colours on the same cards would be
+   two codes in one palette. If a colour per faction is wanted, it is a token
+   each in `tokens.css` and the mark's `color`.
 4. **Four styles are still at the bottom**: the Gunship, Helix works, the
    Reactor build and Drift works, at 4–5% of titles where 10% is fair. Three
    of them are built round abilities. Forge got out by being given the weapon
@@ -2519,12 +3316,13 @@ of the time, and so does the leader at the first cut.
     the ring as it is now.
 15. **Random pathing is per race, and the ring is one of the roads.** It could
     be lap by lap, which would be livelier and harder to read. And **the shop
-    does not promise a navigation part**: four of twenty-four, so a racer can
+    does not promise a navigation part**: six of thirty-six, so a racer can
     want one and not be offered it. A guaranteed one in the first shop after
     a cut is the obvious fix, if that turns out to be a frustration and not a
     risk.
 16. **Is a set of one-of-each too strict?** A faction makes exactly one part
-    of each type, so its set of four cannot hold two of anything.
+    of each type, so its set of four cannot hold two of anything, and a six
+    is every type it makes.
 17. **Three of the four ship slots come for nothing**, by race six, to
     everybody. That is what "slowly gain xp" was read as; it also means the
     slot race — who is first to five — is now only a few credits' difference.

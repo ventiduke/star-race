@@ -38,6 +38,10 @@ export const FACTION_ICON: Record<Faction, string> = {
   forge: solid('<path d="M12 3l10 18H2z"/>'),
   aegis: solid('<circle cx="12" cy="12" r="9.5"/>'),
   drift: solid('<path d="M12 2l10 10-10 10L2 12z"/>'),
+  // An ingot: wide and flat, nothing like the triangle stood on its point.
+  vault: solid('<path d="M2 19l4.5-11h11L22 19z"/>'),
+  // A crescent: a turn taken at speed.
+  tempo: solid('<path d="M14 2.5a9.5 9.5 0 1 0 7.5 15.2A7.6 7.6 0 0 1 14 2.5z"/>'),
 };
 
 export const STAT_ICON: Record<StatKey, string> = {
@@ -52,3 +56,11 @@ export const STAT_ICON: Record<StatKey, string> = {
 export const stars = (n: number): string =>
   `<span class="stars">${'★'.repeat(n)}<s>${'★'.repeat(3 - n)}</s></span>`;
 
+
+/** The gear the settings are behind, wherever they are reached from. */
+/** Home: a house, for the way from a season back to the screen it started from. */
+export const HOME = svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>');
+
+export const GEAR = svg(
+  '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/>',
+);

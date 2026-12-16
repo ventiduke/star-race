@@ -11,7 +11,8 @@
 //     dead in space for a couple of seconds, then whole again.
 //   - An ability charges, then fires by itself when it has something to do.
 //   - A faction's set ties those together: an ability firing is a surge of
-//     speed, a hit is a slowed rival, a shield up is pace, a pass is a slingshot.
+//     speed, a hit is a slowed rival, a shield up is pace, a pass is a slingshot,
+//     money held is pace, and clean running builds momentum.
 //
 // The race is computed whole before any of it is shown, so the result is a
 // film — every ship at every tick — plus the events that happened and a report
@@ -44,6 +45,10 @@ import {
   DT,
   EMP_DRAIN,
   FILM_TAIL,
+  HIT_GAIN,
+  HIT_SLOW,
+  HIT_SLOW_TIME,
+  HOARD_MOST,
   GRID_GAP,
   GRID_RUN,
   GRID_STAGGER,
@@ -69,10 +74,14 @@ import {
   SCOOP_REACH,
   SHIELD_REGEN,
   SHIELD_REST,
+  SPARK_EVERY,
   SPEED_PER_POINT,
   SPIN_EASE_TIME,
   START_HOLD,
   STORM_CHARGE,
+  TEMPO_BUILD,
+  TEMPO_FULL,
+  TEMPO_HIT_KEEP,
   TICK_HZ,
   TOW_ACCEL,
   TOW_NEAREST,
@@ -111,6 +120,12 @@ export interface Entrant {
    * could not otherwise be sent down it.
    */
   readonly wander?: boolean;
+  /** Credits its racer holds as the race starts, in hand and in the vault: what a hoard is paid on. None, if left out. */
+  readonly purse?: number;
+  /** The momentum, 0 to 1, it carries in from the race before (a Tempo six). None, if left out. */
+  readonly momentum?: number;
+  /** The mods on its racer's bench: they count toward a set with Reserves, and do nothing else. None, if left out. */
+  readonly bench?: readonly Owned[];
 }
 
 /** What a ship is doing, as bits, so a frame stays small. */
@@ -131,6 +146,10 @@ export const FLAG = {
   storm: 2048,
   /** In a dock, being mended. */
   dock: 4096,
+  /** Tempo: at full momentum. */
+  tempo: 8192,
+  /** Vault: running on money — what it holds, or the reserve it kept for the last lap. */
+  vault: 16384,
 } as const;
 
 /** One ship at one tick. */
@@ -150,7 +169,7 @@ export interface ShipFrame {
   readonly charge: readonly number[];
 }
 
-export type Weapon = 'laser' | 'missile' | 'mine' | 'emp';
+export type Weapon = 'laser' | 'missile' | 'mine' | 'emp' | 'shock';
 export type Cause = Weapon | 'debris' | 'reflect';
 
 export type RaceEvent =
@@ -221,6 +240,13 @@ export interface ShipReport {
   /** Shots, mines and pulses that missed it, and debris fields it threaded. */
   readonly evaded: number;
   readonly threaded: number;
+  /** Tempo: the lap (from 1) on which it first reached full momentum, or 0; how often it lost a quarter or more of it at once; its momentum at the end, 0 to 1. */
+  readonly fullOn: number;
+  readonly momentumLost: number;
+  readonly momentum: number;
+  /** Vault: top speed its hoard gave it all race, as a share; and whether it had a reserve to run on the last lap. */
+  readonly hoarded: number;
+  readonly reserved: boolean;
 }
 
 export interface Race {
@@ -335,7 +361,11 @@ interface Ship {
   recovering: boolean;
   boostUntil: number;
   surgeUntil: number;
+  /** The tick it last surged, or the race began: a Helix spark comes `SPARK_EVERY` seconds after. */
+  surgedAt: number;
   slingUntil: number;
+  /** A hit it landed on the hull: top speed until this tick. */
+  gainUntil: number;
   slowUntil: number;
   slowBy: number;
   /** Slung out of a gravity well until this tick, and whether it was in one last tick. */
@@ -359,6 +389,16 @@ interface Ship {
   /** Two facts about this tick that only the frame wants. */
   towed: boolean;
   slowing: boolean;
+  /** Tempo: momentum, 0 to 1; wrecks still to come that keep it. */
+  momentum: number;
+  braced: number;
+  fullOn: number;
+  momentumLost: number;
+  /** A shock landed on it: it runs wide at its next tight corner. */
+  shocked: boolean;
+  /** Vault: the top speed its money gives it, as a share; whether its reserve is running. */
+  readonly hoarded: number;
+  onReserve: boolean;
   // The report, as it accumulates.
   laps: number[];
   straight: number;
@@ -380,7 +420,8 @@ interface Ship {
   passed: number;
 }
 
-const WEAPONS: readonly Cause[] = ['laser', 'missile', 'mine', 'emp'];
+const WEAPONS: readonly Cause[] = ['laser', 'missile', 'mine', 'emp', 'shock'];
+const SPARK_TICKS = Math.round(SPARK_EVERY * TICK_HZ);
 
 // How quickly a ship eases across to where it is drawn, and a spin dies away: the same every tick.
 const LANE_EASE = 1 - Math.exp(-DT / LANE_EASE_TIME);
@@ -418,7 +459,7 @@ export function runRace(
   const order = grid ?? entrants.map((_, i) => i);
   const slotOf = new Map(order.map((entrant, slot) => [entrant, slot]));
 
-  const built = entrants.map((entrant) => statsOf(entrant.parts, entrant.augments ?? []));
+  const built = entrants.map((entrant) => statsOf(entrant.parts, entrant.augments ?? [], entrant.bench ?? []));
 
   // The way each ship goes: what it asked for, cut down to the roads there are
   // — or, with no navigation fitted, whichever road it happens on at each fork.
@@ -474,7 +515,9 @@ export function runRace(
       recovering: false,
       boostUntil: -1,
       surgeUntil: -1,
+      surgedAt: 0,
       slingUntil: -1,
+      gainUntil: -1,
       slowUntil: -1,
       slowBy: 0,
       whipUntil: -1,
@@ -496,6 +539,14 @@ export function runRace(
       charge: stats.abilities.map(() => (stats.primed ? 1 : 0)),
       towed: false,
       slowing: false,
+      momentum: stats.tempo > 0 ? Math.min(1, Math.max(stats.launch, entrant.momentum ?? 0)) : 0,
+      braced: stats.brace,
+      // Already at full on the grid, it is full on the first lap.
+      fullOn: stats.tempo > 0 && Math.max(stats.launch, entrant.momentum ?? 0) >= TEMPO_FULL ? 1 : 0,
+      momentumLost: 0,
+      shocked: false,
+      hoarded: stats.hoard * Math.min(HOARD_MOST, Math.max(0, entrant.purse ?? 0)),
+      onReserve: false,
       laps: [],
       straight: 0,
       bent: 0,
@@ -503,7 +554,7 @@ export function runRace(
       wideLost: 0,
       wrecks: 0,
       wreckLost: 0,
-      taken: { laser: 0, missile: 0, mine: 0, emp: 0, debris: 0, reflect: 0 },
+      taken: { laser: 0, missile: 0, mine: 0, emp: 0, shock: 0, debris: 0, reflect: 0 },
       absorbed: 0,
       healed: 0,
       dealt: 0,
@@ -539,6 +590,7 @@ export function runRace(
   const before = new Float64Array(n);
   /** Running ships, in the order they were in when the tick began: scratch for the passing check. */
   const byPlace: number[] = ships.map((ship) => ship.index);
+  const placeNow = new Int32Array(n);
   const goTick = Math.round(START_HOLD * TICK_HZ);
   const lastTick = Math.round(RACE_LIMIT * TICK_HZ);
   const finishLine = distance ?? laps * length;
@@ -567,22 +619,48 @@ export function runRace(
   const wrecked = (ship: Ship): boolean => tick < ship.wreckedUntil;
 
   /** Take `amount` off a ship: shield first, then hull, then a wreck. */
+  /** Momentum taken away: kept to `share` of what it was, and counted when a quarter or more went at once. */
+  const knock = (ship: Ship, share: number): void => {
+    if (ship.momentum <= 0) return;
+    const was = ship.momentum;
+    ship.momentum = was * share;
+    if (was - ship.momentum >= 0.25) ship.momentumLost += 1;
+  };
+
+  /** Slowed by `by` for `seconds`, unless it is already slowed more. */
+  const slow = (target: Ship, by: number, seconds: number): void => {
+    if (by <= 0) return;
+    target.slowBy = Math.max(tick < target.slowUntil ? target.slowBy : 0, by);
+    target.slowUntil = Math.max(target.slowUntil, tick + Math.round(seconds * TICK_HZ));
+  };
+
   const hurt = (target: Ship, amount: number, from: number, what: Cause, quiet = false): void => {
     if (amount <= 0 || !running(target) || tick < target.safeUntil) return;
-    const soaked = Math.min(target.shield, amount);
+    const sender = from >= 0 ? ships[from] : undefined;
+    const weapon = WEAPONS.includes(what);
+    // Forge six: a breach goes through the shield; Aegis six: a shield that is up lets nothing past it.
+    const breach = sender !== undefined && weapon && sender.stats.pierce;
+    const soaked = breach ? 0 : Math.min(target.shield, amount);
+    const through = !breach && target.stats.ward && target.shield > 0 ? 0 : amount - soaked;
     target.shield -= soaked;
     target.absorbed += soaked;
-    target.hull -= amount - soaked;
+    target.hull -= through;
     target.lastHit = tick;
     target.taken[what] += amount;
-    const sender = from >= 0 ? ships[from] : undefined;
+    // Tempo: a hit that reaches the hull costs momentum — one that wrecks it is a wreck, below. Debris
+    // grinds, and is the road's, not a hit.
+    if (through > 0 && what !== 'debris' && target.hull > 0) knock(target, Math.max(target.stats.keep, TEMPO_HIT_KEEP));
     if (sender !== undefined) sender.dealt += amount;
     if (!quiet) events.push({ tick, kind: 'hit', ship: target.index, other: from, what, amount });
 
-    // Forge: a weapon that lands also slows what it landed on.
-    if (sender !== undefined && WEAPONS.includes(what) && sender.stats.scorch > 0) {
-      target.slowBy = Math.max(tick < target.slowUntil ? target.slowBy : 0, sender.stats.scorch);
-      target.slowUntil = Math.max(target.slowUntil, tick + Math.round(sender.stats.scorchTime * TICK_HZ));
+    // A weapon hit that reaches the hull jolts the ship it lands on; Forge's scorch is that, stronger and
+    // longer, and lands on a shield too. The stronger of the two is what it gets.
+    if (sender !== undefined && weapon) {
+      const jolt = through > 0 ? HIT_SLOW : 0;
+      const scorched = sender.stats.scorch >= jolt;
+      slow(target, scorched ? sender.stats.scorch : jolt, scorched ? sender.stats.scorchTime : HIT_SLOW_TIME);
+      // And what it took is the shooter's.
+      if (through > 0) sender.gainUntil = Math.max(sender.gainUntil, tick + Math.round(HIT_SLOW_TIME * TICK_HZ));
     }
 
     // Thrown back, once: a reflection is never itself reflected.
@@ -598,6 +676,9 @@ export function runRace(
       target.recovering = true;
       target.boostUntil = -1;
       target.wrecks += 1;
+      // Tempo: a wreck empties it, unless something braced for this one.
+      if (target.braced > 0) target.braced -= 1;
+      else knock(target, 0);
       if (sender !== undefined) sender.wrecksCaused += 1;
       // Whatever the debris had done so far is told now, not after the ship has restarted.
       if (target.inDebris > 0) {
@@ -741,6 +822,17 @@ export function runRace(
         events.push({ tick, kind: 'fire', ship: ship.index, other: -1, what: 'mine' });
         return true;
       }
+      case 'shock': {
+        const target = ahead(ship, reach);
+        if (target === undefined || tick < target.safeUntil) return false;
+        events.push({ tick, kind: 'fire', ship: ship.index, other: target.index, what: 'shock' });
+        if (aimed(target, 'shock')) {
+          hurt(target, power, ship.index, 'shock');
+          target.shocked = true;
+          used(power);
+        } else used(0);
+        return true;
+      }
       case 'emp': {
         const caught = ships.filter(
           (other) =>
@@ -773,13 +865,15 @@ export function runRace(
       let flags = 0;
       if (tick < ship.boostUntil) flags |= FLAG.boost;
       if (tick < ship.surgeUntil) flags |= FLAG.surge;
-      if (tick < ship.slingUntil || tick < ship.whipUntil || ship.inWell) flags |= FLAG.sling;
+      if (tick < ship.slingUntil || tick < ship.whipUntil || ship.inWell || tick < ship.gainUntil) flags |= FLAG.sling;
       if (tick < ship.slowUntil) flags |= FLAG.slowed;
       if (ship.wideIn >= 0) flags |= FLAG.wide;
       if (wrecked(ship)) flags |= FLAG.wrecked;
       if (lapOf(ship).debris[i] === 1 && running(ship) && !ship.threading) flags |= FLAG.debris;
       if (lapOf(ship).storm[i] === 1 && running(ship)) flags |= FLAG.storm;
       if (lapOf(ship).dock[i] === 1 && running(ship)) flags |= FLAG.dock;
+      if (ship.stats.tempo > 0 && ship.momentum >= TEMPO_FULL && running(ship)) flags |= FLAG.tempo;
+      if ((ship.hoarded > 0 || ship.onReserve) && running(ship)) flags |= FLAG.vault;
       if (!running(ship)) flags |= FLAG.done;
       if (tick < ship.safeUntil) flags |= FLAG.safe;
       if (ship.towed) flags |= FLAG.tow;
@@ -816,6 +910,8 @@ export function runRace(
     }
 
     for (let k = 0; k < n; k += 1) before[k] = (ships[k] as Ship).d;
+    // Where each stood as the tick began, from 0 at the front: the order kept from the last tick.
+    for (let k = 0; k < n; k += 1) placeNow[byPlace[k] as number] = k;
 
     // --- Every ship moves --------------------------------------------------
     for (const ship of ships) {
@@ -838,6 +934,8 @@ export function runRace(
       const down = wrecked(ship);
       if (!down && ship.wreckedUntil >= 0 && tick === ship.wreckedUntil) {
         ship.hull = ship.stats.hull;
+        // Hot Restart: back up to the speed of the road, not from a standstill.
+        if (ship.stats.relaunch) ship.v = Math.max(ship.v, Math.min(ship.pace.top, limit[i] as number));
         events.push({ tick, kind: 'restart', ship: ship.index });
       }
 
@@ -848,18 +946,25 @@ export function runRace(
         ship.wideIn = -1;
         const entered = corner >= 0 ? lap.corners[corner] : undefined;
         if (entered !== undefined && entered.tight && !down && ship.d > 0) {
-          if ((wideRng[ship.index]?.unitInterval() ?? 1) < ship.wideOdds) {
+          // The dice are thrown whatever else happens, so a shock changes nothing about the rest of the race's luck.
+          const unlucky = (wideRng[ship.index]?.unitInterval() ?? 1) < ship.wideOdds;
+          // A shock sends it wide here — unless nothing ever does.
+          const shaken = ship.shocked && ship.stats.steady > 0;
+          ship.shocked = false;
+          if (unlucky || shaken) {
             ship.wideIn = corner;
             ship.wide += 1;
             events.push({ tick, kind: 'wide', ship: ship.index });
+            knock(ship, ship.stats.keep);
           }
         }
       }
 
       const boosting = tick < ship.boostUntil;
       const lead = down ? undefined : ahead(ship, TOW_RANGE * (1 + ship.stats.scoop * SCOOP_REACH), TOW_NEAREST);
+      // Drift six: the tow holds through the corners too.
       const towed =
-        lead !== undefined && !wrecked(lead) && (lap.radius[i] as number) === 0 && ship.d > 0;
+        lead !== undefined && !wrecked(lead) && ((lap.radius[i] as number) === 0 || ship.stats.slipstream) && ship.d > 0;
       ship.towed = towed;
       const pull = towed ? 1 + ship.stats.scoop : 0;
 
@@ -867,6 +972,7 @@ export function runRace(
       const clean = ship.shield > 0 ? ship.stats.shieldPace : 0;
       const surge = tick < ship.surgeUntil ? ship.stats.surge : 0;
       const sling = tick < ship.slingUntil ? ship.stats.sling : 0;
+      const gain = tick < ship.gainUntil ? HIT_GAIN : 0;
       const drag = tick < ship.slowUntil ? 1 - ship.slowBy : 1;
       // A gravity well pulls a ship through it faster than its engine could, and
       // slings it out the other side: the moment it leaves, the clock starts.
@@ -876,9 +982,20 @@ export function runRace(
       }
       ship.inWell = wellNow;
       const whip = (wellNow && !down) || tick < ship.whipUntil ? WELL_WHIP : 0;
+      // Tempo: momentum, built by running clean — not wrecked, not wide, over the line.
+      if (ship.stats.tempo > 0 && !down && ship.wideIn < 0 && ship.d > 0 && ship.momentum < 1) {
+        ship.momentum = Math.min(1, ship.momentum + (DT * (1 + ship.stats.build)) / TEMPO_BUILD);
+        if (ship.momentum >= TEMPO_FULL && ship.fullOn === 0) ship.fullOn = ship.lap + 1;
+      }
+      const tempo = ship.stats.tempo * ship.momentum;
+      // Vault: the last lap is when the reserve is spent; a whole race is one last lap when it is one lap long.
+      ship.onReserve = ship.stats.reserve > 0 && ship.d >= finishLine - length && !down;
+      const reserve = ship.onReserve ? ship.stats.reserve : 0;
+      // Underdog: quicker while running in the back half of the field, by where it began the tick.
+      const chase = ship.stats.chase > 0 && (placeNow[ship.index] as number) >= n / 2 ? ship.stats.chase : 0;
       const top =
         ship.pace.top *
-        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + clean + whip) *
+        (1 + (boosting ? BOOST_SPEED : 0) + TOW_SPEED * pull + surge + sling + gain + clean + whip + tempo + reserve + ship.hoarded + chase) *
         drag;
       const shove = ship.pace.accel * (1 + (boosting ? BOOST_ACCEL : 0) + TOW_ACCEL * pull + clean + whip);
       const open = Math.min(top, limit[i] as number);
@@ -1029,10 +1146,17 @@ export function runRace(
       // --- Abilities charge, and fire when there is something to do ---------
       for (const ship of ships) {
         if (!running(ship) || wrecked(ship)) continue;
+        // Helix: too long without a surge, and it surges anyway.
+        if (ship.stats.spark && ship.stats.surge > 0 && ship.d > 0 && tick - ship.surgedAt >= SPARK_TICKS) {
+          ship.surgeUntil = tick + Math.round(ship.stats.surgeTime * TICK_HZ);
+          ship.surgedAt = tick;
+        }
         const inStorm = lapOf(ship).storm[ship.at] === 1;
         const rate =
           (1 + REACTOR_PER_POINT * ship.stats.reactor) *
           (1 + ship.stats.hasten) *
+          // Helix six: a surge charges what fires next.
+          (tick < ship.surgeUntil ? 1 + ship.stats.chain : 1) *
           (inStorm ? STORM_CHARGE * ship.keen : 1);
         const fittedAll = ship.stats.abilities;
         for (let slot = 0; slot < fittedAll.length; slot += 1) {
@@ -1045,6 +1169,7 @@ export function runRace(
             // Helix: anything firing is a surge of speed.
             if (ship.stats.surge > 0) {
               ship.surgeUntil = tick + Math.round(ship.stats.surgeTime * TICK_HZ);
+              ship.surgedAt = tick;
             }
           }
         }
@@ -1143,6 +1268,11 @@ export function runRace(
       mended: ship.mended,
       evaded: ship.evaded,
       threaded: ship.threaded,
+      fullOn: ship.fullOn,
+      momentumLost: ship.momentumLost,
+      momentum: ship.momentum,
+      hoarded: ship.hoarded,
+      reserved: ship.stats.reserve > 0,
     };
   });
 

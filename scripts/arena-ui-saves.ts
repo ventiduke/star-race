@@ -4,16 +4,18 @@
 //
 //   npx tsx scripts/arena-ui-saves.ts > saves.json
 //
-// Prints one JSON object: a name, and the season under it. Every count of
+// Prints one JSON object: a name, and the season under it (and, under names that start with `_`, what is not a
+// season: Renown for a profile, and the version a kept season carries). Every count of
 // copies is the sim's (`COPIES_FOR`, `KIT`, `BENCH_START`), so a change to the
 // rule that makes a mod changes these with it.
 
 import { finishDash, takesOf } from '../src/arena/sim/dash';
 import { partById } from '../src/arena/sim/parts';
 import { endStage, newDash, newSeason, playRound, soloDue, type Racer, type Season } from '../src/arena/sim/season';
-import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT } from '../src/arena/sim/tuning';
+import { BENCH_MOST, BENCH_START, COPIES_FOR, KIT, type SeasonLength } from '../src/arena/sim/tuning';
 import type { League } from '../src/arena/sim/brain';
 import { renownFor } from '../src/arena/meta/pass';
+import { RUN_VERSION } from '../src/arena/app/store';
 
 type Hand = Partial<Racer['garage']>;
 
@@ -27,9 +29,9 @@ const hand = (season: Season, change: (racer: Racer) => Hand, extra: Partial<Rac
 });
 
 /** A season a scripted buyer has played as far as `round`, still in it. */
-function at(round: number, beforeSolo = false): Season {
+function at(round: number, beforeSolo = false, length: SeasonLength = 'full'): Season {
   for (let seed = 1; seed < 200; seed += 1) {
-    let season: Season = newSeason(seed, 'allrounder');
+    let season: Season = length === 'full' ? newSeason(seed, 'allrounder') : newSeason(seed, { style: 'allrounder', length });
     while (!season.over && (season.pacing > 0 || season.round < round || (!beforeSolo && soloDue(season)))) {
       season = playRound(season).season;
     }
@@ -130,6 +132,22 @@ const shops: Record<string, Season> = {
     loose: ['reactive-armor', ...spares('race-uplink', KIT - 1)],
     shop: ['race-uplink', 'evasion-plotter', 'reactive-armor', 'prospector', 'debris-scanner'],
   })),
+  /** The two newest factions at their wordiest: a Vault six one card away, and Tempo's first part. */
+  vault: hand(newSeason(7), () => ({
+    credits: 30,
+    slots: 9,
+    benchSlots: BENCH_MOST,
+    parts: [mod('governor'), mod('keel', 2), mod('strongbox'), mod('ledger'), mod('tollgate')],
+    shop: ['bounty-hook', 'flywheel', 'trim-vanes', 'crash-cage', 'shock-lance'],
+  })),
+  /** A Tempo four one card away on every Tempo card, and Vault's first two. */
+  tempo: hand(newSeason(7), () => ({
+    credits: 30,
+    slots: 9,
+    benchSlots: BENCH_MOST,
+    parts: [mod('flywheel'), mod('trim-vanes', 2), mod('crash-cage'), mod('keel')],
+    shop: ['pace-clock', 'racing-line', 'shock-lance', 'strongbox', 'tollgate'],
+  })),
   /** Everything bought. */
   sold: hand(newSeason(7), () => ({ credits: 2, parts: [mod('ion-thruster'), mod('winglets')], shop: [null, null, null, null, null] })),
 };
@@ -176,7 +194,23 @@ const saves: Record<string, Season> = {
   r7: rich(at(7)),
   r7out: hand(at(7), () => ({ parts: [] }), { points: 0 }),
   r15: rich(at(15)),
+  /**
+   * A Vault four with credits locked in the vault, the race before it opens: the bank's strip says what is
+   * locked and when it opens, and the race's results say what went in and what came out.
+   */
+  bank: hand(at(3), () => ({
+    credits: 20,
+    vault: 6,
+    parts: [mod('governor'), mod('keel', 2), mod('strongbox'), mod('ledger')],
+    bench: [],
+    loose: [],
+  })),
+  /** The last race of a sprint: the bar and the button both say it is the final. */
+  sprintfinal: rich(at(8, false, 'sprint')),
   augment: augmentDue(),
+  /** The same choice with the newest augments offered, the longest-spoken of them: a build, a rule, money. */
+  augbuild: { ...augmentDue(), offer: ['supply-line', 'keystone', 'reserves'] },
+  augrule: { ...augmentDue(), offer: ['hot-restart', 'underdog', 'strongroom'] },
   /** The end of a season: as champion (Club), cut at the first cut (Club), and somewhere in the middle (Rookie). */
   endchamp: crowned(flown(41, 'club')),
   endcut: flown(42, 'club', true),
@@ -190,4 +224,16 @@ const saves: Record<string, Season> = {
  */
 const pass = { nearTwo: renownFor(2) - 20 };
 
-process.stdout.write(JSON.stringify({ ...saves, _pass: pass }));
+/**
+ * Not a season either: the shape a season is kept in (`star-race.run`), so that the check can put one where the game
+ * keeps it and load the page on it — which opens on the home screen, whose Continue picks it up.
+ */
+const run = { v: RUN_VERSION };
+
+/**
+ * Where a season was kept standing, for the saves that were not in the garage: `sprintfinal` with its last race run
+ * and its results up — a season that has ended as far as it got, though the run keeps the season from before it.
+ */
+const stands = { sprintlast: { save: 'sprintfinal', stand: { kind: 'results' } } };
+
+process.stdout.write(JSON.stringify({ ...saves, _pass: pass, _run: run, _stands: stands }));

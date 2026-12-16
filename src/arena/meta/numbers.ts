@@ -43,8 +43,9 @@
  *     tier 3, none tier 4). **In Rookie, where a first season really is, it
  *     reaches tier 1 or 2** (3 and 10 of the casual's 13);
  *   - no contract is worth more than a fifth of a typical season: the dearest
- *     is 60, and the middle of the Club field is paid 318 before the league
- *     (a fifth is 64);
+ *     is 55 (60 until there were six factions, when the twelve seasons the
+ *     test flies paid 294), and the middle of the Club field is paid 318
+ *     before the league (a fifth is 64);
  *   - a strong player is not paid more for winning Rookie from the front than
  *     for holding their own in Works: 577, 600 and 594 for the searcher.
  *
@@ -79,3 +80,15 @@ export const RENOWN = {
  * `lap` Renown to a lap of the pass: a number on the profile and nothing else.
  */
 export const PASS = { tiers: 30, base: 200, step: 15, lap: 600 } as const;
+
+/**
+ * CONTRACTS: how many seasons a contract is given. One that is not done in
+ * that many goes back in the deck — it comes round again — and the next takes
+ * its place. With no limit, a player who never swaps ends with three
+ * contracts nobody finishes on the board for good. With two (and the hulls'
+ * and leagues' contracts set aside, `contracts.ts`), a career that never
+ * swaps finishes 1.54 a season in the middle of a Club field and walks the
+ * pass in 23 seasons (`npm run arena:renown`, 2026-12-15); with one it was
+ * about a season quicker, with three about the same as two.
+ */
+export const CONTRACT = { seasons: 2 } as const;
