@@ -79,7 +79,7 @@ import {
   XP_COST,
   XP_PER_RACE,
 } from '../sim/tuning';
-import { CLASS_ICON, CREDIT, FACTION_ICON, GEAR, STAT_ICON, stars } from './icons';
+import { CLASS_ICON, CREDIT, FACTION_ICON, GEAR, HOME, STAT_ICON, stars } from './icons';
 import { classStyle, factsOf, STATS, tiesOf } from './partText';
 import { badgeOf } from './looks';
 import { routeHtml, routeLine } from './route';
@@ -111,6 +111,8 @@ export interface GarageHooks {
   readonly onFull: () => void;
   /** Sound on, or off. */
   readonly onSound: () => void;
+  /** Back to the home screen: the season is kept, and Continue there picks it up where it was. */
+  readonly onHome: () => void;
   /** A hint has been read and put away. */
   readonly onHint: (id: string) => void;
   /** Open the pass: its tiers, and the season's contracts. */
@@ -583,6 +585,12 @@ export function mountGarage(
       case 'full':
         hooks.onFull();
         break;
+      case 'home':
+        pick = undefined;
+        shopOpen = false;
+        routeOpen = false;
+        hooks.onHome();
+        break;
       case 'sound':
         hooks.onSound();
         break;
@@ -617,6 +625,7 @@ export function mountGarage(
           : `Next cut after race ${nextCut}`;
     return `
       <div class="bar">
+        <button class="full gear home" data-do="home" title="Home: your season is kept" aria-label="Home. Your season is kept: Continue picks it up here">${HOME}</button>
         ${hooks.face().canFull ? '<button class="full" data-do="full" title="Full screen, on its side" aria-label="Full screen">⛶</button>' : ''}
         <button class="full snd" data-do="sound" title="Sound on or off" aria-label="Sound on or off">♪</button>
         <div class="brand">STAR <b>RACE</b></div>

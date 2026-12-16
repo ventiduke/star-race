@@ -7,10 +7,14 @@
 // starts from, by the same gear. Every switch shows all its choices at once,
 // the one in force lit: nothing about a setting is behind a tap.
 
-import type { Profile, QualityChoice, Rate, Settings, View } from '../meta/profile';
+import type { Home } from '../app/run';
+import type { Applied, Profile, QualityChoice, Rate, SeasonChoice, Settings, View } from '../meta/profile';
+import { itemOf } from '../meta/cosmetics';
 import { passOf } from '../meta/pass';
 import { INTEREST_PER, ROUNDS } from '../sim/tuning';
 import { codex } from './codex';
+import { rewardName } from './preseason';
+import { ordinal, seasonWords, whereWords } from './setup';
 import { CREDIT } from './icons';
 import type { SheetSpec } from './sheet';
 
@@ -111,7 +115,11 @@ export function codexSheet(focus?: string): SheetSpec {
 }
 
 /** What starting again costs, said before it is done: the whole of it, in numbers. `season` is the race the one being played stands at, if one is. */
-export function resetSheet(profile: Profile, season?: { readonly round: number; readonly over: boolean; readonly earned?: number }): SheetSpec {
+export function resetSheet(
+  profile: Profile,
+  season?: { readonly round: number; readonly over: boolean; readonly earned?: number; readonly rounds?: number },
+): SheetSpec {
+  const rounds = season?.rounds ?? ROUNDS;
   const pass = passOf(profile.renown);
   const lost = [
     `<b>${plural(profile.renown, 'Renown', 'Renown')}</b>: tier ${pass.tier} of the pass${pass.tier === 0 ? '' : `, and the ${plural(pass.tier, 'thing')} it gave to wear`}`,
@@ -123,7 +131,7 @@ export function resetSheet(profile: Profile, season?: { readonly round: number; 
     // What it has earned so far is said: it is the Renown a reset in the middle of a season costs on top of the rest.
     ...(season !== undefined && !season.over
       ? [
-          `<b>The season being played</b>, at race ${Math.min(ROUNDS, season.round + 1)} of ${ROUNDS}${
+          `<b>The season being played</b>, at race ${Math.min(rounds, season.round + 1)} of ${rounds}${
             season.earned === undefined || season.earned <= 0 ? '' : `, and the <b>${plural(season.earned, 'Renown', 'Renown')}</b> it has earned so far`
           }: unpaid`,
         ]
@@ -138,6 +146,54 @@ export function resetSheet(profile: Profile, season?: { readonly round: number; 
       <p class="st-kept">Kept: your settings.</p>`,
     actions: [
       { act: 'reset', label: 'Reset everything', quiet: true },
+      { act: 'back', label: 'Keep it' },
+    ],
+  };
+}
+
+/** What the sheet that asks before a season in progress is given up is shown. */
+export interface GiveUpFace {
+  /** Where the season stands. */
+  readonly home: Home;
+  /** What giving it up pays now, worked out and not paid (`previewEnd`): what the pass is paid when it is given up. */
+  readonly paid: Applied;
+  /** The season's contracts not done, by name: not paid by it. */
+  readonly open: readonly string[];
+  /** The season that would be started in its place. */
+  readonly next: SeasonChoice;
+}
+
+/**
+ * New season, pressed with a season in progress: asked first, in numbers — what is given up (the races still to run,
+ * the championship, the contracts not done) and what is paid for what was done, which is paid exactly once.
+ */
+export function giveUpSheet(face: GiveUpFace): SheetSpec {
+  const { home, paid } = face;
+  const total = paid.earned.total;
+  const unlocked = paid.unlocked.map((reward) => itemOf(reward.id)).filter((item) => item !== undefined);
+  const lost = [
+    ...(home.left > 0
+      ? [`<b>${plural(home.left, 'race')} still to run</b>, and the championship: a season given up is paid no final place`]
+      : [`<b>The championship</b>: a season given up is paid no final place`]),
+    ...(face.open.length > 0 ? [`<b>${plural(face.open.length, 'contract')} not done</b>: ${face.open.map(esc).join(', ')}`] : []),
+  ];
+  const pass =
+    paid.after.tier > paid.before.tier
+      ? `the pass goes from tier ${paid.before.tier} to <b>tier ${paid.after.tier}</b>${unlocked.length === 0 ? '' : `: ${unlocked.map((item) => esc(rewardName(item))).join(', ')}`}`
+      : paid.after.full
+        ? `the pass is walked: ${paid.after.into} of ${paid.after.need} into lap ${paid.after.laps + 1}`
+        : `tier ${paid.after.tier} of the pass, ${plural(paid.after.need - paid.after.into, 'Renown', 'Renown')} to the next`;
+  return {
+    kind: 'giveup',
+    tone: 'lost',
+    title: 'Give up this season?',
+    label: 'New season',
+    detail: `${esc(seasonWords(home))} · ${esc(whereWords(home))} · ${ordinal(home.place)} in the table.`,
+    body: `<ul class="st-lost">${lost.map((line) => `<li>${line}</li>`).join('')}</ul>
+      <p class="st-kept">Paid now, once, for what was done: <b>+${plural(total, 'Renown', 'Renown')}</b> — ${pass}.</p>
+      <p class="st-say dim">Then a new season starts: ${esc(seasonWords(face.next))}.</p>`,
+    actions: [
+      { act: 'giveup', label: 'Give it up', quiet: true },
       { act: 'back', label: 'Keep it' },
     ],
   };

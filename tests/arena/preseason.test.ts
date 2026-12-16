@@ -39,7 +39,7 @@ import {
 import { seasonSheet } from '../../src/arena/ui/summary';
 import { leagueFacts } from '../../src/arena/ui/setup';
 import { sheetHtml } from '../../src/arena/ui/sheet';
-import { lookKey, lookOf, setPlayerLook } from '../../src/render3d/livery';
+import { cssOf, lookKey, lookOf, setPlayerLook } from '../../src/render3d/livery';
 
 /** What the shell hands the screen, out of a profile. */
 const faceOf = (profile: Profile, change: Partial<PreFace> = {}): PreFace => ({
@@ -58,11 +58,12 @@ const faceOf = (profile: Profile, change: Partial<PreFace> = {}): PreFace => ({
  * does — keeps what is worn in a profile (`withLook`) and hands the screen its
  * face again — and writes down everything it was told.
  */
-function stand(start: Profile = defaultProfile()) {
+function stand(start: Profile = defaultProfile(), change: Partial<PreFace> = {}) {
   document.body.innerHTML = '<div id="pre"></div>';
   const root = document.getElementById('pre') as HTMLElement;
   const calls: string[] = [];
-  const held = { profile: start };
+  const held: { profile: Profile; preview: string | undefined } = { profile: start, preview: undefined };
+  const again = (): void => pre.show(faceOf(held.profile, { ...change, preview: held.preview }));
   const pre = mountPreseason(root, {
     onHull: (hull) => {
       calls.push(`hull(${hull})`);
@@ -70,23 +71,29 @@ function stand(start: Profile = defaultProfile()) {
         ...held.profile,
         setup: { ...held.profile.setup, hull: hull as HullId },
       };
-      pre.show(faceOf(held.profile));
+      again();
     },
     onLeague: (league) => calls.push(`league(${league})`),
     onLength: (length) => calls.push(`length(${length})`),
     onLook: (change) => {
       calls.push(`look(${JSON.stringify(change)})`);
       held.profile = withLook(held.profile, change);
-      pre.show(faceOf(held.profile));
+      held.preview = undefined;
+      again();
     },
-    onRefused: () => calls.push('refused'),
+    onPreview: (id) => {
+      calls.push(`preview(${String(id)})`);
+      held.preview = id;
+      again();
+    },
     onStart: () => calls.push('start'),
+    onResume: () => calls.push('resume'),
     onPass: () => calls.push('pass'),
     onProfile: () => calls.push('profile'),
     onSettings: () => calls.push('settings'),
     onTurn: (by) => calls.push(`turn(${by === undefined ? 'let go' : by.toFixed(2)})`),
   });
-  pre.show(faceOf(held.profile));
+  again();
   const all = (selector: string): HTMLElement[] => [
     ...root.querySelectorAll<HTMLElement>(selector),
   ];
@@ -317,14 +324,17 @@ describe('what the ship wears', () => {
     expect(root.querySelector('.ps-flat rect')?.getAttribute('fill')).toBe('#3cc3ff');
   });
 
-  it('shows a thing that has to be earned, padlocked, with the tier that gives it — and will not put it on', () => {
+  it('shows a thing that has to be earned, padlocked, with the tier that gives it — and will not put it on, only preview it', () => {
     const { calls, held, all, tap, root, pre } = stand();
+    const cssOfPaint = (key: string): string => cssOf(liveryOf({ ...held.profile.look, paint: key } as Look).primary);
     const locked = all('.sw.locked');
     // Three paints are free; nine are not.
     expect(locked).toHaveLength(PAINTS.filter((paint) => !paint.free).length);
     for (const swatch of locked) {
       const id = swatch.dataset['k'] ?? '';
-      expect(swatch.getAttribute('aria-disabled')).toBe('true');
+      // Not disabled: a tap on it is a preview.
+      expect(swatch.getAttribute('aria-disabled')).toBeNull();
+      expect(swatch.getAttribute('aria-label')).toMatch(/locked: Tier \d+\. Tap to preview it on your ship$/);
       expect(swatch.querySelector('.ps-lock')).not.toBeNull();
       // How it unlocks, on the swatch itself.
       expect(swatch.querySelector('.lk i')?.textContent).toBe(
@@ -336,19 +346,38 @@ describe('what the ship wears', () => {
     }
     const before = held.profile;
     tap('[data-do="look"][data-k="paint:bronze"]');
-    expect(calls).toEqual(['refused']);
+    expect(calls).toEqual(['preview(paint:bronze)']);
+    // Nothing worn changed, and nothing was kept.
     expect(held.profile).toBe(before);
     expect(all('.sw.on').map((on) => on.dataset['k'])).toEqual(['paint:cobalt']);
-    // Why not is said where the name of the paint was.
-    expect(root.querySelector('.ps-kind[data-kind="paint"] .warn')?.textContent).toBe(
-      'Bronze · unlocks at Tier 1',
-    );
-    // A script that tries the same is refused the same way.
+    expect(all('.sw.peek').map((on) => on.dataset['k'])).toEqual(['paint:bronze']);
+    // The heading names it, padlocked, as a preview; beside the ship, its name, the padlock and what unlocks it.
+    expect(root.querySelector('.ps-kind[data-kind="paint"] b.pv')?.textContent).toBe('Bronze');
+    const peek = root.querySelector('.ps-stand .ps-peek');
+    expect(peek?.querySelector('.ps-lock')).not.toBeNull();
+    expect(peek?.querySelector('b')?.textContent).toBe('Bronze paint');
+    expect(peek?.querySelector('i')?.textContent).toBe('Tier 1 of the pass · you: tier 0');
+    // The ship in the middle wears it: the drawing is in bronze.
+    const bronze = cssOfPaint('bronze');
+    expect(root.querySelector('.ps-flat rect')?.getAttribute('fill')).toBe(bronze);
+    // A plain way back.
+    tap('.ps-peek [data-do="unpreview"]');
+    expect(calls.at(-1)).toBe('preview(undefined)');
+    expect(root.querySelector('.ps-peek')).toBeNull();
+    expect(root.querySelector('.ps-flat rect')?.getAttribute('fill')).not.toBe(bronze);
+    // A second tap on the one previewed goes back too.
+    tap('[data-do="look"][data-k="paint:bronze"]');
+    tap('[data-do="look"][data-k="paint:bronze"]');
+    expect(calls.slice(-2)).toEqual(['preview(paint:bronze)', 'preview(undefined)']);
+    // A script that tries the same is refused the same way, and previews it, in its own group.
     expect(pre.wear('emblem:nova')).toBe(false);
     expect(pre.tab).toBe('badge');
+    expect(held.preview).toBe('emblem:nova');
     expect(held.profile).toBe(before);
+    // Something owned put on ends the preview.
     expect(pre.wear('paint:sky')).toBe(true);
     expect(held.profile.look.paint).toBe('sky');
+    expect(held.preview).toBeUndefined();
     // A title is not worn here, and a thing this game does not have is nothing.
     expect(pre.wear('title:champion')).toBe(false);
     expect(pre.wear('paint:nope')).toBe(false);

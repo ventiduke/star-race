@@ -41,6 +41,7 @@ function stand(face: GarageFace = { canFull: true }) {
     onSimulate: note('simulate'),
     onFull: note('full'),
     onSound: note('sound'),
+    onHome: note('home'),
     onHint: note('hint'),
     onPass: note('pass'),
     onSettings: note('settings'),

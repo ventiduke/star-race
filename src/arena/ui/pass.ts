@@ -206,6 +206,11 @@ export interface PassFace {
   readonly progress: SeasonSummary;
   /** Whether a season is under way: the contracts are being worked on now, not next. */
   readonly running: boolean;
+  /**
+   * Whether a tier not reached can be tapped to try it on: from the home screen, where the ship stands on its turntable
+   * to wear it as a preview. Not from the garage, which has no turntable.
+   */
+  readonly previewable?: boolean;
 }
 
 /** Where each tier stands: owned, the one being walked toward (exactly one, until the pass is walked), or still ahead. */
@@ -233,13 +238,16 @@ function tierStrip(face: PassFace, pass: PassState): string {
         : state === 'next'
           ? `${pass.need - pass.into} to go`
           : `at ${renownFor(reward.tier).toLocaleString('en-GB')}`;
-    return `<div class="pt ${state}"${state === 'next' ? ' data-into-view' : ''} aria-label="Tier ${reward.tier}: ${esc(rewardName(item))}, ${state === 'claimed' ? 'yours' : state === 'next' ? 'next' : 'locked'}">
+    // A tier not reached, tapped from the home screen, is tried on: the ship there wears it as a preview.
+    const peek = face.previewable === true && state !== 'claimed' && item.kind !== 'title';
+    const tag = peek ? 'button' : 'div';
+    return `<${tag} class="pt ${state}${peek ? ' peekable' : ''}"${peek ? ` data-do="preview" data-k="${item.id}"` : ''}${state === 'next' ? ' data-into-view' : ''} aria-label="Tier ${reward.tier}: ${esc(rewardName(item))}, ${state === 'claimed' ? 'yours' : state === 'next' ? 'next' : 'locked'}${peek ? '. Tap to try it on your ship' : ''}">
       <span class="pt-n">${state === 'claimed' ? '✓ ' : ''}Tier ${reward.tier}</span>
       ${picture.html}
       <b>${esc(rewardName(item))}</b>
       <i>${state === 'locked' ? LOCK : ''}${where}</i>
       ${state === 'next' ? `<u style="--fill:${((pass.into / Math.max(1, pass.need)) * 100).toFixed(0)}%"></u>` : ''}
-    </div>`;
+    </${tag}>`;
   }).join('');
   return `<div class="pt-strip" data-slide>${tiles}</div>`;
 }
@@ -369,7 +377,7 @@ export function passSheet(face: PassFace): SheetSpec {
           ${asideLine(face)}
         </div>
         <div class="pp-how">
-          <h3>The ${PASS.tiers} tiers <i>slide for more</i></h3>
+          <h3>The ${PASS.tiers} tiers <i>slide for more${face.previewable === true ? ' · tap one to try it on' : ''}</i></h3>
           ${tierStrip(face, pass)}
           <p class="pp-promise">Nothing here is power, nothing has a timer, nothing is bought. Every tier is a look: it changes no race.</p>
           <p>Renown comes from racing: a place in every race, each cut survived, solo runs, rewards reached in a dash, where the season ends, a first season on a hull, and contracts. ${leagueName} pays ×${times}.</p>
