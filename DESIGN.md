@@ -1931,7 +1931,10 @@ the other visit flew it; if the other visit gave it up or ended it, Continue
 puts the home screen right as a load would (or opens the ended season's sheet)
 and never flies a season that was given up again over the one in its place.
 _Give it up_ gives up only the season the sheet was about, as it was when the
-sheet said what it pays; otherwise the screen is put right and nothing is paid.
+sheet said what it pays; otherwise the screen is put right — with Continue, if
+a season is stored — and nothing is paid. _Start season_ on a home screen that
+showed nothing to continue begins nothing over a season the other visit began:
+that season is put on the screen, to continue or to give up by asking.
 A visit that is in the middle of a season when the other gives it up still
 saves over the store when it next moves: the last visit to save keeps its run,
 as before.
